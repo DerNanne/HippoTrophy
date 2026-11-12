@@ -7,14 +7,6 @@ import Foundation
 /// The order is the one sets are trained in: exercise after exercise, a
 /// superset's two in their shared order.
 enum WorkoutGuide {
-    /// Every set of the workout in the order it is trained.
-    static func order(of exercises: [ExerciseEntry]) -> [SetEntry] {
-        let sorted = exercises.sorted { $0.orderIndex < $1.orderIndex }
-        return ExerciseGrouping.groups(sorted).flatMap { group in
-            SupersetPair(group)?.orderedSets ?? group.flatMap { $0.setsInOrder() }
-        }
-    }
-
     /// The set to do now: the first not done after the last one done, so a
     /// set passed over earlier does not hold the guide back. With nothing
     /// done after it, the first not done anywhere; nil once all are done.
@@ -35,11 +27,5 @@ enum WorkoutGuide {
     static func field<ID: Equatable>(after field: ID, in fields: [ID]) -> ID? {
         guard let index = fields.firstIndex(of: field), fields.indices.contains(index + 1) else { return nil }
         return fields[index + 1]
-    }
-
-    /// The fields of a set the keyboard can type into, in order. A duration
-    /// is picked on wheels, not typed, so the keyboard passes it.
-    static func typedFields(of set: SetEntry) -> [FieldValue] {
-        set.sortedValues.filter { $0.type != .time }
     }
 }

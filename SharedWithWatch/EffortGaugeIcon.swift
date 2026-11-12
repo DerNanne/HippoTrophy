@@ -35,7 +35,7 @@ struct EffortGaugeIcon: View {
         HStack(alignment: .bottom, spacing: Self.barSpacing * scale) {
             ForEach(Array(Self.barHeights.enumerated()), id: \.offset) { index, height in
                 RoundedRectangle(cornerRadius: Self.barCornerRadius * scale, style: .continuous)
-                    .fill(index <= (level?.rawValue ?? -1) ? Self.color(for: level) : Color(.tertiaryLabel))
+                    .fill(index <= (level?.rawValue ?? -1) ? Self.color(for: level) : Self.emptyColor)
                     .frame(width: Self.barWidth * scale, height: height * scale)
             }
         }
@@ -48,16 +48,18 @@ struct EffortGaugeIcon: View {
         .accessibilityValue(level?.label ?? "Not rated")
     }
 
-    /// Green for easy, the app's own blue for the everyday case, orange for
-    /// hard. Orange rather than red: a hard set is often the point of the
-    /// session, and red reads as something having gone wrong.
     private static func color(for level: EffortLevel?) -> Color {
-        switch level {
-        case .easy: return Color(.systemGreen)
-        case .normal: return .accentColor
-        case .hard: return Color(.systemOrange)
-        case nil: return Color(.tertiaryLabel)
-        }
+        level?.color ?? emptyColor
+    }
+
+    private static var emptyColor: Color {
+        #if os(watchOS)
+        // The watch has no UIKit colours to ask, and needs more contrast on
+        // the grey of its buttons.
+        .white.opacity(0.35)
+        #else
+        Color(.tertiaryLabel)
+        #endif
     }
 }
 

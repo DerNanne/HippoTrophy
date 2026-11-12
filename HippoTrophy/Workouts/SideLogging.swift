@@ -67,11 +67,11 @@ extension ExerciseEntry {
     }
 
     /// The sets in the order they are trained. Without sides, simply in order.
-    func setsInOrder() -> [SetEntry] {
+    func setsInOrder(startingWith side: ExerciseSide? = nil) -> [SetEntry] {
         if hasChosenOrder {
             return sets.sorted { ($0.sideOrder ?? 0) < ($1.sideOrder ?? 0) }
         }
-        let start = startSide.setSide
+        let start = (side ?? startSide).setSide
         return sets.sorted { first, second in
             if first.setNumber != second.setNumber { return first.setNumber < second.setNumber }
             return first.side == start && second.side != start

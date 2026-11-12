@@ -1,0 +1,154 @@
+import Foundation
+import SwiftData
+import WatchConnectivity
+
+/// The iPhone's end of the connection to the watch: tells it the templates and
+/// the workout whenever the store changes, and carries out what comes back.
+/// Without a watch with the app on it, it does nothing.
+@MainActor
+final class WatchLink: NSObject {
+    static let shared = WatchLink()
+
+    private var container: ModelContainer?
+    private var publishTask: Task<Void, Never>?
+    private let defaults = UserDefaults.standard
+
+    private static let appliedKey = "watchAppliedOperations"
+    private static let workoutKey = "watchWorkoutID"
+    /// How long the store is left to settle before the watch hears of it.
+    private static let settling: Duration = .seconds(1)
+    /// How many workouts are remembered as taken in. A repeat from further
+    /// back than this can no longer be on its way.
+    private static let rememberedWorkouts = 20
+    /// A message takes about 65 KB.
+    private static let largestReply = 60_000
+
+    /// The last operation taken in per workout. State, not a setting, and like
+    /// the workout being trained nothing a backup carries.
+    private var applied: [UUID: Int] {
+        get {
+            defaults.data(forKey: Self.appliedKey)
+                .flatMap { try? JSONDecoder().decode([UUID: Int].self, from: $0) } ?? [:]
+        }
+        set {
+            defaults.set(try? JSONEncoder().encode(newValue), forKey: Self.appliedKey)
+        }
+    }
+
+    /// The workout the watch started and has not ended.
+    private var watchWorkoutID: UUID? {
+        get { defaults.string(forKey: Self.workoutKey).flatMap(UUID.init(uuidString:)) }
+        set { defaults.set(newValue?.uuidString, forKey: Self.workoutKey) }
+    }
+
+    func start(with container: ModelContainer) {
+        guard WCSession.isSupported() else { return }
+        self.container = container
+        // The settings the watch goes by are in the defaults, and what is being
+        // trained too. Telling the watch writes to neither, so this settles.
+        for name in [ModelContext.didSave, UserDefaults.didChangeNotification] {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.schedulePublish() }
+            }
+        }
+        WCSession.default.delegate = self
+        WCSession.default.activate()
+    }
+
+    /// Whether there is a watch to set anything for. False until the
+    /// connection is up, which it is long before Settings can be opened.
+    var isPaired: Bool {
+        WCSession.isSupported() && WCSession.default.activationState == .activated && WCSession.default.isPaired
+    }
+
+    func schedulePublish() {
+        publishTask?.cancel()
+        publishTask = Task {
+            try? await Task.sleep(for: Self.settling)
+            guard !Task.isCancelled else { return }
+            publish()
+        }
+    }
+
+    /// Whether the watch app is installed is not asked: the answer was seen to
+    /// turn wrong while the app ran, and with no watch app this only fails.
+    private func publish() {
+        let session = WCSession.default
+        guard session.activationState == .activated, session.isPaired, let data = contextData() else { return }
+        // Too large is the one way this fails, and then the watch goes on with
+        // what it has.
+        try? session.updateApplicationContext([WatchWire.contextKey: data])
+    }
+
+    private func contextData() -> Data? {
+        guard let container else { return nil }
+        let builder = WatchContextBuilder(context: container.mainContext, defaults: defaults)
+        let context = try? builder.make(
+            running: RunningWorkoutCenter.shared.running,
+            watchWorkoutID: watchWorkoutID,
+            applied: applied
+        )
+        return context.flatMap { try? WatchWire.encode($0) }
+    }
+
+    private func receive(_ data: Data) {
+        guard let container, let operations = try? WatchWire.decode([WatchOp].self, from: data) else { return }
+        let context = container.mainContext
+        let carriedOut = WatchOperations(context: context, running: .shared) { session in
+            Task {
+                try? await Task.sleep(for: .seconds(1))
+                context.delete(session)
+                try? context.save()
+            }
+        }
+        guard let nowApplied = carriedOut.apply(operations, after: applied) else { return }
+        for op in operations {
+            switch op.kind {
+            case .start: watchWorkoutID = op.workoutID
+            case .finish, .discard: if watchWorkoutID == op.workoutID { watchWorkoutID = nil }
+            case .update, .addSet: break
+            }
+        }
+        // The ones still open stay; of the rest, the newest.
+        let kept = nowApplied.sorted { $0.value > $1.value }.prefix(Self.rememberedWorkouts)
+        applied = Dictionary(uniqueKeysWithValues: kept.map { ($0.key, $0.value) })
+        schedulePublish()
+    }
+}
+
+extension WatchLink: WCSessionDelegate {
+    nonisolated func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
+        Task { @MainActor in schedulePublish() }
+    }
+
+    nonisolated func sessionDidBecomeInactive(_ session: WCSession) {}
+
+    /// Another watch was paired: go on with that one.
+    nonisolated func sessionDidDeactivate(_ session: WCSession) {
+        session.activate()
+    }
+
+    nonisolated func sessionWatchStateDidChange(_ session: WCSession) {
+        Task { @MainActor in schedulePublish() }
+    }
+
+    nonisolated func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {
+        guard let data = userInfo[WatchWire.operationsKey] as? Data else { return }
+        Task { @MainActor in receive(data) }
+    }
+
+    /// The answer is the iPhone's word on everything, so a watch that asks or
+    /// sends knows at once, whatever the application context does. Past what
+    /// a message takes, it waits for the context.
+    nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any], replyHandler: @escaping ([String: Any]) -> Void) {
+        let data = message[WatchWire.operationsKey] as? Data
+        Task { @MainActor in
+            if let data { receive(data) }
+            if let context = contextData(), context.count < Self.largestReply {
+                replyHandler([WatchWire.contextKey: context])
+            } else {
+                replyHandler([:])
+            }
+        }
+    }
+}

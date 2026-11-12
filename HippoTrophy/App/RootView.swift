@@ -34,6 +34,11 @@ struct RootView: View {
             .tabItem { Label("Statistics", systemImage: "chart.bar") }
             .tag(Tab.statistics)
         }
+        // Finished or discarded on the watch: an editor still open on it would
+        // go on with a workout that is over.
+        .onChange(of: RunningWorkoutCenter.shared.running?.sessionID) { _, running in
+            if running == nil { showRunningWorkout = false }
+        }
     }
 
     /// The workout lives on the Workouts tab's stack, so going back into it

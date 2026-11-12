@@ -1,0 +1,425 @@
+import Foundation
+import Testing
+@testable import HippoTrophy
+
+/// The watch's side of a workout: what a tick does, what the iPhone is told,
+/// and what its answer does to what is on the watch.
+@MainActor
+struct WatchLogTests {
+    private let now = Date(timeIntervalSinceReferenceDate: 1_000_000)
+
+    private func value(_ key: String = "weight", _ kind: WatchFieldKind = .weight, number: Double? = 60, hint: Double? = nil) -> WatchValue {
+        WatchValue(fieldKey: key, label: key, kindRawValue: kind.rawValue, orderIndex: 0, text: nil, number: number, hint: hint)
+    }
+
+    private func set(_ number: Int, of exercise: WatchExercise, side: SetSide = .both, values: [WatchValue]? = nil) -> WatchSet {
+        WatchSet(id: UUID(), exerciseID: exercise.id, setNumber: number, sideRawValue: side.rawValue, sideOrder: nil, supersetPosition: nil, isDone: false, effortValue: nil, values: values ?? [value()])
+    }
+
+    private func exercise(mode: UnilateralMode = .bilateral, supersetID: UUID? = nil, rest: Int? = nil) -> WatchExercise {
+        WatchExercise(id: UUID(), name: "Curl", orderIndex: 0, definitionID: UUID(), catalogKey: nil, instructions: "", supersetID: supersetID, modeRawValue: mode.rawValue, effortScale: .levels, assistanceRawValue: Assistance.unassisted.rawValue, startSideRawValue: nil, machineID: nil, tracksSets: true, restSeconds: rest, lastTime: nil)
+    }
+
+    private func template(_ exercises: [WatchExercise], _ sets: [WatchSet], defaultRest: Int = 120, betweenSides: Int = 30) -> WatchWorkout {
+        WatchWorkout(id: UUID(), name: "Push", notes: "", gymID: nil, startedAt: nil, usesUpID: nil, defaultRestSeconds: defaultRest, betweenSidesRestSeconds: betweenSides, exercises: exercises, sets: sets)
+    }
+
+    private func started(_ template: WatchWorkout) -> WatchLog {
+        var log = WatchLog()
+        log.start(template, at: now)
+        return log
+    }
+
+    private func simple() -> WatchLog {
+        let curl = exercise()
+        return started(template([curl], [set(1, of: curl), set(2, of: curl), set(3, of: curl)]))
+    }
+
+    private func context(running: WatchWorkout? = nil, watchWorkout: WatchWorkout? = nil, applied: [UUID: Int] = [:]) -> WatchContext {
+        WatchContext(weightUnitRawValue: "kg", templates: [], running: running, watchWorkout: watchWorkout, applied: applied)
+    }
+
+    // MARK: - Starting
+
+    @Test func aWorkoutStartedGetsIdsOfItsOwnAndTellsTheIPhoneAllOfIt() throws {
+        let curl = exercise()
+        let plan = template([curl], [set(1, of: curl)])
+        let log = started(plan)
+        let workout = try #require(log.workout)
+
+        #expect(workout.id != plan.id)
+        #expect(workout.exercises[0].id != curl.id)
+        #expect(workout.sets[0].exerciseID == workout.exercises[0].id)
+        #expect(workout.startedAt == now)
+        #expect(log.pending.map(\.kind) == [.start(workout)])
+    }
+
+    /// A superset stays paired, under an id of its own, as in `copy`.
+    @Test func aStartedSupersetStaysPairedUnderANewId() throws {
+        let id = UUID()
+        let a = exercise(supersetID: id)
+        let b = exercise(supersetID: id)
+        let workout = try #require(started(template([a, b], [set(1, of: a), set(1, of: b)])).workout)
+
+        #expect(workout.exercises[0].supersetID == workout.exercises[1].supersetID)
+        #expect(workout.exercises[0].supersetID != id)
+    }
+
+    @Test func nothingStartsOverAWorkoutRunning() throws {
+        var log = simple()
+        let running = try #require(log.workout?.id)
+        let curl = exercise()
+        log.start(template([curl], [set(1, of: curl)]), at: now)
+        #expect(log.workout?.id == running)
+    }
+
+    // MARK: - Ticking
+
+    @Test func doneMovesOnToTheNextSetAndStartsARest() throws {
+        var log = simple()
+        let sets = try #require(log.workout?.sets)
+        log.tick(sets[0].id, at: now)
+
+        #expect(log.workout?.sets[0].isDone == true)
+        #expect(log.currentSetID == sets[1].id)
+        #expect(log.rest?.setID == sets[0].id)
+        #expect(log.rest?.totalSeconds == 120)
+    }
+
+    @Test func doneOnTheLastSetLeavesItOnScreen() throws {
+        let curl = exercise()
+        var log = started(template([curl], [set(1, of: curl)]))
+        let only = try #require(log.currentSetID)
+        log.tick(only, at: now)
+        #expect(log.currentSetID == only)
+    }
+
+    @Test func doneAgainTakesTheTickBack() throws {
+        var log = simple()
+        let first = try #require(log.currentSetID)
+        log.tick(first, at: now)
+        log.tick(first, at: now)
+        #expect(log.workout?.sets[0].isDone == false)
+    }
+
+    /// What the watch showed from the last time is what Done means.
+    @Test func doneLogsWhatWasOfferedWhereNothingWasEntered() throws {
+        let curl = exercise()
+        var log = started(template([curl], [set(1, of: curl, values: [value(number: nil, hint: 62.5)])]))
+        log.tick(try #require(log.currentSetID), at: now)
+        #expect(log.workout?.sets[0].values[0].number == 62.5)
+    }
+
+    @Test func doneLeavesAFieldWithNothingOfferedEmpty() throws {
+        let curl = exercise()
+        var log = started(template([curl], [set(1, of: curl, values: [value(number: nil)])]))
+        log.tick(try #require(log.currentSetID), at: now)
+        #expect(log.workout?.sets[0].values[0].number == nil)
+        #expect(log.workout?.sets[0].isDone == true)
+    }
+
+    /// Same Weight takes two ticks, with the rest between sides after the
+    /// first; only the second makes it a set done.
+    @Test func aSameWeightSetTakesTwoTicks() throws {
+        let row = exercise(mode: .oneSided)
+        var log = started(template([row], [set(1, of: row), set(2, of: row)]))
+        let first = try #require(log.currentSetID)
+
+        log.tick(first, at: now)
+        #expect(log.workout?.sets[0].isDone == false)
+        #expect(log.oneSideDone.contains(first))
+        #expect(log.rest?.kind == .betweenSides)
+        #expect(log.rest?.totalSeconds == 30)
+        #expect(log.currentSetID == first)
+
+        log.tick(first, at: now)
+        #expect(log.workout?.sets[0].isDone == true)
+        #expect(log.rest?.kind == .afterSet)
+    }
+
+    /// One side done is not sent: on the iPhone too it is only a step.
+    @Test func oneSideDoneTellsTheIPhoneNothing() throws {
+        let row = exercise(mode: .oneSided)
+        var log = started(template([row], [set(1, of: row)]))
+        let count = log.pending.count
+        log.tick(try #require(log.currentSetID), at: now)
+        #expect(log.pending.count == count)
+    }
+
+    @Test func leftThenRightRestsBetweenTheSides() throws {
+        let row = exercise(mode: .perSide)
+        var log = started(template([row], [set(1, of: row, side: .left), set(1, of: row, side: .right), set(2, of: row, side: .left)]))
+        let sets = try #require(log.workout?.sets)
+
+        log.tick(sets[0].id, at: now)
+        #expect(log.rest?.kind == .betweenSides)
+        log.tick(sets[1].id, at: now)
+        #expect(log.rest?.kind == .afterSet)
+    }
+
+    /// In a superset only a round rests: not after A, after B.
+    @Test func aSupersetRestsOnlyAfterARound() throws {
+        let id = UUID()
+        let a = exercise(supersetID: id)
+        let b = exercise(supersetID: id, rest: 90)
+        var log = started(template([a, b], [set(1, of: a), set(1, of: b), set(2, of: a), set(2, of: b)]))
+        let sets = try #require(log.workout?.sets)
+
+        log.tick(sets[0].id, at: now)
+        #expect(log.rest == nil)
+        log.tick(sets[1].id, at: now)
+        #expect(log.rest?.totalSeconds == 90)
+    }
+
+    @Test func aRestSetToNoneDoesNotStart() throws {
+        let curl = exercise()
+        var log = started(template([curl], [set(1, of: curl)], defaultRest: 0))
+        log.tick(try #require(log.currentSetID), at: now)
+        #expect(log.rest == nil)
+    }
+
+    @Test func takingMoreOffARestThanIsLeftEndsIt() throws {
+        var log = simple()
+        log.tick(try #require(log.currentSetID), at: now)
+        log.adjustRest(by: -500, at: now)
+        #expect(log.rest == nil)
+    }
+
+    // MARK: - Changing a set
+
+    @Test func theCrownMovesAWeightInHalvesAndTheButtonsInPlates() throws {
+        var log = simple()
+        let id = try #require(log.currentSetID)
+        log.step("weight", of: id, by: 3, .crown)
+        #expect(log.workout?.sets[0].values[0].number == 61.5)
+        log.step("weight", of: id, by: -1, .button)
+        #expect(log.workout?.sets[0].values[0].number == 59)
+    }
+
+    /// A quarter step stays what it was: the crown moves from the number, it
+    /// does not snap it to its own.
+    @Test func aQuarterStepKeepsItsQuarter() throws {
+        let curl = exercise()
+        var log = started(template([curl], [set(1, of: curl, values: [value(number: 11.25)])]))
+        log.step("weight", of: try #require(log.currentSetID), by: 1, .crown)
+        #expect(log.workout?.sets[0].values[0].number == 11.75)
+    }
+
+    @Test func aStepStartsFromWhatWasOffered() throws {
+        let curl = exercise()
+        var log = started(template([curl], [set(1, of: curl, values: [value("reps", .reps, number: nil, hint: 8)])]))
+        log.step("reps", of: try #require(log.currentSetID), by: 2, .crown)
+        #expect(log.workout?.sets[0].values[0].number == 10)
+    }
+
+    @Test func nothingGoesBelowZero() throws {
+        var log = simple()
+        log.step("weight", of: try #require(log.currentSetID), by: -1000, .button)
+        #expect(log.workout?.sets[0].values[0].number == 0)
+    }
+
+    @Test func aPoundStepIsAPound() {
+        #expect(abs(WatchStep.size(of: .weight, .crown, unit: .pounds) - 0.45359237) < 0.000001)
+        #expect(abs(WatchStep.size(of: .weight, .button, unit: .pounds) - 5 * 0.45359237) < 0.000001)
+    }
+
+    /// Turning the crown from 60 to 80 is one change, not forty.
+    @Test func manyTurnsLeaveOneOperationStanding() throws {
+        var log = simple()
+        let id = try #require(log.currentSetID)
+        for _ in 0..<40 { log.step("weight", of: id, by: 1, .crown) }
+
+        let updates = log.pending.filter { if case .update = $0.kind { return true } else { return false } }
+        #expect(updates.count == 1)
+        #expect(log.pending.count == 2)
+        #expect(log.pending.map(\.seq) == log.pending.map(\.seq).sorted())
+    }
+
+    @Test func theSameRatingAgainTakesItBack() throws {
+        var log = simple()
+        let id = try #require(log.currentSetID)
+        log.rate(id, .level(.hard))
+        #expect(log.workout?.sets[0].effortValue == 2)
+        log.rate(id, .level(.hard))
+        #expect(log.workout?.sets[0].effortValue == nil)
+    }
+
+    @Test func anAddedSetCopiesTheLastAndGoesToIt() throws {
+        var log = simple()
+        let exerciseID = try #require(log.workout?.exercises[0].id)
+        log.addSet(to: exerciseID)
+        let sets = try #require(log.workout?.sets)
+
+        #expect(sets.map(\.setNumber) == [1, 2, 3, 4])
+        #expect(sets[3].values == sets[2].values)
+        #expect(sets[3].isDone == false)
+        #expect(log.currentSetID == sets[3].id)
+        #expect(log.pending.last?.kind == .addSet(sets[3], after: sets[2].id))
+    }
+
+    // MARK: - Ending
+
+    @Test func finishSaysHowLongItTookAndWhatBecomesOfTheOpenSets() throws {
+        var log = simple()
+        let id = try #require(log.workout?.id)
+        log.finish(openSets: .remove, at: now.addingTimeInterval(1800))
+
+        #expect(log.workout == nil)
+        #expect(log.pending.last == WatchOp(seq: 2, workoutID: id, kind: .finish(durationSeconds: 1800, openSets: .remove)))
+    }
+
+    /// An answer on its way from before the iPhone heard of the end.
+    @Test func aWorkoutEndedHereIsNotBroughtBackByALateAnswer() throws {
+        var log = simple()
+        let workout = try #require(log.workout)
+        log.finish(openSets: .keep, at: now)
+        log.receive(context(running: workout))
+        #expect(log.workout == nil)
+    }
+
+    // MARK: - The iPhone's answer
+
+    @Test func whatTheIPhoneTookInIsForgotten() throws {
+        var log = simple()
+        let workout = try #require(log.workout)
+        log.tick(workout.sets[0].id, at: now)
+        log.receive(context(running: workout, applied: [workout.id: 1]))
+        #expect(log.pending.map(\.seq) == [2])
+    }
+
+    /// What the iPhone has not heard yet is not undone by what it says.
+    @Test func whatTheIPhoneHasNotHeardStaysOnTopOfItsWord() throws {
+        var log = simple()
+        let workout = try #require(log.workout)
+        log.tick(workout.sets[0].id, at: now)
+        log.receive(context(running: workout, applied: [workout.id: 1]))
+        #expect(log.workout?.sets[0].isDone == true)
+    }
+
+    @Test func whatChangedOnTheIPhoneComesOver() throws {
+        var log = simple()
+        var workout = try #require(log.workout)
+        workout.sets[1].values[0].number = 100
+        workout.name = "Renamed"
+        log.receive(context(running: workout, applied: [workout.id: 1]))
+        #expect(log.workout?.sets[1].values[0].number == 100)
+        #expect(log.workout?.name == "Renamed")
+    }
+
+    @Test func aSetDoneOnTheIPhoneMovesTheGuideOn() throws {
+        var log = simple()
+        var workout = try #require(log.workout)
+        workout.sets[0].isDone = true
+        log.receive(context(running: workout, applied: [workout.id: 1]))
+        #expect(log.currentSetID == workout.sets[1].id)
+    }
+
+    /// Gone back to in the list, to correct it: an answer does not move it on.
+    @Test func aSetGoneBackToStaysWhenTheIPhoneAnswers() throws {
+        var log = simple()
+        let workout = try #require(log.workout)
+        log.tick(workout.sets[0].id, at: now)
+        log.select(workout.sets[0].id)
+        var answer = workout
+        answer.sets[0].isDone = true
+        log.receive(context(running: answer, applied: [workout.id: 2]))
+        #expect(log.currentSetID == workout.sets[0].id)
+    }
+
+    @Test func aTemplateWithoutSetsIsNotOfferedToStart() {
+        let curl = exercise()
+        let empty = template([curl], [])
+        let planned = template([curl], [set(1, of: curl)])
+        var log = WatchLog()
+        log.receive(WatchContext(weightUnitRawValue: "kg", templates: [empty, planned], running: nil, watchWorkout: nil, applied: [:]))
+        #expect(log.startableTemplates.map(\.id) == [planned.id])
+    }
+
+    @Test func aSetDeletedOnTheIPhoneMovesTheGuideOn() throws {
+        var log = simple()
+        var workout = try #require(log.workout)
+        workout.sets.removeFirst()
+        log.receive(context(running: workout, applied: [workout.id: 1]))
+        #expect(log.currentSetID == workout.sets[0].id)
+    }
+
+    /// Started here and not heard of over there: an answer without it says
+    /// nothing, as the iPhone may simply not have it yet.
+    @Test func aWorkoutTheIPhoneHasNotHeardOfGoesOn() {
+        var log = simple()
+        log.receive(context())
+        #expect(log.workout != nil)
+    }
+
+    @Test func aWorkoutTheIPhoneTookInAndNoLongerHasEndedThere() throws {
+        var log = simple()
+        let id = try #require(log.workout?.id)
+        log.receive(context(applied: [id: 1]))
+        #expect(log.workout == nil)
+    }
+
+    /// The iPhone trains another: the watch's goes on, as the one it reports
+    /// apart.
+    @Test func aWorkoutBesidesTheOneOnTheIPhoneGoesOn() throws {
+        var log = simple()
+        let workout = try #require(log.workout)
+        let curl = exercise()
+        log.receive(context(running: template([curl], [set(1, of: curl)]), watchWorkout: workout, applied: [workout.id: 1]))
+        #expect(log.workout?.id == workout.id)
+    }
+
+    @Test func aWorkoutStartedOnTheIPhoneComesOverWithItsCurrentSet() throws {
+        let curl = exercise()
+        var sets = [set(1, of: curl), set(2, of: curl)]
+        sets[0].isDone = true
+        var log = WatchLog()
+        log.receive(context(running: template([curl], sets)))
+        #expect(log.currentSetID == sets[1].id)
+        #expect(log.pending.isEmpty)
+    }
+
+    @Test func aWorkoutOverOnTheIPhoneIsOverHere() throws {
+        let curl = exercise()
+        let running = template([curl], [set(1, of: curl)])
+        var log = WatchLog()
+        log.receive(context(running: running))
+        log.receive(context())
+        #expect(log.workout == nil)
+    }
+
+    /// A reinstalled watch counts from where the iPhone stands, or the iPhone
+    /// would take its new operations for ones it has.
+    @Test func numberingGoesOnFromWhatTheIPhoneHas() throws {
+        let curl = exercise()
+        let running = template([curl], [set(1, of: curl)])
+        var log = WatchLog()
+        log.receive(context(running: running, applied: [running.id: 7]))
+        log.tick(running.sets[0].id, at: now)
+        #expect(log.pending.first?.seq == 8)
+    }
+
+    @Test func aLogSurvivesBeingKept() throws {
+        var log = simple()
+        log.tick(try #require(log.currentSetID), at: now)
+        let data = try JSONEncoder().encode(log)
+        #expect(try JSONDecoder().decode(WatchLog.self, from: data) == log)
+    }
+
+    @Test func theLayoutForRatingsComesFromTheIPhone() {
+        var log = WatchLog()
+        #expect(log.effortLayout == .list)
+        log.receive(WatchContext(weightUnitRawValue: "kg", effortLayout: .grid, templates: [], running: nil, watchWorkout: nil, applied: [:]))
+        #expect(log.effortLayout == .grid)
+    }
+
+    // MARK: - On screen
+
+    @Test func anEmptyFieldShowsWhatIsOffered() {
+        #expect(value(number: nil, hint: 62.5).displayText(unit: .kilograms) == 62.5.formatted(.number.precision(.fractionLength(0...2)).grouping(.never)))
+        #expect(value(number: nil).displayText(unit: .kilograms) == nil)
+    }
+
+    @Test func aDurationReadsAsMinutes() {
+        #expect(value("t", .time, number: 510).displayText(unit: .kilograms) == "8:30")
+    }
+}

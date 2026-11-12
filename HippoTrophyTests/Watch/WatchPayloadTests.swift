@@ -1,0 +1,427 @@
+import Foundation
+import SwiftData
+import Testing
+@testable import HippoTrophy
+
+/// The way there and back: what the iPhone reads out of the store for the
+/// watch, and what it does with what comes back.
+@MainActor
+struct WatchPayloadTests {
+    private func context() throws -> ModelContext {
+        ModelContext(try ModelContainer(for: Schema(AppSchema.models), configurations: ModelConfiguration(isStoredInMemoryOnly: true)))
+    }
+
+    private func defaults() -> UserDefaults {
+        let defaults = UserDefaults(suiteName: "WatchPayloadTests-\(UUID())") ?? .standard
+        return defaults
+    }
+
+    private func running() -> RunningWorkoutCenter {
+        RunningWorkoutCenter(defaults: defaults())
+    }
+
+    @discardableResult
+    private func addEntry(
+        _ name: String,
+        to session: WorkoutSession,
+        in context: ModelContext,
+        order: Int = 0,
+        mode: UnilateralMode = .bilateral,
+        sets: [(weight: Double?, reps: Double?, side: SetSide, done: Bool)]
+    ) -> ExerciseEntry {
+        let entry = ExerciseEntry(name: name, orderIndex: order, definitionID: UUID(), effortScale: .levels, session: session)
+        entry.unilateralMode = mode
+        context.insert(entry)
+        session.exercises.append(entry)
+        var numbers: [SetSide: Int] = [:]
+        for planned in sets {
+            numbers[planned.side, default: 0] += 1
+            let set = SetEntry(setNumber: numbers[planned.side] ?? 1, sideRawValue: planned.side.rawValue, isDone: planned.done, exercise: entry)
+            context.insert(set)
+            entry.sets.append(set)
+            for (index, field) in [("weight", FieldType.weight, planned.weight), ("reps", FieldType.reps, planned.reps)].enumerated() {
+                let value = FieldValue(fieldKey: field.0, label: field.1.displayName, typeRawValue: field.1.rawValue, orderIndex: index, numberValue: field.2, set: set)
+                context.insert(value)
+                set.values.append(value)
+            }
+        }
+        return entry
+    }
+
+    private func make(in context: ModelContext, running: RunningWorkout? = nil, defaults: UserDefaults? = nil) throws -> WatchContext {
+        try WatchContextBuilder(context: context, defaults: defaults ?? self.defaults())
+            .make(running: running, watchWorkoutID: nil, applied: [:])
+    }
+
+    private func template(in context: ModelContext, name: String = "Push") -> WorkoutSession {
+        let template = WorkoutSession(name: name)
+        template.isTemplate = true
+        context.insert(template)
+        return template
+    }
+
+    private func operations(_ context: ModelContext, _ running: RunningWorkoutCenter) -> WatchOperations {
+        WatchOperations(context: context, running: running) { session in
+            context.delete(session)
+        }
+    }
+
+    private func sessions(in context: ModelContext) throws -> [WorkoutSession] {
+        try context.fetch(FetchDescriptor<WorkoutSession>())
+    }
+
+    /// A template as the watch gets it, and the workout started from it there.
+    private func startOnWatch(_ context: ModelContext, _ center: RunningWorkoutCenter, plan: (WorkoutSession) -> Void) throws -> (log: WatchLog, applied: [UUID: Int]) {
+        let plannedTemplate = template(in: context)
+        plan(plannedTemplate)
+        try context.save()
+        var log = WatchLog()
+        log.receive(try make(in: context))
+        log.start(try #require(log.templates.first), at: .now)
+        let applied = try #require(operations(context, center).apply(log.pending, after: [:]))
+        return (log, applied)
+    }
+
+    // MARK: - The kinds
+
+    @Test func everyFieldTypeIsAKindOnTheWatch() {
+        #expect(Set(FieldType.allCases.map(\.rawValue)) == Set(WatchFieldKind.allCases.map(\.rawValue)))
+    }
+
+    // MARK: - Reading
+
+    @Test func theLayoutForRatingsFollowsTheSettingAndStartsAsAList() throws {
+        let context = try context()
+        let defaults = defaults()
+        #expect(try make(in: context, defaults: defaults).effortLayout == .list)
+        defaults.set(WatchEffortLayout.grid.rawValue, forKey: SettingsKey.watchEffortLayout)
+        #expect(try make(in: context, defaults: defaults).effortLayout == .grid)
+    }
+
+    @Test func aContextSurvivesTheWayOver() throws {
+        let context = try context()
+        addEntry("Bench", to: template(in: context), in: context, sets: [(60, 8, .both, false)])
+        let made = try make(in: context)
+        #expect(try WatchWire.decode(WatchContext.self, from: WatchWire.encode(made)) == made)
+    }
+
+    /// As much as a heavy user can have should still pass what the application
+    /// context takes. Apple documents no number; about 256 KB is what is
+    /// reported, and this stays well below it.
+    @Test func manyTemplatesStayWellInsideWhatTheContextTakes() throws {
+        let context = try context()
+        for number in 0..<30 {
+            let session = template(in: context, name: "Template \(number)")
+            for exercise in 0..<10 {
+                addEntry("Exercise with a name \(exercise)", to: session, in: context, order: exercise, sets: Array(repeating: (60, 8, .both, false), count: 5))
+            }
+        }
+        let data = try WatchWire.encode(try make(in: context))
+        #expect(data.count < 150_000)
+    }
+
+    @Test func onlyTheTemplatesOnTheShelfGoOver() throws {
+        let context = try context()
+        _ = template(in: context, name: "Kept")
+        let archived = template(in: context, name: "Away")
+        archived.isArchived = true
+        context.insert(WorkoutSession(name: "Trained"))
+
+        #expect(try make(in: context).templates.map(\.name) == ["Kept"])
+    }
+
+    @Test func aFieldEmptyInTheTemplateOffersWhatTheLastTimeHad() throws {
+        let context = try context()
+        let trained = WorkoutSession(name: "Earlier", date: .now.addingTimeInterval(-86_400))
+        context.insert(trained)
+        addEntry("Bench", to: trained, in: context, sets: [(60, 8, .both, true), (65, 6, .both, true)])
+        addEntry("Bench", to: template(in: context), in: context, sets: [(nil, nil, .both, false), (nil, nil, .both, false), (nil, nil, .both, false)])
+
+        let sets = try #require(try make(in: context).templates.first?.sets)
+        #expect(sets.map { $0.values[0].hint } == [60, 65, 65])
+        #expect(sets.map { $0.values[1].hint } == [8, 6, 6])
+        #expect(sets[0].values[0].number == nil)
+    }
+
+    /// Help is no weight to start from.
+    @Test func aHintComesOnlyFromTheSameKind() throws {
+        let context = try context()
+        let trained = WorkoutSession(name: "Earlier", date: .now.addingTimeInterval(-86_400))
+        context.insert(trained)
+        let earlier = addEntry("Dip", to: trained, in: context, sets: [(30, 8, .both, true)])
+        earlier.sets[0].values.first { $0.fieldKey == "weight" }?.type = .assistance
+        addEntry("Dip", to: template(in: context), in: context, sets: [(nil, nil, .both, false)])
+
+        let set = try #require(try make(in: context).templates.first?.sets.first)
+        #expect(set.values.first { $0.fieldKey == "weight" }?.hint == nil)
+        #expect(set.values.first { $0.fieldKey == "reps" }?.hint == 8)
+    }
+
+    @Test func aPlannedSetIsNoHint() throws {
+        let context = try context()
+        let trained = WorkoutSession(name: "Earlier", date: .now.addingTimeInterval(-86_400))
+        context.insert(trained)
+        addEntry("Bench", to: trained, in: context, sets: [(60, 8, .both, true), (200, 8, .both, false)])
+        addEntry("Bench", to: template(in: context), in: context, sets: [(nil, nil, .both, false), (nil, nil, .both, false)])
+
+        let sets = try #require(try make(in: context).templates.first?.sets)
+        #expect(sets[1].values[0].hint == 60)
+    }
+
+    /// As the editor's guide has it: left and right take turns from the side
+    /// the last time started with, the template saying nothing.
+    @Test func aTemplateStartsWithTheSideOfTheLastTime() throws {
+        let context = try context()
+        let trained = WorkoutSession(name: "Earlier", date: .now.addingTimeInterval(-86_400))
+        context.insert(trained)
+        let earlier = addEntry("Row", to: trained, in: context, mode: .perSide, sets: [(30, 8, .right, true), (30, 8, .left, true)])
+        earlier.startSideRawValue = ExerciseSide.right.rawValue
+        addEntry("Row", to: template(in: context), in: context, mode: .perSide, sets: [(30, 8, .left, false), (30, 8, .right, false)])
+
+        let made = try #require(try make(in: context).templates.first)
+        #expect(made.sets.map(\.side) == [.right, .left])
+        #expect(made.exercises[0].startSideRawValue == ExerciseSide.right.rawValue)
+    }
+
+    /// The order the guide on the iPhone goes by, superset positions included:
+    /// A, B, A, A, B, whichever exercise the sets are stored with.
+    @Test func aSupersetGoesOverInTheGuidesOrder() throws {
+        let context = try context()
+        let session = WorkoutSession(name: "Today")
+        context.insert(session)
+        let id = UUID()
+        let a = addEntry("A", to: session, in: context, order: 0, sets: [(60, 8, .both, false), (60, 8, .both, false), (60, 8, .both, false)])
+        let b = addEntry("B", to: session, in: context, order: 1, sets: [(40, 8, .both, false), (40, 8, .both, false)])
+        a.supersetID = id
+        b.supersetID = id
+        for (set, position) in zip(a.sortedSets, [1, 3, 4]) { set.supersetPosition = position }
+        for (set, position) in zip(b.sortedSets, [2, 5]) { set.supersetPosition = position }
+        addEntry("C", to: session, in: context, order: 2, sets: [(20, 8, .both, false)])
+
+        let made = try #require(try make(in: context, running: RunningWorkout(sessionID: session.id, startedAt: .now, usesUpID: nil)).running)
+        #expect(made.sets.map(\.id) == WorkoutGuide.order(of: session.exercises).map(\.id))
+        #expect(made.sets.prefix(5).map { $0.supersetPosition } == [1, 2, 3, 4, 5])
+    }
+
+    /// Reading must leave no trace: `trainingCopy` would have.
+    @Test func readingATemplateAddsNothingToTheStore() throws {
+        let context = try context()
+        addEntry("Bench", to: template(in: context), in: context, sets: [(60, 8, .both, false)])
+        try context.save()
+        _ = try make(in: context)
+        #expect(!context.hasChanges)
+    }
+
+    @Test func aRestFollowsTheSettingAndTheExercisesOwn() throws {
+        let context = try context()
+        let session = template(in: context)
+        let own = addEntry("Bench", to: session, in: context, sets: [(60, 8, .both, false)])
+        let definition = ExerciseDefinition(name: "Bench", orderIndex: 0)
+        definition.restSeconds = 200
+        context.insert(definition)
+        own.definitionID = definition.id
+        let defaults = defaults()
+        defaults.set(45, forKey: SettingsKey.defaultRestSeconds)
+
+        let made = try #require(try make(in: context, defaults: defaults).templates.first)
+        #expect(made.defaultRestSeconds == 45)
+        #expect(made.exercises[0].restSeconds == 200)
+    }
+
+    @Test func aWorkoutRunningGoesOverWithItsClockAndItsSets() throws {
+        let context = try context()
+        let session = WorkoutSession(name: "Today")
+        context.insert(session)
+        addEntry("Bench", to: session, in: context, sets: [(60, 8, .both, true), (60, 8, .both, false)])
+        let started = Date(timeIntervalSinceReferenceDate: 1000)
+
+        let made = try make(in: context, running: RunningWorkout(sessionID: session.id, startedAt: started, usesUpID: nil))
+        #expect(made.running?.id == session.id)
+        #expect(made.running?.startedAt == started)
+        #expect(made.running?.sets.map(\.isDone) == [true, false])
+    }
+
+    // MARK: - Carrying out
+
+    @Test func aWorkoutStartedOnTheWatchIsInTheStoreAndRunning() throws {
+        let context = try context()
+        let center = running()
+        let (log, _) = try startOnWatch(context, center) { addEntry("Bench", to: $0, in: context, sets: [(60, 8, .both, false), (60, 8, .both, false)]) }
+        let workout = try #require(log.workout)
+
+        let stored = try #require(try sessions(in: context).first { $0.id == workout.id })
+        #expect(stored.isTemplate == false)
+        #expect(stored.name == "Push")
+        #expect(stored.exercises.count == 1)
+        #expect(stored.exercises[0].sets.count == 2)
+        #expect(Set(stored.exercises[0].sets.map(\.id)) == Set(workout.sets.map(\.id)))
+        #expect(center.isRunning(workout.id))
+    }
+
+    /// One at a time on the iPhone: the one there stays the one being trained.
+    @Test func aWorkoutStartedBesidesAnotherIsNotTheOneRunning() throws {
+        let context = try context()
+        let center = running()
+        let other = UUID()
+        center.start(other, at: .now, usesUpID: nil, initialSnapshot: nil)
+        let (log, _) = try startOnWatch(context, center) { addEntry("Bench", to: $0, in: context, sets: [(60, 8, .both, false)]) }
+
+        #expect(center.isRunning(other))
+        #expect(try sessions(in: context).contains { $0.id == log.workout?.id })
+    }
+
+    @Test func aTickAndANumberFromTheWatchReachTheSet() throws {
+        let context = try context()
+        let center = running()
+        var (log, applied) = try startOnWatch(context, center) { addEntry("Bench", to: $0, in: context, sets: [(60, 8, .both, false)]) }
+        let set = try #require(log.workout?.sets.first)
+
+        log.step("weight", of: set.id, by: 5, .crown)
+        log.tick(set.id, at: .now)
+        log.rate(set.id, .level(.hard))
+        _ = try #require(operations(context, center).apply(log.pending, after: applied))
+        applied = [:]
+
+        let stored = try #require(try context.fetch(FetchDescriptor<SetEntry>()).first { $0.id == set.id })
+        #expect(stored.isDone)
+        #expect(stored.weightKg == 62.5)
+        #expect(stored.reps == 8)
+        #expect(stored.effortValue == 2)
+    }
+
+    /// Rated in the rest between the two sides, before the set is done: the
+    /// rating reaches the set, which stays not done until its second tick.
+    @Test func aRatingBetweenTheSidesReachesTheSet() throws {
+        let context = try context()
+        let center = running()
+        var (log, applied) = try startOnWatch(context, center) { template in
+            let entry = addEntry("Row", to: template, in: context, mode: .oneSided, sets: [(30, 8, .both, false), (30, 8, .both, false)])
+            entry.effortScale = .levels
+        }
+        let set = try #require(log.currentSet)
+        log.tick(set.id, at: .now)
+        #expect(log.rest?.kind == .betweenSides)
+        log.rate(try #require(log.rest?.setID), .level(.hard))
+
+        applied = try #require(operations(context, center).apply(log.pending, after: applied))
+        let stored = try #require(try context.fetch(FetchDescriptor<SetEntry>()).first { $0.id == set.id })
+        #expect(stored.effortValue == Double(EffortLevel.hard.rawValue))
+        #expect(stored.isDone == false)
+    }
+
+    /// The same lot arrives twice when a message and a queued transfer both
+    /// make it; the second must change nothing.
+    @Test func whatArrivesTwiceCountsOnce() throws {
+        let context = try context()
+        let center = running()
+        var (log, applied) = try startOnWatch(context, center) { addEntry("Bench", to: $0, in: context, sets: [(60, 8, .both, false), (60, 8, .both, false)]) }
+        let exerciseID = try #require(log.workout?.exercises.first?.id)
+        log.addSet(to: exerciseID)
+
+        applied = try #require(operations(context, center).apply(log.pending, after: applied))
+        _ = try #require(operations(context, center).apply(log.pending, after: applied))
+        #expect(try context.fetch(FetchDescriptor<SetEntry>()).filter { $0.exercise?.id == exerciseID }.count == 3)
+    }
+
+    @Test func anAddedSetArrivesWithItsIdAndNumber() throws {
+        let context = try context()
+        let center = running()
+        var (log, applied) = try startOnWatch(context, center) { addEntry("Bench", to: $0, in: context, sets: [(60, 8, .both, false), (60, 8, .both, false)]) }
+        log.addSet(to: try #require(log.workout?.exercises.first?.id))
+        let added = try #require(log.workout?.sets.last)
+
+        applied = try #require(operations(context, center).apply(log.pending, after: applied))
+        let stored = try #require(try context.fetch(FetchDescriptor<SetEntry>()).first { $0.id == added.id })
+        #expect(stored.setNumber == 3)
+        #expect(stored.weightKg == 60)
+        #expect(stored.isDone == false)
+    }
+
+    /// A set deleted on the iPhone meanwhile stays deleted; the watch's word on
+    /// it goes unheard, and says nothing about that.
+    @Test func dropsAnUpdateForASetGoneFromTheIPhoneWithoutSayingSo() throws {
+        let context = try context()
+        let center = running()
+        var (log, applied) = try startOnWatch(context, center) { addEntry("Bench", to: $0, in: context, sets: [(60, 8, .both, false)]) }
+        let set = try #require(log.workout?.sets.first)
+        let stored = try #require(try context.fetch(FetchDescriptor<SetEntry>()).first { $0.id == set.id })
+        stored.exercise?.deleteSet(stored, in: context)
+        try context.save()
+
+        log.tick(set.id, at: .now)
+        applied = try #require(operations(context, center).apply(log.pending, after: applied))
+        #expect(try !context.fetch(FetchDescriptor<SetEntry>()).contains { $0.id == set.id })
+    }
+
+    @Test func finishEndsTheWorkoutWithItsDuration() throws {
+        let context = try context()
+        let center = running()
+        var (log, applied) = try startOnWatch(context, center) { addEntry("Bench", to: $0, in: context, sets: [(60, 8, .both, false)]) }
+        let workout = try #require(log.workout)
+        log.finish(openSets: .keep, at: try #require(workout.startedAt).addingTimeInterval(1800))
+
+        applied = try #require(operations(context, center).apply(log.pending, after: applied))
+        let stored = try #require(try sessions(in: context).first { $0.id == workout.id })
+        #expect(stored.durationSeconds == 1800)
+        #expect(center.running == nil)
+        #expect(stored.plannedSets.count == 1)
+    }
+
+    @Test func finishCountsOrRemovesTheOpenSetsAsAsked() throws {
+        for (choice, sets, planned) in [(WatchOp.OpenSets.markDone, 2, 0), (.remove, 1, 0)] {
+            let context = try context()
+            let center = running()
+            var (log, applied) = try startOnWatch(context, center) { addEntry("Bench", to: $0, in: context, sets: [(60, 8, .both, false), (60, 8, .both, false)]) }
+            let workout = try #require(log.workout)
+            log.tick(workout.sets[0].id, at: .now)
+            log.finish(openSets: choice, at: .now)
+
+            applied = try #require(operations(context, center).apply(log.pending, after: applied))
+            let stored = try #require(try sessions(in: context).first { $0.id == workout.id })
+            #expect(stored.exercises[0].sets.count == sets)
+            #expect(stored.plannedSets.count == planned)
+        }
+    }
+
+    /// A day variant is used up by the workout started from it.
+    @Test func finishUsesUpADayVariant() throws {
+        let context = try context()
+        let center = running()
+        var (log, applied) = try startOnWatch(context, center) { variant in
+            variant.plannedFor = .now
+            addEntry("Bench", to: variant, in: context, sets: [(60, 8, .both, false)])
+        }
+        log.finish(openSets: .keep, at: .now)
+        applied = try #require(operations(context, center).apply(log.pending, after: applied))
+        #expect(try sessions(in: context).filter(\.isTemplate).isEmpty)
+    }
+
+    @Test func discardTakesTheWorkoutAway() throws {
+        let context = try context()
+        let center = running()
+        var (log, applied) = try startOnWatch(context, center) { addEntry("Bench", to: $0, in: context, sets: [(60, 8, .both, false)]) }
+        let workout = try #require(log.workout)
+        log.discard()
+        applied = try #require(operations(context, center).apply(log.pending, after: applied))
+        try context.save()
+
+        #expect(try !sessions(in: context).contains { $0.id == workout.id })
+        #expect(center.running == nil)
+    }
+
+    /// The other way: what the iPhone says back is what the watch goes on with.
+    @Test func theIPhonesAnswerAfterAStartLeavesTheWatchWhereItWas() throws {
+        let context = try context()
+        let center = running()
+        var (log, applied) = try startOnWatch(context, center) { addEntry("Bench", to: $0, in: context, sets: [(60, 8, .both, false), (60, 8, .both, false)]) }
+        let before = try #require(log.workout)
+        log.receive(try WatchContextBuilder(context: context, defaults: defaults())
+            .make(running: center.running, watchWorkoutID: before.id, applied: applied))
+        applied = [:]
+
+        #expect(log.pending.isEmpty)
+        #expect(log.workout?.id == before.id)
+        #expect(log.workout?.sets.map(\.id) == before.sets.map(\.id))
+        #expect(log.iPhoneKnowsWorkout)
+    }
+}

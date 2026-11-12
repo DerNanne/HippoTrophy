@@ -1,0 +1,203 @@
+import Foundation
+import SwiftData
+
+/// What the watch did, carried out on the store. A workout is the same one on
+/// both ends, so a set is found by its id, whatever else happened to the
+/// workout meanwhile on the iPhone. The last word on a set wins.
+struct WatchOperations {
+    let context: ModelContext
+    let running: RunningWorkoutCenter
+    /// Takes away a discarded workout, after the editor that may be showing it
+    /// had the time to close: an editor on a deleted workout crashes.
+    let deleteAfterEditorClosed: (WorkoutSession) -> Void
+
+    /// Carries out what was not carried out yet, in order, and saves. Returns
+    /// the last operation taken in per workout, nil where the save failed and
+    /// nothing counts: the watch sends it all again.
+    func apply(_ operations: [WatchOp], after applied: [UUID: Int]) -> [UUID: Int]? {
+        var applied = applied
+        for op in operations.sorted(by: { $0.seq < $1.seq }) where op.seq > applied[op.workoutID, default: 0] {
+            apply(op)
+            applied[op.workoutID] = op.seq
+        }
+        do {
+            try context.save()
+            return applied
+        } catch {
+            context.rollback()
+            return nil
+        }
+    }
+
+    private func apply(_ op: WatchOp) {
+        switch op.kind {
+        case .start(let workout):
+            start(workout)
+        case .update(let payload):
+            if let set = set(withID: payload.id) { write(payload, onto: set) }
+        case .addSet(let payload, let sourceID):
+            addSet(payload, after: sourceID)
+        case .finish(let durationSeconds, let openSets):
+            finish(op.workoutID, durationSeconds: durationSeconds, openSets: openSets)
+        case .discard:
+            discard(op.workoutID)
+        }
+    }
+
+    // MARK: - Starting
+
+    /// The workout, made from what the watch says it is. It becomes the one
+    /// being trained, unless the iPhone is training another: then it is just
+    /// a workout in the list, still taking what the watch sends.
+    private func start(_ payload: WatchWorkout) {
+        guard session(withID: payload.id) == nil else { return }
+        let session = WorkoutSession(name: payload.name, date: payload.startedAt ?? .now, notes: payload.notes)
+        session.id = payload.id
+        session.gym = fetchFirst(Gym.self) { $0.id == payload.gymID }
+        context.insert(session)
+
+        for exercise in payload.exercises {
+            let entry = ExerciseEntry(
+                name: exercise.name,
+                instructions: exercise.instructions,
+                orderIndex: exercise.orderIndex,
+                definitionID: exercise.definitionID,
+                supersetID: exercise.supersetID,
+                effortScale: exercise.effortScale,
+                catalogKey: exercise.catalogKey,
+                session: session
+            )
+            entry.id = exercise.id
+            entry.unilateralMode = exercise.mode
+            entry.assistanceRawValue = exercise.assistanceRawValue
+            entry.startSideRawValue = exercise.startSideRawValue
+            entry.machine = fetchFirst(Machine.self) { $0.id == exercise.machineID }
+            context.insert(entry)
+            session.exercises.append(entry)
+            for payloadSet in payload.sets(of: exercise.id) {
+                insert(payloadSet, into: entry)
+            }
+        }
+
+        if running.running == nil {
+            // No start to compare with, so Discard on the iPhone asks.
+            running.start(session.id, at: payload.startedAt ?? .now, usesUpID: payload.usesUpID, initialSnapshot: nil)
+        }
+    }
+
+    private func insert(_ payload: WatchSet, into entry: ExerciseEntry) {
+        let set = SetEntry(
+            setNumber: payload.setNumber,
+            sideRawValue: payload.sideRawValue,
+            effortValue: payload.effortValue,
+            supersetPosition: payload.supersetPosition,
+            sideOrder: payload.sideOrder,
+            isDone: payload.isDone,
+            exercise: entry
+        )
+        set.id = payload.id
+        context.insert(set)
+        entry.sets.append(set)
+        for payloadValue in payload.values {
+            let value = FieldValue(
+                fieldKey: payloadValue.fieldKey,
+                label: payloadValue.label,
+                typeRawValue: payloadValue.kindRawValue,
+                orderIndex: payloadValue.orderIndex,
+                textValue: payloadValue.text,
+                numberValue: payloadValue.number,
+                set: set
+            )
+            context.insert(value)
+            set.values.append(value)
+        }
+    }
+
+    // MARK: - Changing
+
+    /// Only what differs is written, so a repeat touches nothing. A field the
+    /// set no longer has is left out, silently: the exercise was changed on
+    /// the iPhone, whose word that is.
+    private func write(_ payload: WatchSet, onto set: SetEntry) {
+        for payloadValue in payload.values {
+            guard let value = set.values.first(where: { $0.fieldKey == payloadValue.fieldKey }) else { continue }
+            if value.numberValue != payloadValue.number { value.numberValue = payloadValue.number }
+            if value.textValue != payloadValue.text { value.textValue = payloadValue.text }
+        }
+        if set.effortValue != payload.effortValue { set.effortValue = payload.effortValue }
+        if set.isDone != payload.isDone { set.isDone = payload.isDone }
+    }
+
+    private func addSet(_ payload: WatchSet, after sourceID: UUID) {
+        guard self.set(withID: payload.id) == nil, let source = set(withID: sourceID), let entry = source.exercise else { return }
+        let pair = entry.supersetID.flatMap { id in
+            SupersetPair((entry.session?.exercises ?? []).filter { $0.supersetID == id })
+        }
+        guard let copy = pair?.copySet(source, in: context) ?? entry.copySet(source, in: context) as SetEntry? else { return }
+        copy.id = payload.id
+        write(payload, onto: copy)
+    }
+
+    // MARK: - Ending
+
+    private func finish(_ workoutID: UUID, durationSeconds: Int?, openSets: WatchOp.OpenSets) {
+        guard let session = session(withID: workoutID) else { return }
+        switch openSets {
+        case .keep:
+            break
+        case .markDone:
+            session.plannedSets.forEach { $0.isDone = true }
+        case .remove:
+            for set in session.plannedSets {
+                guard let entry = set.exercise else { continue }
+                let pair = entry.supersetID.flatMap { id in
+                    SupersetPair(session.exercises.filter { $0.supersetID == id })
+                }
+                if let pair {
+                    pair.deleteSet(set, in: context)
+                } else {
+                    entry.deleteSet(set, in: context)
+                }
+            }
+        }
+        session.durationSeconds = durationSeconds
+        if running.isRunning(workoutID) {
+            if let usesUpID = running.running?.usesUpID, let usesUp = self.session(withID: usesUpID) {
+                TemplateShelf.remove(usesUp, in: context)
+            }
+            endTraining()
+        }
+    }
+
+    private func discard(_ workoutID: UUID) {
+        guard let session = session(withID: workoutID) else { return }
+        if running.isRunning(workoutID) {
+            endTraining()
+        }
+        deleteAfterEditorClosed(session)
+    }
+
+    private func endTraining() {
+        RestTimerCenter.shared.stop()
+        OneSideTicks.shared.removeAll()
+        running.end()
+    }
+
+    // MARK: - Finding
+
+    private func session(withID id: UUID) -> WorkoutSession? {
+        fetchFirst(WorkoutSession.self) { $0.id == id }
+    }
+
+    private func set(withID id: UUID) -> SetEntry? {
+        var descriptor = FetchDescriptor<SetEntry>(predicate: #Predicate { $0.id == id })
+        descriptor.fetchLimit = 1
+        return try? context.fetch(descriptor).first
+    }
+
+    /// In memory: a predicate cannot be handed around as one for every model,
+    /// and gyms, machines and workouts are few enough.
+    private func fetchFirst<Model: PersistentModel>(_ type: Model.Type, where matches: (Model) -> Bool) -> Model? {
+        (try? context.fetch(FetchDescriptor<Model>()))?.first(where: matches)
+    }
+}

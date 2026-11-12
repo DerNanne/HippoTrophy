@@ -1,0 +1,228 @@
+import Foundation
+
+/// What the iPhone and the watch say to each other. A workout travels as
+/// plain values, since the store stays on the iPhone: the watch holds a copy
+/// of what it needs and sends back what was done with it — see `WatchLog`.
+///
+/// A weight is kilograms and a duration whole seconds here too, as in the
+/// store; the unit is only how the watch shows them.
+
+/// One value of a set: `FieldValue` without the store. `kindRawValue` is a
+/// `FieldType` raw value.
+struct WatchValue: Codable, Equatable, Identifiable {
+    var fieldKey: String
+    var label: String
+    var kindRawValue: String
+    var orderIndex: Int
+    var text: String?
+    var number: Double?
+    /// What this field held in the same set the last time. Where nothing is
+    /// entered it is what the watch offers, and what Done logs.
+    var hint: Double?
+
+    var id: String { fieldKey }
+
+    var kind: WatchFieldKind {
+        WatchFieldKind(rawValue: kindRawValue) ?? .number
+    }
+
+    /// Nothing entered: the same rule as `FieldValue.isEmpty`.
+    var isEmpty: Bool {
+        number == nil && (text?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
+    }
+}
+
+/// `FieldType`, which reaches for UIKit and so stays on the iPhone.
+/// `WatchPayloadTests` keeps the two alike.
+enum WatchFieldKind: String, CaseIterable {
+    case weight
+    case reps
+    case assistance
+    case text
+    case number
+    case time
+}
+
+struct WatchSet: Codable, Equatable, Identifiable {
+    var id: UUID
+    var exerciseID: UUID
+    var setNumber: Int
+    var sideRawValue: String
+    var sideOrder: Int?
+    var supersetPosition: Int?
+    var isDone: Bool
+    var effortValue: Double?
+    var values: [WatchValue]
+
+    var side: SetSide {
+        SetSide(rawValue: sideRawValue) ?? .both
+    }
+}
+
+struct WatchExercise: Codable, Equatable, Identifiable {
+    var id: UUID
+    var name: String
+    var orderIndex: Int
+    var definitionID: UUID
+    var catalogKey: String?
+    var instructions: String
+    var supersetID: UUID?
+    var modeRawValue: String
+    var effortScale: EffortScale
+    var assistanceRawValue: String
+    var startSideRawValue: String?
+    var machineID: UUID?
+    var tracksSets: Bool
+    /// The exercise's own rest, nil where it follows the setting. In a
+    /// superset the one a round rests on: B's.
+    var restSeconds: Int?
+    /// `3×8 @ 60 kg`, nil without a last time.
+    var lastTime: String?
+
+    var mode: UnilateralMode {
+        UnilateralMode(rawValue: modeRawValue) ?? .bilateral
+    }
+}
+
+/// A workout being trained, or a template to start one from. `sets` are in
+/// the order they are trained, which the iPhone works out.
+struct WatchWorkout: Codable, Equatable, Identifiable {
+    var id: UUID
+    var name: String
+    var notes: String
+    var gymID: UUID?
+    /// When the training began; nil for a template, and for a workout whose
+    /// date was moved by hand, which is logged and not timed.
+    var startedAt: Date?
+    /// The day variant its Finish uses up. On a template, itself if it is one.
+    var usesUpID: UUID?
+    var defaultRestSeconds: Int
+    var betweenSidesRestSeconds: Int
+    var exercises: [WatchExercise]
+    var sets: [WatchSet]
+
+    func exercise(of set: WatchSet) -> WatchExercise? {
+        exercises.first { $0.id == set.exerciseID }
+    }
+
+    func sets(of exerciseID: UUID) -> [WatchSet] {
+        sets.filter { $0.exerciseID == exerciseID }
+    }
+
+    /// `3 exercises • 12 sets`.
+    var summary: String {
+        "\(CountFormat.text(exercises.count, "exercise", "exercises")) • \(CountFormat.text(sets.count, "set", "sets"))"
+    }
+
+    /// The rest ticking `set` off starts: nil for none. The same rules as the
+    /// editor's `startRest(after:)`, on values.
+    func rest(after set: WatchSet) -> (seconds: Int, kind: RestKind)? {
+        guard let exercise = exercise(of: set) else { return nil }
+        if exercise.mode == .perSide {
+            let own = sets(of: exercise.id)
+            if let index = own.firstIndex(where: { $0.id == set.id }), own.indices.contains(index + 1) {
+                let next = own[index + 1]
+                if next.side != set.side, next.setNumber == set.setNumber, !next.isDone {
+                    return restBetweenSides
+                }
+            }
+        }
+        let members = exercise.supersetID.map { id in
+            sets.filter { self.exercise(of: $0)?.supersetID == id }.map(\.exerciseID)
+        }
+        let index = exercise.supersetID.flatMap { id in
+            sets.filter { self.exercise(of: $0)?.supersetID == id }.firstIndex { $0.id == set.id }
+        } ?? 0
+        guard RestAfterSet.rests(afterSetAt: index, in: members),
+              let seconds = RestDuration.seconds(exercise: exercise.restSeconds, setting: defaultRestSeconds)
+        else { return nil }
+        return (seconds, .afterSet)
+    }
+
+    /// The rest before a set's other side; nil when it is turned off.
+    var restBetweenSides: (seconds: Int, kind: RestKind)? {
+        RestDuration.seconds(exercise: nil, setting: betweenSidesRestSeconds).map { ($0, .betweenSides) }
+    }
+}
+
+/// How the watch offers a set's ratings. A way of looking at the same ratings.
+nonisolated enum WatchEffortLayout: String, CaseIterable, Identifiable, Codable {
+    /// One to a row, with what each means.
+    case list
+    /// All at once without scrolling, for someone who knows the scale.
+    case grid
+
+    /// What the setting is until it is changed: it explains itself.
+    static let standard = WatchEffortLayout.list
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .list: return "List"
+        case .grid: return "Grid"
+        }
+    }
+}
+
+/// All the iPhone tells the watch. Only the latest counts, so it arrives as
+/// the application context, however often it changed meanwhile.
+struct WatchContext: Codable, Equatable {
+    var weightUnitRawValue: String
+    var effortLayout = WatchEffortLayout.standard
+    var templates: [WatchWorkout]
+    /// The workout being trained on the iPhone.
+    var running: WatchWorkout?
+    /// A workout the watch started while the iPhone was training another.
+    var watchWorkout: WatchWorkout?
+    /// The last operation taken in, per workout: everything up to it may be
+    /// forgotten on the watch.
+    var applied: [UUID: Int]
+}
+
+/// One thing done on the watch. Operations are numbered and sent again until
+/// the iPhone says it has them, and it takes each once: they stand in order
+/// and repeat harmlessly, whichever way they arrive.
+struct WatchOp: Codable, Equatable {
+    var seq: Int
+    var workoutID: UUID
+    var kind: Kind
+
+    enum Kind: Codable, Equatable {
+        /// A workout started on the watch, complete: the template may have
+        /// changed or gone by the time it arrives.
+        case start(WatchWorkout)
+        /// A set as it now stands.
+        case update(WatchSet)
+        /// A copy of the set `after`, as it now stands.
+        case addSet(WatchSet, after: UUID)
+        case finish(durationSeconds: Int?, openSets: OpenSets)
+        case discard
+    }
+
+    /// What Finish does with the sets not ticked off: the editor's three
+    /// choices.
+    enum OpenSets: String, Codable {
+        case keep
+        case markDone
+        case remove
+    }
+}
+
+/// How the two travel: compressed JSON, as a heavy user's templates would
+/// otherwise pass what the application context takes. Nothing is versioned:
+/// what fails to decode is left alone, and the watch sends its operations
+/// again until the updated iPhone can read them.
+enum WatchWire {
+    static let contextKey = "context"
+    static let operationsKey = "operations"
+    static let requestKey = "request"
+
+    static func encode<Value: Encodable>(_ value: Value) throws -> Data {
+        try (JSONEncoder().encode(value) as NSData).compressed(using: .lzfse) as Data
+    }
+
+    static func decode<Value: Decodable>(_ type: Value.Type, from data: Data) throws -> Value {
+        try JSONDecoder().decode(type, from: (data as NSData).decompressed(using: .lzfse) as Data)
+    }
+}

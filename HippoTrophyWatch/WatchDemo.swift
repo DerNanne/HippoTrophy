@@ -1,0 +1,40 @@
+#if DEBUG
+import Foundation
+
+extension WatchLog {
+    /// A workout to look at without an iPhone: the longest names and numbers
+    /// the screen has to take.
+    static func demo(_ state: String) -> WatchLog {
+        var log = WatchLog()
+        func value(_ key: String, _ label: String, _ kind: WatchFieldKind, _ number: Double?, hint: Double? = nil) -> WatchValue {
+            WatchValue(fieldKey: key, label: label, kindRawValue: kind.rawValue, orderIndex: 0, text: nil, number: number, hint: hint)
+        }
+        func exercise(_ name: String, last: String?, scale: EffortScale, mode: UnilateralMode = .bilateral) -> WatchExercise {
+            WatchExercise(id: UUID(), name: name, orderIndex: 0, definitionID: UUID(), catalogKey: nil, instructions: "", supersetID: nil, modeRawValue: mode.rawValue, effortScale: scale, assistanceRawValue: "unassisted", startSideRawValue: nil, machineID: nil, tracksSets: true, restSeconds: nil, lastTime: last)
+        }
+        let bench = exercise("Bench Press", last: "3×8 @ 62,5 kg", scale: .levels)
+        let row = exercise("Single Arm Dumbbell Row", last: "3×10 @ 27,5 kg", scale: .rir, mode: .oneSided)
+        let press = exercise("Machine Shoulder Press", last: nil, scale: .off)
+        func sets(_ exercise: WatchExercise, count: Int, weight: Double?, reps: Double?) -> [WatchSet] {
+            (1...count).map { number in
+                WatchSet(id: UUID(), exerciseID: exercise.id, setNumber: number, sideRawValue: "both", sideOrder: nil, supersetPosition: nil, isDone: false, effortValue: nil, values: [
+                    value("weight", "Weight", .weight, weight, hint: 62.5),
+                    value("reps", "Reps", .reps, reps, hint: 8)
+                ])
+            }
+        }
+        let template = WatchWorkout(id: UUID(), name: "Push Day", notes: "", gymID: nil, startedAt: nil, usesUpID: nil, defaultRestSeconds: 120, betweenSidesRestSeconds: 30, exercises: [bench, row, press], sets: sets(bench, count: 3, weight: 62.5, reps: 8) + sets(row, count: 3, weight: 27.5, reps: nil) + sets(press, count: 2, weight: nil, reps: nil))
+        log.receive(WatchContext(weightUnitRawValue: "kg", effortLayout: state.hasSuffix("grid") ? .grid : .list, templates: [template, { var pull = template; pull.id = UUID(); pull.name = "Pull Day with a rather long name"; return pull }()], running: nil, watchWorkout: nil, applied: [:]))
+        guard state != "templates" else { return log }
+        log.start(template, at: .now.addingTimeInterval(-1260))
+        if let first = log.currentSetID { log.tick(first, at: .now) }
+        if state != "rest" { log.endRest() }
+        if state == "rated", let current = log.currentSetID { log.rate(current, .level(.hard)) }
+        // On the exercise that rates in reps in reserve.
+        if state.hasPrefix("rir"), let set = log.workout?.sets.first(where: { log.workout?.exercise(of: $0)?.effortScale == .rir }) {
+            log.select(set.id)
+        }
+        return log
+    }
+}
+#endif

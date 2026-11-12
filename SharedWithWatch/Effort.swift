@@ -32,12 +32,6 @@ nonisolated enum EffortScale: String, CaseIterable, Identifiable, Codable {
     /// nothing: three steps cost one tap, and a rating can be ignored.
     static let defaultForNewEntries = EffortScale.levels
 
-    /// The scale a newly added entry starts with, from the settings.
-    static var forNewEntries: EffortScale {
-        UserDefaults.standard.string(forKey: SettingsKey.effortScale)
-            .flatMap(EffortScale.init(rawValue:)) ?? defaultForNewEntries
-    }
-
     /// The range of reps in reserve, and its step.
     static let rirRange: ClosedRange<Double> = 0...10
     static let rirStep = 0.5

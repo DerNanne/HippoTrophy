@@ -2,7 +2,18 @@
   "builds": [
     {
       "build": 30,
-      "highlights": [],
+      "highlights": [
+        {
+          "symbol": "applewatch",
+          "title": "HippoTrophy on Apple Watch",
+          "text": "Log your sets from your wrist, with your iPhone in the locker.",
+          "points": [
+            "Start a template on the watch, or go on with the workout running on your iPhone.",
+            "Change a number with the Digital Crown, tap Done, and the rest counts down on your wrist.",
+            "Everything reaches your iPhone by itself once it is back in range."
+          ]
+        }
+      ],
       "changes": [
         "Templates brought in from a backup now stand first among your templates, like one you make here, instead of at the end of the row.",
         "The keyboard no longer comes up on its own when you tick a set off or a rest is over; Next on the keyboard still takes you on to the next set's field.",

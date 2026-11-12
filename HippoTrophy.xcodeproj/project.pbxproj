@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		3EA139012052F3560069904F /* HippoTrophyRestTimer.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 3EA139002052F3560069904F /* HippoTrophyRestTimer.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		3EB20000C052F3560069904F /* HippoTrophyWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 3EB200002052F3560069904F /* HippoTrophyWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -25,6 +26,13 @@
 			remoteGlobalIDString = 3EA139001052F3560069904F;
 			remoteInfo = HippoTrophyRestTimer;
 		};
+		3EB20000D052F3560069904F /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 3E1954C32FC9E2EB0089BC81 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 3EB200001052F3560069904F;
+			remoteInfo = HippoTrophyWatch;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -39,12 +47,24 @@
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		3EB20000B052F3560069904F /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				3EB20000C052F3560069904F /* HippoTrophyWatch.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		3E1954CB2FC9E2EC0089BC81 /* HippoTrophy.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HippoTrophy.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		3E81C4053052F3560069904F /* HippoTrophyTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = HippoTrophyTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		3EA139002052F3560069904F /* HippoTrophyRestTimer.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = HippoTrophyRestTimer.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		3EB200002052F3560069904F /* HippoTrophyWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HippoTrophyWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -81,6 +101,16 @@
 			path = Shared;
 			sourceTree = "<group>";
 		};
+		3EB200003052F3560069904F /* HippoTrophyWatch */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = HippoTrophyWatch;
+			sourceTree = "<group>";
+		};
+		3EB200004052F3560069904F /* SharedWithWatch */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = SharedWithWatch;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -105,6 +135,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		3EB200006052F3560069904F /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -113,7 +150,9 @@
 			children = (
 				3E1954CD2FC9E2EC0089BC81 /* HippoTrophy */,
 				3EA139004052F3560069904F /* Shared */,
+				3EB200004052F3560069904F /* SharedWithWatch */,
 				3EA139003052F3560069904F /* HippoTrophyRestTimer */,
+				3EB200003052F3560069904F /* HippoTrophyWatch */,
 				3E81C4063052F3560069904F /* HippoTrophyTests */,
 				3E1954CC2FC9E2EC0089BC81 /* Products */,
 			);
@@ -125,6 +164,7 @@
 				3E1954CB2FC9E2EC0089BC81 /* HippoTrophy.app */,
 				3E81C4053052F3560069904F /* HippoTrophyTests.xctest */,
 				3EA139002052F3560069904F /* HippoTrophyRestTimer.appex */,
+				3EB200002052F3560069904F /* HippoTrophyWatch.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -140,15 +180,18 @@
 				3E1954C82FC9E2EC0089BC81 /* Frameworks */,
 				3E1954C92FC9E2EC0089BC81 /* Resources */,
 				3EA139011052F3560069904F /* Embed Foundation Extensions */,
+				3EB20000B052F3560069904F /* Embed Watch Content */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 				3EA139014052F3560069904F /* PBXTargetDependency */,
+				3EB20000E052F3560069904F /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				3E1954CD2FC9E2EC0089BC81 /* HippoTrophy */,
 				3EA139004052F3560069904F /* Shared */,
+				3EB200004052F3560069904F /* SharedWithWatch */,
 			);
 			name = HippoTrophy;
 			packageProductDependencies = (
@@ -203,6 +246,29 @@
 			productReference = 3EA139002052F3560069904F /* HippoTrophyRestTimer.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		3EB200001052F3560069904F /* HippoTrophyWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 3EB200008052F3560069904F /* Build configuration list for PBXNativeTarget "HippoTrophyWatch" */;
+			buildPhases = (
+				3EB200005052F3560069904F /* Sources */,
+				3EB200006052F3560069904F /* Frameworks */,
+				3EB200007052F3560069904F /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				3EB200003052F3560069904F /* HippoTrophyWatch */,
+				3EB200004052F3560069904F /* SharedWithWatch */,
+			);
+			name = HippoTrophyWatch;
+			packageProductDependencies = (
+			);
+			productName = HippoTrophyWatch;
+			productReference = 3EB200002052F3560069904F /* HippoTrophyWatch.app */;
+			productType = "com.apple.product-type.application";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -223,6 +289,9 @@
 					3EA139001052F3560069904F = {
 						CreatedOnToolsVersion = 26.6;
 					};
+					3EB200001052F3560069904F = {
+						CreatedOnToolsVersion = 27.2;
+					};
 				};
 			};
 			buildConfigurationList = 3E1954C62FC9E2EB0089BC81 /* Build configuration list for PBXProject "HippoTrophy" */;
@@ -242,6 +311,7 @@
 				3E1954CA2FC9E2EC0089BC81 /* HippoTrophy */,
 				3E81C4043052F3560069904F /* HippoTrophyTests */,
 				3EA139001052F3560069904F /* HippoTrophyRestTimer */,
+				3EB200001052F3560069904F /* HippoTrophyWatch */,
 			);
 		};
 /* End PBXProject section */
@@ -262,6 +332,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		3EA139007052F3560069904F /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		3EB200007052F3560069904F /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -292,6 +369,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		3EB200005052F3560069904F /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -304,6 +388,11 @@
 			isa = PBXTargetDependency;
 			target = 3EA139001052F3560069904F /* HippoTrophyRestTimer */;
 			targetProxy = 3EA139013052F3560069904F /* PBXContainerItemProxy */;
+		};
+		3EB20000E052F3560069904F /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 3EB200001052F3560069904F /* HippoTrophyWatch */;
+			targetProxy = 3EB20000D052F3560069904F /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -601,6 +690,74 @@
 			};
 			name = Release;
 		};
+		3EB200009052F3560069904F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 28;
+				DEVELOPMENT_TEAM = 3FAHRT63N3;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = HippoTrophy;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = io.github.dernanne.hippotrophy;
+				INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = NO;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.8.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.dernanne.hippotrophy.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 26.5;
+			};
+			name = Debug;
+		};
+		3EB20000A052F3560069904F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 28;
+				DEVELOPMENT_TEAM = 3FAHRT63N3;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = HippoTrophy;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = io.github.dernanne.hippotrophy;
+				INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = NO;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.8.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.dernanne.hippotrophy.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 26.5;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -636,6 +793,15 @@
 			buildConfigurations = (
 				3EA139009052F3560069904F /* Debug */,
 				3EA139010052F3560069904F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		3EB200008052F3560069904F /* Build configuration list for PBXNativeTarget "HippoTrophyWatch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				3EB200009052F3560069904F /* Debug */,
+				3EB20000A052F3560069904F /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
