@@ -69,7 +69,8 @@ struct StoreFixtureTests {
         // that held a category of the user's own holds none now, nor does
         // its file brought forward; a `SchemaV15` store has no photos, a
         // `SchemaV16` store none of a machine, a `SchemaV17` store frames
-        // none, a `SchemaV18` store knows no time a set was done. None is run
+        // none, a `SchemaV18` store knows no time a set was done, a `SchemaV19` store
+        // no heart rate. None is run
         // through `CatalogSync` here, so each still holds exactly what it was given.
         let file: BackupFile = switch version {
         case "SchemaV1": try CoverageBackup.readFormatEight()
@@ -90,6 +91,7 @@ struct StoreFixtureTests {
         case "SchemaV16": try CoverageBackup.readFormatTwentyThree()
         case "SchemaV17": try CoverageBackup.readFormatTwentyFour()
         case "SchemaV18": try CoverageBackup.readFormatTwentyFive()
+        case "SchemaV19": try CoverageBackup.readFormatTwentySeven()
         default: try CoverageBackup.read()
         }
         try CoverageBackup.expectExport(of: ModelContext(container), toBe: file)

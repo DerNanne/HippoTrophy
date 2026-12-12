@@ -467,6 +467,40 @@ struct WatchPayloadTests {
         #expect(center.running?.startedAt == startedAt)
     }
 
+    @Test func aHeartRateFromTheWatchIsKeptAndASecondJoinsIt() throws {
+        let context = try context()
+        let center = running()
+        let (log, applied) = try startOnWatch(context, center) { addEntry("Bench", to: $0, in: context, sets: [(60, 8, .both, false)]) }
+        let workout = try #require(log.workout)
+        let start = Date(timeIntervalSinceReferenceDate: 800_000_000)
+        func rate(_ value: Int, at date: Date) -> HeartRate {
+            HeartRate(average: value, maximum: value + 10, parts: [HeartRatePart(startedAt: date, secondsPerValue: 10, values: [value, value])])
+        }
+        let seq = try #require(applied[workout.id])
+        let ops = [rate(100, at: start), rate(140, at: start + 900)].enumerated().map {
+            WatchOp(seq: seq + 1 + $0.offset, workoutID: workout.id, kind: .heartRate($0.element))
+        }
+        let after = try #require(operations(context, center).apply(ops, after: applied))
+        // The same again changes nothing.
+        _ = operations(context, center).apply(ops, after: after)
+
+        let kept = try #require(try sessions(in: context).first { $0.id == workout.id }?.heartRate)
+        #expect(kept.average == 120)
+        #expect(kept.maximum == 150)
+        #expect(kept.parts.map(\.startedAt) == [start, start + 900])
+    }
+
+    @Test func theAnswerOnTheWatchIsTheSettingHere() throws {
+        let context = try context()
+        let store = defaults()
+        var operations = operations(context, running())
+        operations.defaults = store
+        #expect(try make(in: context, defaults: store).measuresHeartRate == nil)
+        _ = operations.apply([WatchOp(seq: 1, workoutID: UUID(), kind: .measureHeartRate(true))], after: [:])
+        #expect(try make(in: context, defaults: store).measuresHeartRate == true)
+        #expect(try make(in: context, defaults: store).savesToHealth == true)
+    }
+
     @Test func discardTakesTheWorkoutAway() throws {
         let context = try context()
         let center = running()

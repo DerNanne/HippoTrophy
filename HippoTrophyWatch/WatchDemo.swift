@@ -33,11 +33,11 @@ extension WatchLog {
             }
         }
         let template = WatchWorkout(id: UUID(), name: "Push Day", notes: "", gymID: nil, startedAt: nil, usesUpID: nil, defaultRestSeconds: 120, betweenSidesRestSeconds: 30, exercises: [bench, row, curl, press], sets: sets(bench, count: 3, weight: 62.5, reps: 8) + sets(row, count: 3, weight: 27.5, reps: nil) + curlSets + sets(press, count: 2, weight: nil, reps: nil))
-        log.receive(WatchContext(weightUnitRawValue: "kg", effortLayout: state.hasSuffix("grid") ? .grid : .list, templates: [template, { var pull = template; pull.id = UUID(); pull.name = "Pull Day with a rather long name"; return pull }()], running: nil, watchWorkout: nil, applied: [:]))
+        log.receive(WatchContext(weightUnitRawValue: "kg", effortLayout: state.hasSuffix("grid") ? .grid : .list, templates: [template, { var pull = template; pull.id = UUID(); pull.name = "Pull Day with a rather long name"; return pull }()], running: nil, watchWorkout: nil, applied: [:], measuresHeartRate: state == "ask" ? nil : state == "measure"))
         guard state != "templates" else { return log }
         log.start(template, at: .now.addingTimeInterval(-1260))
         if let first = log.currentSetID { log.tick(first, at: .now) }
-        if state != "rest" { log.endRest() }
+        if state != "rest", state != "pulserest" { log.endRest() }
         if state == "rated", let current = log.currentSetID { log.rate(current, .level(.hard)) }
         // On the exercise logged left and right apart.
         if state.hasPrefix("side"), let set = log.workout?.sets.first(where: { $0.side == .left }) {

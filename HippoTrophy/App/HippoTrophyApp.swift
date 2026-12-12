@@ -41,6 +41,9 @@ struct HippoTrophyApp: App {
                         }
                         sync(on: phase, in: container.mainContext)
                     }
+                    .onChange(of: RunningWorkoutCenter.shared.running?.sessionID) { _, started in
+                        if started != nil, !Self.hostsTests { WatchLink.shared.openWatchAppToMeasure() }
+                    }
                     // A workout finished or discarded: what it changed goes
                     // to the server.
                     .onChange(of: RunningWorkoutCenter.shared.running == nil) { _, ended in

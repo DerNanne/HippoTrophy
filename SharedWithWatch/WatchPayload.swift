@@ -80,6 +80,9 @@ struct WatchExercise: Codable, Equatable, Identifiable {
     var restSeconds: Int?
     /// `3×8 @ 60 kg`, nil without a last time.
     var lastTime: String?
+    /// Whether it is filed under Cardio: what kind of workout Apple Health
+    /// is told.
+    var isCardio: Bool?
 
     var mode: UnilateralMode {
         UnilateralMode(rawValue: modeRawValue) ?? .bilateral
@@ -119,6 +122,11 @@ struct WatchWorkout: Codable, Equatable, Identifiable {
         for set in sets.indices where sets[set].exerciseID == exerciseID {
             sets[set].effortValue = nil
         }
+    }
+
+    /// Cardio and nothing else, so no strength training.
+    var isCardio: Bool {
+        !exercises.isEmpty && exercises.allSatisfy { $0.isCardio == true }
     }
 
     /// `3 exercises • 12 sets`.
@@ -190,6 +198,13 @@ struct WatchContext: Codable, Equatable {
     /// The last operation taken in, per workout: everything up to it may be
     /// forgotten on the watch.
     var applied: [UUID: Int]
+    /// Whether the watch measures the heart rate; nil as long as nobody was
+    /// asked, which the watch does at the first workout.
+    var measuresHeartRate: Bool?
+    /// Whether a measured workout is kept in Apple Health too.
+    var savesToHealth: Bool?
+    /// How the last workouts ended that ended on the iPhone.
+    var endings: [WorkoutEnding]?
 }
 
 /// One thing done on the watch. Operations are numbered and sent again until
@@ -217,6 +232,11 @@ struct WatchOp: Codable, Equatable {
         case finishIdle(endedAt: Date, idleSince: Date)
         /// The user said, asked on the watch, that the workout goes on.
         case goOn(at: Date)
+        /// What was measured since the workout started, or since it was taken
+        /// up again. Comes before the end of it, or after one on the iPhone.
+        case heartRate(HeartRate)
+        /// The answer to whether to measure, asked on the watch.
+        case measureHeartRate(Bool)
         case discard
     }
 

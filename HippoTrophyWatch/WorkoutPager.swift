@@ -35,6 +35,12 @@ struct WorkoutPager: View {
         } message: {
             Text("Nothing has changed for an hour. Finish ends it with your last set.")
         }
+        .alert("Measure Heart Rate?", isPresented: Binding(get: { store.log.asksAboutHeartRate && !store.isAskingWhetherItGoesOn }, set: { _ in })) {
+            Button("Measure") { store.answerAboutHeartRate(true) }
+            Button("Don't Measure", role: .cancel) { store.answerAboutHeartRate(false) }
+        } message: {
+            Text("Kept with the workout, in Apple Health and in your backups.")
+        }
     }
 }
 
@@ -53,6 +59,7 @@ private struct WorkoutControlsPage: View {
                         .font(.system(.title2, design: .rounded).monospacedDigit())
                         .foregroundStyle(.yellow)
                 }
+                HeartRateLine()
                 if let workout = store.log.workout {
                     Text("\(workout.sets.count(where: \.isDone)) of \(CountFormat.text(workout.sets.count, "set", "sets")) done")
                         .font(.footnote)
@@ -110,9 +117,12 @@ private struct RestPage: View {
         ScrollView {
             VStack(spacing: 4) {
                 if let rest = store.log.rest {
-                    Label(rest.kind.title, systemImage: rest.kind.symbolName)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
+                    HStack(spacing: 8) {
+                        Label(rest.kind.title, systemImage: rest.kind.symbolName)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                        HeartRateLine()
+                    }
                     TimelineView(.periodic(from: .now, by: 1)) { context in
                         Text(DurationFormat.text(forSeconds: Int(rest.remaining(at: context.date).rounded(.up))))
                             .font(.system(size: 44, weight: .semibold, design: .rounded).monospacedDigit())

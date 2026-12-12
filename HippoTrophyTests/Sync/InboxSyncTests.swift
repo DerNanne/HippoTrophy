@@ -296,6 +296,48 @@ struct InboxSyncTests {
         #expect(try times(of: id) == measured)
     }
 
+    private let measured = HeartRate(average: 118, maximum: 156, parts: [
+        HeartRatePart(startedAt: Date(timeIntervalSinceReferenceDate: 800_100_000), secondsPerValue: 10, values: [100, 136]),
+    ])
+
+    /// The web app does not know the heart rate either.
+    @Test func aWorkoutChangedInTheWebAppKeepsItsHeartRate() async throws {
+        let session = try addTimedWorkout([nil])
+        session.heartRate = measured
+        try context.save()
+        let id = session.id
+        let center = try await connected()
+        await center.sync(.automatic, in: context)
+        let base = try #require(try InboxApplier.state(in: context).workouts[id])
+
+        var changed = base
+        changed.name = "Renamed"
+        try leave("1.json", .putWorkout(workout: changed, base: base))
+        await center.sync(.automatic, in: context)
+        let after = try #require(try workouts().first { $0.id == id })
+        #expect(after.name == "Renamed")
+        #expect(after.heartRate == measured)
+    }
+
+    /// With the switch off the backup leaves it out; here it stays.
+    @Test func theUploadLeavesHealthDataOutWhenToldTo() async throws {
+        let session = try addTimedWorkout([nil])
+        session.heartRate = measured
+        try context.save()
+        func uploaded() throws -> [HeartRate] {
+            let data = try #require(server.files["/dav/HippoTrophy/backup.zip"]).data
+            return (try BackupPackage.read(from: data).file.workouts ?? []).compactMap(\.heartRate)
+        }
+        let center = try await connected()
+        await center.sync(.automatic, in: context)
+        #expect(try uploaded() == [measured])
+
+        defaults.set(false, forKey: SettingsKey.syncsHealthData)
+        #expect(await center.sync(.automatic, in: context) == .uploaded)
+        #expect(try uploaded().isEmpty)
+        #expect(session.heartRate == measured)
+    }
+
     @Test func aSetDeletedInTheWebAppTakesOnlyItsOwnTime() async throws {
         let start = Date(timeIntervalSinceReferenceDate: 800_100_000)
         let id = try addTimedWorkout([start + 60, start + 120, start + 180]).id

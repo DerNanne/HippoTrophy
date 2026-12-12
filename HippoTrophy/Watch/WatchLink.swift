@@ -1,4 +1,5 @@
 import Foundation
+import HealthKit
 import SwiftData
 import WatchConnectivity
 
@@ -61,6 +62,24 @@ final class WatchLink: NSObject {
         WCSession.isSupported() && WCSession.default.activationState == .activated && WCSession.default.isPaired
     }
 
+    /// A workout was started here: the watch app opens on it and measures. A
+    /// watch out of reach, or on its charger, is left alone, and the workout
+    /// goes on without.
+    func openWatchAppToMeasure() {
+        guard let container, isPaired, HealthAccess.isAvailable,
+              defaults.bool(forKey: SettingsKey.measuresHeartRate),
+              let id = RunningWorkoutCenter.shared.running?.sessionID
+        else { return }
+        // Now rather than when the store has settled: the watch is waiting.
+        publish()
+        let context = container.mainContext
+        let entries = (try? context.fetch(FetchDescriptor<WorkoutSession>(predicate: #Predicate { $0.id == id })).first?.exercises) ?? []
+        let definitions = (try? context.fetch(FetchDescriptor<ExerciseDefinition>())) ?? []
+        let cardio = Set(definitions.filter { $0.category == .cardio }.map(\.id))
+        let isCardio = !entries.isEmpty && entries.allSatisfy { cardio.contains($0.definitionID) }
+        Task { try? await HealthAccess.store.startWatchApp(toHandle: HealthAccess.configuration(isCardio: isCardio)) }
+    }
+
     func schedulePublish() {
         publishTask?.cancel()
         publishTask = Task {
@@ -86,7 +105,8 @@ final class WatchLink: NSObject {
         let context = try? builder.make(
             running: RunningWorkoutCenter.shared.running,
             watchWorkoutID: watchWorkoutID,
-            applied: applied
+            applied: applied,
+            endings: RunningWorkoutCenter.shared.endings
         )
         return context.flatMap { try? WatchWire.encode($0) }
     }
@@ -102,11 +122,13 @@ final class WatchLink: NSObject {
             }
         }
         guard let nowApplied = carriedOut.apply(operations, after: applied) else { return }
+        var bringsHeartRate = false
         for op in operations {
             switch op.kind {
             case .start: watchWorkoutID = op.workoutID
             case .finish, .finishIdle, .discard: if watchWorkoutID == op.workoutID { watchWorkoutID = nil }
-            case .update, .addSet, .switchScale, .goOn: break
+            case .heartRate: bringsHeartRate = true
+            case .update, .addSet, .switchScale, .goOn, .measureHeartRate: break
             }
         }
         // The ones still open stay; of the rest, the newest.
@@ -115,6 +137,11 @@ final class WatchLink: NSObject {
         // After the save, which counts as a change made here.
         if operations.contains(where: { RunningWorkoutCenter.shared.isRunning($0.workoutID) }) {
             RunningWorkoutCenter.shared.touch(onWatch: true)
+        }
+        // Finished on the iPhone, the workout went to the server before the
+        // watch had handed over what it measured.
+        if bringsHeartRate, RunningWorkoutCenter.shared.running == nil {
+            SyncCenter.shared.syncInBackground(.automatic, in: context)
         }
         schedulePublish()
     }

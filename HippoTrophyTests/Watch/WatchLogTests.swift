@@ -369,6 +369,109 @@ struct WatchLogTests {
         #expect(log.lastActivityHere == false)
     }
 
+    // MARK: - Heart rate
+
+    private func measuring() -> WatchLog {
+        var log = WatchLog()
+        var word = context()
+        word.measuresHeartRate = true
+        log.receive(word)
+        let curl = exercise()
+        log.start(template([curl], [set(1, of: curl), set(2, of: curl)]), at: now)
+        return log
+    }
+
+    private func heartRates(in log: WatchLog) -> [HeartRate] {
+        log.pending.compactMap { if case .heartRate(let rate) = $0.kind { rate } else { nil } }
+    }
+
+    @Test func itAsksOnceAndTheAnswerStandsUntilTheIPhoneHasIt() throws {
+        var log = simple()
+        #expect(log.asksAboutHeartRate)
+        #expect(!log.measures(at: now))
+        log.answerAboutHeartRate(true)
+        #expect(!log.asksAboutHeartRate)
+        #expect(log.measures(at: now))
+        #expect(log.pending.last?.kind == .measureHeartRate(true))
+
+        // An answer from before it heard.
+        log.receive(context(running: log.workout))
+        #expect(log.measures(at: now))
+    }
+
+    @Test func nothingIsMeasuredWithoutAWorkoutOrInOneLogged() throws {
+        var log = measuring()
+        #expect(log.measures(at: now))
+        var workout = try #require(log.workout)
+        workout.startedAt = nil
+        var word = context(running: workout)
+        word.measuresHeartRate = true
+        log.receive(word)
+        #expect(!log.measures(at: now))
+        log.discard()
+        #expect(!log.measures(at: now))
+    }
+
+    /// It stays open with nothing done, but nobody measures an evening.
+    @Test func measuringEndsInAWorkoutLeftAloneWithNothingDone() {
+        var log = measuring()
+        log.heard(80, at: now + 5)
+        #expect(!log.measures(at: now + 2 * hour))
+        log.finishIdle()
+        #expect(log.workout != nil)
+        #expect(log.recorder == nil)
+    }
+
+    @Test func finishHandsOverWhatWasMeasuredBeforeTheEnd() throws {
+        var log = measuring()
+        for second in stride(from: 0, to: 60, by: 5) { log.heard(100, at: now + Double(second)) }
+        log.finish(openSets: .keep, at: now + 60)
+        #expect(heartRates(in: log).map(\.average) == [100])
+        guard case .finish = log.pending.last?.kind else { Issue.record("the end comes last"); return }
+        #expect(log.lastEnding?.endedAt == now + 60)
+    }
+
+    @Test func aForgottenWorkoutIsMeasuredUpToItsLastSet() throws {
+        var log = measuring()
+        log.heard(120, at: now)
+        log.tick(try #require(log.currentSetID), at: now + 10)
+        log.touch(at: now + 10)
+        log.heard(60, at: now + 20)
+        log.finishIdle()
+        let rate = try #require(heartRates(in: log).first)
+        #expect(rate.parts.flatMap(\.values) == [120])
+        #expect(log.lastEnding?.endedAt == now + 10)
+    }
+
+    @Test func discardedTheMeasurementGoesToo() {
+        var log = measuring()
+        log.heard(120, at: now)
+        log.discard()
+        #expect(heartRates(in: log).isEmpty)
+        #expect(log.lastEnding != nil)
+        #expect(log.lastEnding?.endedAt == nil)
+    }
+
+    /// Finished on the iPhone, the measurement is still owed; discarded there,
+    /// it is not.
+    @Test func anEndOnTheIPhoneIsTheMeasurementsToo() throws {
+        for endedAt in [now + 20, nil] {
+            var log = measuring()
+            let workout = try #require(log.workout)
+            var word = context(running: workout, applied: [workout.id: 1])
+            word.measuresHeartRate = true
+            log.receive(word)
+            for second in stride(from: 0, to: 40, by: 10) { log.heard(100, at: now + Double(second)) }
+            var over = context(applied: [workout.id: 1])
+            over.measuresHeartRate = true
+            over.endings = [WorkoutEnding(workoutID: workout.id, endedAt: endedAt)]
+            log.receive(over)
+            #expect(log.workout == nil)
+            #expect(heartRates(in: log).map { $0.parts.flatMap(\.values).count } == (endedAt == nil ? [] : [2]))
+            #expect(log.lastEnding == WorkoutEnding(workoutID: workout.id, endedAt: endedAt))
+        }
+    }
+
     @Test func aWorkoutEndedHereIsNotBroughtBackByALateAnswer() throws {
         var log = simple()
         let workout = try #require(log.workout)

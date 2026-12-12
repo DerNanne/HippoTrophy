@@ -527,7 +527,7 @@
     }
   ],
   "exportedAt": "2026-10-03T12:00:00Z",
-  "formatVersion": 27,
+  "formatVersion": 28,
   "gyms": [
     {
       "machines": [
@@ -1913,6 +1913,30 @@
           ]
         }
       ],
+      "heartRate": {
+        "average": 118,
+        "maximum": 156,
+        "parts": [
+          {
+            "secondsPerValue": 10,
+            "startedAt": "2026-09-28T16:00:05Z",
+            "values": [
+              92,
+              95,
+              101,
+              108,
+              117,
+              126,
+              134,
+              131,
+              124,
+              118,
+              113,
+              109
+            ]
+          }
+        ]
+      },
       "id": "0C0FFEE0-0000-4000-8000-000000000001",
       "name": "Push A",
       "notes": "Schulter vorher 10 Minuten aufgewärmt.\nBank fühlte sich schwer an, Klimmzüge dafür gut.\n\nNächstes Mal: Fly vor dem Rudern."
@@ -2484,6 +2508,34 @@
         }
       ],
       "gym": "Downtown Gym",
+      "heartRate": {
+        "average": 124,
+        "maximum": 171,
+        "parts": [
+          {
+            "secondsPerValue": 10,
+            "startedAt": "2026-09-24T05:15:10Z",
+            "values": [
+              88,
+              97,
+              110,
+              128,
+              149,
+              163
+            ]
+          },
+          {
+            "secondsPerValue": 10,
+            "startedAt": "2026-09-24T05:40:00Z",
+            "values": [
+              121,
+              135,
+              142,
+              130
+            ]
+          }
+        ]
+      },
       "id": "0C0FFEE0-0000-4000-8000-000000000004",
       "name": "Legs",
       "notes": ""

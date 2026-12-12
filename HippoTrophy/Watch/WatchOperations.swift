@@ -7,6 +7,7 @@ import SwiftData
 struct WatchOperations {
     let context: ModelContext
     let running: RunningWorkoutCenter
+    var defaults = UserDefaults.standard
     /// Takes away a discarded workout, after the editor that may be showing it
     /// had the time to close: an editor on a deleted workout crashes.
     let deleteAfterEditorClosed: (WorkoutSession) -> Void
@@ -46,6 +47,11 @@ struct WatchOperations {
             finishIdle(op.workoutID, endedAt: endedAt, idleSince: idleSince)
         case .goOn(let date):
             running.revive(op.workoutID, trainedOnAt: date)
+        case .heartRate(let measured):
+            guard let session = session(withID: op.workoutID) else { return }
+            session.heartRate = session.heartRate?.joined(with: measured) ?? measured
+        case .measureHeartRate(let measures):
+            defaults.set(measures, forKey: SettingsKey.measuresHeartRate)
         case .discard:
             discard(op.workoutID)
         }

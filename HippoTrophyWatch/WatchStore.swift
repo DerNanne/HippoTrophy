@@ -13,6 +13,12 @@ final class WatchStore: NSObject {
     static let shared = WatchStore()
 
     private(set) var log = WatchLog()
+    let meter = HeartRateMeter()
+    /// Opened by the iPhone to measure, before its workout is here: until
+    /// then the session runs on this word alone.
+    @ObservationIgnored private var expectsWorkoutUntil: Date?
+    /// Another app took the sensor over; left to it until the next workout.
+    @ObservationIgnored private var leavesMeasuringTo: UUID?
 
     @ObservationIgnored private var sendTask: Task<Void, Never>?
     @ObservationIgnored private var restTask: Task<Void, Never>?
@@ -33,6 +39,7 @@ final class WatchStore: NSObject {
            let saved = try? JSONDecoder().decode(WatchLog.self, from: data) {
             log = saved
         }
+        meter.onReading = { [weak self] beats, date in self?.heard(beats, at: date) }
     }
 
     func activate() {
@@ -42,6 +49,10 @@ final class WatchStore: NSObject {
         WCSession.default.activate()
         waitForTheEndOfRest()
         checkIdle()
+        Task {
+            await meter.recover()
+            checkMeasuring()
+        }
     }
 
     /// Changes the log, then keeps it and sends it: at once when the change
@@ -53,6 +64,7 @@ final class WatchStore: NSObject {
         if log.workout != nil, log.workout != before { log.touch(at: .now) }
         persist()
         checkIdle()
+        checkMeasuring()
         if log.rest != rest { restChanged() }
         send(after: settling ? Self.settling : .zero)
     }
@@ -67,21 +79,32 @@ final class WatchStore: NSObject {
         send(after: .zero)
     }
 
+    @ObservationIgnored private var lastKept = Date.distantPast
+
     private func persist() {
+        lastKept = .now
         guard let data = try? JSONEncoder().encode(log) else { return }
         try? FileManager.default.createDirectory(at: URL.applicationSupportDirectory, withIntermediateDirectories: true)
         try? data.write(to: Self.fileURL, options: .atomic)
     }
 
     private func receive(_ context: [String: Any]) {
+        #if DEBUG
+        // What an iPhone said earlier would write over the demo.
+        guard UserDefaults.standard.string(forKey: "watchDemo") == nil else { return }
+        #endif
         guard let data = context[WatchWire.contextKey] as? Data,
               let decoded = try? WatchWire.decode(WatchContext.self, from: data)
         else { return }
         let rest = log.rest
+        let owed = log.pending.count
         log.receive(decoded)
         persist()
         checkIdle()
+        checkMeasuring()
         if log.rest != rest { restChanged() }
+        // The workout ended over there: what was measured in it is owed.
+        if log.pending.count > owed { send(after: .zero) }
     }
 
     // MARK: - Sending
@@ -127,6 +150,58 @@ final class WatchStore: NSObject {
         session.transferUserInfo(payload)
     }
 
+    // MARK: - Heart rate
+
+    /// Starts or ends measuring as the log says. Every change comes through
+    /// here, so it makes no difference who made it, or where.
+    private func checkMeasuring(at now: Date = .now) {
+        if let workout = log.workout {
+            expectsWorkoutUntil = nil
+            guard leavesMeasuringTo != workout.id else { return }
+            if log.measures(at: now) {
+                meter.start(isCardio: workout.isCardio)
+            } else {
+                // Not asked for any more, or nothing done for hours: no
+                // workout to keep.
+                meter.end(at: nil, savesToHealth: false)
+            }
+        } else if expectsWorkoutUntil.map({ now < $0 }) != true {
+            meter.end(at: log.lastEnding?.endedAt, savesToHealth: log.savesToHealth ?? true)
+        }
+    }
+
+    /// The iPhone started a workout and opened the app to measure it. The
+    /// workout itself is on its way.
+    func expectWorkout(isCardio: Bool) {
+        refresh()
+        guard log.workout == nil else { return checkMeasuring() }
+        expectsWorkoutUntil = .now.addingTimeInterval(60)
+        meter.start(isCardio: isCardio)
+        Task {
+            try? await Task.sleep(for: .seconds(61))
+            guard log.workout == nil else { return }
+            expectsWorkoutUntil = nil
+            meter.end(at: nil, savesToHealth: false)
+        }
+    }
+
+    func measurementWasTaken() {
+        leavesMeasuringTo = log.workout?.id
+    }
+
+    /// Kept on disk about once a minute rather than with every reading; a
+    /// tick in between keeps it too.
+    private func heard(_ beats: Double, at date: Date) {
+        log.heard(beats, at: date)
+        guard Date.now.timeIntervalSince(lastKept) > 60 else { return }
+        persist()
+    }
+
+    /// The answer to the question at the first workout.
+    func answerAboutHeartRate(_ measures: Bool) {
+        update { $0.answerAboutHeartRate(measures) }
+    }
+
     // MARK: - Forgotten workouts
 
     /// Asks after an hour without a change, ends the workout after two. The
@@ -143,6 +218,7 @@ final class WatchStore: NSObject {
         if verdict == .end {
             log.finishIdle()
             persist()
+            checkMeasuring()
             send(after: .zero)
             return
         }
@@ -216,8 +292,10 @@ final class WatchStore: NSObject {
     /// `list` or `templates`.
     func loadDemo(_ state: String) {
         log = .demo(state)
+        if state.hasPrefix("pulse") { meter.showDemo(118) }
         persist()
         waitForTheEndOfRest()
+        checkMeasuring()
     }
     #endif
 }

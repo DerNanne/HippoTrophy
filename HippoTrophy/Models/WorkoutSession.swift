@@ -41,6 +41,17 @@ final class WorkoutSession {
     /// Where it was trained; nil where it was not said. On a template, where
     /// a workout started from it is trained. Added in `SchemaV13`.
     var gym: Gym?
+    /// The heart rate the watch measured, as `heartRate` reads it: one value
+    /// rather than a row for every ten seconds, which nothing ever asks for
+    /// alone. Nil for a workout without one, and always on a template. Added
+    /// in `SchemaV20`.
+    private(set) var heartRateData: Data?
+
+    /// What the watch measured; a copy of a workout starts without.
+    var heartRate: HeartRate? {
+        get { heartRateData.flatMap { try? JSONDecoder().decode(HeartRate.self, from: $0) } }
+        set { heartRateData = newValue.flatMap { try? JSONEncoder().encode($0) } }
+    }
 
     init(name: String = "", date: Date = .now, notes: String = "", exercises: [ExerciseEntry] = []) {
         self.id = UUID()

@@ -50,6 +50,13 @@ struct WatchLog: Codable, Equatable {
     /// whether it was here. Optional, so a log kept by an earlier build reads.
     private(set) var lastActivityAt: Date?
     private(set) var lastActivityHere: Bool?
+    /// The setting on the iPhone; nil as long as nobody was asked.
+    private(set) var measuresHeartRate: Bool?
+    private(set) var savesToHealth: Bool?
+    /// The heart rate of `workout` so far.
+    private(set) var recorder: HeartRateRecorder?
+    /// How the last workout here ended, for the measurement still running.
+    private(set) var lastEnding: WorkoutEnding?
     /// What the iPhone has not confirmed yet, oldest first.
     private(set) var pending: [WatchOp] = []
     private var lastSeq = 0
@@ -152,9 +159,45 @@ struct WatchLog: Codable, Equatable {
     mutating func finishIdle() {
         guard let workout, let lastActivityAt else { return }
         let done = workout.sets.filter(\.isDone)
-        guard let endedAt = WorkoutIdle.end(lastDoneAt: done.compactMap(\.doneAt).max(), anyDone: !done.isEmpty, idleSince: lastActivityAt) else { return }
+        guard let endedAt = WorkoutIdle.end(lastDoneAt: done.compactMap(\.doneAt).max(), anyDone: !done.isEmpty, idleSince: lastActivityAt) else {
+            recorder = nil
+            return
+        }
+        handOverHeartRate(of: workout.id, until: endedAt)
         record(.finishIdle(endedAt: endedAt, idleSince: lastActivityAt), workoutID: workout.id)
-        end(workout.id)
+        end(workout.id, at: endedAt)
+    }
+
+    // MARK: - Heart rate
+
+    /// Whether to measure now: a workout being trained, not one logged, and
+    /// not one lying forgotten with nothing done in it.
+    func measures(at now: Date) -> Bool {
+        workout?.startedAt != nil && measuresHeartRate == true && idleVerdict(at: now) != .end
+    }
+
+    /// Whether to ask about it: once, with the first workout.
+    var asksAboutHeartRate: Bool {
+        workout?.startedAt != nil && measuresHeartRate == nil
+    }
+
+    mutating func answerAboutHeartRate(_ measures: Bool) {
+        guard let workout else { return }
+        measuresHeartRate = measures
+        record(.measureHeartRate(measures), workoutID: workout.id)
+    }
+
+    mutating func heard(_ beatsPerMinute: Double, at date: Date) {
+        guard workout != nil else { return }
+        recorder = recorder ?? HeartRateRecorder()
+        recorder?.add(beatsPerMinute, at: date)
+    }
+
+    private mutating func handOverHeartRate(of workoutID: UUID, until end: Date?) {
+        if let heartRate = recorder?.heartRate(until: end) {
+            record(.heartRate(heartRate), workoutID: workoutID)
+        }
+        recorder = nil
     }
 
     // MARK: - Moving through the sets
@@ -318,17 +361,19 @@ struct WatchLog: Codable, Equatable {
     mutating func finish(openSets: WatchOp.OpenSets, at now: Date) {
         guard let workout else { return }
         let duration = workout.startedAt.map { Int(now.timeIntervalSince($0).rounded()) }
+        handOverHeartRate(of: workout.id, until: now)
         record(.finish(durationSeconds: duration, openSets: openSets), workoutID: workout.id)
-        end(workout.id)
+        end(workout.id, at: now)
     }
 
     mutating func discard() {
         guard let workout else { return }
         record(.discard, workoutID: workout.id)
-        end(workout.id)
+        end(workout.id, at: nil)
     }
 
-    private mutating func end(_ workoutID: UUID) {
+    private mutating func end(_ workoutID: UUID, at date: Date?) {
+        lastEnding = WorkoutEnding(workoutID: workoutID, endedAt: date)
         endedWorkoutIDs = Array((endedWorkoutIDs + [workoutID]).suffix(20))
         endedWith = (endedWith ?? [:]).filter { endedWorkoutIDs.contains($0.key) }
         endedWith?[workoutID] = lastSeq
@@ -340,6 +385,7 @@ struct WatchLog: Codable, Equatable {
         currentSetID = nil
         rest = nil
         oneSideDone = []
+        recorder = nil
         iPhoneKnowsWorkout = false
         lastActivityAt = nil
         lastActivityHere = nil
@@ -364,6 +410,11 @@ struct WatchLog: Codable, Equatable {
             context.applied[op.workoutID].map { op.seq <= $0 } ?? false
         }
         lastSeq = max(lastSeq, context.applied.values.max() ?? 0)
+        // An answer given here the iPhone has not heard yet stands.
+        if !pending.contains(where: { if case .measureHeartRate = $0.kind { true } else { false } }) {
+            measuresHeartRate = context.measuresHeartRate
+        }
+        savesToHealth = context.savesToHealth
 
         let known = [context.running, context.watchWorkout].compactMap { $0 }
         if let workout {
@@ -379,6 +430,10 @@ struct WatchLog: Codable, Equatable {
                     moveOn(after: currentSetID)
                 }
             } else if iPhoneKnowsWorkout || context.applied[workout.id] != nil {
+                // Without a word on how it ended it was finished, just now.
+                let ending = context.endings?.last { $0.workoutID == workout.id } ?? WorkoutEnding(workoutID: workout.id, endedAt: now)
+                if let endedAt = ending.endedAt { handOverHeartRate(of: workout.id, until: endedAt) }
+                lastEnding = ending
                 clearWorkout()
             }
         } else if let running = context.running, !endedWorkoutIDs.contains(running.id) || isTakenUpAgain(running, in: context) {
@@ -411,7 +466,7 @@ struct WatchLog: Codable, Equatable {
                 workout.sets.insert(set, at: index + 1)
             case .switchScale(let exerciseID, let scale):
                 workout.switchEffortScale(of: exerciseID, to: scale)
-            case .start, .finish, .finishIdle, .goOn, .discard:
+            case .start, .finish, .finishIdle, .goOn, .heartRate, .measureHeartRate, .discard:
                 continue
             }
         }

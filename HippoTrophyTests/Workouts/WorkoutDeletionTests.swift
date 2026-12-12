@@ -4,6 +4,10 @@ import Testing
 /// What the question before deleting a workout says goes with it — in the list
 /// and when a workout being trained is discarded.
 struct WorkoutDeletionTests {
+    @Test func aMeasuredWorkoutSaysWhatStaysInHealth() {
+        #expect(WorkoutDeletion.message(setCount: 1, wasMeasured: true) == "1 logged set is deleted with it. This cannot be undone. What was saved to Apple Health stays there.")
+    }
+
     @Test func anEmptyWorkoutSaysNothingWasLogged() {
         #expect(WorkoutDeletion.message(setCount: 0) == "Nothing was logged in it. This cannot be undone.")
     }

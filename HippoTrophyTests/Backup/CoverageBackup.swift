@@ -18,19 +18,19 @@ enum CoverageBackup {
     /// The file as format 8 had it — what the first testers hold — brought
     /// forward to today's by the frozen types the app no longer uses.
     static func readFormatEight() throws -> BackupFile {
-        try BackupCoding.decoder.decode(BackupFileV8.self, from: data("CoverageBackup-v8")).upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded()
+        try BackupCoding.decoder.decode(BackupFileV8.self, from: data("CoverageBackup-v8")).upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded()
     }
 
     /// The file as format 9 had it — the first with the catalog — brought
     /// forward to today's.
     static func readFormatNine() throws -> BackupFile {
-        try BackupCoding.decoder.decode(BackupFileV9.self, from: data("CoverageBackup-v9")).upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded()
+        try BackupCoding.decoder.decode(BackupFileV9.self, from: data("CoverageBackup-v9")).upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded()
     }
 
     /// The file as format 10 had it — the last with one-sided training as a
     /// switch — brought forward to today's.
     static func readFormatTen() throws -> BackupFile {
-        try BackupCoding.decoder.decode(BackupFileV10.self, from: data("CoverageBackup-v10")).upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded()
+        try BackupCoding.decoder.decode(BackupFileV10.self, from: data("CoverageBackup-v10")).upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded()
     }
 
     /// The file as format 11 had it — the last without secondary muscles —
@@ -142,6 +142,17 @@ enum CoverageBackup {
     /// The format-26 file as a package, with its two photos.
     static func packageFormatTwentySix() throws -> BackupPackage {
         try package("CoverageBackup-v26")
+    }
+
+    /// The file as format 27 had it — the last without a heart rate — read the
+    /// way the app reads such a file.
+    static func readFormatTwentySeven() throws -> BackupFile {
+        try BackupCoding.readBackup(from: data("CoverageBackup-v27"))
+    }
+
+    /// The format-27 file as a package, with its two photos.
+    static func packageFormatTwentySeven() throws -> BackupPackage {
+        try package("CoverageBackup-v27")
     }
 
     /// The file in today's format as a package, with the photos it names.

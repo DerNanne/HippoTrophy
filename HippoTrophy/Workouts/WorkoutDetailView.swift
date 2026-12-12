@@ -91,6 +91,10 @@ struct WorkoutDetailView: View {
                 }
             }
 
+            if let heartRate = session.heartRate {
+                HeartRateSection(heartRate: heartRate)
+            }
+
             ForEach(ExerciseGrouping.groups(sortedExercises), id: \.first?.id) { group in
                 if let pair = SupersetPair(group) {
                     supersetSection(pair)

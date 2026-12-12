@@ -83,6 +83,9 @@ struct SetPage: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
+                Spacer(minLength: 2)
+                HeartRateLine()
+                    .layoutPriority(1)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

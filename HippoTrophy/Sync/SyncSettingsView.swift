@@ -7,6 +7,11 @@ struct SyncSettingsView: View {
     @Environment(\.modelContext) private var modelContext
     private let center = SyncCenter.shared
 
+    @AppStorage(SettingsKey.syncsHealthData) private var syncsHealthData = true
+    @AppStorage(SettingsKey.measuresHeartRate) private var measuresHeartRate = false
+    @Query(filter: #Predicate<WorkoutSession> { $0.heartRateData != nil }) private var measured: [WorkoutSession]
+    private var hasMeasured: Bool { !measured.isEmpty }
+
     @State private var address = ""
     @State private var user = ""
     @State private var password = ""
@@ -170,6 +175,14 @@ struct SyncSettingsView: View {
                     Text(syncNote)
                 }
                 Text("The app uploads when you finish a workout and when you leave it after a change, never while a workout is running. On the server are backup.zip, the newest, and in history/ a copy for each of the last 14 days you trained or changed something.")
+            }
+        }
+
+        if measuresHeartRate || hasMeasured {
+            Section {
+                Toggle("Include Health Data", isOn: $syncsHealthData)
+            } footer: {
+                Text("The heart rate your watch measured in a workout. Off, the next upload leaves it out of backup.zip; copies already in history/ keep it until they are replaced.")
             }
         }
 
