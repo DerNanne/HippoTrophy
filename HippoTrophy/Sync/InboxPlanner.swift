@@ -21,6 +21,10 @@ nonisolated struct InboxState: Equatable {
     /// what the web app sees — the sync format carries no photos — and nothing the
     /// store says afterwards, so Undo leaves the photo where it went.
     var photoHandovers: [UUID: UUID] = [:]
+    /// What was measured in the workouts, by their id, as it was when this
+    /// was read. Like the photos nothing the web app sees; it goes back into
+    /// a workout written anew, by a change or by Undo.
+    var measurements: [UUID: WorkoutMeasurements] = [:]
 
     init(
         templates: [SyncTemplate] = [], workouts: [SyncWorkout] = [], exercises: [UUID: SyncExercise] = [:],

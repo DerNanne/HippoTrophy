@@ -414,7 +414,7 @@ struct BackupImporter {
                         effortValue: scale.effort(storedAs: set.effort)?.storedValue,
                         supersetPosition: record.supersetGroup == nil ? nil : set.supersetPosition,
                         sideOrder: set.sideOrder,
-                        isDone: set.done, exercise: entry
+                        isDone: set.done, doneAt: set.doneAt, exercise: entry
                     )
                     entry.sets.append(stored)
                     context.insert(stored)

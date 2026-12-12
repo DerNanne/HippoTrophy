@@ -3396,7 +3396,7 @@
     }
   ],
   "exportedAt" : "2026-10-03T12:00:00Z",
-  "formatVersion" : 26,
+  "formatVersion" : 27,
   "gyms" : [
     {
       "machines" : [
@@ -4349,6 +4349,7 @@
           "sets" : [
             {
               "done" : true,
+              "doneAt" : "2026-09-28T16:04:00Z",
               "effort" : 0,
               "side" : "both",
               "values" : [
@@ -4368,6 +4369,7 @@
             },
             {
               "done" : true,
+              "doneAt" : "2026-09-28T16:07:30Z",
               "effort" : 1,
               "side" : "both",
               "values" : [
@@ -4387,6 +4389,7 @@
             },
             {
               "done" : true,
+              "doneAt" : "2026-09-28T16:11:00Z",
               "effort" : 2,
               "side" : "both",
               "values" : [
@@ -4435,6 +4438,7 @@
           "sets" : [
             {
               "done" : true,
+              "doneAt" : "2026-09-28T16:14:30Z",
               "effort" : 2,
               "side" : "both",
               "supersetPosition" : 1,
@@ -4475,6 +4479,7 @@
             },
             {
               "done" : true,
+              "doneAt" : "2026-09-28T16:21:30Z",
               "effort" : 0,
               "side" : "both",
               "supersetPosition" : 4,
@@ -4507,6 +4512,7 @@
           "sets" : [
             {
               "done" : true,
+              "doneAt" : "2026-09-28T16:25:00Z",
               "effort" : 0,
               "side" : "both",
               "supersetPosition" : 2,
@@ -4527,6 +4533,7 @@
             },
             {
               "done" : true,
+              "doneAt" : "2026-09-28T16:28:30Z",
               "effort" : 1,
               "side" : "both",
               "supersetPosition" : 5,
@@ -4559,6 +4566,7 @@
           "sets" : [
             {
               "done" : true,
+              "doneAt" : "2026-09-28T16:32:00Z",
               "effort" : 1,
               "side" : "both",
               "supersetPosition" : 1,
@@ -4579,6 +4587,7 @@
             },
             {
               "done" : true,
+              "doneAt" : "2026-09-28T16:35:30Z",
               "effort" : 1,
               "side" : "both",
               "supersetPosition" : 3,
@@ -4599,6 +4608,7 @@
             },
             {
               "done" : true,
+              "doneAt" : "2026-09-28T16:39:00Z",
               "effort" : 2,
               "side" : "both",
               "supersetPosition" : 5,
@@ -4631,6 +4641,7 @@
           "sets" : [
             {
               "done" : true,
+              "doneAt" : "2026-09-28T16:42:30Z",
               "side" : "both",
               "supersetPosition" : 2,
               "values" : [
@@ -4644,6 +4655,7 @@
             },
             {
               "done" : true,
+              "doneAt" : "2026-09-28T16:46:00Z",
               "side" : "both",
               "supersetPosition" : 4,
               "values" : [
@@ -4657,6 +4669,7 @@
             },
             {
               "done" : true,
+              "doneAt" : "2026-09-28T16:49:30Z",
               "side" : "both",
               "supersetPosition" : 6,
               "values" : [
@@ -4681,6 +4694,7 @@
           "sets" : [
             {
               "done" : true,
+              "doneAt" : "2026-09-28T16:53:00Z",
               "side" : "both",
               "values" : [
                 {
@@ -4705,6 +4719,7 @@
             },
             {
               "done" : true,
+              "doneAt" : "2026-09-28T16:56:30Z",
               "side" : "both",
               "values" : [
                 {
@@ -4738,6 +4753,7 @@
           "sets" : [
             {
               "done" : true,
+              "doneAt" : "2026-09-28T17:00:00Z",
               "effort" : 2,
               "side" : "both",
               "values" : [
@@ -5001,6 +5017,7 @@
           "sets" : [
             {
               "done" : true,
+              "doneAt" : "2026-09-24T05:18:00Z",
               "effort" : 4,
               "side" : "both",
               "values" : [
@@ -5020,6 +5037,7 @@
             },
             {
               "done" : true,
+              "doneAt" : "2026-09-24T05:20:50Z",
               "effort" : 2.5,
               "side" : "both",
               "values" : [
@@ -5039,6 +5057,7 @@
             },
             {
               "done" : true,
+              "doneAt" : "2026-09-24T05:23:40Z",
               "effort" : 0.5,
               "side" : "both",
               "values" : [
@@ -5058,6 +5077,7 @@
             },
             {
               "done" : true,
+              "doneAt" : "2026-09-24T05:26:30Z",
               "effort" : 0,
               "side" : "both",
               "values" : [
@@ -5077,6 +5097,7 @@
             },
             {
               "done" : true,
+              "doneAt" : "2026-09-24T05:29:20Z",
               "side" : "both",
               "values" : [
                 {
@@ -5106,6 +5127,7 @@
           "sets" : [
             {
               "done" : true,
+              "doneAt" : "2026-09-24T05:32:10Z",
               "effort" : 1,
               "side" : "left",
               "sideOrder" : 1,
@@ -5126,6 +5148,7 @@
             },
             {
               "done" : true,
+              "doneAt" : "2026-09-24T05:35:00Z",
               "effort" : 1,
               "side" : "right",
               "sideOrder" : 3,
@@ -5146,6 +5169,7 @@
             },
             {
               "done" : true,
+              "doneAt" : "2026-09-24T05:37:50Z",
               "effort" : 2,
               "side" : "left",
               "sideOrder" : 2,
@@ -5166,6 +5190,7 @@
             },
             {
               "done" : true,
+              "doneAt" : "2026-09-24T05:40:40Z",
               "effort" : 2,
               "side" : "right",
               "sideOrder" : 4,
@@ -5198,6 +5223,7 @@
           "sets" : [
             {
               "done" : true,
+              "doneAt" : "2026-09-24T05:43:30Z",
               "effort" : 0,
               "side" : "both",
               "values" : [
@@ -5217,6 +5243,7 @@
             },
             {
               "done" : true,
+              "doneAt" : "2026-09-24T05:46:20Z",
               "effort" : 1,
               "side" : "both",
               "values" : [
@@ -5236,6 +5263,7 @@
             },
             {
               "done" : true,
+              "doneAt" : "2026-09-24T05:49:10Z",
               "effort" : 2,
               "side" : "both",
               "values" : [
@@ -5266,6 +5294,7 @@
           "sets" : [
             {
               "done" : true,
+              "doneAt" : "2026-09-24T05:52:00Z",
               "side" : "both",
               "values" : [
                 {
@@ -5290,6 +5319,7 @@
             },
             {
               "done" : true,
+              "doneAt" : "2026-09-24T05:54:50Z",
               "side" : "both",
               "values" : [
                 {
@@ -5312,6 +5342,7 @@
             },
             {
               "done" : true,
+              "doneAt" : "2026-09-24T05:57:40Z",
               "side" : "both",
               "values" : [
                 {
