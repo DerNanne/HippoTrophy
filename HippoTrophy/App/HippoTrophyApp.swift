@@ -46,7 +46,7 @@ struct HippoTrophyApp: App {
     static let hostsTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
 
     /// Going away, the sync puts up what changed. Coming back, it tries again
-    /// if the last upload failed, or takes what Desk left in the inbox.
+    /// if the last upload failed, or takes what the web app left in the inbox.
     private func sync(on phase: ScenePhase, in context: ModelContext) {
         guard !Self.hostsTests else { return }
         let center = SyncCenter.shared

@@ -1,9 +1,9 @@
 import Foundation
 
-/// The sync format: what HippoTrophy Desk sends this app, changes rather than
+/// The sync format: what HippoTrophy Web sends this app, changes rather than
 /// a whole backup. Kept apart from the backup format on purpose. A backup is
 /// for any app and any person to read, and every one ever written is read
-/// again, step by step; this one is spoken only between this app and Desk,
+/// again, step by step; this one is spoken only between this app and the web app,
 /// so it can say what a sync needs — which state a change was made on —
 /// without a backup having to carry it.
 ///
@@ -26,7 +26,7 @@ nonisolated enum SyncFormat {
     }
 }
 
-/// One file in `HippoTrophy/inbox/`: what one save in Desk changed. Applied
+/// One file in `HippoTrophy/inbox/`: what one save in the web app changed. Applied
 /// whole or not at all.
 nonisolated struct InboxFile: Codable, Equatable {
     var syncFormat: Int
@@ -34,7 +34,7 @@ nonisolated struct InboxFile: Codable, Equatable {
     var operations: [SyncOperation]
 
     enum ReadError: Error, Equatable {
-        /// Written by a newer Desk than this app understands.
+        /// Written by a newer web app than this app understands.
         case tooNew(Int)
         case unreadable
     }
@@ -47,26 +47,26 @@ nonisolated struct InboxFile: Codable, Equatable {
         }
         guard let file = try? SyncFormat.decoder.decode(InboxFile.self, from: data) else {
             // A version this app knows, with an operation it does not: a newer
-            // Desk that kept the number. Left for an update rather than guessed.
+            // web app that kept the number. Left for an update rather than guessed.
             return .failure(.unreadable)
         }
         return .success(file)
     }
 }
 
-/// What one change asks for. `base` is the record as Desk saw it in the
+/// What one change asks for. `base` is the record as the web app saw it in the
 /// backup when the change was made; the change applies only while the
 /// record here is still that.
 nonisolated enum SyncOperation: Codable, Equatable {
     /// A new template (`base` nil) or a changed one, archiving included.
     case putTemplate(template: SyncTemplate, base: SyncTemplate?)
     case deleteTemplate(id: UUID, base: SyncTemplate)
-    /// The templates' order, as Desk knew them.
+    /// The templates' order, as the web app knew them.
     case orderTemplates(ids: [UUID])
-    /// A workout logged in Desk (`base` nil) or a trained one changed.
+    /// A workout logged in the web app (`base` nil) or a trained one changed.
     case putWorkout(workout: SyncWorkout, base: SyncWorkout?)
     case deleteWorkout(id: UUID, base: SyncWorkout)
-    /// One of the user's own exercises, made in Desk (`base` nil) or changed.
+    /// One of the user's own exercises, made in the web app (`base` nil) or changed.
     /// Found by `base`'s name, so a rename is a change like any other.
     case putExercise(exercise: SyncExercise, base: SyncExercise?)
     /// Deletes an own exercise; what was logged with it keeps its values.
@@ -246,7 +246,7 @@ nonisolated struct SyncExercise: Codable, Equatable {
 
 /// What an own exercise is merged into: another own exercise, found by its
 /// name, or a catalog exercise, found by `catalogKey`. `exercise` is it as
-/// Desk saw it, for telling whether it changed on the iPhone since.
+/// the web app saw it, for telling whether it changed on the iPhone since.
 nonisolated struct SyncMergeTarget: Codable, Equatable {
     var catalogKey: String?
     var exercise: SyncExercise
@@ -338,7 +338,7 @@ extension SyncTemplate {
 
     /// As it reads after a trip through the format: dates to the second, as
     /// the file carries them. A record from the store compares with one from
-    /// Desk only so.
+    /// the web app only so.
     var normalized: SyncTemplate {
         let encoded = try? SyncFormat.encoder.encode(self)
         return encoded.flatMap { try? SyncFormat.decoder.decode(SyncTemplate.self, from: $0) } ?? self
@@ -393,7 +393,7 @@ extension SyncExercise {
 }
 
 extension FieldMapping {
-    /// The mapping a merge from Desk carries.
+    /// The mapping a merge from the web app carries.
     init(_ moves: [SyncFieldMove]) {
         self.init(destinations: Dictionary(
             moves.map { ($0.from, $0.to.map { .field(targetKey: $0) } ?? .newField) },

@@ -4,7 +4,7 @@ import SwiftData
 import Testing
 @testable import HippoTrophy
 
-/// What HippoTrophy Desk, the web app, takes from this app instead of
+/// What HippoTrophy Web, the web app, takes from this app instead of
 /// drawing or counting it a second time: the body outlines of the heat map,
 /// the backup an iPhone holding `CoverageBackup.json` would upload, and what
 /// the app makes of it — each workout's sets,
@@ -16,10 +16,10 @@ import Testing
 /// the files. Then the change is meant or it is not; if it is, write the
 /// files anew and take them over into the web app:
 ///
-///     TEST_RUNNER_WRITE_DESK_EXPORT=1 xcodebuild test … \
-///         '-only-testing:HippoTrophyTests/DeskExportTests/writeTheExport()'
+///     TEST_RUNNER_WRITE_WEB_EXPORT=1 xcodebuild test … \
+///         '-only-testing:HippoTrophyTests/WebExportTests/writeTheExport()'
 @MainActor
-struct DeskExportTests {
+struct WebExportTests {
     static var folder: URL {
         URL(filePath: #filePath)
             .deletingLastPathComponent() // Export
@@ -29,19 +29,19 @@ struct DeskExportTests {
     }
 
     @Test func exportIsCurrent() throws {
-        for (name, data) in try DeskExport.files() {
+        for (name, data) in try WebExport.files() {
             let written = try Data(contentsOf: Self.folder.appending(path: name))
             #expect(
                 written == data,
-                "export/\(name) is not what the app makes of it now. If that is meant, write it anew — see DeskExportTests."
+                "export/\(name) is not what the app makes of it now. If that is meant, write it anew — see WebExportTests."
             )
         }
     }
 
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["WRITE_DESK_EXPORT"] != nil))
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["WRITE_WEB_EXPORT"] != nil))
     func writeTheExport() throws {
         try FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
-        for (name, data) in try DeskExport.files() {
+        for (name, data) in try WebExport.files() {
             try data.write(to: Self.folder.appending(path: name))
         }
     }
@@ -49,7 +49,7 @@ struct DeskExportTests {
     /// The outlines are the ones the app draws: every muscle of every
     /// figure is there, mirrored, and nothing else.
     @Test func outlinesCarryEveryFigureAndMuscle() throws {
-        let outlines = DeskExport.outlines()
+        let outlines = WebExport.outlines()
         #expect(outlines.width == 200 && outlines.height == 440)
         #expect(outlines.figures.count == BodyFigure.allCases.count * BodySide.allCases.count)
         for figure in outlines.figures {
@@ -62,7 +62,7 @@ struct DeskExportTests {
     /// The counting starts from what the app shows: the busiest day is the
     /// sum of its workouts, and every period's start is before `now`.
     @Test func expectationsAddUp() throws {
-        let expected = try DeskExport.expected(in: DeskExport.store())
+        let expected = try WebExport.expected(in: WebExport.store())
         let byDay = Dictionary(grouping: expected.workouts, by: \.day).mapValues { $0.reduce(0) { $0 + $1.setCount } }
         #expect(expected.activity.map(\.sets) == expected.activity.map { byDay[$0.day] ?? -1 })
         #expect(expected.heat.count == HeatMapPeriod.allCases.count * 2)
@@ -74,7 +74,7 @@ struct DeskExportTests {
 
 /// The export, apart from the test that compares or writes it.
 @MainActor
-enum DeskExport {
+enum WebExport {
     /// The moment the expectations are counted at: the time
     /// `CoverageBackup.json` was exported, two days after its last workout.
     static let now = ISO8601DateFormatter().date(from: "2026-10-03T12:00:00Z")!
@@ -99,7 +99,7 @@ enum DeskExport {
             ("coverage-backup.json", try BackupCoding.encoder.encode(BackupExporter.everything(in: context, at: now).file) + Data("\n".utf8)),
             ("coverage-expected.json", try encoder.encode(expected(in: context)) + Data("\n".utf8)),
             // The templates, workouts, own exercises and gyms as the sync format carries them: what
-            // Desk has to make of the backup's for a change's `base` to match
+            // the web app has to make of the backup's for a change's `base` to match
             // this app's.
             ("coverage-sync-templates.json", try encoder.encode(InboxApplier.state(in: context).inOrder) + Data("\n".utf8)),
             ("coverage-sync-workouts.json", try encoder.encode(InboxApplier.state(in: context).workoutsByDate) + Data("\n".utf8)),
@@ -111,8 +111,8 @@ enum DeskExport {
 
     // MARK: Merges
 
-    /// One merge from Desk and what it leaves: the own exercises, templates
-    /// and workouts afterwards, as Desk has to foresee them.
+    /// One merge from the web app and what it leaves: the own exercises, templates
+    /// and workouts afterwards, as the web app has to foresee them.
     struct Merge: Encodable {
         let operation: SyncOperation
         let exercises: [SyncExercise]

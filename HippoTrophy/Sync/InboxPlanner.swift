@@ -3,22 +3,22 @@ import Foundation
 /// What the inbox can change, as it sees it: the templates by id and their
 /// order, the archived ones in it too — `templateOrder`, which an archived
 /// template keeps while it is away — the trained workouts by id, and the
-/// user's own exercises by the id of their definition here. Desk knows an
+/// user's own exercises by the id of their definition here. The web app knows an
 /// exercise by its name; one name is one own exercise.
 nonisolated struct InboxState: Equatable {
     var templates: [UUID: SyncTemplate]
     var order: [UUID]
     var workouts: [UUID: SyncWorkout]
     var exercises: [UUID: SyncExercise]
-    /// Gyms and machines by their id here; Desk knows them by name.
+    /// Gyms and machines by their id here; the web app knows them by name.
     var gyms: [UUID: SyncGym]
     var machines: [UUID: SyncMachine]
     /// The catalog exercises by catalog key: what an own exercise can be
-    /// merged into. Read only — nothing from Desk changes the catalog.
+    /// merged into. Read only — nothing from the web app changes the catalog.
     var catalog: [String: SyncExercise]
     /// Own exercises merged away whose photo goes to the one they were
     /// merged into, if that has none: source id → target id. Not part of
-    /// what Desk sees — the sync format carries no photos — and nothing the
+    /// what the web app sees — the sync format carries no photos — and nothing the
     /// store says afterwards, so Undo leaves the photo where it went.
     var photoHandovers: [UUID: UUID] = [:]
 
@@ -193,9 +193,9 @@ nonisolated struct InboxState: Equatable {
 }
 
 /// What the inbox comes to, worked out before anything is written: which
-/// files apply, which wait in Desk for a decision, and the templates and
+/// files apply, which wait in the web app for a decision, and the templates and
 /// workouts after.
-/// A file is one save in Desk, applied whole or not at all.
+/// A file is one save in the web app, applied whole or not at all.
 nonisolated enum InboxPlanner {
     struct File {
         var name: String
@@ -224,11 +224,11 @@ nonisolated enum InboxPlanner {
         case exerciseMerged(String, into: String)
     }
 
-    /// Why a file waits in Desk. Named by the template or workout it is about.
+    /// Why a file waits in the web app. Named by the template or workout it is about.
     enum Conflict: Equatable {
-        /// Changed here since Desk read it.
+        /// Changed here since the web app read it.
         case changedHere(String)
-        /// Deleted here since Desk read it.
+        /// Deleted here since the web app read it.
         case deletedHere(String)
         /// A new template whose id is already one here, and not the same —
         /// only a copied file could do that.
@@ -249,7 +249,7 @@ nonisolated enum InboxPlanner {
         case machineChangedHere(String)
         case machineDeletedHere(String)
         case machineNameTaken(String)
-        /// Two exercises that cannot be one, however Desk came to send it:
+        /// Two exercises that cannot be one, however the web app came to send it:
         /// another kind, sides that do not mix, a mapping that does not hold.
         case exerciseCannotMerge(String, into: String)
     }
@@ -257,7 +257,7 @@ nonisolated enum InboxPlanner {
     enum Outcome: Equatable {
         case apply([Change])
         case conflict(Conflict)
-        /// Written by a newer Desk: left in the inbox for an updated app.
+        /// Written by a newer web app: left in the inbox for an updated app.
         case tooNew(Int)
         /// Nothing this app can read; left where it is.
         case unreadable
@@ -287,7 +287,7 @@ nonisolated enum InboxPlanner {
         }
     }
 
-    /// The files in their order — Desk names them by time, so by name — each
+    /// The files in their order — the web app names them by time, so by name — each
     /// on the state the ones before it left.
     static func plan(_ files: [File], on state: InboxState) -> Plan {
         var state = state
@@ -325,7 +325,7 @@ nonisolated enum InboxPlanner {
                 let wanted = template.normalized
                 if current == wanted { continue } // already so: a file applied twice changes nothing
                 guard let base else {
-                    // New in Desk.
+                    // New in the web app.
                     if current != nil { return .failure(Refused(conflict: .alreadyHere(template.name))) }
                     state.templates[template.id] = wanted
                     state.order.insert(template.id, at: 0)
@@ -502,7 +502,7 @@ nonisolated enum InboxPlanner {
                 )
                 changes.append(.exerciseMerged(source.name, into: target.name))
             case .orderTemplates(let ids):
-                // The order Desk gave for the templates it knew; one made here
+                // The order the web app gave for the templates it knew; one made here
                 // since stays in front, as a new template stands first.
                 let known = ids.filter { state.templates[$0] != nil }
                 let unknown = state.order.filter { !ids.contains($0) }

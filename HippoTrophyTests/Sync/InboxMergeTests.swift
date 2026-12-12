@@ -3,7 +3,7 @@ import SwiftData
 import Testing
 @testable import HippoTrophy
 
-/// Merging an own exercise from Desk: the planner moves its entries as the
+/// Merging an own exercise from the web app: the planner moves its entries as the
 /// iPhone's Merge Exercises does, waits when either exercise changed here,
 /// and refuses two that cannot be one.
 struct InboxPlannerMergeTests {
@@ -141,14 +141,14 @@ struct InboxPlannerMergeTests {
 /// undoes it.
 @MainActor
 struct InboxMergeStoreTests {
-    /// For every case Desk is checked against, the store after the iPhone's
+    /// For every case the web app is checked against, the store after the iPhone's
     /// `ExerciseMerging` reads as the planner said it would.
-    @Test(arguments: DeskExport.mergeCases.indices)
+    @Test(arguments: WebExport.mergeCases.indices)
     func thePlannerForeseesWhatTheIPhonesMergeWrites(_ index: Int) throws {
-        let (sourceName, targetName, catalogKey) = DeskExport.mergeCases[index]
-        let context = try DeskExport.store()
+        let (sourceName, targetName, catalogKey) = WebExport.mergeCases[index]
+        let context = try WebExport.store()
         let before = try InboxApplier.state(in: context)
-        let operation = try DeskExport.mergeOperation(sourceName, into: targetName, catalogKey: catalogKey, on: before)
+        let operation = try WebExport.mergeOperation(sourceName, into: targetName, catalogKey: catalogKey, on: before)
         let file = InboxPlanner.File(name: "1.json", content: .success(InboxFile(syncFormat: 1, createdAt: .now, operations: [operation])))
         let foreseen = InboxPlanner.plan([file], on: before)
         #expect(foreseen.conflicts.isEmpty)
@@ -168,12 +168,12 @@ struct InboxMergeStoreTests {
     }
 
     /// And the applier, writing the planner's state, arrives at the same.
-    @Test(arguments: DeskExport.mergeCases.indices)
+    @Test(arguments: WebExport.mergeCases.indices)
     func theApplierWritesWhatThePlannerForesaw(_ index: Int) throws {
-        let (sourceName, targetName, catalogKey) = DeskExport.mergeCases[index]
-        let context = try DeskExport.store()
+        let (sourceName, targetName, catalogKey) = WebExport.mergeCases[index]
+        let context = try WebExport.store()
         let before = try InboxApplier.state(in: context)
-        let operation = try DeskExport.mergeOperation(sourceName, into: targetName, catalogKey: catalogKey, on: before)
+        let operation = try WebExport.mergeOperation(sourceName, into: targetName, catalogKey: catalogKey, on: before)
         let file = InboxPlanner.File(name: "1.json", content: .success(InboxFile(syncFormat: 1, createdAt: .now, operations: [operation])))
         let plan = InboxPlanner.plan([file], on: before)
         try InboxApplier.make(plan.result, from: before, in: context)

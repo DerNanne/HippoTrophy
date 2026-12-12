@@ -3,7 +3,7 @@ import SwiftData
 import Testing
 @testable import HippoTrophy
 
-/// The inbox in a whole run against a server in memory: what Desk left is
+/// The inbox in a whole run against a server in memory: what the web app left is
 /// taken before the upload, written as an import writes it, and gone from
 /// the inbox — or moved aside when it cannot apply.
 @MainActor
@@ -98,7 +98,7 @@ struct InboxSyncTests {
         #expect(try templates().last?.exercises.first?.sortedSets.first?.weightKg == 70)
     }
 
-    @Test func movesAChangeOnAnOldStateAsideForDesk() async throws {
+    @Test func movesAChangeOnAnOldStateAsideForTheWebApp() async throws {
         let center = try await connected()
         let push = template("Push")
         try leave("1.json", .putTemplate(template: push, base: nil))
@@ -106,9 +106,9 @@ struct InboxSyncTests {
         try templates().first?.notes = "Changed on the phone"
         try context.save()
 
-        var desk = push
-        desk.notes = "Changed in Desk"
-        try leave("2.json", .putTemplate(template: desk, base: push))
+        var web = push
+        web.notes = "Changed on the web"
+        try leave("2.json", .putTemplate(template: web, base: push))
         await center.sync(.automatic, in: context)
 
         #expect(try templates().first?.notes == "Changed on the phone")
@@ -134,7 +134,7 @@ struct InboxSyncTests {
         #expect(server.files["/dav/HippoTrophy/inbox/1.json"] != nil)
     }
 
-    @Test func leavesAFileFromANewerDeskAndSaysSo() async throws {
+    @Test func leavesAFileFromANewerWebAppAndSaysSo() async throws {
         let center = try await connected()
         server.place(Data(#"{"syncFormat": 2, "createdAt": "2026-11-15T10:00:00Z", "operations": []}"#.utf8), at: "/dav/HippoTrophy/inbox/1.json")
         await center.sync(.automatic, in: context)
@@ -142,7 +142,7 @@ struct InboxSyncTests {
         #expect(center.inboxNotice?.needsUpdate == true)
     }
 
-    @Test func undoPutsBackWhatDeskChangedAndKeepsWhatChangedHere() async throws {
+    @Test func undoPutsBackWhatTheWebAppChangedAndKeepsWhatChangedHere() async throws {
         let center = try await connected()
         let push = template("Push")
         let legs = template("Legs")
@@ -175,14 +175,14 @@ struct InboxSyncTests {
         try context.fetch(FetchDescriptor(predicate: WorkoutSession.trained, sortBy: [SortDescriptor(\.date)]))
     }
 
-    @Test func takesAWorkoutLoggedInDesk() async throws {
+    @Test func takesAWorkoutLoggedInTheWebApp() async throws {
         let center = try await connected()
         let seen = try InboxApplier.state(in: context)
         let entry = try #require(template("x").exercises.first)
         var set = entry.sets[0]
         set.done = true
         let legs = SyncWorkout(
-            id: UUID(), name: "Legs", date: Date(timeIntervalSinceReferenceDate: 810_000_000), notes: "From Desk",
+            id: UUID(), name: "Legs", date: Date(timeIntervalSinceReferenceDate: 810_000_000), notes: "From the web",
             durationSeconds: 2700, gym: nil, exercises: [{ var e = entry; e.sets = [set]; return e }()]
         )
         try leave("1.json", .putWorkout(workout: legs, base: nil))
@@ -190,7 +190,7 @@ struct InboxSyncTests {
 
         #expect(try workouts().map(\.name) == ["Chest", "Legs"])
         let made = try #require(try workouts().last)
-        #expect(made.id == legs.id && made.durationSeconds == 2700 && made.notes == "From Desk")
+        #expect(made.id == legs.id && made.durationSeconds == 2700 && made.notes == "From the web")
         #expect(made.exercises.first?.definitionID == bench.id)
         #expect(made.setCount == 1)
         #expect(!made.isTemplate)
@@ -229,16 +229,16 @@ struct InboxSyncTests {
         let chest = try #require(try InboxApplier.state(in: context).workoutsByDate.first)
         try workouts().first?.notes = "Changed on the phone"
         try context.save()
-        var desk = chest
-        desk.notes = "Changed in Desk"
-        try leave("1.json", .putWorkout(workout: desk, base: chest))
+        var web = chest
+        web.notes = "Changed on the web"
+        try leave("1.json", .putWorkout(workout: web, base: chest))
         await center.sync(.automatic, in: context)
         #expect(try workouts().first?.notes == "Changed on the phone")
         #expect(server.files["/dav/HippoTrophy/inbox/conflicts/1.json"] != nil)
         #expect(center.inboxNotice?.conflicts == [.workoutChangedHere("Chest", chest.date)])
     }
 
-    @Test func undoBringsBackAWorkoutDeskDeleted() async throws {
+    @Test func undoBringsBackAWorkoutTheWebAppDeleted() async throws {
         let center = try await connected()
         await center.sync(.automatic, in: context)
         let chest = try #require(try InboxApplier.state(in: context).workoutsByDate.first)
@@ -257,7 +257,7 @@ struct InboxSyncTests {
         try context.fetch(FetchDescriptor<ExerciseDefinition>(sortBy: [SortDescriptor(\.name)]))
     }
 
-    @Test func makesAnExerciseFromDeskWithItsFields() async throws {
+    @Test func makesAnExerciseFromTheWebAppWithItsFields() async throws {
         let center = try await connected()
         let carry = SyncExercise(
             name: "Sled Push", category: "Cardio", muscleGroupNames: ["quads"], secondaryMuscleGroupNames: ["glutes"],
@@ -276,7 +276,7 @@ struct InboxSyncTests {
         #expect(uploaded.file.exercises?.contains { $0.name == "Sled Push" } == true)
     }
 
-    @Test func aRenameFromDeskRenamesWhatWasLoggedAndUndoTakesItBack() async throws {
+    @Test func aRenameFromTheWebAppRenamesWhatWasLoggedAndUndoTakesItBack() async throws {
         let center = try await connected()
         try leave("1.json", .putTemplate(template: template("Push"), base: nil))
         await center.sync(.automatic, in: context)
@@ -300,7 +300,7 @@ struct InboxSyncTests {
         #expect(try templates().first?.exercises.first?.name == "Bench")
     }
 
-    @Test func deletingFromDeskLeavesWhatWasLoggedAndUndoRelinksIt() async throws {
+    @Test func deletingFromTheWebAppLeavesWhatWasLoggedAndUndoRelinksIt() async throws {
         let center = try await connected()
         try leave("1.json", .putTemplate(template: template("Push"), base: nil))
         await center.sync(.automatic, in: context)
