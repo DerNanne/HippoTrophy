@@ -9,6 +9,7 @@ struct HeartRateSection: View {
     var body: some View {
         let points = HeartRateCourse.points(of: heartRate)
         let range = HeartRateCourse.range(of: heartRate)
+        let length = max(points.last?.minute ?? 1, 1)
         Section("Heart Rate") {
             VStack(alignment: .leading, spacing: 10) {
                 Label {
@@ -31,12 +32,16 @@ struct HeartRateSection: View {
                     .interpolationMethod(.monotone)
                 }
                 .chartYScale(domain: range)
-                .chartXScale(domain: 0...max(points.last?.minute ?? 1, 1))
+                .chartXScale(domain: 0...length)
                 .chartXAxis {
-                    AxisMarks(values: .automatic(desiredCount: 5)) { value in
+                    AxisMarks(values: HeartRateCourse.marks(upTo: length)) { value in
                         AxisGridLine()
                         AxisValueLabel {
-                            if let minute = value.as(Double.self) { Text("\(Int(minute)) min") }
+                            // The unit once: the last mark may stand right at the
+                            // end, with no room for it.
+                            if let minute = value.as(Int.self) {
+                                Text(minute == 0 ? "0 min" : "\(minute)").fixedSize()
+                            }
                         }
                     }
                 }

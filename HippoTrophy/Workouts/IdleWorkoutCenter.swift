@@ -32,7 +32,7 @@ final class IdleWorkoutCenter {
     private static let settling: Duration = .seconds(4)
     /// What a person training changes. Not the workouts and exercises
     /// themselves: the app touches those on its own, at launch.
-    private static let trainedEntities: Set<String> = ["SetEntry", "FieldValue"]
+    nonisolated private static let trainedEntities: Set<String> = ["SetEntry", "FieldValue"]
 
     init(running: RunningWorkoutCenter? = nil) {
         self.running = running ?? .shared

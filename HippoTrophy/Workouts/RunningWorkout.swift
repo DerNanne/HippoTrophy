@@ -116,9 +116,16 @@ final class RunningWorkoutCenter {
     }
 
     func start(_ sessionID: UUID, at date: Date, usesUpID: UUID?, initialSnapshot: WorkoutSnapshot?) {
-        lastFinished = nil
-        running = RunningWorkout(sessionID: sessionID, startedAt: date, usesUpID: usesUpID, lastActivityAt: date, lastActivityOnWatch: false)
+        begin(RunningWorkout(sessionID: sessionID, startedAt: date, usesUpID: usesUpID, lastActivityAt: date, lastActivityOnWatch: false))
         self.initialSnapshot = initialSnapshot
+    }
+
+    /// Set whole, in one go: whoever listens decides at once whether it looks
+    /// forgotten, and one taken up again began hours ago.
+    private func begin(_ workout: RunningWorkout) {
+        lastFinished = nil
+        running = workout
+        initialSnapshot = nil
     }
 
     /// The editor's settings were changed for this workout.
@@ -158,8 +165,10 @@ final class RunningWorkoutCenter {
     /// long it took: the gap was no training.
     func resume(_ sessionID: UUID, after durationSeconds: Int?, at now: Date = .now) {
         guard canResume(sessionID, at: now) else { return }
-        start(sessionID, at: now.addingTimeInterval(-TimeInterval(durationSeconds ?? 0)), usesUpID: nil, initialSnapshot: nil)
-        running?.resumedAt = now
+        begin(RunningWorkout(
+            sessionID: sessionID, startedAt: now.addingTimeInterval(-TimeInterval(durationSeconds ?? 0)), usesUpID: nil,
+            lastActivityAt: now, lastActivityOnWatch: false, resumedAt: now
+        ))
     }
 
     /// Takes back an end nobody asked for, because the training went on:
@@ -168,8 +177,9 @@ final class RunningWorkoutCenter {
         guard running == nil, let lastFinished, lastFinished.sessionID == sessionID,
               lastFinished.automatically, date > lastFinished.endedAt
         else { return }
-        start(sessionID, at: lastFinished.startedAt, usesUpID: nil, initialSnapshot: nil)
-        touch(at: date, onWatch: true)
+        begin(RunningWorkout(
+            sessionID: sessionID, startedAt: lastFinished.startedAt, usesUpID: nil, lastActivityAt: date, lastActivityOnWatch: true
+        ))
     }
 
     func closeEndedNotice() {

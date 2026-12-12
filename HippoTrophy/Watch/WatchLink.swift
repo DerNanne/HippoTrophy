@@ -1,5 +1,6 @@
 import Foundation
 import HealthKit
+import Observation
 import SwiftData
 import WatchConnectivity
 
@@ -7,12 +8,17 @@ import WatchConnectivity
 /// the workout whenever the store changes, and carries out what comes back.
 /// Without a watch with the app on it, it does nothing.
 @MainActor
+@Observable
 final class WatchLink: NSObject {
     static let shared = WatchLink()
 
-    private var container: ModelContainer?
-    private var publishTask: Task<Void, Never>?
-    private let defaults = UserDefaults.standard
+    /// Whether there is a watch to set anything for. False until the
+    /// connection is up, a moment after the app starts.
+    private(set) var isPaired = false
+
+    @ObservationIgnored private var container: ModelContainer?
+    @ObservationIgnored private var publishTask: Task<Void, Never>?
+    @ObservationIgnored private let defaults = UserDefaults.standard
 
     private static let appliedKey = "watchAppliedOperations"
     private static let workoutKey = "watchWorkoutID"
@@ -54,12 +60,6 @@ final class WatchLink: NSObject {
         }
         WCSession.default.delegate = self
         WCSession.default.activate()
-    }
-
-    /// Whether there is a watch to set anything for. False until the
-    /// connection is up, which it is long before Settings can be opened.
-    var isPaired: Bool {
-        WCSession.isSupported() && WCSession.default.activationState == .activated && WCSession.default.isPaired
     }
 
     /// A workout was started here: the watch app opens on it and measures. A
@@ -149,7 +149,7 @@ final class WatchLink: NSObject {
 
 extension WatchLink: WCSessionDelegate {
     nonisolated func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
-        Task { @MainActor in schedulePublish() }
+        Task { @MainActor in watchStateChanged() }
     }
 
     nonisolated func sessionDidBecomeInactive(_ session: WCSession) {}
@@ -160,7 +160,12 @@ extension WatchLink: WCSessionDelegate {
     }
 
     nonisolated func sessionWatchStateDidChange(_ session: WCSession) {
-        Task { @MainActor in schedulePublish() }
+        Task { @MainActor in watchStateChanged() }
+    }
+
+    private func watchStateChanged() {
+        isPaired = WCSession.default.activationState == .activated && WCSession.default.isPaired
+        schedulePublish()
     }
 
     nonisolated func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {

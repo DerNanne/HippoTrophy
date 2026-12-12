@@ -17,6 +17,9 @@ struct WorkoutDetailView: View {
     @Query private var definitions: [ExerciseDefinition]
     @AppStorage(SettingsKey.weightUnit) private var weightUnitRaw = WeightUnit.kilograms.rawValue
     @State private var showEditor = false
+    /// Resume was tapped. The editor opens from the start screen, and only
+    /// once this page is off the stack: pushed while it leaves, it stays empty.
+    @State private var resumesOnceGone = false
     @State private var historyExerciseID: UUID?
     @State private var identitiesWithHistory: Set<ExerciseIdentity> = []
     @State private var showExportOptions = false
@@ -81,10 +84,8 @@ struct WorkoutDetailView: View {
 
                 if !session.isTemplate, RunningWorkoutCenter.shared.canResume(session.id) {
                     Button {
-                        // Off the stack first: the editor goes on it from the
-                        // start screen, not on top of this page.
+                        resumesOnceGone = true
                         dismiss()
-                        resumeWorkout(session)
                     } label: {
                         Label("Resume Workout", systemImage: "play.fill")
                     }
@@ -131,6 +132,11 @@ struct WorkoutDetailView: View {
             ExerciseHistoryView(exerciseName: exercise.name, identity: exercise.identity, currentSessionID: session.id)
         }
         .onAppear(perform: loadNamesWithHistory)
+        .onDisappear {
+            guard resumesOnceGone else { return }
+            resumesOnceGone = false
+            resumeWorkout(session)
+        }
         .sheet(isPresented: $showExportOptions, onDismiss: exportIfConfirmed) {
             WorkoutExportSheet(session: session, confirmed: $exportConfirmed, unit: $exportUnit)
         }

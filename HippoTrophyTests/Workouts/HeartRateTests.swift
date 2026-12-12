@@ -84,6 +84,11 @@ struct HeartRateCourseTests {
         #expect(resumed.last?.minute == 80.0 / 60)
     }
 
+    @Test(arguments: [(1.0, [0, 1]), (2.5, [0, 1, 2]), (4.9, [0, 1, 2, 3, 4]), (5, [0, 2, 4]), (69, [0, 15, 30, 45, 60]), (200, [0, 60, 120, 180]), (600, [0, 151, 302, 453])])
+    func noMinuteIsNamedTwice(minutes: Double, marks: [Int]) {
+        #expect(HeartRateCourse.marks(upTo: minutes) == marks)
+    }
+
     @Test func theRangeLeavesRoomAroundTheCurve() {
         #expect(HeartRateCourse.range(of: rate([(0, [92, 134])])) == 80...160)
     }

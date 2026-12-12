@@ -47,4 +47,12 @@ nonisolated enum HeartRateCourse {
         let high = (max(values.max() ?? 100, heartRate.maximum) + 9) / 10 * 10
         return max(0, low - 10)...max(high, low + 20)
     }
+
+    /// The minutes named below the curve: whole ones, five at most, so that
+    /// none stands there twice.
+    static func marks(upTo minutes: Double) -> [Int] {
+        let last = Int(minutes)
+        let step = [1, 2, 5, 10, 15, 20, 30, 60].first { last / $0 < 5 } ?? (last / 4 + 1)
+        return Array(stride(from: 0, through: last, by: step))
+    }
 }
