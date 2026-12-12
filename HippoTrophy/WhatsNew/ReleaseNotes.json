@@ -12,6 +12,16 @@
             "Change a number with the Digital Crown, tap Done, and the rest counts down on your wrist.",
             "Everything reaches your iPhone by itself once it is back in range."
           ]
+        },
+        {
+          "symbol": "flag.checkered",
+          "title": "Forgot to Finish?",
+          "text": "A workout nobody finished no longer runs all night.",
+          "points": [
+            "After an hour without a change, HippoTrophy asks whether you are still training.",
+            "After two hours it ends with your last set, and so does its duration. Sets not done stay as planned.",
+            "Finished too early? Tap Resume on the workout the same day. The clock goes on where it stopped."
+          ]
         }
       ],
       "changes": []

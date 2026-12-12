@@ -191,6 +191,17 @@ extension RestTimerCenter: UNUserNotificationCenterDelegate {
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
-        [.sound]
+        // The app asks on screen itself.
+        notification.request.identifier == IdleWorkoutCenter.notificationID ? [] : [.sound]
+    }
+
+    /// The answers to "Still Training?". A tap on the notification itself
+    /// opens the app, which asks again.
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        switch response.actionIdentifier {
+        case IdleWorkoutCenter.goOnAction: await IdleWorkoutCenter.shared.goOn()
+        case IdleWorkoutCenter.finishAction: await IdleWorkoutCenter.shared.finish()
+        default: break
+        }
     }
 }

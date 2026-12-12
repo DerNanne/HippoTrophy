@@ -22,6 +22,7 @@ struct HippoTrophyApp: App {
         // Here, not on a view: the watch may wake the app without a scene.
         if case .success(let container) = store {
             WatchLink.shared.start(with: container)
+            if !Self.hostsTests { IdleWorkoutCenter.shared.start(with: container) }
         }
     }
 
@@ -36,6 +37,7 @@ struct HippoTrophyApp: App {
                         if phase == .active {
                             RestTimerCenter.shared.refresh()
                             WatchLink.shared.schedulePublish()
+                            IdleWorkoutCenter.shared.appBecameActive()
                         }
                         sync(on: phase, in: container.mainContext)
                     }

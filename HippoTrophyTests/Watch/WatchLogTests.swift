@@ -307,6 +307,68 @@ struct WatchLogTests {
     }
 
     /// An answer on its way from before the iPhone heard of the end.
+    // MARK: - Forgotten
+
+    private let hour: TimeInterval = 3600
+
+    @Test func anHourWithoutAChangeAsksAndTwoEnd() throws {
+        var log = simple()
+        #expect(log.idleVerdict(at: now + hour - 1) == .active)
+        #expect(log.idleVerdict(at: now + hour) == .ask)
+        #expect(log.idleVerdict(at: now + 2 * hour) == .end)
+
+        log.goOn(at: now + hour)
+        #expect(log.idleVerdict(at: now + 2 * hour) == .ask)
+        #expect(log.pending.last?.kind == .goOn(at: now + hour))
+    }
+
+    @Test func aForgottenWorkoutEndsWithItsLastSet() throws {
+        var log = simple()
+        let set = try #require(log.currentSetID)
+        log.tick(set, at: now + 600)
+        log.touch(at: now + 700)
+        log.finishIdle()
+        #expect(log.workout == nil)
+        #expect(log.pending.last?.kind == .finishIdle(endedAt: now + 600, idleSince: now + 700))
+    }
+
+    @Test func withNothingDoneItStaysUnlessTheAnswerWasFinish() {
+        var log = simple()
+        log.finishIdle()
+        #expect(log.workout != nil)
+        log.finishForgotten(at: now + hour)
+        #expect(log.workout == nil)
+        #expect(log.pending.last?.kind == .finish(durationSeconds: 3600, openSets: .keep))
+    }
+
+    /// Resumed on the iPhone after the watch had ended it.
+    @Test func aWorkoutTakenUpAgainOnTheIPhoneComesBack() throws {
+        var log = simple()
+        let workout = try #require(log.workout)
+        log.finish(openSets: .keep, at: now + 60)
+        let ending = try #require(log.pending.last?.seq)
+
+        log.receive(context(running: workout, applied: [workout.id: ending - 1]))
+        #expect(log.workout == nil)
+        log.receive(context(applied: [workout.id: ending]))
+        // On its way since before the iPhone heard of the end.
+        log.receive(context(running: workout, applied: [workout.id: ending - 1]))
+        #expect(log.workout == nil)
+        log.receive(context(running: workout, applied: [workout.id: ending]))
+        #expect(log.workout?.id == workout.id)
+    }
+
+    @Test func aChangeFromTheIPhoneStartsTheHourAnew() throws {
+        var log = simple()
+        var workout = try #require(log.workout)
+        log.receive(context(running: workout), at: now + 100)
+        #expect(log.lastActivityAt == now)
+        workout.sets[0].isDone = true
+        log.receive(context(running: workout), at: now + 200)
+        #expect(log.lastActivityAt == now + 200)
+        #expect(log.lastActivityHere == false)
+    }
+
     @Test func aWorkoutEndedHereIsNotBroughtBackByALateAnswer() throws {
         var log = simple()
         let workout = try #require(log.workout)

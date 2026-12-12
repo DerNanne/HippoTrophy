@@ -17,6 +17,36 @@ struct RunningWorkout: Codable, Equatable {
     /// What this workout changed about the editor. Optional so a workout
     /// carried over from a build without it still decodes.
     var editorOverrides: EditorSettingsOverrides?
+    /// When something last changed in it, on either device, and whether that
+    /// was the watch. Optional for the same reason as the overrides.
+    var lastActivityAt: Date?
+    var lastActivityOnWatch: Bool?
+    /// When it was taken up again after it had ended. The clock's start was
+    /// moved then, so no end lies before this.
+    var resumedAt: Date?
+}
+
+/// The workout finished last, as long as it is the last: what Resume needs
+/// to go on with it.
+struct FinishedWorkout: Codable, Equatable {
+    let sessionID: UUID
+    /// The clock's start, for a workout taken up again because it never
+    /// stopped — see `RunningWorkoutCenter.revive`.
+    let startedAt: Date
+    /// When the training was over: at Finish, or with the last set of a
+    /// workout that ended by itself.
+    let endedAt: Date
+    /// Whether it ended by itself, which the start screen says once.
+    let automatically: Bool
+    /// The notice about that was closed.
+    var noticeClosed = false
+
+    /// Resume is for a Finish tapped by mistake or a workout that ended too
+    /// early, not for yesterday's: on the same day, or past midnight while
+    /// it is still the same evening.
+    func canResume(at now: Date, calendar: Calendar = .current) -> Bool {
+        calendar.isDate(endedAt, inSameDayAs: now) || now.timeIntervalSince(endedAt) < 3 * 60 * 60
+    }
 }
 
 /// The one workout being trained, for the whole app: one at a time, kept
@@ -29,8 +59,20 @@ final class RunningWorkoutCenter {
 
     /// The workout running, nil when none is.
     private(set) var running: RunningWorkout? {
-        didSet { persist() }
+        didSet {
+            persist()
+            onChange?()
+        }
     }
+
+    /// The workout finished last, nil once another started.
+    private(set) var lastFinished: FinishedWorkout? {
+        didSet { persistLastFinished() }
+    }
+
+    /// Told of every change of `running`: `IdleWorkoutCenter`, which waits
+    /// for nothing to change any more.
+    @ObservationIgnored var onChange: (() -> Void)?
 
     /// What the workout looked like at its start, so Discard can tell
     /// whether anything would be lost. Not kept across launches: after one,
@@ -41,11 +83,14 @@ final class RunningWorkoutCenter {
     /// Not a `SettingsKey`: this is state, not a setting, and a backup has
     /// no business carrying it.
     static let defaultsKey = "runningWorkout"
+    static let lastFinishedKey = "lastFinishedWorkout"
 
     init(defaults: UserDefaults) {
         self.defaults = defaults
         running = defaults.data(forKey: Self.defaultsKey)
             .flatMap { try? JSONDecoder().decode(RunningWorkout.self, from: $0) }
+        lastFinished = defaults.data(forKey: Self.lastFinishedKey)
+            .flatMap { try? JSONDecoder().decode(FinishedWorkout.self, from: $0) }
     }
 
     /// Whether `sessionID` is the workout being trained.
@@ -61,7 +106,8 @@ final class RunningWorkoutCenter {
     }
 
     func start(_ sessionID: UUID, at date: Date, usesUpID: UUID?, initialSnapshot: WorkoutSnapshot?) {
-        running = RunningWorkout(sessionID: sessionID, startedAt: date, usesUpID: usesUpID)
+        lastFinished = nil
+        running = RunningWorkout(sessionID: sessionID, startedAt: date, usesUpID: usesUpID, lastActivityAt: date, lastActivityOnWatch: false)
         self.initialSnapshot = initialSnapshot
     }
 
@@ -75,6 +121,51 @@ final class RunningWorkoutCenter {
         running?.startedAt = nil
     }
 
+    /// Something changed in the workout, or the user said it goes on.
+    func touch(at now: Date = .now, onWatch: Bool = false) {
+        guard var changed = running else { return }
+        changed.lastActivityAt = now
+        changed.lastActivityOnWatch = onWatch
+        running = changed
+    }
+
+    /// Finished, at `endedAt`: from here on it can be taken up again. One not
+    /// timed is logged rather than trained, and just ends.
+    func finish(at endedAt: Date, automatically: Bool = false) {
+        guard let finished = running else { return }
+        end()
+        guard let startedAt = finished.startedAt else { return }
+        lastFinished = FinishedWorkout(
+            sessionID: finished.sessionID, startedAt: startedAt, endedAt: endedAt, automatically: automatically
+        )
+    }
+
+    func canResume(_ sessionID: UUID, at now: Date = .now) -> Bool {
+        running == nil && lastFinished?.sessionID == sessionID && lastFinished?.canResume(at: now) == true
+    }
+
+    /// Goes on with the workout finished last. The clock goes on from how
+    /// long it took: the gap was no training.
+    func resume(_ sessionID: UUID, after durationSeconds: Int?, at now: Date = .now) {
+        guard canResume(sessionID, at: now) else { return }
+        start(sessionID, at: now.addingTimeInterval(-TimeInterval(durationSeconds ?? 0)), usesUpID: nil, initialSnapshot: nil)
+        running?.resumedAt = now
+    }
+
+    /// Takes back an end nobody asked for, because the training went on:
+    /// the watch was out of reach and has a later set, or a later yes. Its clock never stopped.
+    func revive(_ sessionID: UUID, trainedOnAt date: Date) {
+        guard running == nil, let lastFinished, lastFinished.sessionID == sessionID,
+              lastFinished.automatically, date > lastFinished.endedAt
+        else { return }
+        start(sessionID, at: lastFinished.startedAt, usesUpID: nil, initialSnapshot: nil)
+        touch(at: date, onWatch: true)
+    }
+
+    func closeEndedNotice() {
+        lastFinished?.noticeClosed = true
+    }
+
     /// Finished or discarded.
     func end() {
         running = nil
@@ -84,8 +175,17 @@ final class RunningWorkoutCenter {
     /// Forgets a workout that is no longer there — deleted, or gone with a
     /// restored backup. `exists` says whether a workout with an id is.
     func forgetIfGone(exists: (UUID) -> Bool) {
+        if let lastFinished, !exists(lastFinished.sessionID) { self.lastFinished = nil }
         guard let running, !exists(running.sessionID) else { return }
         end()
+    }
+
+    private func persistLastFinished() {
+        if let lastFinished, let data = try? JSONEncoder().encode(lastFinished) {
+            defaults.set(data, forKey: Self.lastFinishedKey)
+        } else {
+            defaults.removeObject(forKey: Self.lastFinishedKey)
+        }
     }
 
     private func persist() {

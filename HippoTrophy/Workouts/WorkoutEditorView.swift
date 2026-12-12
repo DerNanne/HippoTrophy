@@ -874,7 +874,7 @@ struct WorkoutEditorView: View {
             TemplateShelf.remove(usesUp, in: modelContext)
         }
         if saveContext(session.isTemplate ? "Could not save template." : "Could not save workout.") {
-            endTraining()
+            endTraining(finishedAt: finishedAt ?? .now)
             dismiss()
         }
     }
@@ -906,12 +906,16 @@ struct WorkoutEditorView: View {
     }
 
     /// The rest and the clock are the workout's being trained; an editor
-    /// on anything else leaves them running.
-    private func endTraining() {
+    /// on anything else leaves them running. `finishedAt` is nil for one
+    /// discarded, which nothing can take up again.
+    private func endTraining(finishedAt: Date? = nil) {
         guard isBeingTrained else { return }
-        restTimer.stop()
-        OneSideTicks.shared.removeAll()
-        runningWorkout.end()
+        TrainingEnd.stopTimers()
+        if let finishedAt {
+            runningWorkout.finish(at: finishedAt)
+        } else {
+            runningWorkout.end()
+        }
     }
 
     // MARK: - Rest

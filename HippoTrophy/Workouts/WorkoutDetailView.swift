@@ -12,6 +12,8 @@ struct WorkoutDetailView: View {
     /// Starts a workout from the template on screen; unused for a workout.
     var startWorkout: () -> Void = {}
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.resumeWorkout) private var resumeWorkout
     @Query private var definitions: [ExerciseDefinition]
     @AppStorage(SettingsKey.weightUnit) private var weightUnitRaw = WeightUnit.kilograms.rawValue
     @State private var showEditor = false
@@ -76,6 +78,17 @@ struct WorkoutDetailView: View {
                     }
                 }
                 .padding(.vertical, 4)
+
+                if !session.isTemplate, RunningWorkoutCenter.shared.canResume(session.id) {
+                    Button {
+                        // Off the stack first: the editor goes on it from the
+                        // start screen, not on top of this page.
+                        dismiss()
+                        resumeWorkout(session)
+                    } label: {
+                        Label("Resume Workout", systemImage: "play.fill")
+                    }
+                }
             }
 
             ForEach(ExerciseGrouping.groups(sortedExercises), id: \.first?.id) { group in

@@ -16,9 +16,13 @@ final class WatchStore: NSObject {
 
     @ObservationIgnored private var sendTask: Task<Void, Never>?
     @ObservationIgnored private var restTask: Task<Void, Never>?
+    @ObservationIgnored private var idleTask: Task<Void, Never>?
+    /// Whether the watch asks if the workout goes on.
+    private(set) var isAskingWhetherItGoesOn = false
 
     private static let fileURL = URL.applicationSupportDirectory.appending(path: "watch-log.json")
     private static let notificationID = "rest-timer"
+    private static let idleNotificationID = "idle-workout"
     /// How long a turn of the crown is left to settle before the iPhone hears
     /// of it.
     private static let settling: Duration = .seconds(2)
@@ -37,14 +41,18 @@ final class WatchStore: NSObject {
         WCSession.default.delegate = self
         WCSession.default.activate()
         waitForTheEndOfRest()
+        checkIdle()
     }
 
     /// Changes the log, then keeps it and sends it: at once when the change
     /// was a decision, a moment later when more of the same will follow.
     func update(settling: Bool = false, _ change: (inout WatchLog) -> Void) {
         let rest = log.rest
+        let before = log.workout
         change(&log)
+        if log.workout != nil, log.workout != before { log.touch(at: .now) }
         persist()
+        checkIdle()
         if log.rest != rest { restChanged() }
         send(after: settling ? Self.settling : .zero)
     }
@@ -72,6 +80,7 @@ final class WatchStore: NSObject {
         let rest = log.rest
         log.receive(decoded)
         persist()
+        checkIdle()
         if log.rest != rest { restChanged() }
     }
 
@@ -116,6 +125,48 @@ final class WatchStore: NSObject {
         let session = WCSession.default
         session.outstandingUserInfoTransfers.forEach { $0.cancel() }
         session.transferUserInfo(payload)
+    }
+
+    // MARK: - Forgotten workouts
+
+    /// Asks after an hour without a change, ends the workout after two. The
+    /// notification is for a watch whose app sleeps, and only from here if
+    /// the last change was made here: the iPhone's own reaches the wrist too.
+    func checkIdle(at now: Date = .now) {
+        idleTask?.cancel()
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: [Self.idleNotificationID])
+        let verdict = log.idleVerdict(at: now)
+        if verdict == .ask, !isAskingWhetherItGoesOn { WKInterfaceDevice.current().play(.notification) }
+        isAskingWhetherItGoesOn = verdict == .ask
+        guard log.workout?.startedAt != nil, let idleSince = log.lastActivityAt else { return }
+        if verdict == .end {
+            log.finishIdle()
+            persist()
+            send(after: .zero)
+            return
+        }
+        if verdict == .active, log.lastActivityHere == true {
+            let content = UNMutableNotificationContent()
+            content.title = "Still Training?"
+            content.body = "Nothing has changed in your workout for an hour."
+            content.sound = .default
+            center.add(UNNotificationRequest(
+                identifier: Self.idleNotificationID,
+                content: content,
+                trigger: UNTimeIntervalNotificationTrigger(timeInterval: max(1, idleSince.addingTimeInterval(WorkoutIdle.asksAfter).timeIntervalSince(now)), repeats: false)
+            ))
+        }
+        guard let next = WorkoutIdle.nextChange(idleSince: idleSince, after: now) else { return }
+        idleTask = Task {
+            try? await Task.sleep(for: .seconds(next.timeIntervalSince(now)))
+            guard !Task.isCancelled else { return }
+            checkIdle()
+        }
+    }
+
+    func goOn() {
+        update { $0.goOn(at: .now) }
     }
 
     // MARK: - Rest

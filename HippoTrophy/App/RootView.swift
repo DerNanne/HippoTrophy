@@ -39,6 +39,16 @@ struct RootView: View {
         .onChange(of: RunningWorkoutCenter.shared.running?.sessionID) { _, running in
             if running == nil { showRunningWorkout = false }
         }
+        .alert("Still Training?", isPresented: Binding(get: { IdleWorkoutCenter.shared.isAsking }, set: { _ in })) {
+            Button("Still Training") { IdleWorkoutCenter.shared.goOn() }
+            Button("Finish Workout") { IdleWorkoutCenter.shared.finish() }
+        } message: {
+            Text("Nothing has changed in your workout for an hour. Finish ends it with your last set; sets not done stay as planned.")
+        }
+        .environment(\.resumeWorkout) { session in
+            RunningWorkoutCenter.shared.resume(session.id, after: session.durationSeconds)
+            openRunningWorkout()
+        }
         // What the web app sent shows over whichever tab is open.
         .safeAreaInset(edge: .bottom, spacing: 0) {
             InboxNoticeBanner()
@@ -53,6 +63,11 @@ struct RootView: View {
         tab = .workouts
         showRunningWorkout = true
     }
+}
+
+extension EnvironmentValues {
+    /// Goes on with a finished workout and opens it, from wherever it is seen.
+    @Entry var resumeWorkout: (WorkoutSession) -> Void = { _ in }
 }
 
 #Preview {

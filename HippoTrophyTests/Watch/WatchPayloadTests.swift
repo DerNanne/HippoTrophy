@@ -414,6 +414,59 @@ struct WatchPayloadTests {
         #expect(try sessions(in: context).filter(\.isTemplate).isEmpty)
     }
 
+    /// A workout on the watch with one set of two done at `doneAt`, taken in
+    /// here before it was forgotten.
+    private func forgotten(_ context: ModelContext, _ center: RunningWorkoutCenter, after seconds: TimeInterval) throws -> (log: WatchLog, applied: [UUID: Int], workout: WatchWorkout, startedAt: Date) {
+        var (log, applied) = try startOnWatch(context, center) { addEntry("Bench", to: $0, in: context, sets: [(60, 8, .both, false), (60, 8, .both, false)]) }
+        let workout = try #require(log.workout)
+        let startedAt = try #require(workout.startedAt)
+        log.tick(workout.sets[0].id, at: startedAt + seconds)
+        log.touch(at: startedAt + seconds)
+        applied = try #require(operations(context, center).apply(log.pending, after: applied))
+        center.touch(at: startedAt + seconds, onWatch: true)
+        return (log, applied, workout, startedAt)
+    }
+
+    @Test func aWorkoutForgottenOnTheWatchEndsWithItsLastSet() throws {
+        let context = try context()
+        let center = running()
+        var (log, applied, workout, startedAt) = try forgotten(context, center, after: 1200)
+        log.finishIdle()
+        applied = try #require(operations(context, center).apply(log.pending, after: applied))
+
+        let stored = try #require(try sessions(in: context).first { $0.id == workout.id })
+        #expect(stored.durationSeconds == 1200)
+        #expect(stored.plannedSets.count == 1)
+        #expect(center.running == nil)
+        #expect(center.lastFinished?.automatically == true)
+        #expect(center.lastFinished?.endedAt == startedAt + 1200)
+    }
+
+    /// Training went on over here while the watch lay still.
+    @Test func aWorkoutGoneOnWithHereIsNotForgotten() throws {
+        let context = try context()
+        let center = running()
+        var (log, applied, workout, startedAt) = try forgotten(context, center, after: 1200)
+        center.touch(at: startedAt + 5000)
+        log.finishIdle()
+        applied = try #require(operations(context, center).apply(log.pending, after: applied))
+        #expect(center.isRunning(workout.id))
+
+        log.receive(try WatchContextBuilder(context: context, defaults: defaults()).make(running: center.running, watchWorkoutID: nil, applied: applied))
+        #expect(log.workout?.id == workout.id)
+    }
+
+    @Test func aYesOnTheWatchTakesBackAnEndOverHere() throws {
+        let context = try context()
+        let center = running()
+        var (log, applied, workout, startedAt) = try forgotten(context, center, after: 1200)
+        center.finish(at: startedAt + 1200, automatically: true)
+        log.goOn(at: startedAt + 6000)
+        applied = try #require(operations(context, center).apply(log.pending, after: applied))
+        #expect(center.isRunning(workout.id))
+        #expect(center.running?.startedAt == startedAt)
+    }
+
     @Test func discardTakesTheWorkoutAway() throws {
         let context = try context()
         let center = running()

@@ -212,6 +212,11 @@ struct WatchOp: Codable, Equatable {
         /// are dropped, as on the iPhone.
         case switchScale(exerciseID: UUID, to: EffortScale)
         case finish(durationSeconds: Int?, openSets: OpenSets)
+        /// A workout that ended by itself on the watch, at `endedAt`, after
+        /// nothing had changed there since `idleSince`. Its open sets stay.
+        case finishIdle(endedAt: Date, idleSince: Date)
+        /// The user said, asked on the watch, that the workout goes on.
+        case goOn(at: Date)
         case discard
     }
 

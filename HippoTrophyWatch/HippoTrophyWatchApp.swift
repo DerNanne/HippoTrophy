@@ -24,7 +24,10 @@ struct HippoTrophyWatchApp: App {
                 }
             }
             .onChange(of: scenePhase) { _, phase in
-                if phase == .active { store.refresh() }
+                if phase == .active {
+                    store.refresh()
+                    store.checkIdle()
+                }
             }
         }
     }

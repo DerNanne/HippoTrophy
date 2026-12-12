@@ -11,6 +11,8 @@ struct RunningWorkoutSlot: View {
     var body: some View {
         if let running = runningWorkout.running, let session = workout(withID: running.sessionID) {
             RunningWorkoutBanner(name: session.name, startedAt: running.startedAt, rest: RestTimerCenter.shared.timer, open: open)
+        } else if let ended = runningWorkout.lastFinished, ended.automatically, !ended.noticeClosed, let session = workout(withID: ended.sessionID) {
+            EndedWorkoutNotice(session: session, endedAt: ended.endedAt, canResume: runningWorkout.canResume(session.id))
         }
     }
 
@@ -83,5 +85,50 @@ struct RunningWorkoutBanner: View {
         } else {
             Text("In progress")
         }
+    }
+}
+
+/// Says that a forgotten workout was finished, where its banner was, until it
+/// is closed, taken up again or another one starts.
+struct EndedWorkoutNotice: View {
+    let session: WorkoutSession
+    let endedAt: Date
+    let canResume: Bool
+    @Environment(\.resumeWorkout) private var resumeWorkout
+
+    var body: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text("\(session.name.isEmpty ? "Workout" : session.name) Finished")
+                    .font(.headline)
+                    .lineLimit(1)
+                Text("Nothing changed for two hours, so it ended with your last set at \(endedAt.formatted(date: .omitted, time: .shortened)).")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 4)
+            if canResume {
+                Button("Resume") { resumeWorkout(session) }
+                    .font(.subheadline.weight(.semibold))
+                    .buttonStyle(.bordered)
+            }
+            Button {
+                RunningWorkoutCenter.shared.closeEndedNotice()
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .padding(6)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Close")
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .padding(.horizontal, 16)
+        .padding(.bottom, 4)
     }
 }
