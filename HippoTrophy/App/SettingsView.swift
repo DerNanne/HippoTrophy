@@ -74,14 +74,6 @@ nonisolated enum SettingsKey {
     /// A `KeptOwnExercises.stored` value: the own exercises the review of
     /// My Exercises was told to keep, so it does not bring them up again.
     static let keptOwnExercises = "keptOwnExercises"
-    /// How many own exercises the review moved to the catalog, for
-    /// `CatalogReviewPrompt` to tell a done review from an ignored one.
-    static let catalogMovedCount = "catalogMovedCount"
-    /// Set by "Don't Show This Again" on the review at launch.
-    static let catalogReviewDontShow = "catalogReviewDontShow"
-    /// When the review was last shown at launch, as a reference-date
-    /// interval; 0 means never.
-    static let catalogReviewLastShown = "catalogReviewLastShown"
     /// Set once `SidesSettlement` has run: the step after the update that
     /// brought bilateral and unilateral happens a single time.
     static let sidesSettled = "sidesSettled"

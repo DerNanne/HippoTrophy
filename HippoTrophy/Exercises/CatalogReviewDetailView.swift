@@ -8,7 +8,6 @@ struct CatalogReviewDetailView: View {
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \ExerciseDefinition.orderIndex) private var definitions: [ExerciseDefinition]
     @AppStorage(SettingsKey.keptOwnExercises) private var keptStored = ""
-    @AppStorage(SettingsKey.catalogMovedCount) private var movedCount = 0
 
     let definition: ExerciseDefinition
 
@@ -137,7 +136,6 @@ struct CatalogReviewDetailView: View {
         do {
             try ExerciseMerging.merge(definition, into: target, mapping: mapping, in: modelContext)
             try modelContext.save()
-            movedCount += 1
             dismiss()
         } catch {
             modelContext.rollback()
