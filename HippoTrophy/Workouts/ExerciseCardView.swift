@@ -215,10 +215,11 @@ struct ExerciseCardView: View {
                     .buttonStyle(.borderless)
                 }
                 Spacer(minLength: 8)
+                // In the middle beside a rest, at the edge without one.
                 machineMenu
-                Spacer(minLength: 8)
                 // A rest follows a set, so an exercise logged once has none.
                 if tracksSets, let defaultRest {
+                    Spacer(minLength: 8)
                     RestMenu(seconds: restSeconds, defaultSeconds: defaultRest, onChange: actions.setRest)
                 }
             }
