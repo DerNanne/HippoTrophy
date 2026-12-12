@@ -39,6 +39,12 @@ struct RootView: View {
         .onChange(of: RunningWorkoutCenter.shared.running?.sessionID) { _, running in
             if running == nil { showRunningWorkout = false }
         }
+        // What the web app sent shows over whichever tab is open.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            InboxNoticeBanner()
+                .padding(.bottom, 49)
+        }
+        .animation(.default, value: SyncCenter.shared.inboxNotice != nil)
     }
 
     /// The workout lives on the Workouts tab's stack, so going back into it

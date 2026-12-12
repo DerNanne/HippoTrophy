@@ -8,11 +8,29 @@ nonisolated struct EditorSettings: Equatable {
     var showExerciseTexts: Bool
     var startWithOneSet: Bool
     var guideThroughWorkout: Bool
+    var usesRestTimer: Bool
     var defaultRestSeconds: Int
     var betweenSidesRestSeconds: Int
     /// How exercises added from here on rate their sets.
     var effortScale: EffortScale
     var sideLayout: SideLayout
+
+    /// The rest that a set of an exercise starts: its own, or else the
+    /// default. Nil when none does — with the timer off, not even its own.
+    func restAfterSet(exercise seconds: Int?) -> Int? {
+        usesRestTimer ? RestDuration.seconds(exercise: seconds, setting: defaultRestSeconds) : nil
+    }
+
+    /// The rest between the two sides of a set, nil when there is none.
+    var restBetweenSides: Int? {
+        usesRestTimer ? RestDuration.seconds(exercise: nil, setting: betweenSidesRestSeconds) : nil
+    }
+
+    /// What the cards show as the default beside an exercise's own rest;
+    /// nil when they show no rests.
+    var shownDefaultRest: Int? {
+        usesRestTimer ? defaultRestSeconds : nil
+    }
 }
 
 /// What one workout changed about the editor. Nil follows Settings, so a
@@ -25,6 +43,7 @@ nonisolated struct EditorSettingsOverrides: Codable, Equatable {
     var showExerciseTexts: Bool?
     var startWithOneSet: Bool?
     var guideThroughWorkout: Bool?
+    var usesRestTimer: Bool?
     var defaultRestSeconds: Int?
     var betweenSidesRestSeconds: Int?
     var effortScale: EffortScale?
@@ -41,6 +60,7 @@ nonisolated struct EditorSettingsOverrides: Codable, Equatable {
             showExerciseTexts: showExerciseTexts ?? defaults.showExerciseTexts,
             startWithOneSet: startWithOneSet ?? defaults.startWithOneSet,
             guideThroughWorkout: guideThroughWorkout ?? defaults.guideThroughWorkout,
+            usesRestTimer: usesRestTimer ?? defaults.usesRestTimer,
             defaultRestSeconds: defaultRestSeconds ?? defaults.defaultRestSeconds,
             betweenSidesRestSeconds: betweenSidesRestSeconds ?? defaults.betweenSidesRestSeconds,
             effortScale: effortScale ?? defaults.effortScale,

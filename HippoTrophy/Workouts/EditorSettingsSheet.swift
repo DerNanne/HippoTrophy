@@ -23,8 +23,11 @@ struct EditorSettingsSheet: View {
                     Toggle("Start with One Set", isOn: binding(\.startWithOneSet, \.startWithOneSet))
                     if isBeingTrained {
                         Toggle("Guide Through Workout", isOn: binding(\.guideThroughWorkout, \.guideThroughWorkout))
+                        Toggle("Rest Timer", isOn: binding(\.usesRestTimer, \.usesRestTimer))
                         restPicker("Rest After a Set", binding(\.defaultRestSeconds, \.defaultRestSeconds))
+                            .disabled(!settings.usesRestTimer)
                         restPicker("Rest Between Sides", binding(\.betweenSidesRestSeconds, \.betweenSidesRestSeconds))
+                            .disabled(!settings.usesRestTimer)
                     }
                     Picker("Rate Effort", selection: binding(\.effortScale, \.effortScale)) {
                         ForEach(EffortScale.allCases) { scale in

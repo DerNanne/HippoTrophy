@@ -94,39 +94,3 @@ struct CatalogMigrationTests {
         #expect(KeptOwnExercises(stored: "garbage,").ids.isEmpty)
     }
 }
-
-struct CatalogReviewPromptTests {
-    private let now = Date(timeIntervalSinceReferenceDate: 800_000_000)
-
-    private func prompt(pending: Int = 2, moved: Int = 0, dontShowAgain: Bool = false, hoursAgo: Double? = nil) -> CatalogReviewPrompt {
-        CatalogReviewPrompt(
-            pending: pending, moved: moved, dontShowAgain: dontShowAgain,
-            lastShown: hoursAgo.map { now.addingTimeInterval(-$0 * 3600) }
-        )
-    }
-
-    @Test func firstTimeWithSomethingOpenItShows() {
-        #expect(prompt().shouldShow(at: now))
-    }
-
-    @Test func nothingOpenNothingShown() {
-        #expect(!prompt(pending: 0).shouldShow(at: now))
-    }
-
-    /// Back in the app mid-workout is not the moment.
-    @Test func notAgainWithinThreeHours() {
-        #expect(!prompt(hoursAgo: 0.5).shouldShow(at: now))
-        #expect(!prompt(hoursAgo: 2.9).shouldShow(at: now))
-        #expect(prompt(hoursAgo: 3).shouldShow(at: now))
-    }
-
-    @Test func dontShowAgainIsFinal() {
-        #expect(!prompt(dontShowAgain: true).shouldShow(at: now))
-    }
-
-    /// Three moved and the review was done; the rest are theirs.
-    @Test func itStopsOnceEnoughWereMoved() {
-        #expect(prompt(moved: 2).shouldShow(at: now))
-        #expect(!prompt(moved: 3).shouldShow(at: now))
-    }
-}

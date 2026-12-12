@@ -20,6 +20,11 @@ nonisolated enum SettingsKey {
     /// Whether a day variant not trained within its week is deleted rather
     /// than archived. Off until it is turned on.
     static let deleteUnusedDayVariants = "deleteUnusedDayVariants"
+    /// Whether a workout being trained times rests at all. Off, none starts,
+    /// not even for an exercise with a rest of its own, and the editor shows
+    /// nothing of them; the rests themselves stay as they were set. On until
+    /// it is turned off.
+    static let usesRestTimer = "usesRestTimer"
     /// The rest after a set, in seconds, for an exercise without one of its
     /// own; 0 is no rest timer. Unset means `RestDuration.defaultSeconds`.
     static let defaultRestSeconds = "defaultRestSeconds"
@@ -77,19 +82,15 @@ nonisolated enum SettingsKey {
     /// A `KeptOwnExercises.stored` value: the own exercises the review of
     /// My Exercises was told to keep, so it does not bring them up again.
     static let keptOwnExercises = "keptOwnExercises"
-    /// How many own exercises the review moved to the catalog, for
-    /// `CatalogReviewPrompt` to tell a done review from an ignored one.
-    static let catalogMovedCount = "catalogMovedCount"
-    /// Set by "Don't Show This Again" on the review at launch.
-    static let catalogReviewDontShow = "catalogReviewDontShow"
-    /// When the review was last shown at launch, as a reference-date
-    /// interval; 0 means never.
-    static let catalogReviewLastShown = "catalogReviewLastShown"
     /// Set once `SidesSettlement` has run: the step after the update that
     /// brought bilateral and unilateral happens a single time.
     static let sidesSettled = "sidesSettled"
     /// Set once `SidesSettlement.dropUnusedOnce` has run, with build 22.
     static let unusedDropped = "unusedDropped"
+    /// The WebDAV address the sync writes to, as `SyncLayout` cleaned it up.
+    /// Unset means sync is off. The password is in the keychain.
+    static let syncServer = "syncServer"
+    static let syncUser = "syncUser"
 }
 
 struct SettingsView: View {
@@ -100,6 +101,7 @@ struct SettingsView: View {
     @AppStorage(SettingsKey.startWithOneSet) private var startWithOneSet = false
     @AppStorage(SettingsKey.guideThroughWorkout) private var guideThroughWorkout = true
     @AppStorage(SettingsKey.deleteUnusedDayVariants) private var deleteUnusedDayVariants = false
+    @AppStorage(SettingsKey.usesRestTimer) private var usesRestTimer = true
     @AppStorage(SettingsKey.defaultRestSeconds) private var defaultRestSeconds = RestDuration.defaultSeconds
     @AppStorage(SettingsKey.betweenSidesRestSeconds) private var betweenSidesRestSeconds = RestDuration.defaultBetweenSidesSeconds
     @AppStorage(SettingsKey.showActivityGraph) private var showActivityGraph = true
@@ -130,6 +132,21 @@ struct SettingsView: View {
             get: { BodyFigure(rawValue: bodyFigureRaw) ?? .male },
             set: { bodyFigureRaw = $0.rawValue }
         )
+    }
+
+    /// Off, On, or waiting for the user over a backup that is not this
+    /// device's.
+    private var syncStatus: String {
+        let center = SyncCenter.shared
+        guard center.isOn else { return "Off" }
+        return center.state.foreignBackupOnServer ? "Waiting for You" : "On"
+    }
+
+    /// A rest running when the timer is turned off goes with it — unless the
+    /// workout being trained has turned its own on.
+    private func stopRest() {
+        guard RunningWorkoutCenter.shared.running?.editorOverrides?.usesRestTimer != true else { return }
+        RestTimerCenter.shared.stop()
     }
 
     var body: some View {
@@ -179,16 +196,22 @@ struct SettingsView: View {
                     Toggle("Show Instructions and Notes", isOn: $showExerciseTexts)
                     Toggle("Start with One Set", isOn: $startWithOneSet)
                     Toggle("Guide Through Workout", isOn: $guideThroughWorkout)
+                    Toggle("Rest Timer", isOn: $usesRestTimer)
+                        .onChange(of: usesRestTimer) { _, isOn in
+                            if !isOn { stopRest() }
+                        }
                     Picker("Rest After a Set", selection: $defaultRestSeconds) {
                         ForEach(RestDuration.choices, id: \.self) { seconds in
                             Text(RestDuration.text(seconds)).tag(seconds)
                         }
                     }
+                    .disabled(!usesRestTimer)
                     Picker("Rest Between Sides", selection: $betweenSidesRestSeconds) {
                         ForEach(RestDuration.choices, id: \.self) { seconds in
                             Text(RestDuration.text(seconds)).tag(seconds)
                         }
                     }
+                    .disabled(!usesRestTimer)
                     Picker("Rate Effort", selection: effortScale) {
                         ForEach(EffortScale.allCases) { scale in
                             Text(scale.name).tag(scale)
@@ -202,7 +225,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Workout Editor")
                 } footer: {
-                    Text("Collapsing keeps only the exercise you are working on expanded. Last Performance puts what you logged for that exercise the time before under its name, so you can see what to beat without opening the history. Instructions and Notes puts an exercise's instructions and note there too; off, the note button still opens them. Start with One Set adds the first set the moment an exercise is added, instead of leaving it empty. A set counts once it is ticked off. Guide Through Workout highlights the set to do next; Next on the keyboard goes from weight to reps and then ticks the set off, and when the rest is over the next set is ready to type into. Rate Effort is how newly added exercises rate their sets — Reps in Reserve counts the reps you had left, 0 meaning failure. Exercises already logged keep the way they were rated. Show Left and Right is for exercises logged L/R: a tab per side, or one list going from side to side. These are what every workout starts with; the editor's own Editor Settings change them for one workout.")
+                    Text("Collapsing keeps only the exercise you are working on expanded. Last Performance puts what you logged for that exercise the time before under its name, so you can see what to beat without opening the history. Instructions and Notes puts an exercise's instructions and note there too; off, the note button still opens them. Start with One Set adds the first set the moment an exercise is added, instead of leaving it empty. A set counts once it is ticked off. Guide Through Workout highlights the set to do next; Next on the keyboard goes from weight to reps and then ticks the set off, and when the rest is over the next set is ready to type into. Rest Timer off means no rest is timed, not even for an exercise with a rest of its own; the times are kept for when you turn it on again. Rate Effort is how newly added exercises rate their sets — Reps in Reserve counts the reps you had left, 0 meaning failure. Exercises already logged keep the way they were rated. Show Left and Right is for exercises logged L/R: a tab per side, or one list going from side to side. These are what every workout starts with; the editor's own Editor Settings change them for one workout.")
                 }
 
                 Section {
@@ -226,6 +249,24 @@ struct SettingsView: View {
                     } footer: {
                         Text("How the watch offers a set's ratings. The list says what each one means; the grid shows them all at once, without scrolling.")
                     }
+                }
+
+                Section {
+                    NavigationLink {
+                        SyncSettingsView()
+                    } label: {
+                        LabeledContent {
+                            Text(syncStatus)
+                        } label: {
+                            Label("Sync", systemImage: "arrow.triangle.2.circlepath")
+                        }
+                    }
+                } header: {
+                    Text("Your Server")
+                } footer: {
+                    Text(SyncCenter.shared.isOn
+                         ? "The app keeps a backup on your own WebDAV server and sends nothing anywhere else."
+                         : "Off unless you connect a WebDAV server of your own. The app then keeps a backup there; it never sends anything anywhere else.")
                 }
 
                 Section {

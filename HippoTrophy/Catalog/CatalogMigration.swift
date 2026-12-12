@@ -94,29 +94,3 @@ nonisolated struct KeptOwnExercises: Equatable {
         ids.map(\.uuidString).sorted().joined(separator: ",")
     }
 }
-
-/// Whether the review of My Exercises is put in front of the user at launch.
-///
-/// Pushy on purpose: much of what comes next hangs on catalog exercises, and
-/// the testers' own ones would otherwise stay as they are. It asks while an
-/// own exercise is still open — may be in the catalog, neither moved nor
-/// kept — but not twice within `interval`, so reopening the app mid-workout
-/// does not bring it up. It stops for good once the user said so, or once
-/// `enoughMoved` exercises were moved: then the review was done, and what is
-/// left is meant to be theirs.
-nonisolated struct CatalogReviewPrompt: Equatable {
-    static let interval: TimeInterval = 3 * 60 * 60
-    static let enoughMoved = 3
-
-    var pending: Int
-    var moved: Int
-    var dontShowAgain: Bool
-    /// When it was last shown; nil if never.
-    var lastShown: Date?
-
-    func shouldShow(at now: Date) -> Bool {
-        guard !dontShowAgain, pending > 0, moved < Self.enoughMoved else { return false }
-        guard let lastShown else { return true }
-        return now.timeIntervalSince(lastShown) >= Self.interval
-    }
-}

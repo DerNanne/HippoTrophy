@@ -54,7 +54,8 @@ struct SupersetCardView: View {
     /// B's own rest, nil when it follows `defaultRest`: a round ends with B,
     /// so the rest after it is B's.
     let restSeconds: Int?
-    let defaultRest: Int
+    /// Nil when no rests are timed; then the card shows none.
+    let defaultRest: Int?
     /// The set to do next, when the editor guides through the workout.
     let currentSetID: UUID?
     let setRest: (Int?) -> Void
@@ -269,7 +270,7 @@ struct SupersetCardView: View {
                 addButton("Add B", accessibility: b.exercise.name, action: b.actions.addSet)
             }
             Spacer(minLength: 0)
-            if a.tracksSets || b.tracksSets {
+            if a.tracksSets || b.tracksSets, let defaultRest {
                 RestMenu(seconds: restSeconds, defaultSeconds: defaultRest, onChange: setRest)
             }
         }

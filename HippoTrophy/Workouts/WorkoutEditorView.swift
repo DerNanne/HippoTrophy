@@ -62,6 +62,7 @@ struct WorkoutEditorView: View {
     @State private var localEditorOverrides = EditorSettingsOverrides()
     @State private var showEditorSettings = false
     @AppStorage(SettingsKey.weightUnit) private var weightUnitRaw = WeightUnit.kilograms.rawValue
+    @AppStorage(SettingsKey.usesRestTimer) private var usesRestTimer = true
     @AppStorage(SettingsKey.defaultRestSeconds) private var defaultRest = RestDuration.defaultSeconds
     @AppStorage(SettingsKey.betweenSidesRestSeconds) private var betweenSidesRest = RestDuration.defaultBetweenSidesSeconds
     @AppStorage(SettingsKey.guideThroughWorkout) private var guideThroughWorkout = true
@@ -107,6 +108,7 @@ struct WorkoutEditorView: View {
             showExerciseTexts: showExerciseTexts,
             startWithOneSet: startWithOneSet,
             guideThroughWorkout: guideThroughWorkout,
+            usesRestTimer: usesRestTimer,
             defaultRestSeconds: defaultRest,
             betweenSidesRestSeconds: betweenSidesRest,
             effortScale: .forNewEntries,
@@ -252,7 +254,7 @@ struct WorkoutEditorView: View {
             orderedSets: pair.orderedSets,
             weightUnit: weightUnit,
             restSeconds: definition(of: pair.b)?.restSeconds,
-            defaultRest: settings.defaultRestSeconds,
+            defaultRest: settings.shownDefaultRest,
             currentSetID: currentSetID,
             setRest: { setRest($0, on: pair.b) },
             toggleCollapsed: { toggleCollapsed(key: foldKey(for: pair.a)) },
@@ -379,7 +381,7 @@ struct WorkoutEditorView: View {
                 && sortedExercises.contains { $0.id != exercise.id && canJoinSuperset($0) },
             displayedSets: displayedSets(in: exercise),
             restSeconds: definition(of: exercise)?.restSeconds,
-            defaultRest: settings.defaultRestSeconds,
+            defaultRest: settings.shownDefaultRest,
             currentSetID: currentSetID,
             selectedSide: sideBinding(for: exercise),
             sideLayout: settings.sideLayout,
@@ -577,6 +579,10 @@ struct WorkoutEditorView: View {
             .onChange(of: restTimer.finishedCount) { _, _ in
                 guideAfterRest(of: restTimer.lastFinishedSetID)
             }
+            // Turned off during a rest, for this workout: the rest goes too.
+            .onChange(of: settings.usesRestTimer) { _, isOn in
+                if !isOn, isBeingTrained { restTimer.stop() }
+            }
             .toolbar {
                 // Being trained, the place on the left is Back's.
                 if !isBeingTrained {
@@ -593,8 +599,10 @@ struct WorkoutEditorView: View {
                 }
 
                 if isBeingTrained {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        restStartMenu
+                    if settings.usesRestTimer {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            restStartMenu
+                        }
                     }
                     ToolbarItem(placement: .topBarTrailing) {
                         Menu {
@@ -926,9 +934,9 @@ struct WorkoutEditorView: View {
         let ordered = pair?.orderedSets ?? []
         let index = ordered.firstIndex { $0.id == set.id } ?? 0
         guard RestAfterSet.rests(afterSetAt: index, in: pair.map { pair in ordered.map(pair.member(of:)) }),
-              let seconds = RestDuration.seconds(exercise: definition(of: pair?.b ?? exercise)?.restSeconds, setting: settings.defaultRestSeconds)
+              let seconds = settings.restAfterSet(exercise: definition(of: pair?.b ?? exercise)?.restSeconds)
         else { return }
-        restTimer.start(seconds: seconds, exerciseName: exercise.name, setID: set.id)
+        restTimer.start(seconds: seconds, exerciseName: exercise.name, nextExerciseName: WorkoutGuide.set(after: set, in: guideOrder)?.exercise?.name, setID: set.id)
     }
 
     /// The rest before a set's other side: after the first tick of a Same
@@ -936,7 +944,7 @@ struct WorkoutEditorView: View {
     /// sides; and after one side of a set logged left and right.
     private func startRestBetweenSides(of set: SetEntry) {
         guard isBeingTrained, let exercise = set.exercise,
-              let seconds = RestDuration.seconds(exercise: nil, setting: settings.betweenSidesRestSeconds)
+              let seconds = settings.restBetweenSides
         else { return }
         restTimer.start(seconds: seconds, exerciseName: exercise.name, setID: set.id, kind: .betweenSides)
     }

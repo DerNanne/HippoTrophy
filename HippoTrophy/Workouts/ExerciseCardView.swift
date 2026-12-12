@@ -51,7 +51,8 @@ struct ExerciseCardView: View {
     let displayedSets: [SetEntry]
     /// The exercise's own rest, nil when it follows `defaultRest`.
     let restSeconds: Int?
-    let defaultRest: Int
+    /// Nil when no rests are timed; then the card shows none.
+    let defaultRest: Int?
     /// The set to do next, when the editor guides through the workout.
     let currentSetID: UUID?
     @Binding var selectedSide: ExerciseSide
@@ -214,10 +215,11 @@ struct ExerciseCardView: View {
                     .buttonStyle(.borderless)
                 }
                 Spacer(minLength: 8)
+                // In the middle beside a rest, at the edge without one.
                 machineMenu
-                Spacer(minLength: 8)
                 // A rest follows a set, so an exercise logged once has none.
-                if tracksSets {
+                if tracksSets, let defaultRest {
+                    Spacer(minLength: 8)
                     RestMenu(seconds: restSeconds, defaultSeconds: defaultRest, onChange: actions.setRest)
                 }
             }

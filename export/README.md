@@ -1,0 +1,44 @@
+# export
+
+What HippoTrophy Web, the web app for the big screen, takes from this app
+instead of drawing or counting it a second time. Written by
+`HippoTrophyTests/Export/WebExportTests.swift`; the web app keeps a copy and
+tests its own code against it.
+
+- `outlines.json` — the body outlines of the muscle heat map, as SVG path
+  data in a 200 × 440 box: each figure (male, female) from the front and the
+  back. Draw `hairBehind`, then `body`, then `muscles`, then `hair`.
+- `coverage-backup.json` — `HippoTrophyTests/Backup/CoverageBackup.json`
+  imported and exported again: the backup an iPhone holding it would upload,
+  catalog exercises settled. The web app reads this one.
+- `coverage-expected.json` — what the app makes of `coverage-backup.json`,
+  counted at `now` in UTC with
+  weeks from Monday: each workout's sets, the sets a day, the sets per muscle
+  group for every heat-map period (all categories, and Strength alone), and
+  the progress points of every exercise for every metric it offers and its
+  personal records. Weights
+  are in kilograms.
+- `coverage-sync-templates.json` — the templates of `coverage-backup.json` in
+  the sync format, in their order, as this app compares them: what the web app has
+  to make of a backup's templates, so that the `base` of a change it sends
+  matches. See `HippoTrophy/Sync/SyncFormat.swift`.
+- `coverage-sync-workouts.json` — its workouts the same way, by date: what
+  the web app has to make of a backup's workouts for the same reason.
+- `coverage-sync-exercises.json` — its own exercises the same way, by name.
+- `coverage-sync-gyms.json` — its gyms the same way, by name, each with its
+  machines.
+- `coverage-sync-merges.json` — merges of own exercises from the web app, each on
+  `coverage-backup.json` as it is: the `mergeExercise` operation and the own
+  exercises, templates and workouts after it, as this app plans them. Into a
+  catalog exercise, into an own one with a field more, and into one that
+  takes a field over.
+
+`exportIsCurrent` fails when the app counts or draws differently from these
+files. If the change is meant, write them anew and take them over into the
+web app:
+
+```
+TEST_RUNNER_WRITE_WEB_EXPORT=1 xcodebuild test -project HippoTrophy.xcodeproj \
+  -scheme HippoTrophy -destination 'platform=iOS Simulator,name=iPhone 17' \
+  '-only-testing:HippoTrophyTests/WebExportTests/writeTheExport()'
+```

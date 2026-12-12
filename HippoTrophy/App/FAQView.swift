@@ -52,6 +52,10 @@ struct FAQView: View {
                     answer: "Yes. While training, Editor Settings is in the … menu at the top of the workout; otherwise it is the slider icon. What you change there holds for that workout only. Settings → Workout Editor stays what every workout starts with."
                 ),
                 FAQEntry(
+                    question: "Can I train without the rest timer?",
+                    answer: "Yes. Turn off Rest Timer in Settings → Workout Editor, or in Editor Settings for one workout. Then no rest is timed and the editor shows nothing of them. The rests you set for single exercises are kept for when you turn it on again."
+                ),
+                FAQEntry(
                     question: "How do I repeat a workout I already did?",
                     answer: "Press and hold the workout in the History list and pick Copy Workout. You get a copy dated today, with the same exercises and sets as a starting point, opened for editing right away."
                 ),
@@ -191,6 +195,27 @@ struct FAQView: View {
                 FAQEntry(
                     question: "How do I import a backup?",
                     answer: "Backup on the main screen, then Import Backup, and pick the exported file, the JSON or the ZIP. You choose what to bring in and whether the workouts are added to what is already there or replace all of it. Where the file and your list disagree about an exercise, you are asked before anything is written."
+                )
+            ]
+        ),
+        FAQTopic(
+            title: "Sync",
+            entries: [
+                FAQEntry(
+                    question: "What does Sync do?",
+                    answer: "It keeps a backup of everything on a WebDAV server of your own: when you finish a workout, and when you leave the app after changing something. The server holds backup.zip, the newest, and a copy for each of the last 14 days in history/. Nothing goes anywhere else, and with Sync off the app never uses the network."
+                ),
+                FAQEntry(
+                    question: "Which server can I use?",
+                    answer: "Any WebDAV server reached over HTTPS. With Nextcloud, the address is https://your-cloud/remote.php/dav/files/your-user-name/, and instead of your password you make an app password under Personal Settings → Security. A small WebDAV server in Docker works too. The app makes a folder called HippoTrophy at the address and writes only there."
+                ),
+                FAQEntry(
+                    question: "My server has a certificate I made myself. How does the iPhone trust it?",
+                    answer: "Send the certificate of your own certificate authority to the iPhone — the .pem or .crt file, by AirDrop or mail — and install it under Settings → General → VPN & Device Management. Then turn it on under Settings → General → About → Certificate Trust Settings. The app has no way around this on purpose: a certificate the iPhone does not trust is exactly what someone in the middle would show."
+                ),
+                FAQEntry(
+                    question: "Can I sync two iPhones?",
+                    answer: "Only one device writes to the server. Connect another one, and it finds a backup it did not write: it stops and asks whether to import that backup or to replace it. Import it, and from then on that device is the one that writes. Backup → Import from Server on the main screen brings the server's backup in at any time — onto a new iPhone, for example."
                 )
             ]
         )

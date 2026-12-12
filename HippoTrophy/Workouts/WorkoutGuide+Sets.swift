@@ -11,6 +11,15 @@ extension WorkoutGuide {
         }
     }
 
+    /// The set that comes once `set` is done: the one the guide goes on to,
+    /// among `order`. Nil when it is not there or nothing is left to do.
+    static func set(after set: SetEntry, in order: [SetEntry]) -> SetEntry? {
+        guard let index = order.firstIndex(where: { $0.id == set.id }),
+              let next = next(after: index, done: order.map(\.isDone))
+        else { return nil }
+        return order[next]
+    }
+
     /// The fields of a set the keyboard can type into, in order. A duration
     /// is picked on wheels, not typed, so the keyboard passes it.
     static func typedFields(of set: SetEntry) -> [FieldValue] {
