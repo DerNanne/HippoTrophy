@@ -52,6 +52,10 @@ struct FAQView: View {
                     answer: "Yes. While training, Editor Settings is in the … menu at the top of the workout; otherwise it is the slider icon. What you change there holds for that workout only. Settings → Workout Editor stays what every workout starts with."
                 ),
                 FAQEntry(
+                    question: "Can I train without the rest timer?",
+                    answer: "Yes. Turn off Rest Timer in Settings → Workout Editor, or in Editor Settings for one workout. Then no rest is timed and the editor shows nothing of them. The rests you set for single exercises are kept for when you turn it on again."
+                ),
+                FAQEntry(
                     question: "How do I repeat a workout I already did?",
                     answer: "Press and hold the workout in the History list and pick Copy Workout. You get a copy dated today, with the same exercises and sets as a starting point, opened for editing right away."
                 ),

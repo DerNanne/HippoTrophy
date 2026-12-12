@@ -9,6 +9,7 @@ struct EditorSettingsTests {
         showExerciseTexts: true,
         startWithOneSet: false,
         guideThroughWorkout: true,
+        usesRestTimer: true,
         defaultRestSeconds: 120,
         betweenSidesRestSeconds: 30,
         effortScale: .levels,
@@ -39,6 +40,7 @@ struct EditorSettingsTests {
             showExerciseTexts: false,
             startWithOneSet: true,
             guideThroughWorkout: false,
+            usesRestTimer: false,
             defaultRestSeconds: 60,
             betweenSidesRestSeconds: 0,
             effortScale: .rir,
@@ -50,12 +52,32 @@ struct EditorSettingsTests {
             showExerciseTexts: false,
             startWithOneSet: true,
             guideThroughWorkout: false,
+            usesRestTimer: false,
             defaultRestSeconds: 60,
             betweenSidesRestSeconds: 0,
             effortScale: .rir,
             sideLayout: .list
         )
         #expect(overrides.applied(to: defaults) == changed)
+    }
+
+    @Test func anExercisesOwnRestComesBeforeTheDefault() {
+        #expect(defaults.restAfterSet(exercise: nil) == 120)
+        #expect(defaults.restAfterSet(exercise: 90) == 90)
+        #expect(defaults.restAfterSet(exercise: 0) == nil)
+        #expect(defaults.restBetweenSides == 30)
+        #expect(defaults.shownDefaultRest == 120)
+    }
+
+    /// The default at Off leaves an exercise its own rest; the timer off
+    /// does not.
+    @Test func withTheTimerOffNothingRests() {
+        var off = defaults
+        off.usesRestTimer = false
+        #expect(off.restAfterSet(exercise: nil) == nil)
+        #expect(off.restAfterSet(exercise: 90) == nil)
+        #expect(off.restBetweenSides == nil)
+        #expect(off.shownDefaultRest == nil)
     }
 
     /// Set back by hand it follows Settings again, and no longer counts as
