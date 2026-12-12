@@ -3,7 +3,7 @@ import Testing
 @testable import HippoTrophy
 
 /// What the inbox comes to, without a store: which file applies, which waits
-/// in Desk, and the templates after.
+/// in the web app, and the templates after.
 struct InboxPlannerTests {
     private func template(_ name: String, id: UUID = UUID(), notes: String = "", archived: Bool = false) -> SyncTemplate {
         SyncTemplate(id: id, name: name, notes: notes, archived: archived, plannedFor: nil, gym: nil, exercises: [
@@ -33,7 +33,7 @@ struct InboxPlannerTests {
         #expect(plan.result.templates[push.id] == push)
     }
 
-    @Test func aChangeAppliesWhileTheTemplateIsAsDeskSawIt() {
+    @Test func aChangeAppliesWhileTheTemplateIsAsTheWebAppSawIt() {
         let push = template("Push")
         var changed = push
         changed.notes = "Slow negatives"
@@ -47,19 +47,19 @@ struct InboxPlannerTests {
         let push = template("Push")
         var here = push
         here.name = "Push A"
-        var desk = push
-        desk.notes = "Slow negatives"
+        var web = push
+        web.notes = "Slow negatives"
         let state = InboxState(templates: [here])
-        let plan = InboxPlanner.plan([file("1.json", .putTemplate(template: desk, base: push))], on: state)
+        let plan = InboxPlanner.plan([file("1.json", .putTemplate(template: web, base: push))], on: state)
         #expect(plan.outcomes.map(\.outcome) == [.conflict(.changedHere("Push A"))])
         #expect(plan.result == state)
     }
 
     @Test func aChangeWaitsWhenTheTemplateWasDeletedHere() {
         let push = template("Push")
-        var desk = push
-        desk.notes = "Slow negatives"
-        let plan = InboxPlanner.plan([file("1.json", .putTemplate(template: desk, base: push))], on: InboxState(templates: [legs]))
+        var web = push
+        web.notes = "Slow negatives"
+        let plan = InboxPlanner.plan([file("1.json", .putTemplate(template: web, base: push))], on: InboxState(templates: [legs]))
         #expect(plan.outcomes.map(\.outcome) == [.conflict(.deletedHere("Push"))])
     }
 
@@ -74,7 +74,7 @@ struct InboxPlannerTests {
         #expect(InboxPlanner.plan([file("2.json", .putTemplate(template: back, base: archived))], on: plan.result).changes == [.restored("Push")])
     }
 
-    @Test func deletesOnlyWhatDeskSaw() {
+    @Test func deletesOnlyWhatTheWebAppSaw() {
         let push = template("Push")
         let plan = InboxPlanner.plan([file("1.json", .deleteTemplate(id: push.id, base: push))], on: InboxState(templates: [legs, push]))
         #expect(plan.changes == [.deleted("Push")])
@@ -93,7 +93,7 @@ struct InboxPlannerTests {
         #expect(plan.outcomes.map(\.outcome) == [.apply([])])
     }
 
-    @Test func theOrderFromDeskLeavesTemplatesMadeHereInFront() {
+    @Test func theOrderFromTheWebAppLeavesTemplatesMadeHereInFront() {
         let a = template("A"), b = template("B"), new = template("New here")
         let state = InboxState(templates: [new, a, b])
         let plan = InboxPlanner.plan([file("1.json", .orderTemplates(ids: [b.id, a.id, UUID()]))], on: state)
@@ -118,7 +118,7 @@ struct InboxPlannerTests {
         let push = template("Push")
         let other = template("Other")
         var stale = other
-        stale.notes = "As Desk saw it"
+        stale.notes = "As the web app saw it"
         let plan = InboxPlanner.plan(
             [file("1.json", .putTemplate(template: push, base: nil), .deleteTemplate(id: other.id, base: stale))],
             on: InboxState(templates: [other])
@@ -151,17 +151,17 @@ struct InboxPlannerTests {
     @Test func comparesDatesToTheSecondAsTheFileHasThem() {
         var here = template("Variant")
         here.plannedFor = Date(timeIntervalSinceReferenceDate: 800_000_000.4)
-        var desk = here
-        desk.plannedFor = Date(timeIntervalSinceReferenceDate: 800_000_000)
-        var changed = desk
+        var web = here
+        web.plannedFor = Date(timeIntervalSinceReferenceDate: 800_000_000)
+        var changed = web
         changed.notes = "Lighter today"
-        let plan = InboxPlanner.plan([file("1.json", .putTemplate(template: changed, base: desk))], on: InboxState(templates: [here]))
+        let plan = InboxPlanner.plan([file("1.json", .putTemplate(template: changed, base: web))], on: InboxState(templates: [here]))
         #expect(plan.changes == [.changed("Variant")])
     }
 }
 
 /// The same rules for trained workouts: a change applies while the workout
-/// is as Desk saw it, and is named by name and day.
+/// is as the web app saw it, and is named by name and day.
 struct InboxPlannerWorkoutTests {
     private let day = Date(timeIntervalSinceReferenceDate: 815_000_000)
 
@@ -173,7 +173,7 @@ struct InboxPlannerWorkoutTests {
         InboxPlanner.File(name: name, content: .success(InboxFile(syncFormat: 1, createdAt: .now, operations: operations)))
     }
 
-    @Test func aWorkoutLoggedInDeskIsAdded() {
+    @Test func aWorkoutLoggedInTheWebAppIsAdded() {
         let push = workout("Push")
         let plan = InboxPlanner.plan([file("1.json", .putWorkout(workout: push, base: nil))], on: InboxState())
         #expect(plan.changes == [.workoutAdded("Push", day)])
@@ -181,7 +181,7 @@ struct InboxPlannerWorkoutTests {
         #expect(plan.result.order.isEmpty)
     }
 
-    @Test func aChangeAppliesWhileTheWorkoutIsAsDeskSawIt() {
+    @Test func aChangeAppliesWhileTheWorkoutIsAsTheWebAppSawIt() {
         let push = workout("Push")
         var changed = push
         changed.notes = "Shoulder fine"
@@ -192,15 +192,15 @@ struct InboxPlannerWorkoutTests {
 
     @Test func aChangeWaitsWhenTheWorkoutChangedOrWentHere() {
         let push = workout("Push")
-        var desk = push
-        desk.notes = "Desk"
-        let changedHere = InboxPlanner.plan([file("1.json", .putWorkout(workout: desk, base: push))], on: InboxState(workouts: [workout("Other"), { var w = push; w.notes = "Phone"; return w }()]))
+        var web = push
+        web.notes = "Web"
+        let changedHere = InboxPlanner.plan([file("1.json", .putWorkout(workout: web, base: push))], on: InboxState(workouts: [workout("Other"), { var w = push; w.notes = "Phone"; return w }()]))
         #expect(changedHere.conflicts == [.workoutChangedHere("Push", day)])
-        let goneHere = InboxPlanner.plan([file("1.json", .putWorkout(workout: desk, base: push))], on: InboxState())
+        let goneHere = InboxPlanner.plan([file("1.json", .putWorkout(workout: web, base: push))], on: InboxState())
         #expect(goneHere.conflicts == [.workoutDeletedHere("Push", day)])
     }
 
-    @Test func deletesOnlyWhatDeskSaw() {
+    @Test func deletesOnlyWhatTheWebAppSaw() {
         let push = workout("Push")
         let plan = InboxPlanner.plan([file("1.json", .deleteWorkout(id: push.id, base: push))], on: InboxState(workouts: [push]))
         #expect(plan.changes == [.workoutDeleted("Push", day)])
@@ -215,11 +215,11 @@ struct InboxPlannerWorkoutTests {
     @Test func comparesTheDateToTheSecondAsTheFileHasIt() {
         var here = workout("Push")
         here.date = Date(timeIntervalSinceReferenceDate: 815_000_000.4)
-        var desk = here
-        desk.date = Date(timeIntervalSinceReferenceDate: 815_000_000)
-        var changed = desk
+        var web = here
+        web.date = Date(timeIntervalSinceReferenceDate: 815_000_000)
+        var changed = web
         changed.notes = "n"
-        #expect(InboxPlanner.plan([file("1.json", .putWorkout(workout: changed, base: desk))], on: InboxState(workouts: [here])).changes.count == 1)
+        #expect(InboxPlanner.plan([file("1.json", .putWorkout(workout: changed, base: web))], on: InboxState(workouts: [here])).changes.count == 1)
     }
 
     @Test func aWorkoutWithoutANameIsNamedByItsDay() {
@@ -297,16 +297,16 @@ struct InboxPlannerExerciseTests {
         #expect(InboxPlanner.plan([file(.putExercise(exercise: refiled, base: press))], on: used).changes == [.exerciseChanged("Floor Press")])
     }
 
-    @Test func changesAndDeletesOnlyWhatDeskSaw() {
+    @Test func changesAndDeletesOnlyWhatTheWebAppSaw() {
         let press = exercise("Floor Press")
         var here = press
         here.muscleGroupNames = ["triceps"]
-        var desk = press
-        desk.restSeconds = 60
+        var web = press
+        web.restSeconds = 60
         let state = InboxState(exercises: [UUID(): here])
-        #expect(InboxPlanner.plan([file(.putExercise(exercise: desk, base: press))], on: state).conflicts == [.exerciseChangedHere("Floor Press")])
+        #expect(InboxPlanner.plan([file(.putExercise(exercise: web, base: press))], on: state).conflicts == [.exerciseChangedHere("Floor Press")])
         #expect(InboxPlanner.plan([file(.deleteExercise(base: press))], on: state).conflicts == [.exerciseChangedHere("Floor Press")])
-        #expect(InboxPlanner.plan([file(.putExercise(exercise: desk, base: press))], on: InboxState()).conflicts == [.exerciseDeletedHere("Floor Press")])
+        #expect(InboxPlanner.plan([file(.putExercise(exercise: web, base: press))], on: InboxState()).conflicts == [.exerciseDeletedHere("Floor Press")])
         let deleted = InboxPlanner.plan([file(.deleteExercise(base: here))], on: state)
         #expect(deleted.changes == [.exerciseDeleted("Floor Press")])
         #expect(deleted.result.exercises.isEmpty)

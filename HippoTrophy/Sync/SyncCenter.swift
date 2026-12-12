@@ -151,8 +151,8 @@ final class SyncCenter {
         }
         if workoutRunning() { return .workoutRunning }
 
-        // What Desk changed comes in first, so the upload after carries it.
-        // Not over a backup that is not this device's: Desk's changes rest on
+        // What the web app changed comes in first, so the upload after carries it.
+        // Not over a backup that is not this device's: the web app's changes rest on
         // that one.
         if !state.foreignBackupOnServer {
             if let problem = await takeInbox(in: context, connection: connection) { return fail(problem) }
@@ -208,14 +208,14 @@ final class SyncCenter {
         return .uploaded
     }
 
-    // MARK: - What Desk sends
+    // MARK: - What the web app sends
 
-    /// What came from Desk, until the user closes it: the changes, what had
+    /// What came from the web app, until the user closes it: the changes, what had
     /// to wait, and the templates before them, for Undo.
     struct InboxNotice: Equatable {
         var changes: [InboxPlanner.Change] = []
         var conflicts: [InboxPlanner.Conflict] = []
-        /// A file from a newer Desk waits for an update of this app.
+        /// A file from a newer web app waits for an update of this app.
         var needsUpdate = false
         var before: InboxState
         /// The templates the changes touched.
@@ -237,7 +237,7 @@ final class SyncCenter {
 
     private(set) var inboxNotice: InboxNotice?
 
-    /// Whether Desk left anything: a look at the inbox, nothing taken. When
+    /// Whether the web app left anything: a look at the inbox, nothing taken. When
     /// the app comes back, a sync runs only if there is.
     func syncIfInboxHasMail(in context: ModelContext) {
         guard let connection, !state.foreignBackupOnServer, !workoutRunning(), let password = secrets.read() else { return }
@@ -252,7 +252,7 @@ final class SyncCenter {
 
     /// Takes the inbox: plans every file on the templates here, writes what
     /// applies in one save, then deletes those files and moves the ones in
-    /// conflict aside for Desk. A file from a newer Desk, or one that cannot
+    /// conflict aside for the web app. A file from a newer web app, or one that cannot
     /// be read, stays where it is.
     private func takeInbox(in context: ModelContext, connection: Connection) async -> SyncProblem? {
         guard let password = secrets.read() else { return .credentials }
@@ -277,7 +277,7 @@ final class SyncCenter {
                     try context.save()
                 } catch {
                     context.rollback()
-                    return .other("What Desk sent could not be saved: \(error.localizedDescription)")
+                    return .other("What HippoTrophy Web sent could not be saved: \(error.localizedDescription)")
                 }
             }
 
@@ -327,9 +327,9 @@ final class SyncCenter {
         inboxNotice = nil
     }
 
-    /// Puts back what Desk changed: the templates, workouts and own exercises
+    /// Puts back what the web app changed: the templates, workouts and own exercises
     /// it touched as they were, and the templates' order if it moved them. What was changed here since stays.
-    /// The upload after carries it to the server and to Desk.
+    /// The upload after carries it to the server and to the web app.
     func undoInbox(in context: ModelContext) {
         guard let notice = inboxNotice else { return }
         inboxNotice = nil

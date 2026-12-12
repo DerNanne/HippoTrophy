@@ -3,7 +3,7 @@ import SwiftData
 
 /// Brings the store's templates and workouts to a state the planner worked
 /// out, or back to the one before for Undo. They are read the way a backup
-/// reads them and written the way an import writes them, so one from Desk
+/// reads them and written the way an import writes them, so one from the web app
 /// lands exactly like one from a file: its exercises found by identity, its
 /// gym and machines by name, its sets numbered per side.
 @MainActor

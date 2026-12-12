@@ -110,7 +110,7 @@ struct SyncCenterTests {
         #expect(Array(writes.prefix(2)) == ["PUT /dav/HippoTrophy/backup.zip.uploading", "MOVE /dav/HippoTrophy/backup.zip.uploading"])
     }
 
-    /// A look into the inbox, for what Desk left, and nothing else.
+    /// A look into the inbox, for what the web app left, and nothing else.
     @Test func sendsNothingWhenNothingChanged() async throws {
         let center = center()
         try await connected(center)

@@ -1,8 +1,8 @@
 # export
 
-What HippoTrophy Desk, the web app for the big screen, takes from this app
+What HippoTrophy Web, the web app for the big screen, takes from this app
 instead of drawing or counting it a second time. Written by
-`HippoTrophyTests/Export/DeskExportTests.swift`; the web app keeps a copy and
+`HippoTrophyTests/Export/WebExportTests.swift`; the web app keeps a copy and
 tests its own code against it.
 
 - `outlines.json` — the body outlines of the muscle heat map, as SVG path
@@ -19,15 +19,15 @@ tests its own code against it.
   personal records. Weights
   are in kilograms.
 - `coverage-sync-templates.json` — the templates of `coverage-backup.json` in
-  the sync format, in their order, as this app compares them: what Desk has
+  the sync format, in their order, as this app compares them: what the web app has
   to make of a backup's templates, so that the `base` of a change it sends
   matches. See `HippoTrophy/Sync/SyncFormat.swift`.
 - `coverage-sync-workouts.json` — its workouts the same way, by date: what
-  Desk has to make of a backup's workouts for the same reason.
+  the web app has to make of a backup's workouts for the same reason.
 - `coverage-sync-exercises.json` — its own exercises the same way, by name.
 - `coverage-sync-gyms.json` — its gyms the same way, by name, each with its
   machines.
-- `coverage-sync-merges.json` — merges of own exercises from Desk, each on
+- `coverage-sync-merges.json` — merges of own exercises from the web app, each on
   `coverage-backup.json` as it is: the `mergeExercise` operation and the own
   exercises, templates and workouts after it, as this app plans them. Into a
   catalog exercise, into an own one with a field more, and into one that
@@ -38,7 +38,7 @@ files. If the change is meant, write them anew and take them over into the
 web app:
 
 ```
-TEST_RUNNER_WRITE_DESK_EXPORT=1 xcodebuild test -project HippoTrophy.xcodeproj \
+TEST_RUNNER_WRITE_WEB_EXPORT=1 xcodebuild test -project HippoTrophy.xcodeproj \
   -scheme HippoTrophy -destination 'platform=iOS Simulator,name=iPhone 17' \
-  '-only-testing:HippoTrophyTests/DeskExportTests/writeTheExport()'
+  '-only-testing:HippoTrophyTests/WebExportTests/writeTheExport()'
 ```

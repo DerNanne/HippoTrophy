@@ -70,7 +70,7 @@ extension SyncProblem: LocalizedError {
         case .credentials:
             "The server did not accept the user name or password. With Nextcloud, use an app password."
         case .forbidden:
-            "The server knows you but does not let you into this folder. With HippoTrophy Desk, the address ends in your own user name: https://your-server/dav/your-user-name/."
+            "The server knows you but does not let you into this folder. With HippoTrophy Web, the address ends in your own user name: https://your-server/dav/your-user-name/."
         case .notAFolder:
             "The address does not lead to a WebDAV folder you can write to. Check it in your server's web interface; with Nextcloud it ends in /remote.php/dav/files/ and your user name."
         case .foreignBackup:

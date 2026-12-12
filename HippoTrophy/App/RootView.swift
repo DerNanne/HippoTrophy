@@ -34,7 +34,7 @@ struct RootView: View {
             .tabItem { Label("Statistics", systemImage: "chart.bar") }
             .tag(Tab.statistics)
         }
-        // What Desk sent shows over whichever tab is open.
+        // What the web app sent shows over whichever tab is open.
         .safeAreaInset(edge: .bottom, spacing: 0) {
             InboxNoticeBanner()
                 .padding(.bottom, 49)

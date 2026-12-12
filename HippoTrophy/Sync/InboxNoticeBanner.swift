@@ -1,8 +1,8 @@
 import SwiftUI
 import SwiftData
 
-/// What came from Desk, above the tab bar until it is closed: the changes,
-/// Undo for all of them, and what waits in Desk instead.
+/// What came from the web app, above the tab bar until it is closed: the changes,
+/// Undo for all of them, and what waits in the web app instead.
 struct InboxNoticeBanner: View {
     @Environment(\.modelContext) private var modelContext
     private let center = SyncCenter.shared
@@ -14,7 +14,7 @@ struct InboxNoticeBanner: View {
         if let notice = center.inboxNotice {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(alignment: .firstTextBaseline) {
-                    Label("From Desk", systemImage: "desktopcomputer")
+                    Label("From HippoTrophy Web", systemImage: "desktopcomputer")
                         .font(.subheadline.weight(.semibold))
                     Spacer()
                     if notice.canUndo {
@@ -40,10 +40,10 @@ struct InboxNoticeBanner: View {
                         .foregroundStyle(.secondary)
                 }
                 ForEach(Array(notice.conflicts.enumerated()), id: \.offset) { _, conflict in
-                    warning("Waits in Desk: \(conflict.text).")
+                    warning("Waits in HippoTrophy Web: \(conflict.text).")
                 }
                 if notice.needsUpdate {
-                    warning("Desk sent a change this version of the app cannot read. Update HippoTrophy to take it.")
+                    warning("HippoTrophy Web sent a change this version of the app cannot read. Update HippoTrophy to take it.")
                 }
             }
             .padding(12)
