@@ -228,7 +228,7 @@ struct WorkoutsView: View {
                 SettingsView()
             }
             .whatsNewAtLaunch()
-            .catalogReviewAtLaunch()
+            .sidesAssistantAtLaunch()
             .sheet(isPresented: $showPeriodSheet) {
                 HistoryPeriodSheet(
                     currentStart: historyCustomStart,
