@@ -47,7 +47,7 @@ nonisolated struct InboxFile: Codable, Equatable {
         }
         guard let file = try? SyncFormat.decoder.decode(InboxFile.self, from: data) else {
             // A version this app knows, with an operation it does not: a newer
-            // the web app that kept the number. Left for an update rather than guessed.
+            // web app that kept the number. Left for an update rather than guessed.
             return .failure(.unreadable)
         }
         return .success(file)
