@@ -106,7 +106,7 @@ final class WatchLink: NSObject {
             switch op.kind {
             case .start: watchWorkoutID = op.workoutID
             case .finish, .discard: if watchWorkoutID == op.workoutID { watchWorkoutID = nil }
-            case .update, .addSet: break
+            case .update, .addSet, .switchScale: break
             }
         }
         // The ones still open stay; of the rest, the newest.

@@ -309,6 +309,24 @@ struct WatchPayloadTests {
         #expect(stored.isDone == false)
     }
 
+    @Test func aScaleSwitchedOnTheWatchReachesTheExerciseWithTheRatingSince() throws {
+        let context = try context()
+        let center = running()
+        var (log, applied) = try startOnWatch(context, center) { session in
+            addEntry("Curl", to: session, in: context, sets: [(20, 10, .both, false), (20, 10, .both, false)])
+        }
+        let workout = try #require(log.workout)
+        log.rate(workout.sets[0].id, .level(.hard))
+        log.switchEffortScale(of: workout.exercises[0].id, to: .rir)
+        log.rate(workout.sets[0].id, .rir(1))
+        applied = try #require(operations(context, center).apply(log.pending, after: applied))
+
+        let entry = try #require(try sessions(in: context).first { $0.id == workout.id }?.exercises.first)
+        #expect(entry.effortScale == .rir)
+        #expect(entry.sets.first { $0.id == workout.sets[0].id }?.effort == .rir(1))
+        #expect(applied[workout.id] == log.pending.last?.seq)
+    }
+
     /// The same lot arrives twice when a message and a queued transfer both
     /// make it; the second must change nothing.
     @Test func whatArrivesTwiceCountsOnce() throws {

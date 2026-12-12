@@ -244,6 +244,35 @@ struct WatchLogTests {
         #expect(log.workout?.sets[0].effortValue == nil)
     }
 
+    @Test func switchingTheScaleDropsTheRatingsAndTellsTheIPhone() throws {
+        var log = simple()
+        let workout = try #require(log.workout)
+        let exerciseID = workout.exercises[0].id
+        log.rate(workout.sets[0].id, .level(.hard))
+        #expect(log.ratingsDiscarded(bySwitchingScaleOf: exerciseID) == 1)
+
+        log.switchEffortScale(of: exerciseID, to: .rir)
+
+        #expect(log.workout?.exercises[0].effortScale == .rir)
+        #expect(log.workout?.sets.allSatisfy { $0.effortValue == nil } == true)
+        #expect(log.ratingsDiscarded(bySwitchingScaleOf: exerciseID) == 0)
+        #expect(log.pending.last?.kind == .switchScale(exerciseID: exerciseID, to: .rir))
+    }
+
+    /// The iPhone answers before it has heard of the switch: the scale and a
+    /// rating given on it since stand on top of its word.
+    @Test func aScaleSwitchedHereStaysOnTopOfTheIPhonesWord() throws {
+        var log = simple()
+        let before = try #require(log.workout)
+        log.switchEffortScale(of: before.exercises[0].id, to: .rir)
+        log.rate(before.sets[0].id, .rir(2))
+
+        log.receive(context(running: before, applied: [before.id: 1]))
+
+        #expect(log.workout?.exercises[0].effortScale == .rir)
+        #expect(log.workout?.sets[0].effortValue == 2)
+    }
+
     @Test func anAddedSetCopiesTheLastAndGoesToIt() throws {
         var log = simple()
         let exerciseID = try #require(log.workout?.exercises[0].id)

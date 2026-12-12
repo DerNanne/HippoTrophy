@@ -109,6 +109,16 @@ struct WatchWorkout: Codable, Equatable, Identifiable {
         sets.filter { $0.exerciseID == exerciseID }
     }
 
+    /// Rates an exercise's sets on `scale` from now on, without the ratings
+    /// they hold: `ExerciseEntry.switchEffortScale`, on values.
+    mutating func switchEffortScale(of exerciseID: UUID, to scale: EffortScale) {
+        guard let index = exercises.firstIndex(where: { $0.id == exerciseID }), exercises[index].effortScale != scale else { return }
+        exercises[index].effortScale = scale
+        for set in sets.indices where sets[set].exerciseID == exerciseID {
+            sets[set].effortValue = nil
+        }
+    }
+
     /// `3 exercises • 12 sets`.
     var summary: String {
         "\(CountFormat.text(exercises.count, "exercise", "exercises")) • \(CountFormat.text(sets.count, "set", "sets"))"
@@ -196,6 +206,9 @@ struct WatchOp: Codable, Equatable {
         case update(WatchSet)
         /// A copy of the set `after`, as it now stands.
         case addSet(WatchSet, after: UUID)
+        /// An exercise rated on another scale from now on; its ratings so far
+        /// are dropped, as on the iPhone.
+        case switchScale(exerciseID: UUID, to: EffortScale)
         case finish(durationSeconds: Int?, openSets: OpenSets)
         case discard
     }

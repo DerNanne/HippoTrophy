@@ -76,11 +76,14 @@ struct SetPage: View {
                 .minimumScaleFactor(0.7)
                 .padding(.leading, 8)
                 .padding(.trailing, 50)
-            Text(setLine(set, exercise))
-                .font(.caption2.monospacedDigit())
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
+            HStack(spacing: 4) {
+                if let side = set.side.title { SideBadge(title: side) }
+                Text(setLine(set, exercise))
+                    .font(.caption2.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -88,11 +91,6 @@ struct SetPage: View {
     private func setLine(_ set: WatchSet, _ exercise: WatchExercise) -> String {
         let side = store.log.workout?.sets(of: exercise.id).filter { $0.side == set.side } ?? []
         var parts = exercise.tracksSets ? ["Set \(set.setNumber) of \(side.count)"] : []
-        switch set.side {
-        case .both: break
-        case .left: parts.append("Left")
-        case .right: parts.append("Right")
-        }
         if let lastTime = exercise.lastTime { parts.append(lastTime) }
         return parts.joined(separator: " · ")
     }
@@ -145,7 +143,7 @@ struct SetPage: View {
             }
             .frame(width: cellWidth, height: cellHeight)
             .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.12)))
-            .overlay(RoundedRectangle(cornerRadius: 10).stroke(isActive ? Color.green : .clear, lineWidth: 2))
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(isActive ? Color.blue : .clear, lineWidth: 2))
         }
         .buttonStyle(.plain)
     }
@@ -212,7 +210,7 @@ struct SetPage: View {
             store.update { $0.tick(set.id, at: .now) }
             WKInterfaceDevice.current().play(.success)
         } label: {
-            Label(doneTitle(tick, exercise), systemImage: tick == .done ? "arrow.uturn.backward" : "checkmark")
+            Label(doneTitle(tick, set, exercise), systemImage: tick == .done ? "arrow.uturn.backward" : "checkmark")
                 .fontWeight(.semibold)
                 .frame(maxWidth: .infinity, minHeight: 30)
         }
@@ -221,11 +219,39 @@ struct SetPage: View {
         .buttonBorderShape(.roundedRectangle(radius: 12))
     }
 
-    private func doneTitle(_ tick: SetTick, _ exercise: WatchExercise) -> String {
+    private func doneTitle(_ tick: SetTick, _ set: WatchSet, _ exercise: WatchExercise) -> String {
         switch tick {
-        case .open: return exercise.mode == .oneSided ? "Side Done" : "Done"
+        case .open:
+            if let side = set.side.title { return "\(side) Done" }
+            return exercise.mode == .oneSided ? "Side Done" : "Done"
         case .oneSideDone: return "Other Side Done"
         case .done: return "Not Done"
         }
+    }
+}
+
+extension SetSide {
+    /// The side in words, nil for a set that is both.
+    var title: String? {
+        switch self {
+        case .both: return nil
+        case .left: return "Left"
+        case .right: return "Right"
+        }
+    }
+}
+
+/// Which side a set is for, said loudly enough to see at a glance: the two
+/// sides of an exercise look the same otherwise.
+struct SideBadge: View {
+    let title: String
+
+    var body: some View {
+        Text(title)
+            .font(.caption2.weight(.bold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 6)
+            .background(Capsule().fill(.blue))
+            .fixedSize()
     }
 }

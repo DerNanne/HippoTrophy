@@ -114,6 +114,16 @@ private struct RestPage: View {
                             .foregroundStyle(.yellow)
                     }
                 }
+                // After one side the other is next; which one is worth knowing
+                // before the rest is over.
+                if let next = store.log.currentSet, let side = next.side.title {
+                    HStack(spacing: 4) {
+                        Text("Next")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                        SideBadge(title: side)
+                    }
+                }
                 HStack(spacing: 4) {
                     Button("−15") { store.update { $0.adjustRest(by: -RestTimer.step, at: .now) } }
                     Button("+15") { store.update { $0.adjustRest(by: RestTimer.step, at: .now) } }
@@ -182,21 +192,14 @@ private struct SetListRow: View {
         return texts.isEmpty ? "—" : texts.joined(separator: " × ")
     }
 
-    private var sideText: String {
-        switch set.side {
-        case .both: return ""
-        case .left: return "L"
-        case .right: return "R"
-        }
-    }
-
     var body: some View {
         HStack(spacing: 6) {
             Image(systemName: set.isDone ? "checkmark.circle.fill" : oneSideDone ? "circle.lefthalf.filled" : "circle")
                 .foregroundStyle(set.isDone || oneSideDone ? .green : .secondary)
-            Text("\(sideText)\(set.setNumber)")
-                .font(.footnote.monospacedDigit())
-                .foregroundStyle(isCurrent ? .yellow : .secondary)
+            if let side = set.side.title { SideBadge(title: String(side.prefix(1))).accessibilityLabel(side) }
+            Text("\(set.setNumber)")
+                .font(.footnote.monospacedDigit().weight(isCurrent ? .bold : .regular))
+                .foregroundStyle(isCurrent ? .blue : .secondary)
             Text(valuesText)
                 .font(.footnote.monospacedDigit())
                 .lineLimit(1)

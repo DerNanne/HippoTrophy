@@ -37,6 +37,8 @@ struct WatchOperations {
             if let set = set(withID: payload.id) { write(payload, onto: set) }
         case .addSet(let payload, let sourceID):
             addSet(payload, after: sourceID)
+        case .switchScale(let exerciseID, let scale):
+            fetchFirst(ExerciseEntry.self) { $0.id == exerciseID }?.switchEffortScale(to: scale)
         case .finish(let durationSeconds, let openSets):
             finish(op.workoutID, durationSeconds: durationSeconds, openSets: openSets)
         case .discard:

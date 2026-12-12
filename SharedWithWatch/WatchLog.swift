@@ -196,6 +196,21 @@ struct WatchLog: Codable, Equatable {
         }
     }
 
+    /// How many ratings switching an exercise's scale would drop, for the
+    /// question before it.
+    func ratingsDiscarded(bySwitchingScaleOf exerciseID: UUID) -> Int {
+        guard let workout, let exercise = workout.exercises.first(where: { $0.id == exerciseID }) else { return 0 }
+        return workout.sets(of: exerciseID).filter { exercise.effortScale.effort(storedAs: $0.effortValue) != nil }.count
+    }
+
+    /// Rates an exercise on another scale for the rest of this workout.
+    mutating func switchEffortScale(of exerciseID: UUID, to scale: EffortScale) {
+        guard var workout, workout.exercises.contains(where: { $0.id == exerciseID && $0.effortScale != scale }) else { return }
+        workout.switchEffortScale(of: exerciseID, to: scale)
+        self.workout = workout
+        record(.switchScale(exerciseID: exerciseID, to: scale), workoutID: workout.id)
+    }
+
     /// Another set of an exercise, a copy of its last, right behind it: what
     /// the editor's Copy does, values and rating included, and planned.
     mutating func addSet(to exerciseID: UUID) {
@@ -319,6 +334,8 @@ struct WatchLog: Codable, Equatable {
                       let index = workout.sets.firstIndex(where: { $0.id == source })
                 else { continue }
                 workout.sets.insert(set, at: index + 1)
+            case .switchScale(let exerciseID, let scale):
+                workout.switchEffortScale(of: exerciseID, to: scale)
             case .start, .finish, .discard:
                 continue
             }

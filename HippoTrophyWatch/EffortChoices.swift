@@ -9,6 +9,7 @@ struct EffortChoices: View {
     /// A choice was made; the sheet this is in closes.
     var onPick: () -> Void = {}
     private let store = WatchStore.shared
+    @State private var askingToSwitch = false
 
     private var scale: EffortScale {
         store.log.workout?.exercise(of: set)?.effortScale ?? .off
@@ -40,8 +41,40 @@ struct EffortChoices: View {
                             .foregroundStyle(.secondary)
                     }
                 }
+                switchButton
             }
         }
+    }
+
+    /// The other of the two scales there are to rate on.
+    private var otherScale: EffortScale { scale == .rir ? .levels : .rir }
+
+    /// Rates the exercise the other way from here on, without going back to
+    /// the iPhone. Asks first where ratings would be lost, like the editor.
+    private var switchButton: some View {
+        let discarded = store.log.ratingsDiscarded(bySwitchingScaleOf: set.exerciseID)
+        return Button {
+            if discarded > 0 { askingToSwitch = true } else { switchScale() }
+        } label: {
+            Label(otherScale == .rir ? "Rate in RIR" : "Rate Easy to Hard", systemImage: "arrow.left.arrow.right")
+                .font(.footnote)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .frame(maxWidth: .infinity)
+        }
+        .controlSize(.small)
+        .padding(.top, 4)
+        .confirmationDialog("Change how this exercise is rated?", isPresented: $askingToSwitch) {
+            Button("Remove \(CountFormat.text(discarded, "Rating", "Ratings"))", role: .destructive, action: switchScale)
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("A rating does not carry over to the other scale.")
+        }
+    }
+
+    private func switchScale() {
+        let scale = otherScale
+        store.update { $0.switchEffortScale(of: set.exerciseID, to: scale) }
     }
 
     /// A rating on its colour, with no more than its name. The white line says
