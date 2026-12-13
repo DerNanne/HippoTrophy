@@ -62,6 +62,9 @@ struct RunningWorkoutBanner: View {
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.secondary)
                     }
+                    .lineLimit(1)
+                    // In large type the name gives way, not the numbers.
+                    .layoutPriority(1)
                 }
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.semibold))
