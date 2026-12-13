@@ -250,6 +250,20 @@ struct SessionSummaryTests {
         #expect(performance.loads(unit: .kilograms).isEmpty)
     }
 
+    /// An exercise with no field for a weight at all, every set of it.
+    @Test func repsOnTheirOwnReadAsSetsToo() throws {
+        let context = try context()
+        let session = session(in: context)
+        let pushUp = entry("Push-Up", in: context, session: session)
+        for (index, reps) in [20.0, 18, 15].enumerated() {
+            let set = SetEntry(setNumber: index + 1, exercise: pushUp)
+            context.insert(set)
+            context.insert(FieldValue(fieldKey: "reps", label: "Reps", typeRawValue: "reps", orderIndex: 0, numberValue: reps, set: set))
+        }
+        let performance = try #require(LastPerformance(entry: pushUp))
+        #expect(performance.performance(unit: .kilograms) == "20, 18, 15 reps")
+    }
+
     @Test func aWeightWithoutRepsStandsAlone() throws {
         let context = try context()
         let session = session(in: context)
@@ -269,7 +283,7 @@ struct SessionSummaryTests {
             }
         }
         let performance = try #require(LastPerformance(entry: curl))
-        #expect(performance.performance(unit: .kilograms) == "L 10 kg × 10, 10 — R 12 kg × 10, 10")
+        #expect(performance.performance(unit: .kilograms) == "L\u{00A0}10 kg × 10, 10 — R\u{00A0}12 kg × 10, 10")
         #expect(performance.loads(unit: .kilograms) == ["10 kg", "12 kg"])
     }
 

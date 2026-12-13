@@ -32,10 +32,11 @@ struct LastPerformance: Equatable {
     init?(entry: ExerciseEntry) {
         guard let date = entry.session?.date else { return nil }
 
-        // Weight training reads as sets; anything else as the values of the
-        // last set, which for an exercise without sets is the only one.
+        // Weight training reads as sets, and so do reps on their own; anything
+        // else as the values of the last set, which for an exercise without
+        // sets is the only one.
         let logged = entry.doneSets
-            .filter { $0.logsWeightAndReps }
+            .filter { $0.logsWeightAndReps || $0.logsOnlyReps }
             .compactMap { set -> LoggedSet? in
                 let reps = set.reps ?? 0
                 let weight = set.weightKg ?? 0
@@ -112,7 +113,7 @@ struct LastPerformance: Equatable {
                     let sideSets = sets.filter { $0.side == side }
                     guard !sideSets.isEmpty else { return nil }
                     let list = setList(sideSets, unit: unit, spoken: spoken)
-                    return spoken ? "\(spokenName): \(list)" : "\(short) \(list)"
+                    return spoken ? "\(spokenName): \(list)" : "\(short)\u{00A0}\(list)"
                 }
             // A dash between the sides, where the sets themselves are separated
             // by a mid-dot: with one separator for both, the point where the
