@@ -138,58 +138,6 @@ private struct WorkoutControlsPage: View {
     }
 }
 
-/// The rest after a set: how long is left, moved like on the iPhone, and the
-/// rating of the set just done, which is the moment one knows.
-private struct RestPage: View {
-    private let store = WatchStore.shared
-
-    private var restedSet: WatchSet? {
-        store.log.workout?.sets.first { $0.id == store.log.rest?.setID }
-    }
-
-    var body: some View {
-        ScrollView {
-            VStack(spacing: 4) {
-                if let rest = store.log.rest {
-                    HStack(spacing: 8) {
-                        Label(rest.kind.title, systemImage: rest.kind.symbolName)
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                        HeartRateLine()
-                    }
-                    TimelineView(.periodic(from: .now, by: 1)) { context in
-                        Text(DurationFormat.text(forSeconds: Int(rest.remaining(at: context.date).rounded(.up))))
-                            .font(.system(size: 44, weight: .semibold, design: .rounded).monospacedDigit())
-                            .minimumScaleFactor(0.7)
-                            .foregroundStyle(.yellow)
-                    }
-                }
-                // After one side the other is next; which one is worth knowing
-                // before the rest is over.
-                if let next = store.log.currentSet, let side = next.side.title {
-                    HStack(spacing: 4) {
-                        Text("Next")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                        SideBadge(title: side)
-                    }
-                }
-                HStack(spacing: 4) {
-                    Button("−15") { store.update { $0.adjustRest(by: -RestTimer.step, at: .now) } }
-                    Button("+15") { store.update { $0.adjustRest(by: RestTimer.step, at: .now) } }
-                }
-                .controlSize(.small)
-                Button("Skip") { store.update { $0.endRest() } }
-                    .tint(.green)
-                    .controlSize(.small)
-                if let restedSet {
-                    EffortChoices(set: restedSet)
-                }
-            }
-        }
-    }
-}
-
 /// All the sets, ticked or not. A tap goes to one, to do it out of order or to
 /// correct it; Add Set is the only way a workout grows on the watch.
 private struct SetListPage: View {

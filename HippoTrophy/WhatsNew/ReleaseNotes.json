@@ -1,6 +1,13 @@
 {
   "builds": [
     {
+      "build": 35,
+      "highlights": [],
+      "changes": [
+        "On Apple Watch, the rest shows what comes next: the exercise, its machine, weight and reps, and which set it is."
+      ]
+    },
+    {
       "build": 34,
       "highlights": [
         {

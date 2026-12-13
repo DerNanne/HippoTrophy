@@ -84,6 +84,18 @@ struct WatchPayloadTests {
 
     // MARK: - The kinds
 
+    @Test func theMachineOfAnExerciseComesAlongByName() throws {
+        let context = try context()
+        let template = template(in: context)
+        let press = addEntry("Press", to: template, in: context, sets: [(60, 8, .both, false)])
+        addEntry("Curl", to: template, in: context, order: 1, sets: [(10, 12, .both, false)])
+        let machine = Machine(name: "Machine 4")
+        context.insert(machine)
+        press.machine = machine
+        let exercises = try #require(try make(in: context).templates.first).exercises
+        #expect(exercises.map(\.machineName) == ["Machine 4", nil])
+    }
+
     @Test func everyFieldTypeIsAKindOnTheWatch() {
         #expect(Set(FieldType.allCases.map(\.rawValue)) == Set(WatchFieldKind.allCases.map(\.rawValue)))
     }

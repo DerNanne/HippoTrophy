@@ -72,6 +72,7 @@ struct WatchContextBuilder {
                     assistanceRawValue: entry.assistanceRawValue,
                     startSideRawValue: startSide(of: entry)?.rawValue,
                     machineID: entry.machine?.id,
+                    machineName: entry.machine?.name,
                     tracksSets: entry.tracksSets(among: Array(definitions.values)),
                     restSeconds: restDefinition?.restSeconds,
                     lastTime: showsLastTime ? history[entry.identity].flatMap(LastPerformance.init(entry:))?.performance(unit: unit) : nil,

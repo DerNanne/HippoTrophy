@@ -104,6 +104,8 @@ struct WatchExercise: Codable, Equatable, Identifiable {
     var assistanceRawValue: String
     var startSideRawValue: String?
     var machineID: UUID?
+    /// What to read off it while resting; the watch only shows it.
+    var machineName: String?
     var tracksSets: Bool
     /// The exercise's own rest, nil where it follows the setting. In a
     /// superset the one a round rests on: B's.
