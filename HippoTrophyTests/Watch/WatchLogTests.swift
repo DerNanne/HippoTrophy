@@ -473,6 +473,36 @@ struct WatchLogTests {
         }
     }
 
+    private func energies(in log: WatchLog) -> [BurnedEnergy] {
+        log.pending.compactMap { if case .energy(let energy) = $0.kind { energy } else { nil } }
+    }
+
+    @Test func finishHandsOverTheCalories() {
+        var log = measuring()
+        log.burned(active: 4, resting: 1, at: now + 60)
+        log.burned(active: 90, resting: 20, at: now + 600)
+        log.finish(openSets: .keep, at: now + 620)
+        #expect(energies(in: log) == [BurnedEnergy(active: 90, resting: 20)])
+        guard case .finish = log.pending.last?.kind else { Issue.record("the end comes last"); return }
+    }
+
+    /// What the evening after it burned is no part of a forgotten workout.
+    @Test func aForgottenWorkoutCountsUpToItsLastSet() throws {
+        var log = measuring()
+        for minute in 1...40 { log.burned(active: Double(minute) * 10, resting: Double(minute), at: now + Double(minute) * 60) }
+        log.tick(try #require(log.currentSetID), at: now + 20 * 60)
+        log.touch(at: now + 20 * 60)
+        log.finishIdle()
+        #expect(energies(in: log) == [BurnedEnergy(active: 200, resting: 20)])
+    }
+
+    @Test func discardedTheCaloriesGoToo() {
+        var log = measuring()
+        log.burned(active: 90, resting: 20, at: now + 600)
+        log.discard()
+        #expect(energies(in: log).isEmpty)
+    }
+
     @Test func aWorkoutEndedHereIsNotBroughtBackByALateAnswer() throws {
         var log = simple()
         let workout = try #require(log.workout)

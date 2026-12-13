@@ -47,6 +47,7 @@ final class WatchStore: NSObject {
             log = saved
         }
         meter.onReading = { [weak self] beats, date in self?.heard(beats, at: date) }
+        meter.onEnergy = { [weak self] active, resting, date in self?.log.burned(active: active, resting: resting, at: date) }
     }
 
     func activate() {

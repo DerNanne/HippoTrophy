@@ -524,6 +524,22 @@ struct WatchPayloadTests {
         #expect(kept.parts.map(\.startedAt) == [start, start + 900])
     }
 
+    @Test func caloriesFromTheWatchAreKeptAndCountOnce() throws {
+        let context = try context()
+        let center = running()
+        let (log, applied) = try startOnWatch(context, center) { addEntry("Bench", to: $0, in: context, sets: [(60, 8, .both, false)]) }
+        let workout = try #require(log.workout)
+        let seq = try #require(applied[workout.id])
+        let ops = [BurnedEnergy(active: 200, resting: 50), BurnedEnergy(active: 100, resting: 20)].enumerated().map {
+            WatchOp(seq: seq + 1 + $0.offset, workoutID: workout.id, kind: .energy($0.element))
+        }
+        let after = try #require(operations(context, center).apply(ops, after: applied))
+        // The same again changes nothing.
+        _ = operations(context, center).apply(ops, after: after)
+
+        #expect(try sessions(in: context).first { $0.id == workout.id }?.energy == BurnedEnergy(active: 300, resting: 70))
+    }
+
     @Test func theAnswerOnTheWatchIsTheSettingHere() throws {
         let context = try context()
         let store = defaults()

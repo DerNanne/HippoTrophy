@@ -51,6 +51,17 @@ struct ActivityGridTests {
         #expect(data.maxCount == 5)
     }
 
+    @Test func aDayTrainedWithoutKnownSetsIsShadedLightest() throws {
+        let data = grid([
+            (date: day(2026, 9, 8), count: 0),
+            (date: day(2026, 9, 9), count: 20),
+            (date: day(2026, 9, 10), count: 0), (date: day(2026, 9, 10), count: 20),
+        ])
+        let days = try #require(data.weeks.first { $0.start == day(2026, 9, 7) }?.days)
+        #expect(days.prefix(4).map(data.level(of:)) == [0, 1, 4, 4])
+        #expect(days.prefix(4).map(\.text) == ["0 sets", "1 workout", "20 sets", "20 sets"])
+    }
+
     @Test func aDayIsLookedUpWithTheCountItHasNow() {
         // The only workout on Sep 8 is deleted: the day is still there, empty.
         let before = grid([(date: day(2026, 9, 8, hour: 7), count: 1)])

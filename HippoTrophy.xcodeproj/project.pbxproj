@@ -588,7 +588,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "HippoTrophy shows your heart rate while you train and keeps it with the workout.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "HippoTrophy shows your heart rate while you train and keeps it and your calories with the workout. It can also import workouts from Apple Health when you ask for it.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "HippoTrophy saves your workouts to Apple Health, with heart rate and calories.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "HippoTrophy only uses the local network to reach the WebDAV server you set up under Settings → Sync.";
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
@@ -628,7 +628,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "HippoTrophy shows your heart rate while you train and keeps it with the workout.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "HippoTrophy shows your heart rate while you train and keeps it and your calories with the workout. It can also import workouts from Apple Health when you ask for it.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "HippoTrophy saves your workouts to Apple Health, with heart rate and calories.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "HippoTrophy only uses the local network to reach the WebDAV server you set up under Settings → Sync.";
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
@@ -766,7 +766,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = HippoTrophyWatch/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = HippoTrophy;
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "HippoTrophy shows your heart rate while you train and keeps it with the workout.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "HippoTrophy shows your heart rate while you train and keeps it and your calories with the workout. It can also import workouts from Apple Health when you ask for it.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "HippoTrophy saves your workouts to Apple Health, with heart rate and calories.";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
 				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = io.github.dernanne.hippotrophy;
@@ -804,7 +804,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = HippoTrophyWatch/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = HippoTrophy;
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "HippoTrophy shows your heart rate while you train and keeps it with the workout.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "HippoTrophy shows your heart rate while you train and keeps it and your calories with the workout. It can also import workouts from Apple Health when you ask for it.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "HippoTrophy saves your workouts to Apple Health, with heart rate and calories.";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
 				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = io.github.dernanne.hippotrophy;

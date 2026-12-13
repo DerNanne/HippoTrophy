@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// On a workout's page: whether it is in Apple Health, and the way to take it
-/// out or put it in. Nothing for someone who does not save workouts there.
+/// out or put it in. Nothing for someone who does not save workouts there, and
+/// no way in for one that came from there.
 struct HealthEntryRow: View {
     let session: WorkoutSession
     private let keeper = HealthKeeper.shared
@@ -32,7 +33,7 @@ struct HealthEntryRow: View {
                     }
                     .contentShape(Rectangle())
                 }
-            } else if isInHealth == false, session.durationSeconds != nil, HealthKeeper.savesWorkouts(.standard) {
+            } else if isInHealth == false, session.durationSeconds != nil, session.healthImport == nil, HealthKeeper.savesWorkouts(.standard) {
                 Button(action: add) {
                     Label("Add to Apple Health", systemImage: "heart")
                 }

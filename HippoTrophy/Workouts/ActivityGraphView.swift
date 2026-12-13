@@ -117,7 +117,7 @@ struct ActivityGraphView<Accessory: View, HeaderGesture: Gesture>: View {
                 if let selectedDay {
                     headerLine(
                         selectedDay.date.formatted(date: .abbreviated, time: .omitted),
-                        detail: CountFormat.text(selectedDay.setCount, "set", "sets")
+                        detail: selectedDay.text
                     )
                 } else {
                     headerLine("\(CategoryFilter.name(of: category)) — last 12 months", detail: "by sets")
@@ -193,12 +193,12 @@ struct ActivityGraphView<Accessory: View, HeaderGesture: Gesture>: View {
                 selectedDate = selectedDate == day.date ? nil : day.date
             }
             .accessibilityLabel(
-                "\(day.date.formatted(date: .abbreviated, time: .omitted)), \(CountFormat.text(day.setCount, "set", "sets"))"
+                "\(day.date.formatted(date: .abbreviated, time: .omitted)), \(day.text)"
             )
     }
 
     private func color(for day: ActivityDay, in grid: ActivityGrid) -> Color {
-        color(forLevel: grid.level(for: day.setCount))
+        color(forLevel: grid.level(of: day))
     }
 
     private func color(forLevel level: Int) -> Color {

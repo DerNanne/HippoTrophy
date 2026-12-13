@@ -76,6 +76,16 @@
     "notes" : ""
   },
   {
+    "date" : "2026-08-30T16:00:00Z",
+    "durationSeconds" : 3000,
+    "exercises" : [
+
+    ],
+    "id" : "8D3C6F52-0B7E-4B59-8F43-5A1B9E2D6C02",
+    "name" : "Strength Training",
+    "notes" : ""
+  },
+  {
     "date" : "2026-09-01T17:00:00Z",
     "exercises" : [
 
@@ -528,6 +538,50 @@
     ],
     "id" : "0C0FFEE0-0000-4000-8000-000000000005",
     "name" : "Climbing",
+    "notes" : ""
+  },
+  {
+    "date" : "2026-09-22T15:30:00Z",
+    "durationSeconds" : 3120,
+    "exercises" : [
+      {
+        "assistance" : "unassisted",
+        "catalogKey" : "cycling",
+        "effortScale" : "off",
+        "exercise" : "Cycling",
+        "instructions" : "",
+        "mode" : "bilateral",
+        "notes" : "",
+        "sets" : [
+          {
+            "done" : true,
+            "side" : "both",
+            "values" : [
+              {
+                "key" : "f1",
+                "label" : "Duration",
+                "number" : 3120,
+                "type" : "time"
+              },
+              {
+                "key" : "f2",
+                "label" : "Distance (km)",
+                "number" : 21.4,
+                "type" : "number"
+              },
+              {
+                "key" : "f3",
+                "label" : "Heart Rate",
+                "number" : 131,
+                "type" : "heartRate"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "id" : "8D3C6F52-0B7E-4B59-8F43-5A1B9E2D6C01",
+    "name" : "Cycling",
     "notes" : ""
   },
   {

@@ -7,6 +7,7 @@ struct HealthSettingsSection: View {
     @AppStorage(SettingsKey.measuresHeartRate) private var measuresHeartRate = false
     /// Nil until somebody said; see `HealthKeeper.savesWorkouts`.
     @AppStorage(SettingsKey.savesToHealth) private var chosen: Bool?
+    @AppStorage(SettingsKey.showsCalories) private var showsCalories = true
     @Environment(\.scenePhase) private var scenePhase
     @State private var isRefused = false
 
@@ -18,10 +19,16 @@ struct HealthSettingsSection: View {
             if savesToHealth, isRefused {
                 HealthRefusedLabel(text: "Apple Health does not let HippoTrophy save workouts.")
             }
+            Toggle("Show Calories", isOn: $showsCalories)
+            NavigationLink {
+                HealthImportView()
+            } label: {
+                Label("Import Workouts", systemImage: "square.and.arrow.down")
+            }
         } header: {
             Text("Apple Health")
         } footer: {
-            Text("Saves each workout you finish to Apple Health: what kind it was, when and how long, and with an Apple Watch measuring, your heart rate and calories. Change the workout here, and its entry there follows. A workout's page says whether it is in Apple Health. Entries already there stay when you turn this off.")
+            Text("Saves each workout you finish to Apple Health: what kind it was, when and how long, and with an Apple Watch measuring, your heart rate and calories. Change the workout here, and its entry there follows. A workout's page says whether it is in Apple Health. Entries already there stay when you turn this off. Show Calories puts them on a workout's page, where they were measured; off, they are only hidden. Import Workouts brings in what you recorded with other apps or your watch's own.")
         }
         .onChange(of: scenePhase, initial: true) { check() }
         .onChange(of: measuresHeartRate) { check() }

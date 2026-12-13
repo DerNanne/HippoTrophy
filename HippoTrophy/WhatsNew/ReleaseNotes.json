@@ -21,7 +21,8 @@
             "Turn it on under Settings → Apple Watch. It stays off until you do.",
             "The watch shows your heart rate beside the set, also for a workout started on your iPhone.",
             "With the app open, your iPhone shows it under the workout's clock.",
-            "Backups and your own server carry the heart rate. Both have a switch to leave it out."
+            "The workout's page has your calories too, active and in total. Hide them under Settings → Apple Health.",
+            "Backups and your own server carry both. Each has a switch to leave them out."
           ]
         },
         {
@@ -46,6 +47,17 @@
           ]
         },
         {
+          "symbol": "square.and.arrow.down",
+          "title": "Import from Apple Health",
+          "text": "Bring in the workouts you recorded with your watch or another app.",
+          "points": [
+            "Settings → Apple Health → Import Workouts lists what is not here yet. Pick what you want.",
+            "Rides, walks, runs and yoga become workouts, with time, distance, heart rate and calories.",
+            "Logged a workout here and recorded it there? It gets its heart rate and calories, and what you logged stays as it is.",
+            "It is copied once. Nothing in Apple Health changes."
+          ]
+        },
+        {
           "symbol": "flag.checkered",
           "title": "Forgot to Finish?",
           "text": "A workout nobody finished no longer runs all night.",
@@ -57,6 +69,7 @@
         }
       ],
       "changes": [
+        "New in the catalog: Cycling, Walking, Running and Yoga.",
         "Settings → About says which version you have, on your iPhone and your watch. Tap it to copy it for a message to support."
       ]
     },

@@ -42,6 +42,7 @@ struct HippoTrophyApp: App {
                             WatchLink.shared.schedulePublish()
                             IdleWorkoutCenter.shared.appBecameActive()
                             HealthKeeper.shared.refresh()
+                            askForWhatIsNewInHealth()
                         }
                         sync(on: phase, in: container.mainContext)
                     }
@@ -51,7 +52,9 @@ struct HippoTrophyApp: App {
                     // A workout finished or discarded: what it changed goes
                     // to the server.
                     .onChange(of: RunningWorkoutCenter.shared.running == nil) { _, ended in
-                        if ended, !Self.hostsTests { SyncCenter.shared.syncInBackground(.automatic, in: container.mainContext) }
+                        guard ended, !Self.hostsTests else { return }
+                        SyncCenter.shared.syncInBackground(.automatic, in: container.mainContext)
+                        askForWhatIsNewInHealth()
                     }
             case .failure(let error):
                 StoreUnavailableView(error: error)
@@ -63,6 +66,14 @@ struct HippoTrophyApp: App {
     /// the server alone: a simulator connected to one would otherwise take
     /// what waits in its inbox in the middle of a test run, and never upload.
     static let hostsTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+
+    /// Between workouts: the watch measures calories since an update.
+    private func askForWhatIsNewInHealth() {
+        guard !Self.hostsTests, RunningWorkoutCenter.shared.running == nil,
+              UserDefaults.standard.bool(forKey: SettingsKey.measuresHeartRate)
+        else { return }
+        Task { await HealthAccess.requestWhatIsNew() }
+    }
 
     /// Going away, the sync puts up what changed. Coming back, it tries again
     /// if the last upload failed, or takes what the web app left in the inbox.

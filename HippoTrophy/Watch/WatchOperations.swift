@@ -51,6 +51,9 @@ struct WatchOperations {
             guard let session = session(withID: op.workoutID) else { return }
             session.heartRate = session.heartRate?.joined(with: measured) ?? measured
             session.measureTimedSets()
+        case .energy(let burned):
+            guard let session = session(withID: op.workoutID) else { return }
+            session.energy = session.energy?.joined(with: burned) ?? burned
         case .measureHeartRate(let measures):
             defaults.set(measures, forKey: SettingsKey.measuresHeartRate)
         case .discard:

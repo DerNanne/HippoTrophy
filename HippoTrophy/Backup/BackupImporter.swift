@@ -275,10 +275,10 @@ struct BackupImporter {
 
         // A file written without health data does not say a workout has none:
         // what was measured here stays with the workout it is of.
-        var measuredHere: [UUID: HeartRate] = [:]
+        var measuredHere: [UUID: (heartRate: HeartRate?, energy: BurnedEnergy?, healthImport: HealthImport?)] = [:]
         if selection.workouts && selection.replaceWorkouts {
             for session in (try? context.fetch(FetchDescriptor<WorkoutSession>(predicate: WorkoutSession.trained))) ?? [] {
-                measuredHere[session.id] = session.heartRate
+                measuredHere[session.id] = (session.heartRate, session.energy, session.healthImport)
                 context.delete(session)
             }
         }
@@ -447,7 +447,10 @@ struct BackupImporter {
                 let session = WorkoutSession(name: item.record.name, date: item.record.date, notes: item.record.notes)
                 session.id = item.record.id
                 session.durationSeconds = item.record.durationSeconds
-                session.heartRate = item.record.heartRate ?? measuredHere[item.record.id]
+                let here = measuredHere[item.record.id]
+                session.heartRate = item.record.heartRate ?? here?.heartRate
+                session.energy = item.record.energy ?? here?.energy
+                session.healthImport = item.record.healthImport ?? here?.healthImport
                 context.insert(session)
                 session.gym = item.record.gym.flatMap(gym(named:))
                 fill(session, with: item.record.exercises)

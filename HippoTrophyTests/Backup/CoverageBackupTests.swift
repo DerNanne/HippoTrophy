@@ -42,12 +42,53 @@ struct CoverageBackupTests {
     }
 
     /// Fails the day the format changes, on purpose: the file here is then
-    /// kept as `CoverageBackup-v29.json`, with a frozen reader, a step to the
+    /// kept as `CoverageBackup-v30.json`, with a frozen reader, a step to the
     /// new format and a test like the ones below; a copy in the new format
     /// takes its place, in the package too.
-    @Test func formatTwentyNineIsWhatThisFileIsIn() throws {
-        #expect(BackupFile.currentFormatVersion == 29)
-        #expect(try CoverageBackup.read().formatVersion == 29)
+    @Test func formatThirtyIsWhatThisFileIsIn() throws {
+        #expect(BackupFile.currentFormatVersion == 30)
+        #expect(try CoverageBackup.read().formatVersion == 30)
+    }
+
+    /// Format 30 brings a workout's calories and what it has from Apple
+    /// Health. This file is the format-29 one with two workouts measured, one
+    /// of them by what was added to it from there, and two brought in whole: a
+    /// ride, and strength training with nothing logged.
+    @Test func formatThirtyIsFormatTwentyNineWithAppleHealth() throws {
+        let encoder = BackupCoding.encoder
+        let twentyNine = try CoverageBackup.readFormatTwentyNine()
+        #expect(twentyNine.workouts?.allSatisfy { $0.energy == nil && $0.healthImport == nil } == true)
+
+        let current = try CoverageBackup.read()
+        #expect(current.workouts?.filter { $0.healthImport?.createdWorkout == true }.map(\.name) == ["Cycling", "Strength Training"])
+        let workouts = current.workouts?.filter { $0.healthImport?.createdWorkout != true }.map { workout in
+            var workout = workout
+            workout.energy = nil
+            workout.healthImport = nil
+            return workout
+        }
+        #expect(try encoder.encode(workouts) == encoder.encode(twentyNine.workouts))
+        #expect(try encoder.encode(current.exercises?.filter { $0.catalogKey != "cycling" }) == encoder.encode(twentyNine.exercises))
+        #expect(try encoder.encode(current.machines) == encoder.encode(twentyNine.machines))
+        #expect(try encoder.encode(current.gyms) == encoder.encode(twentyNine.gyms))
+        #expect(try encoder.encode(current.templates) == encoder.encode(twentyNine.templates))
+    }
+
+    /// The format-29 file arrives whole: imported, it exports as the
+    /// format-30 file it was brought forward to.
+    @Test func theFormatTwentyNineFileArrivesWhole() throws {
+        let twentyNine = try CoverageBackup.readFormatTwentyNine()
+        let context = ModelContext(try ModelContainer(for: Schema(AppSchema.models), configurations: ModelConfiguration(isStoredInMemoryOnly: true)))
+        try CoverageBackup.importFile(twentyNine, into: context)
+        try CoverageBackup.expectExport(of: context, toBe: twentyNine)
+    }
+
+    /// The format-29 package still brings both photos.
+    @Test func theFormatTwentyNinePackageArrivesWhole() throws {
+        let package = try CoverageBackup.packageFormatTwentyNine()
+        #expect(package.file.formatVersion == BackupFile.currentFormatVersion)
+        #expect(package.photos.count == 2)
+        #expect(package.missingPhotoCount == 0)
     }
 
     /// Format 29 brings a field type for the heart rate, which the catalog's
@@ -62,7 +103,7 @@ struct CoverageBackupTests {
         #expect(raw.exercises?.first { $0.catalogKey == "exercise-bike" }?.fields.last?.type == "number")
         #expect(twentyEight.exercises?.first { $0.catalogKey == "exercise-bike" }?.fields.last?.type == "heartRate")
 
-        let current = try CoverageBackup.read()
+        let current = try CoverageBackup.readFormatTwentyNine()
         let exercises = current.exercises?.map { exercise in
             var exercise = exercise
             if exercise.name == "Running" { exercise.fields.removeAll { $0.type == "heartRate" } }
@@ -688,7 +729,9 @@ struct CoverageBackupTests {
         try CoverageBackup.importFile(file, into: context)
         let sessions = try context.fetch(FetchDescriptor<WorkoutSession>(predicate: WorkoutSession.trained))
         let without = BackupExporter.package(definitions: nil, sessions: sessions, includingHealthData: false).file
-        #expect(without.workouts?.allSatisfy { $0.heartRate == nil } == true)
+        #expect(without.workouts?.allSatisfy { $0.heartRate == nil && $0.energy == nil } == true)
+        // Where a workout is from stays, or it would be offered again.
+        #expect(without.workouts?.contains { $0.healthImport != nil } == true)
         #expect(without.workouts?.flatMap(\.exercises).flatMap(\.sets).contains { $0.doneAt != nil } == true)
 
         _ = BackupImporter(context: context).apply(
@@ -697,9 +740,9 @@ struct CoverageBackupTests {
         )
         try context.save()
         let after = try context.fetch(FetchDescriptor<WorkoutSession>(predicate: WorkoutSession.trained))
-        let measured = Dictionary(uniqueKeysWithValues: (file.workouts ?? []).map { ($0.id, $0.heartRate) })
-        #expect(after.allSatisfy { $0.heartRate == measured[$0.id] })
-        #expect(after.contains { $0.heartRate != nil })
+        let measured = Dictionary(uniqueKeysWithValues: (file.workouts ?? []).map { ($0.id, $0) })
+        #expect(after.allSatisfy { $0.heartRate == measured[$0.id]?.heartRate && $0.energy == measured[$0.id]?.energy })
+        #expect(after.contains { $0.heartRate != nil } && after.contains { $0.energy != nil })
     }
 
     @Test func replacingTheWorkoutsKeepsTheTemplates() throws {
@@ -990,6 +1033,13 @@ struct CoverageBackupTests {
         #expect(entries.contains { $0.catalogKey != nil }, "an entry of a catalog exercise")
         #expect(workouts.contains { ($0.durationSeconds ?? 0) > 0 }, "a timed workout")
         #expect(workouts.contains { $0.durationSeconds == nil }, "a workout not timed")
+        #expect(workouts.contains { $0.energy?.total != nil }, "active and resting calories")
+        #expect(workouts.contains { $0.energy != nil && $0.energy?.resting == nil }, "active calories alone")
+        #expect(workouts.contains { $0.energy != nil && $0.healthImport == nil }, "calories measured here")
+        #expect(workouts.contains { $0.healthImport?.createdWorkout == true && $0.exercises.isEmpty }, "brought in with nothing logged")
+        #expect(workouts.contains { $0.healthImport?.createdWorkout == true && !$0.exercises.isEmpty }, "brought in with an exercise")
+        #expect(workouts.contains { $0.healthImport?.createdWorkout == false && $0.healthImport?.entries.count == 2 }, "two entries added to a workout logged here")
+        #expect(Set(workouts.flatMap { $0.healthImport?.entries ?? [] }.map(\.isIndoor)) == [true, false, nil], "indoors, outdoors and not said")
         #expect(exercises.contains { exercise in
             exercise.catalogKey == nil && Catalog.exercises.contains { $0.name.exerciseKey == exercise.name.exerciseKey }
         }, "an own exercise under a catalog exercise's name")

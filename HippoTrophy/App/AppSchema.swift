@@ -1,16 +1,16 @@
 import Foundation
 import SwiftData
 
-/// The store since a set can be timed from its start to its end:
-/// `timingData` on `SetEntry`.
+/// The store since a workout keeps its calories and says what it has from
+/// Apple Health: `energyData` and `healthImportData` on `WorkoutSession`.
 ///
 /// It lists the live model types, which is right only while it is the newest
 /// version. Before a model changes, the classes as they are here are copied
-/// into this enum and frozen (as `SchemaV1` to `SchemaV20` were), the change
-/// becomes `SchemaV22`, and a stage in `AppMigrationPlan` leads from one to the
+/// into this enum and frozen (as `SchemaV1` to `SchemaV21` were), the change
+/// becomes `SchemaV23`, and a stage in `AppMigrationPlan` leads from one to the
 /// other. `StoreFixtureTests` fails on a model change that skips this.
-nonisolated enum SchemaV21: VersionedSchema {
-    static var versionIdentifier: Schema.Version { Schema.Version(21, 0, 0) }
+nonisolated enum SchemaV22: VersionedSchema {
+    static var versionIdentifier: Schema.Version { Schema.Version(22, 0, 0) }
 
     static var models: [any PersistentModel.Type] {
         [
@@ -33,8 +33,8 @@ nonisolated enum SchemaV21: VersionedSchema {
 /// that is off by an added optional property is quietly migrated — so the
 /// plan is only as true as `StoreFixtureTests` keeps it.
 nonisolated enum AppMigrationPlan: SchemaMigrationPlan {
-    static var schemas: [any VersionedSchema.Type] { [SchemaV1.self, SchemaV2.self, SchemaV3.self, SchemaV4.self, SchemaV5.self, SchemaV6.self, SchemaV7.self, SchemaV8.self, SchemaV9.self, SchemaV10.self, SchemaV11.self, SchemaV12.self, SchemaV13.self, SchemaV14.self, SchemaV15.self, SchemaV16.self, SchemaV17.self, SchemaV18.self, SchemaV19.self, SchemaV20.self, SchemaV21.self] }
-    static var stages: [MigrationStage] { [v1ToV2, v2ToV3, v3ToV4, v4ToV5, v5ToV6, v6ToV7, v7ToV8, v8ToV9, v9ToV10, v10ToV11, v11ToV12, v12ToV13, v13ToV14, v14ToV15, v15ToV16, v16ToV17, v17ToV18, v18ToV19, v19ToV20, v20ToV21] }
+    static var schemas: [any VersionedSchema.Type] { [SchemaV1.self, SchemaV2.self, SchemaV3.self, SchemaV4.self, SchemaV5.self, SchemaV6.self, SchemaV7.self, SchemaV8.self, SchemaV9.self, SchemaV10.self, SchemaV11.self, SchemaV12.self, SchemaV13.self, SchemaV14.self, SchemaV15.self, SchemaV16.self, SchemaV17.self, SchemaV18.self, SchemaV19.self, SchemaV20.self, SchemaV21.self, SchemaV22.self] }
+    static var stages: [MigrationStage] { [v1ToV2, v2ToV3, v3ToV4, v4ToV5, v5ToV6, v6ToV7, v7ToV8, v8ToV9, v9ToV10, v10ToV11, v11ToV12, v12ToV13, v13ToV14, v14ToV15, v15ToV16, v16ToV17, v17ToV18, v18ToV19, v19ToV20, v20ToV21, v21ToV22] }
 
     /// Adds `catalogKey`, nil for every exercise already there: before the
     /// catalog, every exercise was the user's own. Which of them match a
@@ -179,18 +179,23 @@ nonisolated enum AppMigrationPlan: SchemaMigrationPlan {
             try context.save()
         }, didMigrate: nil)
     }
+
+    /// Adds `energyData` and `healthImportData` to every workout, nil: until
+    /// the app kept calories or brought anything in from Apple Health, no
+    /// workout had either.
+    static var v21ToV22: MigrationStage { .lightweight(fromVersion: SchemaV21.self, toVersion: SchemaV22.self) }
 }
 
 enum AppSchema {
     /// The models as the app writes them today, for containers that never
     /// meet a stored file — previews and tests.
-    static let models = SchemaV21.models
+    static let models = SchemaV22.models
 
     /// The store the app runs on, brought up to the current version. Without a
     /// URL it is the store `.modelContainer(for:)` used before there were
     /// versions, so a device keeps its data across that change.
     static func openStore(at url: URL? = nil) throws -> ModelContainer {
-        let schema = Schema(versionedSchema: SchemaV21.self)
+        let schema = Schema(versionedSchema: SchemaV22.self)
         let configuration = url.map { ModelConfiguration(schema: schema, url: $0) } ?? ModelConfiguration(schema: schema)
         return try ModelContainer(for: schema, migrationPlan: AppMigrationPlan.self, configurations: configuration)
     }

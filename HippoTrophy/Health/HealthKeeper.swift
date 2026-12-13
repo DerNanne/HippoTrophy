@@ -53,11 +53,12 @@ final class HealthKeeper {
     // MARK: - What happens to workouts
 
     /// A workout was finished at `end`, with `pauses` where it was taken up
-    /// again. Nothing for one logged rather than trained.
+    /// again. Nothing for one logged rather than trained, and none of its own
+    /// for one with data from Health: what went on is there already.
     func finished(_ session: WorkoutSession, at end: Date, pauses: [DateInterval] = []) {
         guard isOn, session.durationSeconds != nil else { return }
         let entry = HealthEntry(kind: session.kind(), start: session.date, end: end, pauses: pauses)
-        ledger.want(entry, of: session.id, creates: Self.savesWorkouts(defaults), isMeasured: session.heartRate != nil, at: .now)
+        ledger.want(entry, of: session.id, creates: session.healthImport == nil && Self.savesWorkouts(defaults), isMeasured: session.heartRate != nil, at: .now)
         refresh()
     }
 
@@ -82,7 +83,7 @@ final class HealthKeeper {
 
     /// Saves an entry for a workout finished earlier, as long as it took.
     func add(_ session: WorkoutSession) {
-        guard isOn, let seconds = session.durationSeconds else { return }
+        guard isOn, session.healthImport == nil, let seconds = session.durationSeconds else { return }
         let entry = HealthEntry(kind: session.kind(), start: session.date, end: session.date.addingTimeInterval(TimeInterval(seconds)))
         ledger.want(entry, of: session.id, creates: true, isMeasured: session.heartRate != nil, at: .now)
         refresh()
@@ -157,11 +158,20 @@ extension WorkoutSession {
     /// What kind of training it was: by the exercises with something logged,
     /// or by all of them where nothing is yet.
     func kind() -> WorkoutKind {
+        kind(categories: modelContext.flatMap { try? $0.fetch(FetchDescriptor<ExerciseDefinition>()) }?.categoriesByID ?? [:])
+    }
+
+    /// The same for many workouts, with the exercises fetched once.
+    func kind(categories: [UUID: ExerciseCategory?]) -> WorkoutKind {
         let logged = exercises.filter(\.hasLoggedData)
-        let definitions = modelContext.flatMap { try? $0.fetch(FetchDescriptor<ExerciseDefinition>()) } ?? []
-        let categories = Dictionary(definitions.map { ($0.id, $0.category) }, uniquingKeysWith: { first, _ in first })
         return WorkoutKind(of: (logged.isEmpty ? exercises : logged).map { entry in
             WorkoutKind.Exercise(category: categories[entry.definitionID]??.rawValue, catalogKey: entry.catalogKey)
         })
+    }
+}
+
+extension [ExerciseDefinition] {
+    var categoriesByID: [UUID: ExerciseCategory?] {
+        Dictionary(map { ($0.id, $0.category) }, uniquingKeysWith: { first, _ in first })
     }
 }

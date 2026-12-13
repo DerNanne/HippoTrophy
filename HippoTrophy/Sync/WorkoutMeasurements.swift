@@ -1,10 +1,11 @@
 import Foundation
 
-/// What this app measured in a workout and the web app neither shows nor
-/// sends back: the time each set was done, how it was timed, and the heart
-/// rate. The sync format leaves it out on purpose — nobody edits a
-/// measurement — but a workout changed in the web app is written anew, and
-/// what was measured must not go with the old one.
+/// What this app measured in a workout and the web app at most shows, but
+/// never sends back: the time each set was done, how it was timed, the heart rate,
+/// the calories, and what came from Apple Health. The sync format leaves it
+/// out on purpose — nobody edits a measurement — but a workout changed in the
+/// web app is written anew, and what was measured must not go with the old
+/// one.
 ///
 /// Kept beside the workout as it was when this was read, so a changed one can
 /// be laid against it.
@@ -15,12 +16,16 @@ struct WorkoutMeasurements: Equatable {
     /// How each set was timed, likewise.
     private let timings: [[TimingRecord?]]
     private let heartRate: HeartRate?
+    private let energy: BurnedEnergy?
+    private let healthImport: HealthImport?
 
     init(_ record: WorkoutRecord) {
         workout = SyncWorkout(record)
         doneAt = record.exercises.map { $0.sets.map(\.doneAt) }
         timings = record.exercises.map { $0.sets.map(\.timing) }
         heartRate = record.heartRate
+        energy = record.energy
+        healthImport = record.healthImport
     }
 
     /// `changed` with what was measured put back: each set that is still done
@@ -29,6 +34,8 @@ struct WorkoutMeasurements: Equatable {
     func restored(to changed: WorkoutRecord) -> WorkoutRecord {
         var result = changed
         result.heartRate = heartRate
+        result.energy = energy
+        result.healthImport = healthImport
         for (index, source) in Self.entries(of: workout.exercises, in: changed.exercises.map(SyncEntry.init)) {
             for side in SetSide.allCases.map(\.rawValue) {
                 let old = workout.exercises[source].sets.indices.filter { workout.exercises[source].sets[$0].side == side }

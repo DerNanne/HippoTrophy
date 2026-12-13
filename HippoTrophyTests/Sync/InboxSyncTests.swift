@@ -356,10 +356,18 @@ struct InboxSyncTests {
         HeartRatePart(startedAt: Date(timeIntervalSinceReferenceDate: 800_100_000), secondsPerValue: 10, values: [100, 136]),
     ])
 
-    /// The web app does not know the heart rate either.
-    @Test func aWorkoutChangedInTheWebAppKeepsItsHeartRate() async throws {
+    /// The web app sends back neither heart rate nor calories, nor where the
+    /// workout is from.
+    @Test func aWorkoutChangedInTheWebAppKeepsWhatWasMeasured() async throws {
         let session = try addTimedWorkout([nil])
         session.heartRate = measured
+        let burned = BurnedEnergy(active: 320, resting: 90)
+        let origin = HealthImport(createdWorkout: false, entries: [HealthImportEntry(
+            id: UUID(), activity: 50, source: "Ride Log", startedAt: Date(timeIntervalSinceReferenceDate: 800_100_000), seconds: 3600,
+            gaveHeartRate: false, gaveEnergy: true
+        )])
+        session.energy = burned
+        session.healthImport = origin
         try context.save()
         let id = session.id
         let center = try await connected()
@@ -373,6 +381,8 @@ struct InboxSyncTests {
         let after = try #require(try workouts().first { $0.id == id })
         #expect(after.name == "Renamed")
         #expect(after.heartRate == measured)
+        #expect(after.energy == burned)
+        #expect(after.healthImport == origin)
     }
 
     /// Its own time goes with the set, and a duration corrected over there

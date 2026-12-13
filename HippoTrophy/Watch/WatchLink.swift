@@ -121,14 +121,16 @@ final class WatchLink: NSObject {
             }
         }
         guard let nowApplied = carriedOut.apply(operations, after: applied) else { return }
-        var bringsHeartRate = false
+        var bringsMeasurement = false
         for op in operations {
             switch op.kind {
             case .start: watchWorkoutID = op.workoutID
             case .finish, .finishIdle, .discard: if watchWorkoutID == op.workoutID { watchWorkoutID = nil }
             case .heartRate:
-                bringsHeartRate = true
+                bringsMeasurement = true
                 HealthKeeper.shared.measured(op.workoutID)
+            case .energy:
+                bringsMeasurement = true
             case .update, .addSet, .switchScale, .goOn, .measureHeartRate: break
             }
         }
@@ -141,7 +143,7 @@ final class WatchLink: NSObject {
         }
         // Finished on the iPhone, the workout went to the server before the
         // watch had handed over what it measured.
-        if bringsHeartRate, RunningWorkoutCenter.shared.running == nil {
+        if bringsMeasurement, RunningWorkoutCenter.shared.running == nil {
             SyncCenter.shared.syncInBackground(.automatic, in: context)
         }
         schedulePublish()

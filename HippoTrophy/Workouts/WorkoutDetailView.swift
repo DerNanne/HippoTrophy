@@ -16,6 +16,7 @@ struct WorkoutDetailView: View {
     @Environment(\.resumeWorkout) private var resumeWorkout
     @Query private var definitions: [ExerciseDefinition]
     @AppStorage(SettingsKey.weightUnit) private var weightUnitRaw = WeightUnit.kilograms.rawValue
+    @AppStorage(SettingsKey.showsCalories) private var showsCalories = true
     @State private var showEditor = false
     /// Resume was tapped. The editor opens from the start screen, and only
     /// once this page is off the stack: pushed while it leaves, it stays empty.
@@ -80,6 +81,11 @@ struct WorkoutDetailView: View {
                         Text(session.summary)
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
+                        if let healthImport = session.healthImport {
+                            Text(healthImport.text)
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
                     }
                 }
                 .padding(.vertical, 4)
@@ -97,9 +103,7 @@ struct WorkoutDetailView: View {
                 }
             }
 
-            if let heartRate = session.heartRate {
-                HeartRateSection(heartRate: heartRate)
-            }
+            MeasurementSection(heartRate: session.heartRate, energy: showsCalories ? session.energy : nil)
 
             ForEach(ExerciseGrouping.groups(sortedExercises), id: \.first?.id) { group in
                 if let pair = SupersetPair(group) {
