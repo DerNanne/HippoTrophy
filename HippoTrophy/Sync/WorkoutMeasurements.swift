@@ -1,7 +1,7 @@
 import Foundation
 
-/// What this app measured in a workout and the web app neither shows nor
-/// sends back: the time each set was done, how it was timed, the heart rate,
+/// What this app measured in a workout and the web app at most shows, but
+/// never sends back: the time each set was done, how it was timed, the heart rate,
 /// the calories, and what came from Apple Health. The sync format leaves it
 /// out on purpose — nobody edits a measurement — but a workout changed in the
 /// web app is written anew, and what was measured must not go with the old

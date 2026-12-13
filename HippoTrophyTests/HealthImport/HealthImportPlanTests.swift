@@ -25,9 +25,13 @@ struct HealthImportPlanTests {
     }
 
     private func here(
-        _ name: String = "Push", at date: Date, minutes: Int? = 60, kind: WorkoutKind = .strength, entries: [HealthImportEntry] = []
+        _ name: String = "Push", at date: Date, minutes: Int? = 60, kind: WorkoutKind = .strength, entries: [HealthImportEntry] = [],
+        isMeasured: Bool = false, isRunning: Bool = false
     ) -> HealthImportWorkout {
-        HealthImportWorkout(id: UUID(), name: name, date: date, durationSeconds: minutes.map { $0 * 60 }, kind: kind, entries: entries)
+        HealthImportWorkout(
+            id: UUID(), name: name, date: date, durationSeconds: minutes.map { $0 * 60 }, kind: kind,
+            hasHeartRate: isMeasured, hasEnergy: isMeasured, isRunning: isRunning, entries: entries
+        )
     }
 
     private func destination(_ candidate: HealthImportCandidate, among workouts: [HealthImportWorkout]) -> HealthImportPlan.Destination? {
@@ -71,8 +75,20 @@ struct HealthImportPlanTests {
     @Test func withOnlyTheDayItIsAGuess() {
         let morning = here("A", at: at(24, 7), minutes: nil)
         let noon = here("B", at: at(24, 12), minutes: nil)
-        #expect(destination(found(from: at(24, 18)), among: [morning, noon]) == .workout(noon.id, .day))
+        #expect(destination(found(from: at(24, 18)), among: [morning, noon]) == .workout(noon.id, .guess))
         #expect(destination(found(from: at(25, 18)), among: [morning, noon]) == .newWorkout)
+    }
+
+    /// The evening before is nearer, and still another day.
+    @Test func theNearestIsLookedForOnTheDayItself() {
+        let before = here("A", at: at(23, 22), minutes: nil), evening = here("B", at: at(24, 19), minutes: nil)
+        #expect(destination(found(from: at(24, 7)), among: [before, evening]) == .workout(evening.id, .guess))
+    }
+
+    @Test func aPartOfTheTimeIsAGuessForTheSameKind() {
+        let push = here(at: at(24, 18))
+        #expect(destination(found(from: at(24, 18, 40), minutes: 90), among: [push]) == .workout(push.id, .guess))
+        #expect(destination(found(.cycling, from: at(24, 18, 50), minutes: 40), among: [push]) == .newWorkout)
     }
 
     /// One that was timed was at its time and no other.
@@ -82,7 +98,7 @@ struct HealthImportPlanTests {
 
     @Test func byTheDayOnlyTheSameKindIsTaken() {
         let bike = here(at: at(24, 12), minutes: nil, kind: .indoorCycling)
-        #expect(destination(found(.cycling, from: at(24, 18)), among: [bike]) == .workout(bike.id, .day))
+        #expect(destination(found(.cycling, from: at(24, 18)), among: [bike]) == .workout(bike.id, .guess))
         #expect(destination(found(.walking, from: at(24, 18)), among: [bike]) == .newWorkout)
         #expect(destination(found(.yoga, from: at(24, 18)), among: [bike]) == .newWorkout)
         #expect(destination(found(from: at(24, 18)), among: [bike]) == .newWorkout)
@@ -139,6 +155,65 @@ struct HealthImportPlanTests {
         #expect(plan.rows.first?.destination == .workout(other.id, .chosen))
         plan.send(ride.id, to: .newWorkout)
         #expect(plan.rows.first?.destination == .newWorkout)
+    }
+
+    /// Measured here, or imported at this time before: there is nothing left
+    /// to bring, and the row says so.
+    @Test func aWorkoutThatHasItAllIsNotOfferedMore() {
+        let push = here(at: at(24, 18), isMeasured: true)
+        let watch = found(from: at(24, 18))
+        var plan = HealthImportPlan(candidates: [watch], workouts: [push], calendar: calendar)
+        #expect(plan.rows.map(plan.bringsSomething) == [false])
+        #expect(plan.selectable(in: .all).isEmpty)
+        plan.send(watch.id, to: .newWorkout)
+        #expect(plan.rows.map(plan.bringsSomething) == [true])
+
+        // Its measurements are from the first part, and this is the second.
+        let first = found(from: at(24, 18), minutes: 30).entry(gaveHeartRate: true, gaveEnergy: true)
+        let inParts = here(at: at(24, 18), minutes: 80, entries: [first], isMeasured: true)
+        let plan2 = HealthImportPlan(
+            candidates: [found(from: at(24, 18, 40), minutes: 40), found(from: at(24, 18), minutes: 29, source: "Ride Log")],
+            workouts: [inParts], calendar: calendar
+        )
+        #expect(plan2.rows.map(plan2.bringsSomething) == [true, false])
+    }
+
+    @Test func whatGoesOnDuringTheRunningWorkoutWaitsForItsEnd() {
+        let earlier = found(.cycling, from: at(24, 9)), warmUp = found(.cycling, from: at(24, 18, 1), minutes: 10), known = found(from: at(24, 8))
+        let running = here(at: at(24, 18), minutes: nil, entries: [known.entry()], isRunning: true)
+        let plan = HealthImportPlan(candidates: [earlier, warmUp, known], workouts: [running], calendar: calendar)
+        #expect(plan.rows.map(\.id) == [earlier.id])
+        #expect(plan.rows.first?.destination == .newWorkout)
+        #expect(plan.choices(for: earlier).isEmpty)
+    }
+
+    @Test func theListGoesByTheMonthAndTheFilter() {
+        let ride = found(.cycling, from: at(24, 9)), strength = found(from: at(3, 9)), last = found(.cycling, from: at(-5, 9))
+        let plan = HealthImportPlan(candidates: [strength, last, ride], workouts: [], calendar: calendar)
+        let all = plan.months(in: .all, calendar: calendar)
+        #expect(all.map(\.id) == [at(1, 0), calendar.date(byAdding: .month, value: -1, to: at(1, 0))!])
+        #expect(all.map { $0.rows.map(\.id) } == [[ride.id, strength.id], [last.id]])
+        #expect(plan.months(in: .activity(.cycling), calendar: calendar).map { $0.rows.map(\.id) } == [[ride.id], [last.id]])
+        #expect(plan.months(in: .activity(.yoga), calendar: calendar).isEmpty)
+    }
+
+    // MARK: - In words
+
+    @Test func aRowInWords() {
+        var ride = found(.cycling, from: at(24, 9), minutes: 52, source: "Ride Log")
+        ride.kilometers = 21
+        ride.energy = BurnedEnergy(active: 455)
+        #expect(ride.details(withCalories: true).hasSuffix("21\(Locale.current.decimalSeparator ?? ".")0 km · 455 kcal · Ride Log"))
+        #expect(!ride.details(withCalories: false).contains("kcal"))
+        ride.kilometers = 0.03
+        #expect(!ride.details(withCalories: true).contains("km"))
+        #expect(here("", at: at(24, 18)).title.hasPrefix("Workout, "))
+    }
+
+    @Test func theNoteSaysWhatSelectAllLeavesOut() {
+        let plan = HealthImportPlan(candidates: [found(from: at(24, 9))], workouts: [], calendar: calendar)
+        #expect(plan.note(for: .all).contains("Select All leaves it out"))
+        #expect(!plan.note(for: .activity(.strength)).contains("Select All"))
     }
 
     // MARK: - Kinds

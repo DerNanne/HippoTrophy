@@ -35,7 +35,7 @@ final class HealthImportModel {
         await reader.askToRead()
         do {
             let found = try await reader.workouts()
-            plan = HealthImportPlan(candidates: found, workouts: try HealthImporter(context: context).workouts(besides: runningID))
+            plan = HealthImportPlan(candidates: found, workouts: try HealthImporter(context: context).workouts(running: runningID))
             if !plan.filters.contains(filter) { filter = .all }
             phase = .ready
         } catch {
@@ -46,7 +46,7 @@ final class HealthImportModel {
     // MARK: - Picking
 
     func toggle(_ id: UUID) {
-        guard plan.rows.first(where: { $0.id == id })?.destination != nil else { return }
+        guard let row = plan.rows.first(where: { $0.id == id }), plan.bringsSomething(row) else { return }
         if picked.remove(id) == nil { picked.insert(id) }
     }
 
@@ -67,7 +67,8 @@ final class HealthImportModel {
     /// Says where a workout goes, and that it is wanted.
     func send(_ id: UUID, to destination: HealthImportPlan.Destination) {
         plan.send(id, to: destination)
-        picked.insert(id)
+        picked.remove(id)
+        toggle(id)
     }
 
     // MARK: - Importing
@@ -79,11 +80,11 @@ final class HealthImportModel {
         let ids = batches.flatMap(\.candidates).map(\.id)
         guard !ids.isEmpty, phase == .ready else { return }
         var heartRates: [UUID: HeartRate] = [:]
-        for (index, id) in ids.enumerated() {
-            phase = .importing(done: index, of: ids.count)
-            heartRates[id] = await reader.heartRate(of: id)
-        }
         do {
+            for (index, id) in ids.enumerated() {
+                phase = .importing(done: index, of: ids.count)
+                heartRates[id] = try await reader.heartRate(of: id)
+            }
             let done = try HealthImporter(context: context).carryOut(batches, heartRates: heartRates)
             try context.save()
             await load(into: context, runningID: runningID)

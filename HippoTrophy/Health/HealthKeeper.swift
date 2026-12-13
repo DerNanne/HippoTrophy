@@ -53,11 +53,12 @@ final class HealthKeeper {
     // MARK: - What happens to workouts
 
     /// A workout was finished at `end`, with `pauses` where it was taken up
-    /// again. Nothing for one logged rather than trained.
+    /// again. Nothing for one logged rather than trained, and none of its own
+    /// for one with data from Health: what went on is there already.
     func finished(_ session: WorkoutSession, at end: Date, pauses: [DateInterval] = []) {
         guard isOn, session.durationSeconds != nil else { return }
         let entry = HealthEntry(kind: session.kind(), start: session.date, end: end, pauses: pauses)
-        ledger.want(entry, of: session.id, creates: Self.savesWorkouts(defaults), isMeasured: session.heartRate != nil, at: .now)
+        ledger.want(entry, of: session.id, creates: session.healthImport == nil && Self.savesWorkouts(defaults), isMeasured: session.heartRate != nil, at: .now)
         refresh()
     }
 

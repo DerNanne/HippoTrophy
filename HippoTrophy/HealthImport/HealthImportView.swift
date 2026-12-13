@@ -65,7 +65,7 @@ struct HealthImportView: View {
                 Button(model.isAllPicked ? "Deselect All" : "Select All") { model.toggleAll() }
                     .disabled(model.plan.selectable(in: model.filter).isEmpty)
             } footer: {
-                Text(footer)
+                Text(model.plan.note(for: model.filter))
             }
             ForEach(model.plan.months(in: model.filter)) { month in
                 Section(month.id.formatted(.dateTime.month(.wide).year())) {
@@ -95,35 +95,8 @@ struct HealthImportView: View {
         }
     }
 
-    private var footer: String {
-        let copied = "Copied once, with heart rate and calories. Nothing in Apple Health changes."
-        guard model.filter == .all, model.plan.rows.contains(where: \.bringsNothingLogged) else { return copied }
-        return copied + " Strength training you did not log here would come in without exercises, so Select All leaves it out. Show only Strength Training to select it all."
-    }
-
     private func reload() {
         Task { await model.load(into: modelContext, runningID: runningID) }
-    }
-}
-
-extension HealthImportPlan.Filter {
-    var title: String {
-        switch self {
-        case .all: "All"
-        case .activity(let activity): activity.title
-        case .unsupported: "Not Supported Yet"
-        }
-    }
-}
-
-extension HealthImporter.Outcome {
-    /// `3 workouts added, 1 workout updated.`
-    var text: String {
-        let parts = [
-            created > 0 ? "\(CountFormat.text(created, "workout", "workouts")) added" : nil,
-            updated > 0 ? "\(CountFormat.text(updated, "workout", "workouts")) updated" : nil,
-        ]
-        return parts.compactMap(\.self).joined(separator: ", ") + "."
     }
 }
 

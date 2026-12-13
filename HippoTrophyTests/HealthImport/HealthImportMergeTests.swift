@@ -124,6 +124,30 @@ struct HealthImportMergeTests {
         #expect(result.durationSeconds == 3600)
     }
 
+    /// Worn for the last ten minutes only, the watch has more to say about
+    /// them and nothing about the rest.
+    @Test func aFullerPartIsNotTheWhole() {
+        let phone = find(at: 0, minutes: 60, active: 500, source: "Ride Log")
+        let watch = find(at: 50, minutes: 10, beats: 150, active: 90, resting: 15)
+        let result = HealthImportMeasurement().adding([watch, phone], creating: true)
+        #expect(result.date == start)
+        #expect(result.durationSeconds == 3600)
+        #expect(result.energy == BurnedEnergy(active: 500))
+        #expect(result.heartRate?.average == 150)
+    }
+
+    @Test func theDistanceIsOfTheWholeWay() {
+        func ride(at minute: Int, minutes: Int, beats: Int? = nil, kilometers: Double?) -> HealthImportFind {
+            var find = find(at: minute, minutes: minutes, beats: beats)
+            find.candidate.kilometers = kilometers
+            return find
+        }
+        let halves = [ride(at: 0, minutes: 30, beats: 130, kilometers: 10), ride(at: 30, minutes: 30, beats: 140, kilometers: 11.004)]
+        #expect(HealthImportFind.kilometers(of: halves + [ride(at: 0, minutes: 60, kilometers: 20.5)]) == 20.5)
+        #expect(HealthImportFind.kilometers(of: halves + [ride(at: 0, minutes: 60, kilometers: nil)]) == 21)
+        #expect(HealthImportFind.kilometers(of: [ride(at: 0, minutes: 60, kilometers: nil)]) == nil)
+    }
+
     @Test func caloriesKnownInPartHaveNoTotal() {
         #expect(BurnedEnergy(active: 100, resting: 20).joined(with: BurnedEnergy(active: 50)) == BurnedEnergy(active: 150))
         #expect(BurnedEnergy(active: 320, resting: 90).text == "320 kcal active · 410 total")

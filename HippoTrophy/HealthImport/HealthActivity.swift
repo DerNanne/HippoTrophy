@@ -55,7 +55,7 @@ nonisolated enum HealthActivity: Hashable {
     /// up. Indoors only where somebody said so.
     func catalogKey(isIndoor: Bool?) -> String? {
         switch self {
-        case .cycling: isIndoor == true ? "exercise-bike" : "cycling"
+        case .cycling: isIndoor == true ? WorkoutKind.bikeKey : "cycling"
         case .walking: isIndoor == true ? "treadmill" : "walking"
         case .running: isIndoor == true ? "treadmill" : "running"
         case .yoga: "yoga"

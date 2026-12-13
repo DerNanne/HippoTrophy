@@ -8,7 +8,9 @@ protocol HealthReader {
     func askToRead() async
     /// Every workout there but those this app saved, heart rates aside.
     func workouts() async throws -> [HealthImportCandidate]
-    func heartRate(of id: UUID) async -> HeartRate?
+    /// Nil where none was recorded. Throws where that cannot be told: the
+    /// iPhone was locked meanwhile, and Health with it.
+    func heartRate(of id: UUID) async throws -> HeartRate?
 }
 
 /// Apple Health. Reads only.
@@ -33,11 +35,11 @@ final class AppleHealthReader: HealthReader {
     /// The readings tied to the workout; where the app that recorded it tied
     /// none, those of the time it took. From one device, which read the most:
     /// a watch and a strap would count every beat twice.
-    func heartRate(of id: UUID) async -> HeartRate? {
+    func heartRate(of id: UUID) async throws -> HeartRate? {
         guard let workout = found[id] else { return nil }
-        let tied = await readings(HKQuery.predicateForObjects(from: workout))
+        let tied = try await readings(HKQuery.predicateForObjects(from: workout))
         let readings = tied.isEmpty
-            ? await readings(HKQuery.predicateForSamples(withStart: workout.startDate, end: workout.endDate, options: .strictStartDate))
+            ? try await readings(HKQuery.predicateForSamples(withStart: workout.startDate, end: workout.endDate, options: .strictStartDate))
             : tied
         guard let most = Dictionary(grouping: readings, by: \.source).values.max(by: { $0.count < $1.count }) else { return nil }
         var recorder = HeartRateRecorder()
@@ -52,21 +54,17 @@ final class AppleHealthReader: HealthReader {
     }
 
     /// One by one, though Health keeps many of them packed in a series.
-    private func readings(_ predicate: NSPredicate) async -> [Reading] {
+    private func readings(_ predicate: NSPredicate) async throws -> [Reading] {
         let query = HKQuantitySeriesSampleQueryDescriptor(
             predicate: .quantitySample(type: HKQuantityType(.heartRate), predicate: predicate),
             options: [.includeSample, .orderByQuantitySampleStartDate]
         )
         var readings: [Reading] = []
-        do {
-            var source = ""
-            for try await result in query.results(for: HealthAccess.store) {
-                // Named with the first of a series only.
-                if let sample = result.sample { source = sample.sourceRevision.source.bundleIdentifier }
-                readings.append(Reading(beats: result.quantity.doubleValue(for: Self.beatsPerMinute), date: result.dateInterval.start, source: source))
-            }
-        } catch {
-            return readings
+        var source = ""
+        for try await result in query.results(for: HealthAccess.store) {
+            // Named with the first of a series only.
+            if let sample = result.sample { source = sample.sourceRevision.source.bundleIdentifier }
+            readings.append(Reading(beats: result.quantity.doubleValue(for: Self.beatsPerMinute), date: result.dateInterval.start, source: source))
         }
         return readings
     }

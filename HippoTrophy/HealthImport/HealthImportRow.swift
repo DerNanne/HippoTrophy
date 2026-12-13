@@ -7,6 +7,8 @@ struct HealthImportRow: View {
     let model: HealthImportModel
 
     private var candidate: HealthImportCandidate { row.candidate }
+    @AppStorage(SettingsKey.showsCalories) private var showsCalories = true
+    private var canPick: Bool { model.plan.bringsSomething(row) }
     private var isPicked: Bool { model.picked.contains(row.id) }
 
     var body: some View {
@@ -24,7 +26,7 @@ struct HealthImportRow: View {
                             .labelStyle(RowLabelStyle())
                         Text(candidate.start.formatted(date: .abbreviated, time: .shortened))
                             .font(.subheadline)
-                        Text(details)
+                        Text(candidate.details(withCalories: showsCalories))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                         destination
@@ -37,22 +39,11 @@ struct HealthImportRow: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .disabled(!canPick)
             .accessibilityAddTraits(isPicked ? .isSelected : [])
             if row.destination != nil { menu }
         }
-        .disabled(row.destination == nil)
         .opacity(row.destination == nil ? 0.5 : 1)
-    }
-
-    /// `52 min · 21.4 km · 455 kcal · Ride Log`
-    private var details: String {
-        let parts = [
-            Duration.seconds(candidate.trainedSeconds).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated)),
-            candidate.kilometers.flatMap { $0 < 0.05 ? nil : "\($0.formatted(.number.precision(.fractionLength(1)))) km" },
-            candidate.energy.map { "\($0.active.formatted()) kcal" },
-            candidate.source,
-        ]
-        return parts.compactMap(\.self).joined(separator: " · ")
     }
 
     @ViewBuilder private var destination: some View {
@@ -66,11 +57,12 @@ struct HealthImportRow: View {
                 Label(row.bringsNothingLogged ? "New workout without exercises" : "New workout", systemImage: "plus")
             }
         case .workout(let id, let match):
-            let name = model.plan.workout(id).map(Self.name) ?? "a workout"
-            if match == .day {
-                // A guess, which the user had better look at.
+            let name = model.plan.workout(id).map(\.title) ?? "a workout"
+            if !canPick {
+                Label("\(name) has all of this already", systemImage: "checkmark")
+            } else if match == .guess {
                 Label {
-                    Text("Adds to \(name)? Only the day matches.")
+                    Text("Adds to \(name)? The times differ.")
                 } icon: {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .foregroundStyle(.yellow)
@@ -97,7 +89,7 @@ struct HealthImportRow: View {
                         Button {
                             model.send(row.id, to: .workout(workout.id, .chosen))
                         } label: {
-                            choice(Self.name(workout), isChosen: isGoing(to: workout.id))
+                            choice(workout.title, isChosen: isGoing(to: workout.id))
                         }
                     }
                 }
@@ -134,9 +126,5 @@ struct HealthImportRow: View {
                 configuration.title
             }
         }
-    }
-
-    private static func name(_ workout: HealthImportWorkout) -> String {
-        "\(workout.name.isEmpty ? "Workout" : workout.name), \(workout.date.formatted(.dateTime.month(.abbreviated).day().hour().minute()))"
     }
 }

@@ -36,12 +36,28 @@ nonisolated struct HealthImportWorkout: Identifiable, Hashable {
     var date: Date
     var durationSeconds: Int?
     var kind: WorkoutKind
+    var hasHeartRate = false
+    var hasEnergy = false
+    /// Being trained right now: nothing goes to it until it is finished.
+    var isRunning = false
     var entries: [HealthImportEntry] = []
 
     /// Nil for one not timed, which has only a point in time, and that may
     /// have been typed in.
     var interval: DateInterval? {
         durationSeconds.map { DateInterval(start: date, duration: TimeInterval(max(0, $0))) }
+    }
+
+    /// Whether there is anything it would take from a recording of this time.
+    /// What was measured here nothing is added to, and what was imported only
+    /// what came before or after.
+    func takesAnything(from time: DateInterval) -> Bool {
+        func takes(_ has: Bool, _ gave: KeyPath<HealthImportEntry, Bool>) -> Bool {
+            guard has else { return true }
+            let times = entries.filter { $0[keyPath: gave] }.map(\.interval)
+            return !times.isEmpty && !times.contains { HealthImportPlan.sharedTime(of: $0, and: time) != nil }
+        }
+        return durationSeconds == nil || takes(hasHeartRate, \.gaveHeartRate) || takes(hasEnergy, \.gaveEnergy)
     }
 }
 
@@ -58,8 +74,9 @@ nonisolated struct HealthImportPlan: Equatable {
     enum Match: Hashable {
         /// Both were at the same time.
         case time
-        /// Only the day and the kind agree: worth a second look.
-        case day
+        /// The kind agrees and the day, or a part of the time: worth a second
+        /// look.
+        case guess
         /// The user said so.
         case chosen
     }
@@ -96,8 +113,12 @@ nonisolated struct HealthImportPlan: Equatable {
 
     init(candidates: [HealthImportCandidate], workouts: [HealthImportWorkout], calendar: Calendar = .current) {
         let known = workouts.flatMap(\.entries)
+        // What went on since the running workout began is its own, and
+        // offered once that is finished.
+        let runningSince = workouts.filter(\.isRunning).map(\.date).min() ?? .distantFuture
+        let workouts = workouts.filter { !$0.isRunning }
         rows = candidates
-            .filter { candidate in !known.contains { Self.isSame($0, candidate.entry()) } }
+            .filter { candidate in candidate.end <= runningSince && !known.contains { Self.isSame($0, candidate.entry()) } }
             .sorted { $0.start > $1.start }
             .map { Row(candidate: $0, destination: Self.destination(of: $0, among: workouts, calendar: calendar)) }
         self.workouts = Dictionary(workouts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -112,6 +133,16 @@ nonisolated struct HealthImportPlan: Equatable {
         return workouts.values
             .filter { Self.distance(from: $0, to: candidate.interval) <= day }
             .sorted { (Self.distance(from: $0, to: candidate.interval), $0.id.uuidString) < (Self.distance(from: $1, to: candidate.interval), $1.id.uuidString) }
+    }
+
+    /// Whether importing a row changes anything: not for a kind there is no
+    /// exercise for, nor where the workout has all of it already.
+    func bringsSomething(_ row: Row) -> Bool {
+        switch row.destination {
+        case nil: false
+        case .newWorkout: true
+        case .workout(let id, _): workouts[id]?.takesAnything(from: row.candidate.interval) ?? false
+        }
     }
 
     mutating func send(_ id: UUID, to destination: Destination) {
@@ -136,7 +167,7 @@ nonisolated struct HealthImportPlan: Equatable {
     /// come in empty only where the list is narrowed to it: then it is meant.
     func selectable(in filter: Filter) -> Set<UUID> {
         Set(rows(in: filter).filter { row in
-            row.destination != nil && (!row.bringsNothingLogged || filter == .activity(.strength))
+            bringsSomething(row) && (!row.bringsNothingLogged || filter == .activity(.strength))
         }.map(\.id))
     }
 
@@ -218,13 +249,19 @@ nonisolated struct HealthImportPlan: Equatable {
         }
         if let best = shared.max(by: { $0.seconds < $1.seconds }) { return .workout(best.id, .time) }
 
-        let untimed = workouts.filter { $0.interval == nil && candidate.activity.fits($0.kind) }
-        let nearest = untimed
+        // A timed one that shares only a part of the time may still be it; one
+        // nobody timed is it when near enough, or may be it on the same day.
+        let nearest = workouts
+            .filter { candidate.activity.fits($0.kind) }
             .map { (workout: $0, distance: distance(from: $0, to: candidate.interval)) }
+            .filter { workout, distance in
+                workout.interval.map { ($0.intersection(with: candidate.interval)?.duration ?? 0) > 0 }
+                    ?? (distance <= untimedTolerance || calendar.isDate(workout.date, inSameDayAs: candidate.start))
+            }
             .min { $0.distance < $1.distance }
         guard let nearest else { return .newWorkout }
-        if nearest.distance <= untimedTolerance { return .workout(nearest.workout.id, .time) }
-        return calendar.isDate(nearest.workout.date, inSameDayAs: candidate.start) ? .workout(nearest.workout.id, .day) : .newWorkout
+        let isSure = nearest.workout.interval == nil && nearest.distance <= untimedTolerance
+        return .workout(nearest.workout.id, isSure ? .time : .guess)
     }
 
     /// How far the time of a workout nobody timed may lie from the recording

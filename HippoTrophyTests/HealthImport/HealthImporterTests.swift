@@ -32,7 +32,7 @@ struct HealthImporterTests {
     }
 
     private func bringIn(_ candidates: [HealthImportCandidate], beats: Int? = 128) throws -> HealthImporter.Outcome {
-        let plan = HealthImportPlan(candidates: candidates, workouts: try importer.workouts(besides: nil))
+        let plan = HealthImportPlan(candidates: candidates, workouts: try importer.workouts(running: nil))
         let rates = beats.map { beats in
             Dictionary(uniqueKeysWithValues: candidates.map {
                 ($0.id, HeartRate(average: beats, maximum: 150, parts: [HeartRatePart(startedAt: $0.start, secondsPerValue: 10, values: [beats])]))
@@ -138,10 +138,10 @@ struct HealthImporterTests {
     @Test func importedOnceIsImported() throws {
         let ride = found(.cycling)
         _ = try bringIn([ride])
-        #expect(try HealthImportPlan(candidates: [ride], workouts: importer.workouts(besides: nil)).rows.isEmpty)
+        #expect(try HealthImportPlan(candidates: [ride], workouts: importer.workouts(running: nil)).rows.isEmpty)
         try sessions().forEach(context.delete)
         try context.save()
-        #expect(try HealthImportPlan(candidates: [ride], workouts: importer.workouts(besides: nil)).rows.count == 1)
+        #expect(try HealthImportPlan(candidates: [ride], workouts: importer.workouts(running: nil)).rows.count == 1)
     }
 
     @Test func templatesAndTheWorkoutBeingTrainedAreLeftAlone() throws {
@@ -151,6 +151,6 @@ struct HealthImporterTests {
         context.insert(template)
         context.insert(running)
         try context.save()
-        #expect(try importer.workouts(besides: running.id).isEmpty)
+        #expect(try importer.workouts(running: running.id).map(\.isRunning) == [true])
     }
 }

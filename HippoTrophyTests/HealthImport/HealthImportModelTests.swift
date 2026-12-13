@@ -19,7 +19,10 @@ struct HealthImportModelTests {
             if fails { throw Locked() }
             return found
         }
-        func heartRate(of id: UUID) async -> HeartRate? { rates[id] }
+        func heartRate(of id: UUID) async throws -> HeartRate? {
+            if fails { throw Locked() }
+            return rates[id]
+        }
     }
 
     private let start = Date(timeIntervalSinceReferenceDate: 800_000_000)
@@ -78,6 +81,19 @@ struct HealthImportModelTests {
         reader.fails = true
         await model.load(into: context, runningID: nil)
         guard case .failed = model.phase else { Issue.record("says nothing"); return }
+    }
+
+    /// Locked halfway, it is all or nothing: a workout brought in without its
+    /// heart rate would never get it.
+    @Test func lockedMeanwhileNothingIsImported() async throws {
+        let ride = found(.cycling, day: 1)
+        reader.found = [ride]
+        await model.load(into: context, runningID: nil)
+        model.toggle(ride.id)
+        reader.fails = true
+        await model.importPicked(into: context, runningID: nil)
+        guard case .failed = model.phase else { Issue.record("says nothing"); return }
+        #expect(try context.fetch(FetchDescriptor<WorkoutSession>()).isEmpty)
     }
 
     @Test func theOutcomeInWords() {

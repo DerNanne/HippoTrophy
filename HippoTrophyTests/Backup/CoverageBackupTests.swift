@@ -729,7 +729,9 @@ struct CoverageBackupTests {
         try CoverageBackup.importFile(file, into: context)
         let sessions = try context.fetch(FetchDescriptor<WorkoutSession>(predicate: WorkoutSession.trained))
         let without = BackupExporter.package(definitions: nil, sessions: sessions, includingHealthData: false).file
-        #expect(without.workouts?.allSatisfy { $0.heartRate == nil } == true)
+        #expect(without.workouts?.allSatisfy { $0.heartRate == nil && $0.energy == nil } == true)
+        // Where a workout is from stays, or it would be offered again.
+        #expect(without.workouts?.contains { $0.healthImport != nil } == true)
         #expect(without.workouts?.flatMap(\.exercises).flatMap(\.sets).contains { $0.doneAt != nil } == true)
 
         _ = BackupImporter(context: context).apply(
@@ -738,9 +740,9 @@ struct CoverageBackupTests {
         )
         try context.save()
         let after = try context.fetch(FetchDescriptor<WorkoutSession>(predicate: WorkoutSession.trained))
-        let measured = Dictionary(uniqueKeysWithValues: (file.workouts ?? []).map { ($0.id, $0.heartRate) })
-        #expect(after.allSatisfy { $0.heartRate == measured[$0.id] })
-        #expect(after.contains { $0.heartRate != nil })
+        let measured = Dictionary(uniqueKeysWithValues: (file.workouts ?? []).map { ($0.id, $0) })
+        #expect(after.allSatisfy { $0.heartRate == measured[$0.id]?.heartRate && $0.energy == measured[$0.id]?.energy })
+        #expect(after.contains { $0.heartRate != nil } && after.contains { $0.energy != nil })
     }
 
     @Test func replacingTheWorkoutsKeepsTheTemplates() throws {

@@ -62,6 +62,15 @@ struct HealthKeeperTests {
         #expect(!HealthKeeper.savesWorkouts(defaults))
     }
 
+    /// Finished again after something was imported: the recording is in Health.
+    @Test func aWorkoutWithDataFromHealthGetsNoEntryOfItsOwn() async {
+        let session = workout()
+        session.healthImport = HealthImport(createdWorkout: false, entries: [])
+        keeper.finished(session, at: start + 3600)
+        await keeper.settled()
+        #expect(shelf.held.isEmpty)
+    }
+
     @Test func aWorkoutOnlyLoggedStaysOut() async {
         keeper.finished(workout(minutes: nil), at: start + 3600)
         await keeper.settled()

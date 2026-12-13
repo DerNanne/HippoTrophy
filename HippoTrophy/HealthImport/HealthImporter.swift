@@ -12,15 +12,15 @@ struct HealthImporter {
         var updated = 0
     }
 
-    /// The workouts here, for the plan; not the one being trained.
-    func workouts(besides runningID: UUID?) throws -> [HealthImportWorkout] {
+    /// The workouts here, for the plan.
+    func workouts(running runningID: UUID?) throws -> [HealthImportWorkout] {
         let categories = try context.fetch(FetchDescriptor<ExerciseDefinition>()).categoriesByID
         return try context.fetch(FetchDescriptor<WorkoutSession>(predicate: #Predicate { !$0.isTemplate }))
-            .filter { $0.id != runningID }
             .map { session in
                 HealthImportWorkout(
                     id: session.id, name: session.name, date: session.date, durationSeconds: session.durationSeconds,
-                    kind: session.kind(categories: categories), entries: session.healthImport?.entries ?? []
+                    kind: session.kind(categories: categories), hasHeartRate: session.heartRate != nil, hasEnergy: session.energy != nil,
+                    isRunning: session.id == runningID, entries: session.healthImport?.entries ?? []
                 )
             }
     }
@@ -79,7 +79,7 @@ struct HealthImporter {
         case .time: measurement.durationSeconds.map(Double.init)
         case .heartRate: measurement.heartRate.map { Double($0.average) }
         case .number where field.label.exerciseKey == "Distance (km)".exerciseKey:
-            HealthImportFind.fullestFirst(finds).compactMap(\.candidate.kilometers).first.map { ($0 * 100).rounded() / 100 }
+            HealthImportFind.kilometers(of: finds)
         default: nil
         }
     }
