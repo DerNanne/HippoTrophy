@@ -152,4 +152,50 @@ struct RestTimerTests {
         #expect(RestEndMessage(for: sides).title == "Switch Sides")
         #expect(RestEndMessage(for: sides).body == "Time for the other side of Lunge.")
     }
+
+    // MARK: - On the way to another exercise
+
+    private func nextExercise() -> RestTimer {
+        RestTimer(seconds: 120, exerciseName: "Bench", nextExerciseName: "Row", kind: .nextExercise, from: start)
+    }
+
+    @Test func theWayToAnotherExerciseCountsUpPastItsGoal() {
+        let timer = nextExercise()
+        #expect(timer.countsUp)
+        #expect(timer.elapsed(at: start) == 0)
+        #expect(timer.elapsed(at: start.addingTimeInterval(93)) == 93)
+        #expect(!timer.isOver(at: start.addingTimeInterval(119)))
+        #expect(timer.isOver(at: start.addingTimeInterval(120)))
+        #expect(timer.elapsed(at: start.addingTimeInterval(150)) == 150)
+        #expect(timer.fractionLeft(at: start.addingTimeInterval(150)) == 0)
+    }
+
+    /// A view asks at the start plus whole seconds, which in floating point
+    /// is not always the whole second.
+    @Test func noSecondIsShownTwiceOrLeftOut() {
+        let timer = RestTimer(seconds: 120, exerciseName: "Bench", kind: .nextExercise, from: Date(timeIntervalSinceReferenceDate: 818_894_412.3456789))
+        #expect((0...300).map { timer.elapsedSeconds(at: timer.startedAt.addingTimeInterval(TimeInterval($0))) } == Array(0...300))
+    }
+
+    @Test func onlyTheWayToAnotherExerciseCountsUp() {
+        #expect(!RestTimer(seconds: 60, exerciseName: "Bench", from: start).countsUp)
+        #expect(!RestTimer(seconds: 60, exerciseName: "Bench", kind: .betweenSides, from: start).countsUp)
+    }
+
+    @Test func itNamesTheExerciseItLeadsTo() {
+        #expect(nextExercise().shownExerciseName == "Row")
+        #expect(RestTimer(seconds: 60, exerciseName: "Bench", nextExerciseName: "Row", from: start).shownExerciseName == "Bench")
+    }
+
+    @Test func itsGoalSaysWhereToGoAndHowLongItHasBeen() {
+        let message = RestEndMessage(for: nextExercise())
+        #expect(message.title == "Next Up: Row")
+        #expect(message.body == "2:00 since your last set.")
+    }
+
+    @Test func aRestLeadsToAnotherExerciseOnlyWhereTheNextSetIsSomewhereElse() {
+        #expect(RestKind.after("Bench", next: "Bench") == .afterSet)
+        #expect(RestKind.after("Bench", next: "Row") == .nextExercise)
+        #expect(RestKind.after("Bench", next: nil) == .afterSet, "nothing left to do")
+    }
 }

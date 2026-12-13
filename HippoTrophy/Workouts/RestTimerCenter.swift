@@ -17,8 +17,8 @@ final class RestTimerCenter: NSObject {
 
     /// The rest running, nil when there is none.
     private(set) var timer: RestTimer?
-    /// Counts the rests that ran to their end with the app open, so a view
-    /// can buzz on each.
+    /// Counts the rests that ran to their end with the app open, or past it
+    /// where they count up, so a view can buzz on each.
     private(set) var finishedCount = 0
     /// The set whose rest ended last, nil for one started by hand — where
     /// the editor's guide goes on from.
@@ -94,11 +94,17 @@ final class RestTimerCenter: NSObject {
         endActivity()
     }
 
+    /// Ends a rest that counts up, which nothing else would: for a set done
+    /// without one after it, and for one whose tick was taken back.
+    func stopCountingUp() {
+        if timer?.countsUp == true { stop() }
+    }
+
     /// Back in the foreground: a rest that ended while the app slept is
     /// over, as if it had ended in front of the user, and its Live Activity,
     /// stale since, goes.
     func refresh() {
-        if let timer, timer.isOver(at: .now) {
+        if let timer, timer.isOver(at: .now), !timer.countsUp {
             finish(timer)
         } else if timer == nil {
             endActivity()
@@ -122,6 +128,8 @@ final class RestTimerCenter: NSObject {
         endTask = nil
         lastFinishedSetID = timer.setID
         finishedCount += 1
+        // Past its goal it goes on, here and on the lock screen.
+        guard !timer.countsUp else { return }
         self.timer = nil
         // The notification fires on its own and only sounds here, so it
         // stays; the Live Activity has nothing left to count.
@@ -154,12 +162,13 @@ final class RestTimerCenter: NSObject {
 
     private func showActivity(for timer: RestTimer) {
         let state = RestActivityAttributes.ContentState(
-            exerciseName: timer.exerciseName,
-            startedAt: timer.endsAt.addingTimeInterval(-timer.duration),
+            exerciseName: timer.shownExerciseName,
+            startedAt: timer.startedAt,
             endsAt: timer.endsAt,
             pausedRemaining: timer.pausedRemaining,
             totalSeconds: timer.totalSeconds,
-            isBetweenSides: timer.kind == .betweenSides
+            isBetweenSides: timer.kind == .betweenSides,
+            countsUp: timer.countsUp
         )
         // Stale from its end on: the lock screen then says the rest is over
         // without the app having to wake up for it. A paused rest has no end.

@@ -24,14 +24,14 @@ struct RestTimerLiveActivity: Widget {
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Label(context.state.isBetweenSides ? "Switch Sides" : "Rest", systemImage: context.state.symbolName)
+                    Label(context.state.kindTitle, systemImage: context.state.symbolName)
                         .font(.headline)
-                        .foregroundStyle(context.state.tint)
+                        .foregroundStyle(context.state.tint(isOver: context.isStale))
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     Countdown(state: context.state, isOver: context.isStale)
                         .font(.title2.monospacedDigit().weight(.semibold))
-                        .foregroundStyle(context.state.tint)
+                        .foregroundStyle(context.state.tint(isOver: context.isStale))
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(alignment: .leading, spacing: 6) {
@@ -40,23 +40,23 @@ struct RestTimerLiveActivity: Widget {
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                         Bar(state: context.state, isOver: context.isStale)
-                            .tint(context.state.tint)
+                            .tint(context.state.tint(isOver: context.isStale))
                     }
                 }
             } compactLeading: {
                 Image(systemName: context.state.symbolName)
-                    .foregroundStyle(context.state.tint)
+                    .foregroundStyle(context.state.tint(isOver: context.isStale))
             } compactTrailing: {
                 Countdown(state: context.state, isOver: context.isStale)
                     .font(.caption.monospacedDigit())
-                    .foregroundStyle(context.state.tint)
+                    .foregroundStyle(context.state.tint(isOver: context.isStale))
                     .frame(maxWidth: 44)
             } minimal: {
                 // Beside another app's activity this is all there is, so it
                 // shows what is left; the color says which rest it is.
                 Countdown(state: context.state, isOver: context.isStale, alignment: .center)
                     .font(.system(size: 11, weight: .semibold).monospacedDigit())
-                    .foregroundStyle(context.state.tint)
+                    .foregroundStyle(context.state.tint(isOver: context.isStale))
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }
@@ -64,17 +64,24 @@ struct RestTimerLiveActivity: Widget {
     }
 }
 
-/// A rest between sides looks the way it does in the app.
+/// A rest between sides or before another exercise looks the way it does in
+/// the app.
 private extension RestActivityAttributes.ContentState {
     var symbolName: String {
-        isBetweenSides ? "arrow.left.arrow.right" : "timer"
+        countsUp ? "arrow.right" : isBetweenSides ? "arrow.left.arrow.right" : "timer"
     }
 
-    var tint: Color {
-        isBetweenSides ? .purple : .accentColor
+    var kindTitle: String {
+        countsUp ? "Next Up" : isBetweenSides ? "Switch Sides" : "Rest"
+    }
+
+    func tint(isOver: Bool) -> Color {
+        if countsUp { return isOver ? .orange : .teal }
+        return isBetweenSides ? .purple : .accentColor
     }
 
     func title(isOver: Bool) -> String {
+        if countsUp { return kindTitle }
         if isBetweenSides {
             return isOver ? "Other Side" : pausedRemaining != nil ? "Switch Sides, Paused" : "Switch Sides"
         }
@@ -92,7 +99,7 @@ private struct LockScreenRest: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Label(state.title(isOver: isOver), systemImage: state.symbolName)
                         .font(.headline)
-                        .foregroundStyle(state.isBetweenSides ? state.tint : Color.primary)
+                        .foregroundStyle(state.isBetweenSides || state.countsUp ? state.tint(isOver: isOver) : Color.primary)
                     Text(state.exerciseName)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
@@ -108,19 +115,24 @@ private struct LockScreenRest: View {
                 }
             }
             Bar(state: state, isOver: isOver)
-                .tint(state.tint)
+                .tint(state.tint(isOver: isOver))
         }
     }
 }
 
-/// Counts itself down: the system redraws a timer text without the app.
+/// Counts itself down, or up and on past the end: the system redraws a timer
+/// text without the app.
 private struct Countdown: View {
     let state: RestActivityAttributes.ContentState
     let isOver: Bool
     var alignment: TextAlignment = .trailing
 
     var body: some View {
-        if isOver {
+        if state.countsUp {
+            // Longer than a workout goes on with nothing done.
+            Text(timerInterval: state.startedAt...state.startedAt.addingTimeInterval(24 * 3600), countsDown: false)
+                .multilineTextAlignment(alignment)
+        } else if isOver {
             Text("0:00")
         } else if let paused = state.pausedRemaining {
             Text(Duration.seconds(paused.rounded(.up)).formatted(.time(pattern: .minuteSecond)))
@@ -137,7 +149,13 @@ private struct Bar: View {
     let isOver: Bool
 
     var body: some View {
-        if isOver {
+        if state.countsUp {
+            ProgressView(timerInterval: state.interval, countsDown: false) {
+                EmptyView()
+            } currentValueLabel: {
+                EmptyView()
+            }
+        } else if isOver {
             ProgressView(value: 0)
         } else if let paused = state.pausedRemaining {
             ProgressView(value: state.totalSeconds > 0 ? min(1, paused / Double(state.totalSeconds)) : 0)

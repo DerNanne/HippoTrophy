@@ -8,6 +8,9 @@ import Foundation
 /// Paused, it stops being a moment: what is left is kept as a number until
 /// it resumes, and the end is set again from then.
 ///
+/// On the way to another exercise it counts up instead, and `endsAt` is the
+/// goal it goes on past: until Ready, or until the next set is done.
+///
 /// Pure: every question takes the time it is asked at.
 nonisolated struct RestTimer: Equatable, Codable {
     /// The rest as it stands, adjustments included — what the bar is a share
@@ -69,6 +72,35 @@ nonisolated struct RestTimer: Equatable, Codable {
         self.pausedRemaining = nil
     }
 
+    /// When it began, adjustments included.
+    var startedAt: Date {
+        endsAt.addingTimeInterval(-duration)
+    }
+
+    /// Whether it says how long it has been instead of what is left, and does
+    /// not end on its own.
+    var countsUp: Bool {
+        kind == .nextExercise
+    }
+
+    /// How long it has been, past the goal too.
+    func elapsed(at now: Date) -> TimeInterval {
+        if let pausedRemaining { return duration - pausedRemaining }
+        return max(0, now.timeIntervalSince(startedAt))
+    }
+
+    /// The same in whole seconds. A view asks on the second, where the sum can
+    /// come out a hair short of it.
+    func elapsedSeconds(at now: Date) -> Int {
+        Int(elapsed(at: now) + 0.01)
+    }
+
+    /// The exercise to name beside it: the one just done, or on the way to
+    /// another that one.
+    var shownExerciseName: String {
+        countsUp ? nextExerciseName ?? exerciseName : exerciseName
+    }
+
     /// The share still to rest, 1 at the start and 0 at the end.
     func fractionLeft(at now: Date) -> Double {
         guard duration > 0 else { return 0 }
@@ -112,20 +144,33 @@ nonisolated struct RestEndMessage: Equatable {
         case .betweenSides:
             title = "Switch Sides"
             body = "Time for the other side of \(timer.exerciseName)."
+        case .nextExercise:
+            title = "Next Up: \(timer.shownExerciseName)"
+            body = "\(RestDuration.text(timer.totalSeconds)) since your last set."
         }
     }
 }
 
 /// What a rest leads to, which is how it shows: a rest after a set ends on
-/// the next set; a rest between sides on the other side of the same set.
+/// the next set; a rest between sides on the other side of the same set; one
+/// before another exercise counts up, as the way there takes its own time.
 nonisolated enum RestKind: Equatable, Codable {
     case afterSet
     case betweenSides
+    case nextExercise
+
+    /// The rest after a set, by where it was done and where the next one is: a
+    /// superset is one place, an exercise on its own another. With nothing
+    /// left to do there is nowhere to go.
+    static func after<Place: Equatable>(_ place: Place, next: Place?) -> RestKind {
+        next.map { $0 != place } == true ? .nextExercise : .afterSet
+    }
 
     var title: String {
         switch self {
         case .afterSet: return "Rest"
         case .betweenSides: return "Switch Sides"
+        case .nextExercise: return "Next Up"
         }
     }
 
@@ -133,6 +178,7 @@ nonisolated enum RestKind: Equatable, Codable {
         switch self {
         case .afterSet: return "timer"
         case .betweenSides: return "arrow.left.arrow.right"
+        case .nextExercise: return "arrow.right"
         }
     }
 }

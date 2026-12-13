@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The rest after a set: how long is left, what comes next, and below it the
-/// rating of the set just done, which is the moment one knows.
+/// rating of the set just done, which is the moment one knows. On the way to
+/// another exercise it is how long it has been, and Ready ends it.
 struct RestPage: View {
     private let store = WatchStore.shared
 
@@ -12,7 +13,9 @@ struct RestPage: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 4) {
-                if let rest = store.log.rest {
+                if let rest = store.log.rest, rest.countsUp {
+                    SinceLastSet(rest: rest)
+                } else if let rest = store.log.rest {
                     TimelineView(.periodic(from: .now, by: 1)) { context in
                         Text(DurationFormat.text(forSeconds: Int(rest.remaining(at: context.date).rounded(.up))))
                             .font(.system(size: 40, weight: .semibold, design: .rounded).monospacedDigit())
@@ -26,14 +29,19 @@ struct RestPage: View {
                 if let next = store.log.nextSet {
                     NextSetCard(next: next)
                 }
-                // In one row, so that the next set fits on the screen above.
-                HStack(spacing: 4) {
-                    restButton("−15") { $0.adjustRest(by: -RestTimer.step, at: .now) }
-                        .accessibilityLabel("15 seconds less")
-                    restButton("+15") { $0.adjustRest(by: RestTimer.step, at: .now) }
-                        .accessibilityLabel("15 seconds more")
-                    restButton("Skip") { $0.endRest() }
+                if store.log.rest?.countsUp == true {
+                    restButton("Ready") { $0.endRest() }
                         .tint(.green)
+                } else {
+                    // In one row, so that the next set fits on the screen above.
+                    HStack(spacing: 4) {
+                        restButton("−15") { $0.adjustRest(by: -RestTimer.step, at: .now) }
+                            .accessibilityLabel("15 seconds less")
+                        restButton("+15") { $0.adjustRest(by: RestTimer.step, at: .now) }
+                            .accessibilityLabel("15 seconds more")
+                        restButton("Skip") { $0.endRest() }
+                            .tint(.green)
+                    }
                 }
                 if let restedSet {
                     EffortChoices(set: restedSet)
@@ -69,6 +77,55 @@ struct RestPage: View {
         .buttonStyle(.bordered)
         .controlSize(.small)
         .buttonBorderShape(.roundedRectangle(radius: 10))
+    }
+}
+
+/// How long it has been since the last set, and how far that is to the rest
+/// there would be. Past it the color changes and it goes on.
+private struct SinceLastSet: View {
+    let rest: RestTimer
+
+    /// The smallest watch has no room for words above Ready; there the number,
+    /// the bar and the color have to say it.
+    private static let hasRoomForWords = WKInterfaceDevice.current().screenBounds.height > 200
+
+    var body: some View {
+        TimelineView(.periodic(from: rest.startedAt, by: 1)) { context in
+            let isOver = rest.isOver(at: context.date)
+            let goal = DurationFormat.text(forSeconds: rest.totalSeconds)
+            VStack(spacing: 3) {
+                Text(DurationFormat.text(forSeconds: rest.elapsedSeconds(at: context.date)))
+                    .font(.system(size: 34, weight: .semibold, design: .rounded).monospacedDigit())
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .foregroundStyle(isOver ? .orange : .cyan)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, -3)
+                    .overlay(alignment: .trailing) { HeartRateLine().padding(.trailing, 8) }
+                bar(1 - rest.fractionLeft(at: context.date), isOver ? .orange : .cyan)
+                if Self.hasRoomForWords {
+                    Text(isOver ? "Rested \(goal), time to start" : "Since last set, goal \(goal)")
+                        .font(.caption2.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .padding(.vertical, -1)
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Since your last set")
+            .accessibilityValue("\(DurationFormat.text(forSeconds: rest.elapsedSeconds(at: context.date))) of \(goal)")
+        }
+    }
+
+    /// Thinner than the system's, which takes the room of a line.
+    private func bar(_ fraction: Double, _ color: Color) -> some View {
+        GeometryReader { proxy in
+            Capsule().fill(color.opacity(0.3))
+            Capsule().fill(color).frame(width: proxy.size.width * fraction)
+        }
+        .frame(height: 4)
+        .padding(.horizontal, 8)
     }
 }
 

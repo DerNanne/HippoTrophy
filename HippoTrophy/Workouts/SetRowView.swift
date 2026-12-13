@@ -181,7 +181,7 @@ struct SetRowView: View {
             oneSideTicks.set(setEntry.id, oneSideDone: next == .oneSideDone)
             setEntry.setDone(next == .done, at: RunningWorkoutCenter.shared.tickTime(in: setEntry.exercise?.session?.id))
             switch next {
-            case .open: break
+            case .open: if restTimer.timer?.setID == setEntry.id { restTimer.stopCountingUp() }
             case .oneSideDone: setSideTicked(setEntry)
             case .done: setTicked(setEntry)
             }

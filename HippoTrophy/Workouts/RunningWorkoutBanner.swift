@@ -82,7 +82,7 @@ struct RunningWorkoutBanner: View {
         .followsHeartRate()
     }
 
-    /// The rest counts down here as it does in the editor's bar, on the
+    /// The rest counts here as it does in the editor's bar, on the
     /// system's clock.
     @ViewBuilder private var restLine: some View {
         if let clock {
@@ -95,8 +95,11 @@ struct RunningWorkoutBanner: View {
         } else if let rest {
             if let paused = rest.pausedRemaining {
                 Text("Rest paused · \(DurationFormat.text(forSeconds: Int(paused.rounded(.up))))")
+            } else if rest.countsUp {
+                Text("\(rest.kind.title) · \(Text(rest.startedAt, style: .timer))")
+                    .monospacedDigit()
             } else {
-                let start = rest.endsAt.addingTimeInterval(-rest.duration)
+                let start = rest.startedAt
                 Text("Rest · \(Text(timerInterval: start...max(rest.endsAt, start.addingTimeInterval(1)), countsDown: true))")
                     .monospacedDigit()
             }

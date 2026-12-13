@@ -203,7 +203,14 @@ struct WatchWorkout: Codable, Equatable, Identifiable {
         guard RestAfterSet.rests(afterSetAt: index, in: members),
               let seconds = RestDuration.seconds(exercise: exercise.restSeconds, setting: defaultRestSeconds)
         else { return nil }
-        return (seconds, .afterSet)
+        let next = nextSet(after: set).flatMap { self.exercise(of: $0) }
+        return (seconds, .after(exercise.supersetID ?? exercise.id, next: next.map { $0.supersetID ?? $0.id }))
+    }
+
+    /// The set that comes once `set` is done; nil when nothing is left to do.
+    func nextSet(after set: WatchSet) -> WatchSet? {
+        guard let index = sets.firstIndex(where: { $0.id == set.id }) else { return nil }
+        return WorkoutGuide.next(after: index, done: sets.map(\.isDone)).map { sets[$0] }
     }
 
     /// The rest before a set's other side; nil when it is turned off.
