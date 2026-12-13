@@ -8,6 +8,8 @@ import SwiftData
 /// each card's header sets up which categories have a graph.
 struct ActivityGraphPager: View {
     let sessions: [WorkoutSession]
+    /// The button that opens the graph on the whole screen.
+    let onExpand: (CategoryFilter.Option) -> Void
 
     @Query private var definitions: [ExerciseDefinition]
     // Unset is Strength, then Cardio — see `ActivityGraphs`.
@@ -19,14 +21,7 @@ struct ActivityGraphPager: View {
     @State private var inView: Set<String> = []
     /// The drag on the header while it lasts. It goes back to nil by itself
     /// when the drag ends or the list takes it over for scrolling.
-    @GestureState(resetTransaction: Transaction(animation: .snappy)) private var drag: HeaderDrag?
-
-    /// Which way a drag went once it got going: only a sideways one moves the
-    /// row, so a drag that started as scrolling the list never pulls it along.
-    private struct HeaderDrag {
-        var isSideways: Bool
-        var translation: CGFloat = 0
-    }
+    @GestureState(resetTransaction: Transaction(animation: .snappy)) private var drag: PageDrag?
 
     /// The card's corner, as round as the list's own sections.
     private static var cornerRadius: CGFloat { 26 }
@@ -47,12 +42,12 @@ struct ActivityGraphPager: View {
         // index past the end.
         let index = min(shownIndex, categories.count - 1)
         let swipe = PageSwipe(index: index, count: categories.count, pageWidth: width)
-        let dragged = drag.map { $0.isSideways ? swipe.offset(for: $0.translation) : 0 } ?? 0
+        let dragged = PageDrag.offset(of: drag, in: swipe)
 
         VStack(spacing: 2) {
             cards(categories, shown: index, dragged: dragged, swipe: swipe, graphs: graphs, options: options)
             if categories.count > 1 {
-                pageDots(count: categories.count, shown: index)
+                PageDots(count: categories.count, shown: index) { turn(to: $0, of: categories.count) }
             }
         }
     }
@@ -110,30 +105,23 @@ struct ActivityGraphPager: View {
             category: category,
             activity: ActivityGrid.activity(of: sessions, in: category, definitions: definitions),
             isInView: inView.contains(category.graphID),
-            headerGesture: headerDrag(swipe),
+            headerGesture: PageDrag.gesture($drag, in: swipe) { turn(to: $0, of: swipe.count) },
             onTurn: { turn(to: index + $0, of: swipe.count) }
         ) {
-            menu(graphs: graphs, index: page, options: options)
-        }
-    }
-
-    private func headerDrag(_ swipe: PageSwipe) -> some Gesture {
-        // Measured on the screen: the header moves along with the row, so in
-        // its own space the finger would seem to cover half the way.
-        DragGesture(minimumDistance: 10, coordinateSpace: .global)
-            .updating($drag) { value, drag, _ in
-                let moved = value.translation
-                if drag == nil {
-                    drag = HeaderDrag(isSideways: abs(moved.width) > abs(moved.height))
+            HStack(spacing: 14) {
+                Button {
+                    onExpand(category)
+                } label: {
+                    Image(systemName: "arrow.up.left.and.arrow.down.right")
+                        .imageScale(.large)
+                        .contentShape(Rectangle().inset(by: -8))
                 }
-                drag?.translation = moved.width
+                // In a list row, a plain tap elsewhere would reach it too.
+                .buttonStyle(.borderless)
+                .accessibilityLabel("Show All Years")
+                menu(graphs: graphs, index: page, options: options)
             }
-            .onEnded { value in
-                let moved = value.translation
-                guard abs(moved.width) > abs(moved.height) else { return }
-                let target = swipe.target(translation: moved.width, velocity: value.velocity.width)
-                withAnimation(.snappy) { shownIndex = target }
-            }
+        }
     }
 
     private func turn(to index: Int, of count: Int) {
@@ -143,23 +131,6 @@ struct ActivityGraphPager: View {
 
     private func save(_ graphs: ActivityGraphs) {
         graphsStored = graphs.stored
-    }
-
-    /// Each dot takes a tap on more than itself, so a finger finds it.
-    private func pageDots(count: Int, shown: Int) -> some View {
-        HStack(spacing: 0) {
-            ForEach(0..<count, id: \.self) { page in
-                Circle()
-                    .fill(page == shown ? AnyShapeStyle(.primary) : AnyShapeStyle(.tertiary))
-                    .frame(width: 7, height: 7)
-                    .padding(.horizontal, 4)
-                    .padding(.vertical, 6)
-                    .contentShape(Rectangle())
-                    .onTapGesture { turn(to: page, of: count) }
-            }
-        }
-        // The header's adjustable action turns the graphs for VoiceOver.
-        .accessibilityHidden(true)
     }
 
     private func menu(graphs: ActivityGraphs, index: Int, options: [CategoryFilter.Option]) -> some View {
@@ -249,42 +220,8 @@ struct ActivityGraphPager: View {
     }
 }
 
-private extension CategoryFilter.Option {
+extension CategoryFilter.Option {
     /// Keeps a graph's own state — the tapped day, how far the grid is
     /// scrolled — with its category when the row is reordered.
     var graphID: String { CategoryFilter.id(of: self) }
-}
-
-/// Pages side by side, each as wide as the row and touching the next, with `position` the page in
-/// view and `dragged` how far the finger has moved the row off it. It takes
-/// its width from what it is offered rather than from the pages, which are
-/// many times wider together than the row.
-private struct PageRow: Layout {
-    var position: CGFloat
-    var dragged: CGFloat
-
-    var animatableData: AnimatablePair<CGFloat, CGFloat> {
-        get { AnimatablePair(position, dragged) }
-        set { (position, dragged) = (newValue.first, newValue.second) }
-    }
-
-    private func pageWidth(_ proposal: ProposedViewSize, _ subviews: Subviews) -> CGFloat {
-        if let width = proposal.width, width.isFinite { return width }
-        return subviews.first?.sizeThatFits(.unspecified).width ?? 0
-    }
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = pageWidth(proposal, subviews)
-        let page = ProposedViewSize(width: width, height: proposal.height)
-        let height = subviews.map { $0.sizeThatFits(page).height }.max() ?? 0
-        return CGSize(width: width, height: height)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let page = ProposedViewSize(width: bounds.width, height: bounds.height)
-        for (index, subview) in subviews.enumerated() {
-            let x = bounds.minX + (CGFloat(index) - position) * bounds.width + dragged
-            subview.place(at: CGPoint(x: x, y: bounds.minY), anchor: .topLeading, proposal: page)
-        }
-    }
 }

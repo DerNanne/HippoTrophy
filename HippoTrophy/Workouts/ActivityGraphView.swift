@@ -40,11 +40,7 @@ struct ActivityGraphView<Accessory: View, HeaderGesture: Gesture>: View {
         ActivityGrid(activity: activity, weeks: Self.weeksShown, now: .now, calendar: .current, locale: .current)
     }
 
-    /// Built-in categories bring their own colour; a custom one and "No
-    /// Category" are grey, as their badge is.
-    private var tint: Color {
-        category?.tint ?? .secondary
-    }
+    private var tint: Color { ActivityShading.tint(of: category) }
 
     var body: some View {
         let grid = self.grid
@@ -79,7 +75,7 @@ struct ActivityGraphView<Accessory: View, HeaderGesture: Gesture>: View {
                 .defaultScrollAnchor(.trailing)
             }
             if showLegend {
-                legend
+                ActivityLegend(tint: tint)
             }
         }
         .padding(.vertical, 4)
@@ -139,18 +135,9 @@ struct ActivityGraphView<Accessory: View, HeaderGesture: Gesture>: View {
         }
     }
 
-    /// The weekday names in the same order the cells are stacked, which starts
-    /// at the locale's first weekday rather than a fixed Monday.
-    private static var weekdayNames: [String] {
-        let calendar = Calendar.current
-        let symbols = calendar.shortWeekdaySymbols
-        let first = calendar.firstWeekday - 1
-        return (0..<7).map { symbols[(first + $0) % symbols.count] }
-    }
-
     private var weekdayLabels: some View {
         VStack(spacing: Self.cellSpacing) {
-            ForEach(Self.weekdayNames, id: \.self) { name in
+            ForEach(ActivityShading.weekdayNames, id: \.self) { name in
                 Text(name)
                     .font(.system(size: 10))
                     .foregroundStyle(.secondary)
@@ -179,7 +166,7 @@ struct ActivityGraphView<Accessory: View, HeaderGesture: Gesture>: View {
 
     private func cell(for day: ActivityDay, in grid: ActivityGrid) -> some View {
         RoundedRectangle(cornerRadius: 3, style: .continuous)
-            .fill(color(for: day, in: grid))
+            .fill(ActivityShading.color(forLevel: grid.level(of: day), tint: tint))
             .frame(width: Self.cellSize, height: Self.cellSize)
             .overlay {
                 if day.isToday {
@@ -195,34 +182,5 @@ struct ActivityGraphView<Accessory: View, HeaderGesture: Gesture>: View {
             .accessibilityLabel(
                 "\(day.date.formatted(date: .abbreviated, time: .omitted)), \(day.text)"
             )
-    }
-
-    private func color(for day: ActivityDay, in grid: ActivityGrid) -> Color {
-        color(forLevel: grid.level(of: day))
-    }
-
-    private func color(forLevel level: Int) -> Color {
-        switch level {
-        case 1: return tint.opacity(0.25)
-        case 2: return tint.opacity(0.45)
-        case 3: return tint.opacity(0.7)
-        case 4: return tint
-        default: return Color(.tertiarySystemFill)
-        }
-    }
-
-    private var legend: some View {
-        HStack(spacing: Self.cellSpacing) {
-            Spacer()
-            Text("Less")
-            ForEach(0...4, id: \.self) { level in
-                RoundedRectangle(cornerRadius: 3, style: .continuous)
-                    .fill(color(forLevel: level))
-                    .frame(width: Self.cellSize, height: Self.cellSize)
-            }
-            Text("More")
-        }
-        .font(.caption2)
-        .foregroundStyle(.secondary)
     }
 }

@@ -13,6 +13,16 @@
             "A template adjusted for one day and not used goes there by itself after a week. Delete Unused Variants is no longer a setting.",
             "Templates you had archived are back at the end of the row."
           ]
+        },
+        {
+          "symbol": "arrow.up.left.and.arrow.down.right",
+          "title": "Every Year at a Glance",
+          "text": "Open the activity graph on the whole screen and look back at earlier years.",
+          "points": [
+            "Tap the arrows on the graph. Each calendar year gets a row of its own, all shaded on one scale.",
+            "Turn your iPhone, or tap the rotate button, to see a whole year across the screen.",
+            "Tap a day to open the workouts you did on it."
+          ]
         }
       ],
       "changes": [

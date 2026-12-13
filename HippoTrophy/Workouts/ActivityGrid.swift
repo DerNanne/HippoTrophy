@@ -19,6 +19,40 @@ struct ActivityDay: Identifiable, Equatable {
             ? CountFormat.text(bareWorkouts, "workout", "workouts")
             : CountFormat.text(setCount, "set", "sets")
     }
+
+    /// Shaded against `highestCount`, the busiest day beside it; the lightest
+    /// shade for a day trained without any sets known.
+    func level(highestCount: Int) -> Int {
+        max(QuartileLevel.level(setCount, highestCount: highestCount), bareWorkouts > 0 ? 1 : 0)
+    }
+}
+
+/// The workouts added up by day, for whichever grid lays the days out.
+/// One worth nothing was trained without anybody knowing the sets.
+struct ActivityTally {
+    private var counts: [Date: Int] = [:]
+    private var bare: [Date: Int] = [:]
+    private let today: Date
+
+    init(_ activity: [(date: Date, count: Int)], now: Date, calendar: Calendar) {
+        today = calendar.startOfDay(for: now)
+        for workout in activity {
+            let day = calendar.startOfDay(for: workout.date)
+            if workout.count == 0 { bare[day, default: 0] += 1 }
+            counts[day, default: 0] += workout.count
+        }
+    }
+
+    /// `date` is the start of a day.
+    func day(_ date: Date) -> ActivityDay {
+        ActivityDay(
+            date: date,
+            setCount: counts[date] ?? 0,
+            bareWorkouts: bare[date] ?? 0,
+            isToday: date == today,
+            isFuture: date > today
+        )
+    }
 }
 
 struct ActivityWeek: Identifiable {
@@ -68,14 +102,7 @@ struct ActivityGrid {
         locale: Locale
     ) {
         let today = calendar.startOfDay(for: now)
-
-        var counts: [Date: Int] = [:]
-        var bare: [Date: Int] = [:]
-        for workout in activity {
-            let day = calendar.startOfDay(for: workout.date)
-            if workout.count == 0 { bare[day, default: 0] += 1 }
-            counts[day, default: 0] += workout.count
-        }
+        let tally = ActivityTally(activity, now: now, calendar: calendar)
 
         guard let thisWeekStart = calendar.dateInterval(of: .weekOfYear, for: today)?.start,
               let firstWeekStart = calendar.date(
@@ -110,18 +137,9 @@ struct ActivityGrid {
             var days: [ActivityDay] = []
             for dayIndex in 0..<7 {
                 guard let date = calendar.date(byAdding: .day, value: dayIndex, to: weekStart) else { continue }
-                let day = calendar.startOfDay(for: date)
-                let count = counts[day] ?? 0
-                highest = max(highest, count)
-                days.append(
-                    ActivityDay(
-                        date: day,
-                        setCount: count,
-                        bareWorkouts: bare[day] ?? 0,
-                        isToday: day == today,
-                        isFuture: day > today
-                    )
-                )
+                let day = tally.day(calendar.startOfDay(for: date))
+                highest = max(highest, day.setCount)
+                days.append(day)
             }
 
             // Label the week the month changes in, keeping three columns of air
@@ -157,8 +175,5 @@ struct ActivityGrid {
         QuartileLevel.level(count, highestCount: maxCount)
     }
 
-    /// The lightest shade for a day trained without any sets known.
-    func level(of day: ActivityDay) -> Int {
-        max(level(for: day.setCount), day.bareWorkouts > 0 ? 1 : 0)
-    }
+    func level(of day: ActivityDay) -> Int { day.level(highestCount: maxCount) }
 }
