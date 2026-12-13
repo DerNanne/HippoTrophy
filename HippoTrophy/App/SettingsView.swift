@@ -1,3 +1,4 @@
+import HealthKit
 import SwiftUI
 import SwiftData
 
@@ -108,46 +109,23 @@ nonisolated enum SettingsKey {
     static let syncUser = "syncUser"
 }
 
+/// The first page of Settings: short, with whatever takes more than a row on a
+/// page of its own. What needs more than a line to explain is in the FAQ.
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
-    @AppStorage(SettingsKey.collapseOtherExercises) private var collapseOtherExercises = false
-    @AppStorage(SettingsKey.showLastPerformance) private var showLastPerformance = true
-    @AppStorage(SettingsKey.showExerciseTexts) private var showExerciseTexts = true
-    @AppStorage(SettingsKey.startWithOneSet) private var startWithOneSet = false
-    @AppStorage(SettingsKey.guideThroughWorkout) private var guideThroughWorkout = true
+    @Environment(\.scenePhase) private var scenePhase
     @AppStorage(SettingsKey.deleteUnusedDayVariants) private var deleteUnusedDayVariants = false
-    @AppStorage(SettingsKey.usesRestTimer) private var usesRestTimer = true
-    @AppStorage(SettingsKey.timesSets) private var timesSets = true
-    @AppStorage(SettingsKey.defaultRestSeconds) private var defaultRestSeconds = RestDuration.defaultSeconds
-    @AppStorage(SettingsKey.betweenSidesRestSeconds) private var betweenSidesRestSeconds = RestDuration.defaultBetweenSidesSeconds
     @AppStorage(SettingsKey.showActivityGraph) private var showActivityGraph = true
-    @AppStorage(SettingsKey.showActivityWeekdays) private var showActivityWeekdays = true
-    @AppStorage(SettingsKey.showActivityLegend) private var showActivityLegend = false
-    @AppStorage(SettingsKey.weightUnit) private var weightUnitRaw = WeightUnit.kilograms.rawValue
-    @AppStorage(SettingsKey.effortScale) private var effortScaleRaw = EffortScale.defaultForNewEntries.rawValue
-    @AppStorage(SettingsKey.sideLayout) private var sideLayout = SideLayout.standard
-    @AppStorage(SettingsKey.bodyFigure) private var bodyFigureRaw = BodyFigure.male.rawValue
+    @AppStorage(SettingsKey.weightUnit) private var weightUnit = WeightUnit.kilograms
+    @AppStorage(SettingsKey.bodyFigure) private var bodyFigure = BodyFigure.male
+    @AppStorage(SettingsKey.measuresHeartRate) private var measuresHeartRate = false
+    /// Nil until somebody said; see `HealthKeeper.savesWorkouts`.
+    @AppStorage(SettingsKey.savesToHealth) private var savesToHealthChoice: Bool?
+    /// Whether Apple Health refuses. The page that says what to do about it
+    /// is a tap away, so the row leading there shows a sign.
+    @State private var healthRefuses = false
 
-    private var weightUnit: Binding<WeightUnit> {
-        Binding(
-            get: { WeightUnit(rawValue: weightUnitRaw) ?? .kilograms },
-            set: { weightUnitRaw = $0.rawValue }
-        )
-    }
-
-    private var effortScale: Binding<EffortScale> {
-        Binding(
-            get: { EffortScale(rawValue: effortScaleRaw) ?? .defaultForNewEntries },
-            set: { effortScaleRaw = $0.rawValue }
-        )
-    }
-
-    private var bodyFigure: Binding<BodyFigure> {
-        Binding(
-            get: { BodyFigure(rawValue: bodyFigureRaw) ?? .male },
-            set: { bodyFigureRaw = $0.rawValue }
-        )
-    }
+    private var savesToHealth: Bool { savesToHealthChoice ?? measuresHeartRate }
 
     /// Off, On, or waiting for the user over a backup that is not this
     /// device's.
@@ -157,128 +135,66 @@ struct SettingsView: View {
         return center.state.foreignBackupOnServer ? "Waiting for You" : "On"
     }
 
-    /// A rest running when the timer is turned off goes with it — unless the
-    /// workout being trained has turned its own on.
-    private func stopRest() {
-        guard RunningWorkoutCenter.shared.running?.editorOverrides?.usesRestTimer != true else { return }
-        RestTimerCenter.shared.stop()
-    }
-
     var body: some View {
         NavigationStack {
             List {
-                Section {
-                    Picker("Weight Unit", selection: weightUnit) {
+                Section("Training") {
+                    NavigationLink {
+                        WorkoutEditorSettingsView()
+                    } label: {
+                        Label("Workout Editor", systemImage: "slider.horizontal.3")
+                    }
+                    Toggle(isOn: $deleteUnusedDayVariants) {
+                        Text("Delete Unused Variants")
+                        Text("A template's day variant left unused for a week is deleted, not archived.")
+                    }
+                }
+
+                Section("Display") {
+                    Picker("Weight Unit", selection: $weightUnit) {
                         ForEach(WeightUnit.allCases) { unit in
                             Text(unit.name).tag(unit)
                         }
                     }
-                } header: {
-                    Text("Units")
-                } footer: {
-                    // Formatted, not spelled out, so the example reads like
-                    // the weights it describes.
-                    Text("The unit you enter and read weights in. Sets are always stored in kilograms, so switching re-reads your whole history in the new unit — a set logged as 135 lb shows as \(WeightUnit.kilograms.formatted(kilograms: WeightUnit.pounds.kilograms(from: 135))).")
-                }
-
-                Section {
-                    Toggle("Show Activity Graph", isOn: $showActivityGraph)
-                    Toggle("Show Weekdays", isOn: $showActivityWeekdays)
-                        .disabled(!showActivityGraph)
-                    Toggle("Show Legend", isOn: $showActivityLegend)
-                        .disabled(!showActivityGraph)
-                } header: {
-                    Text("Overview")
-                } footer: {
-                    Text("Shows the last twelve months of training on the workout list, one graph per category. Swipe across a graph's title to turn to the next one; its menu picks the categories. The legend spells out what the shades mean.")
-                }
-
-                Section {
-                    Picker("Gender", selection: bodyFigure) {
+                    Picker("Heat Map Figure", selection: $bodyFigure) {
                         ForEach(BodyFigure.allCases) { figure in
                             Text(figure.name).tag(figure)
                         }
                     }
-                } header: {
-                    Text("Muscle Heat Map")
-                } footer: {
-                    Text("The figure the heat map on the Statistics tab is drawn on. Nothing else depends on it.")
+                    NavigationLink {
+                        ActivityGraphSettingsView()
+                    } label: {
+                        LabeledContent("Activity Graph", value: showActivityGraph ? "On" : "Off")
+                    }
                 }
 
-                Section {
-                    Toggle("Collapse Other Exercises", isOn: $collapseOtherExercises)
-                    Toggle("Show Last Performance", isOn: $showLastPerformance)
-                    Toggle("Show Instructions and Notes", isOn: $showExerciseTexts)
-                    Toggle("Start with One Set", isOn: $startWithOneSet)
-                    Toggle("Guide Through Workout", isOn: $guideThroughWorkout)
-                    Toggle("Rest Timer", isOn: $usesRestTimer)
-                        .onChange(of: usesRestTimer) { _, isOn in
-                            if !isOn { stopRest() }
-                        }
-                    Picker("Rest After a Set", selection: $defaultRestSeconds) {
-                        ForEach(RestDuration.choices, id: \.self) { seconds in
-                            Text(RestDuration.text(seconds)).tag(seconds)
+                Section("Connections") {
+                    // Nothing to set for someone without a watch.
+                    if WatchLink.shared.isPaired {
+                        NavigationLink {
+                            WatchSettingsView()
+                        } label: {
+                            connection("Apple Watch", systemImage: "applewatch", warns: measuresHeartRate && healthRefuses)
                         }
                     }
-                    .disabled(!usesRestTimer)
-                    Picker("Rest Between Sides", selection: $betweenSidesRestSeconds) {
-                        ForEach(RestDuration.choices, id: \.self) { seconds in
-                            Text(RestDuration.text(seconds)).tag(seconds)
+                    if HealthAccess.isAvailable {
+                        NavigationLink {
+                            HealthSettingsView()
+                        } label: {
+                            connection(
+                                "Apple Health", systemImage: "heart",
+                                status: savesToHealth ? "On" : "Off", warns: savesToHealth && healthRefuses
+                            )
                         }
                     }
-                    .disabled(!usesRestTimer)
-                    Toggle("Time Cardio and Isometrics", isOn: $timesSets)
-                    Picker("Rate Effort", selection: effortScale) {
-                        ForEach(EffortScale.allCases) { scale in
-                            Text(scale.name).tag(scale)
-                        }
-                    }
-                    Picker("Show Left and Right", selection: $sideLayout) {
-                        ForEach(SideLayout.allCases) { layout in
-                            Text(layout.title).tag(layout)
-                        }
-                    }
-                } header: {
-                    Text("Workout Editor")
-                } footer: {
-                    Text("Collapsing keeps only the exercise you are working on expanded. Last Performance puts what you logged for that exercise the time before under its name, so you can see what to beat without opening the history. Instructions and Notes puts an exercise's instructions and note there too; off, the note button still opens them. Start with One Set adds the first set the moment an exercise is added, instead of leaving it empty. A set counts once it is ticked off. Guide Through Workout highlights the set to do next; Next on the keyboard goes from weight to reps and then ticks the set off, and when the rest is over the next set is ready to type into. Rest Timer off means no rest is timed, not even for an exercise with a rest of its own; the times are kept for when you turn it on again. Time Cardio and Isometrics puts a Start button on the sets of those exercises, here and on the watch: Done then fills in the time trained and, with a watch measuring, the average heart rate. You can always just tick a set off instead. Rate Effort is how newly added exercises rate their sets — Reps in Reserve counts the reps you had left, 0 meaning failure. Exercises already logged keep the way they were rated. Show Left and Right is for exercises logged L/R: a tab per side, or one list going from side to side. These are what every workout starts with; the editor's own Editor Settings change them for one workout.")
-                }
-
-                Section {
-                    Toggle("Delete Unused Variants", isOn: $deleteUnusedDayVariants)
-                } header: {
-                    Text("Templates")
-                } footer: {
-                    Text("Adjust for Today in a template's menu makes a variant of it for one day, first in the row, while the template stays as it is. Once you finish a workout started from the variant, the variant is gone. One you do not use stays for a week and then goes to the archive — or, with this on, is deleted.")
-                }
-
-                // Nothing to set for someone without a watch.
-                if WatchLink.shared.isPaired {
-                    WatchSettingsSection()
-                }
-                if HealthAccess.isAvailable {
-                    HealthSettingsSection()
-                }
-
-                Section {
                     NavigationLink {
                         SyncSettingsView()
                     } label: {
-                        LabeledContent {
-                            Text(syncStatus)
-                        } label: {
-                            Label("Sync", systemImage: "arrow.triangle.2.circlepath")
-                        }
+                        connection("Sync", systemImage: "arrow.triangle.2.circlepath", status: syncStatus)
                     }
-                } header: {
-                    Text("Your Server")
-                } footer: {
-                    Text(SyncCenter.shared.isOn
-                         ? "The app keeps a backup on your own WebDAV server and sends nothing anywhere else."
-                         : "Off unless you connect a WebDAV server of your own. The app then keeps a backup there; it never sends anything anywhere else.")
                 }
 
-                Section {
+                Section("Help") {
                     NavigationLink {
                         FAQView()
                     } label: {
@@ -298,10 +214,12 @@ struct SettingsView: View {
                             Label("About", systemImage: "info.circle")
                         }
                     }
-                } footer: {
-                    Text("Where the gestures and the small icons are, and what the one-sided modes do. What's New lists what each build brought.")
                 }
             }
+            // Coming back from one of the pages, where it may have been asked,
+            // and from the Health app, where it may have been changed.
+            .onAppear(perform: checkHealth)
+            .onChange(of: scenePhase) { checkHealth() }
             .navigationTitle("Settings")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -322,6 +240,28 @@ struct SettingsView: View {
                 }
                 #endif
             }
+        }
+    }
+
+    private func checkHealth() {
+        healthRefuses = HealthAccess.isAvailable && HealthAccess.status == .sharingDenied
+    }
+
+    /// A row leading to a connection's page. A warning takes the place of the
+    /// status: On would not be true.
+    private func connection(
+        _ title: LocalizedStringKey, systemImage: String, status: String? = nil, warns: Bool = false
+    ) -> some View {
+        LabeledContent {
+            if warns {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.yellow)
+                    .accessibilityLabel("Not Allowed in Apple Health")
+            } else if let status {
+                Text(status)
+            }
+        } label: {
+            Label(title, systemImage: systemImage)
         }
     }
 }

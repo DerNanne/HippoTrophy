@@ -52,12 +52,20 @@ struct FAQView: View {
                     answer: "Yes. While training, Editor Settings is in the … menu at the top of the workout; otherwise it is the slider icon. What you change there holds for that workout only. Settings → Workout Editor stays what every workout starts with."
                 ),
                 FAQEntry(
+                    question: "What does Guide Through Workout do?",
+                    answer: "It highlights the set to do next. Next on the keyboard goes from weight to reps and then ticks the set off, and when the rest is over the next set is ready to type into. A set counts once it is ticked off. Turn it off in Settings → Workout Editor, or in Editor Settings for one workout."
+                ),
+                FAQEntry(
                     question: "Can I train without the rest timer?",
                     answer: "Yes. Turn off Rest Timer in Settings → Workout Editor, or in Editor Settings for one workout. Then no rest is timed and the editor shows nothing of them. The rests you set for single exercises are kept for when you turn it on again."
                 ),
                 FAQEntry(
                     question: "How do I time my cardio or a hold?",
                     answer: "Tap Start under the fields of a cardio or isometric exercise in a running workout, on your iPhone or your watch. The clock counts up beside the duration you planned, and you can pause it. Done ticks the set off and fills in the time you trained. Train one side at a time and the clock runs once for each; with Unilateral, Same Weight the second side counts towards the time of the first, and the set keeps the shorter of the two. If your watch measures your heart rate, the average of that time goes into the Heart Rate field; correct the duration later and the average follows. Cancel leaves everything as it was. Left running long past your plan, the app asks whether you are still going. You never have to use the clock: ticking the set off works as always. An exercise of your own takes part once it is filed under Cardio or Isometrics and has a Duration or a Heart Rate field. To hide Start, turn off Time Cardio and Isometrics under Settings → Workout Editor."
+                ),
+                FAQEntry(
+                    question: "How do I see my heart rate while I train?",
+                    answer: "With an Apple Watch, turn on Heart Rate under Settings → Apple Watch. The watch then measures while you train and shows your heart rate beside the set; your iPhone shows it under the workout's clock while the app is open. Average, highest and the curve stay with the workout. The watch measures for one app at a time, so there is no need to start a workout in Apple's app as well."
                 ),
                 FAQEntry(
                     question: "How do I bring in workouts from Apple Health?",
@@ -68,8 +76,16 @@ struct FAQView: View {
                     answer: "Active is what the training took, in total adds what your body uses at rest in the same time. Both are Apple's estimates, from your heart rate and the body data in Apple Health. Without permission to read resting energy there is only the active number. To hide calories, turn off Show Calories under Settings → Apple Health."
                 ),
                 FAQEntry(
+                    question: "Can I change a template for just one day?",
+                    answer: "Yes. Adjust for Today in the template's menu makes a variant of it for one day, first in the row, while the template stays as it is. Once you finish a workout started from the variant, the variant is gone. One you do not use goes to the archive after a week, or is deleted if you turn on Delete Unused Variants in Settings."
+                ),
+                FAQEntry(
                     question: "How do I repeat a workout I already did?",
                     answer: "Press and hold the workout in the History list and pick Copy Workout. You get a copy dated today, with the same exercises and sets as a starting point, opened for editing right away."
+                ),
+                FAQEntry(
+                    question: "What happens to my history when I switch the weight unit?",
+                    answer: "It shows in the new unit, and nothing is lost. Sets are always stored in kilograms, so a set logged as 135 lb reads \(WeightUnit.kilograms.formatted(kilograms: WeightUnit.pounds.kilograms(from: 135))) after switching to kilograms, and 135 lb again when you switch back."
                 ),
                 FAQEntry(
                     question: "How do I delete a workout?",
@@ -90,7 +106,7 @@ struct FAQView: View {
                 ),
                 FAQEntry(
                     question: "Can I keep only the exercise I am working on open?",
-                    answer: "Yes — turn on Collapse Other Exercises in Settings. Expanding one exercise then folds the others away."
+                    answer: "Yes — turn on Collapse Other Exercises in Settings → Workout Editor. Expanding one exercise then folds the others away."
                 ),
                 FAQEntry(
                     question: "Where do I note something about an exercise?",
@@ -98,7 +114,7 @@ struct FAQView: View {
                 ),
                 FAQEntry(
                     question: "What did I lift for this exercise last time?",
-                    answer: "An open exercise shows the last time you logged it in a line under its name, for example 3 days ago: 3×8 @ 60 kg. Tapping that line, or the chart icon in the exercise header, opens every earlier entry for that exercise. The same history is available per exercise in the Exercises tab. If you would rather have the room, turn Show Last Performance off in Settings."
+                    answer: "An open exercise shows the last time you logged it in a line under its name, for example 3 days ago: 3×8 @ 60 kg. Tapping that line, or the chart icon in the exercise header, opens every earlier entry for that exercise. The same history is available per exercise in the Exercises tab. If you would rather have the room, turn Show Last Performance off in Settings → Workout Editor."
                 ),
                 FAQEntry(
                     question: "How do I see my progress on an exercise?",
@@ -127,7 +143,7 @@ struct FAQView: View {
                 ),
                 FAQEntry(
                     question: "What are the three bars at the end of a set?",
-                    answer: "How hard the set felt — one bar for easy, two for normal, three for hard. Tap them to pick another level; it is saved with the set and shows up again in the exercise history."
+                    answer: "How hard the set felt — one bar for easy, two for normal, three for hard. Tap them to pick another level; it is saved with the set and shows up again in the exercise history. If you would rather count the reps you had left, set Rate Effort to Reps in Reserve in Settings → Workout Editor, where 0 means failure; Off rates nothing. That holds for exercises you add from then on, and those already logged keep the way they were rated."
                 )
             ]
         ),
@@ -144,11 +160,11 @@ struct FAQView: View {
                 ),
                 FAQEntry(
                     question: "Why does a Same Weight set take two ticks?",
-                    answer: "One row stands for both sides, so you tick it once per side: the first tap fills half the circle and starts a short purple Switch Sides rest, the second finishes the set and starts the normal rest. Logged L/R, the same rest follows the first side of a set, when its other side is next. Until then the set counts as not done. A half tick is kept while the app is open. Settings → Rest Between Sides sets the length, or turns it off."
+                    answer: "One row stands for both sides, so you tick it once per side: the first tap fills half the circle and starts a short purple Switch Sides rest, the second finishes the set and starts the normal rest. Logged L/R, the same rest follows the first side of a set, when its other side is next. Until then the set counts as not done. A half tick is kept while the app is open. Rest Between Sides in Settings → Workout Editor sets the length, or turns it off."
                 ),
                 FAQEntry(
                     question: "Can I see left and right together?",
-                    answer: "Yes. Settings → Show Left and Right, or Editor Settings for one workout, shows an L/R exercise as one list instead of tabs, with an Add button per side. It goes from side to side from the side it starts with, and a side with more sets runs on alone. Drag a set in the list and the order is yours: any order you like, kept in the workout. Tabs keep it but cannot change it."
+                    answer: "Yes. Show Left and Right in Settings → Workout Editor, or in Editor Settings for one workout, shows an L/R exercise as one list instead of tabs, with an Add button per side. It goes from side to side from the side it starts with, and a side with more sets runs on alone. Drag a set in the list and the order is yours: any order you like, kept in the workout. Tabs keep it but cannot change it."
                 ),
                 FAQEntry(
                     question: "How do I say which side comes first?",
@@ -215,7 +231,7 @@ struct FAQView: View {
             entries: [
                 FAQEntry(
                     question: "What does Sync do?",
-                    answer: "It keeps a backup of everything on a WebDAV server of your own: when you finish a workout, and when you leave the app after changing something. The server holds backup.zip, the newest, and a copy for each of the last 14 days in history/. Nothing goes anywhere else, and with Sync off the app never uses the network."
+                    answer: "It keeps a backup of everything on a WebDAV server of your own: when you finish a workout, and when you leave the app after changing something, never while a workout is running. The server holds backup.zip, the newest, and a copy for each of the last 14 days in history/. Nothing goes anywhere else, and with Sync off the app never uses the network."
                 ),
                 FAQEntry(
                     question: "Which server can I use?",

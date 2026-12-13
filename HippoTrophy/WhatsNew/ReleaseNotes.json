@@ -1,6 +1,13 @@
 {
   "builds": [
     {
+      "build": 36,
+      "highlights": [],
+      "changes": [
+        "Settings are shorter and tidier: the workout editor, the activity graph, Apple Watch and Apple Health have pages of their own, and longer explanations are in the FAQ."
+      ]
+    },
+    {
       "build": 35,
       "highlights": [],
       "changes": [

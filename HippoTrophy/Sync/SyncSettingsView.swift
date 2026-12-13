@@ -62,7 +62,7 @@ struct SyncSettingsView: View {
         } header: {
             Text("Your WebDAV Server")
         } footer: {
-            Text("Sync puts a backup of everything on a server of your own — a Nextcloud, or a small WebDAV server in Docker — when you finish a workout and when you leave the app after a change. It goes nowhere else. The app makes a folder called HippoTrophy at this address and writes only there. HTTPS only; the FAQ explains how to use a certificate of your own.")
+            Text("Keeps a backup of everything on a server of your own, and sends nothing anywhere else. The address has to be HTTPS. The FAQ says which servers work and what to do with a certificate of your own.")
         }
 
         Section {
@@ -174,7 +174,7 @@ struct SyncSettingsView: View {
                 if let syncNote {
                     Text(syncNote)
                 }
-                Text("The app uploads when you finish a workout and when you leave it after a change, never while a workout is running. On the server are backup.zip, the newest, and in history/ a copy for each of the last 14 days you trained or changed something.")
+                Text("Uploads when you finish a workout and when you leave the app after a change. The server keeps the newest backup and one for each of the last 14 days with changes.")
             }
         }
 
@@ -182,7 +182,7 @@ struct SyncSettingsView: View {
             Section {
                 Toggle("Include Health Data", isOn: $syncsHealthData)
             } footer: {
-                Text("The heart rate your watch measured in a workout. Off, the next upload leaves it out of backup.zip; copies already in history/ keep it until they are replaced. An average that stands in an exercise's Heart Rate field belongs to the workout and is always in it.")
+                Text("The heart rate and calories measured in a workout. Off, the next upload leaves them out; older copies on the server keep them until they are replaced. An average in an exercise's Heart Rate field is always included.")
             }
         }
 
