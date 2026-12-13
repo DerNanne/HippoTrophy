@@ -3,11 +3,11 @@ import UIKit
 
 /// The templates on the start screen: one card each, side by side in a row
 /// that scrolls sideways, with a card to make a new one at its end. A tap
-/// on a card shows the template, to start a workout from; its menu edits,
-/// adjusts it for today, renames, duplicates or deletes it. A day variant
-/// is tinted and says which day it is for. Holding a card picks it up, and
-/// dragging it sideways moves it along the row, the others making room as
-/// it passes them.
+/// on a card shows the template, to start a workout from; its menu edits it,
+/// plans a workout from it, renames, duplicates or deletes it. Planned
+/// workouts stand first by their day, tinted, and say which it is. Holding a
+/// template picks it up, and dragging it sideways moves it along the row, the
+/// others making room as it passes them; a planned workout stays at its day.
 struct TemplateShelfView: View {
     /// On the shelf, in order.
     let templates: [WorkoutSession]
@@ -17,8 +17,8 @@ struct TemplateShelfView: View {
         /// A tap on the card: show the template, with Start Workout.
         var start: (WorkoutSession) -> Void
         var edit: (WorkoutSession) -> Void
-        /// A variant of the template for today, first on the shelf.
-        var adjustForToday: (WorkoutSession) -> Void
+        /// A copy of the template for one day, which it asks for first.
+        var plan: (WorkoutSession) -> Void
         var rename: (WorkoutSession) -> Void
         var duplicate: (WorkoutSession) -> Void
         /// Asks first.
@@ -80,7 +80,7 @@ struct TemplateShelfView: View {
                 .lineLimit(template.plannedFor == nil ? 3 : 2)
             Spacer(minLength: 0)
             if let day = template.plannedFor {
-                DayVariantBadge(day: day)
+                PlannedDayBadge(day: day)
             }
         }
         .multilineTextAlignment(.leading)
@@ -89,7 +89,7 @@ struct TemplateShelfView: View {
         .background {
             let shape = RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
             shape.fill(Color(.secondarySystemGroupedBackground))
-            // A variant is temporary: tinted, so it does not pass for a
+            // A planned workout is temporary: tinted, so it does not pass for a
             // template kept for good.
             if template.plannedFor != nil {
                 shape
@@ -117,16 +117,18 @@ struct TemplateShelfView: View {
     /// Hold, then drag sideways. Each time the card is half a place off
     /// its own, it takes the neighbour's place — see `TemplateShelf.step`.
     private func reorder(_ template: WorkoutSession) -> HoldAndDrag {
-        HoldAndDrag {
+        // A planned workout stands by its day.
+        HoldAndDrag(isEnabled: !template.isPlanned) {
             withAnimation(.snappy) { dragged = template }
             dragShift = 0
         } moved: { translation in
             let stride = Self.cardSize.width + Self.spacing
-            if let index = templates.firstIndex(where: { $0 === template }) {
-                let step = TemplateShelf.step(offset: translation - dragShift, stride: stride, index: index, count: templates.count)
+            let kept = templates.filter { !$0.isPlanned }
+            if let index = kept.firstIndex(where: { $0 === template }) {
+                let step = TemplateShelf.step(offset: translation - dragShift, stride: stride, index: index, count: kept.count)
                 if step != 0 {
                     withAnimation(.snappy) {
-                        actions.move(template, templates[index + step])
+                        actions.move(template, kept[index + step])
                     }
                     dragShift += CGFloat(step) * stride
                 }
@@ -147,12 +149,12 @@ struct TemplateShelfView: View {
             Button {
                 actions.edit(template)
             } label: {
-                Label("Edit Template", systemImage: "pencil")
+                Label("Edit", systemImage: "pencil")
             }
             Button {
-                actions.adjustForToday(template)
+                actions.plan(template)
             } label: {
-                Label("Adjust for Today", systemImage: "calendar.badge.plus")
+                Label("Plan Workout…", systemImage: "calendar.badge.plus")
             }
             Button {
                 actions.rename(template)
@@ -205,6 +207,7 @@ struct TemplateShelfView: View {
 /// SwiftUI drag on the card, even one that waits for a long press, keeps
 /// the row from scrolling at all.
 struct HoldAndDrag: UIGestureRecognizerRepresentable {
+    var isEnabled = true
     var began: () -> Void
     /// How far the finger has moved sideways since the card was picked up.
     var moved: (CGFloat) -> Void
@@ -221,7 +224,12 @@ struct HoldAndDrag: UIGestureRecognizerRepresentable {
     func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
         let recognizer = UILongPressGestureRecognizer()
         recognizer.minimumPressDuration = 0.4
+        recognizer.isEnabled = isEnabled
         return recognizer
+    }
+
+    func updateUIGestureRecognizer(_ recognizer: UILongPressGestureRecognizer, context: Context) {
+        recognizer.isEnabled = isEnabled
     }
 
     func handleUIGestureRecognizerAction(_ recognizer: UILongPressGestureRecognizer, context: Context) {

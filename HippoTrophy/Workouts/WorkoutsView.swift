@@ -469,7 +469,7 @@ struct WorkoutsView: View {
 
 /// The template or workout opened again in the editor, whether Cancel
 /// deletes it — it does for a template made for the editor, not for one
-/// opened to edit — and the day variant Save uses up. A workout being trained is not here; it is pushed.
+/// opened to edit — and the planned workout Save uses up. A workout being trained is not here; it is pushed.
 private struct EditorTarget: Identifiable {
     let session: WorkoutSession
     let discardsOnCancel: Bool

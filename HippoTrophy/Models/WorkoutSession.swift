@@ -35,9 +35,9 @@ final class WorkoutSession {
     /// seconds. Nil for a workout not timed: logged afterwards, from before
     /// there was a clock, or a template. Added in `SchemaV10`.
     var durationSeconds: Int?
-    /// The day a template was adjusted for, at its start: set on a day
-    /// variant — a copy of a template, changed for one workout and gone once
-    /// it is trained — and nil on a template kept for good. Read only on a
+    /// The day a template is planned for, at its start: set on a planned
+    /// workout — a template for one day, gone once it is trained — and nil on
+    /// a template kept for good. Read only on a
     /// template. Added in `SchemaV11`.
     var plannedFor: Date?
     /// Where it was trained; nil where it was not said. On a template, where

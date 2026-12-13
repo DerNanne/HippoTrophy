@@ -15,7 +15,7 @@ struct WorkoutEditorView: View {
     /// it running, the clock and the rest are its, and Discard sits in the
     /// menu. Otherwise the editor covers the screen with Cancel and Save.
     var isBeingTrained = false
-    /// The day variant the workout was started from: removed when the
+    /// The planned workout this one was started from: removed when the
     /// workout is saved, in the same save, as it has been trained. Cancel
     /// leaves it for another go.
     var usesUp: WorkoutSession?
@@ -443,12 +443,13 @@ struct WorkoutEditorView: View {
                         // navigation bar, because the bar has no trailing slot next
                         // to a large title for the date pill to sit in.
                         HStack(alignment: .lastTextBaseline) {
-                            Text(session.isTemplate ? "Template" : "Workout")
+                            Text(session.kindName)
                                 .font(.largeTitle.bold())
 
                             Spacer(minLength: 8)
 
-                            // A template is never trained, so it has no date.
+                            // A template is never trained, so it has no date;
+                            // the day it may be for is a row below.
                             if !session.isTemplate {
                                 datePill
                             }
@@ -467,6 +468,11 @@ struct WorkoutEditorView: View {
                             } onAdd: { typed in
                                 addGym(named: typed)
                             }
+                        }
+                        // Or the line above Day would start at the gym's text.
+                        .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+                        if session.isTemplate {
+                            PlannedDayRow(day: Bindable(session).plannedFor)
                         }
                     }
 

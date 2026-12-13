@@ -17,7 +17,7 @@ enum EditorOpening: Equatable {
 struct TemplatesSection: View {
     /// Whether a workout can start: not while one is being trained.
     let canStart: Bool
-    /// Opens the editor; the third is the day variant a workout started
+    /// Opens the editor; the third is the planned workout a workout started
     /// from, which its Save uses up.
     let open: (WorkoutSession, EditorOpening, WorkoutSession?) -> Void
 
@@ -33,6 +33,10 @@ struct TemplatesSection: View {
     /// Set by Start Workout in the preview, acted on once the preview has
     /// closed: the editor cannot cover the screen while the sheet still does.
     @State private var startAfterPreview: WorkoutSession?
+    /// The template to plan a workout from, while the sheet asks for the day.
+    @State private var planning: WorkoutSession?
+    /// What the day was picked for, opened once that sheet has closed.
+    @State private var openAfterPlanning: WorkoutSession?
     @State private var alertMessage = ""
     @State private var showAlert = false
 
@@ -57,8 +61,14 @@ struct TemplatesSection: View {
                         }
                     }
                 }
+                .sheet(item: $planning, onDismiss: openPlanned) { template in
+                    PlanWorkoutSheet(templateName: template.name) { day in
+                        openAfterPlanning = PlannedWorkouts.copy(of: template, on: day)
+                        planning = nil
+                    }
+                }
                 .alert(
-                    "Rename Template",
+                    "Rename \(renamingTemplate?.kindName ?? "Template")",
                     isPresented: Binding(get: { renamingTemplate != nil }, set: { if !$0 { renamingTemplate = nil } })
                 ) {
                     TextField("Name", text: $templateName)
@@ -128,10 +138,8 @@ struct TemplatesSection: View {
             edit: { template in
                 open(template, .existing, nil)
             },
-            adjustForToday: { template in
-                let variant = DayVariants.variant(of: template, on: .now)
-                shelf.placeFirst(variant)
-                open(variant, .new(failure: "Could not adjust template."), nil)
+            plan: { template in
+                planning = template
             },
             rename: { template in
                 templateName = template.name
@@ -167,6 +175,13 @@ struct TemplatesSection: View {
         guard let template = startAfterPreview else { return }
         startAfterPreview = nil
         open(template.trainingCopy(dated: .now, in: modelContext), .new(failure: "Could not start workout."), template.plannedFor == nil ? nil : template)
+    }
+
+    private func openPlanned() {
+        guard let planned = openAfterPlanning else { return }
+        openAfterPlanning = nil
+        shelf.placeFirst(planned)
+        open(planned, .new(failure: "Could not plan workout."), nil)
     }
 
     private func delete(_ template: WorkoutSession) {

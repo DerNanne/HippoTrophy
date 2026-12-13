@@ -68,7 +68,7 @@ struct CoverageBackupTests {
     }
 
     /// What the archive held: a template kept for good is back on the shelf,
-    /// behind the others, and a day variant is in the trash from the moment
+    /// behind the others, and a planned workout is in the trash from the moment
     /// the file is read.
     @Test func whatFormatThirtyHadArchivedComesBackOrGoesToTheTrash() throws {
         let raw = try BackupCoding.decoder.decode(BackupFileV30.self, from: CoverageBackup.data("CoverageBackup-v30"))
@@ -584,8 +584,8 @@ struct CoverageBackupTests {
 
     /// Format 18 gives a template the day it was adjusted for. A format-17
     /// file arrives with every template kept for good; this file is that one
-    /// with two day variants added, one on the shelf and one archived.
-    @Test func formatEighteenIsFormatSeventeenWithDayVariants() throws {
+    /// with two planned workouts added, one on the shelf and one archived.
+    @Test func formatEighteenIsFormatSeventeenWithPlannedWorkouts() throws {
         let encoder = BackupCoding.encoder
         let seventeen = try CoverageBackup.readFormatSeventeen()
         #expect(seventeen.templates?.allSatisfy { $0.plannedFor == nil } == true)
@@ -1146,8 +1146,8 @@ struct CoverageBackupTests {
         #expect(templates.flatMap(\.exercises).contains { !$0.instructions.isEmpty }, "instructions in a template")
         #expect(templates.flatMap(\.exercises).allSatisfy { $0.notes.isEmpty }, "no note in a template: it is never trained")
         #expect(templates.contains { $0.deletedAt != nil && $0.plannedFor == nil }, "a deleted template")
-        #expect(templates.contains { $0.plannedFor != nil && $0.deletedAt == nil }, "a day variant on the shelf")
-        #expect(templates.contains { $0.plannedFor != nil && $0.deletedAt != nil }, "a day variant deleted unused")
+        #expect(templates.contains { $0.plannedFor != nil && $0.deletedAt == nil }, "a planned workout on the shelf")
+        #expect(templates.contains { $0.plannedFor != nil && $0.deletedAt != nil }, "a planned workout deleted unused")
         #expect(templates.filter { $0.deletedAt == nil }.count > 1, "several on the shelf, in an order")
         #expect(templates.contains { $0.exercises.isEmpty }, "a template without exercises")
         #expect(templates.contains { $0.exercises.contains { $0.supersetGroup != nil } }, "a superset in a template")
