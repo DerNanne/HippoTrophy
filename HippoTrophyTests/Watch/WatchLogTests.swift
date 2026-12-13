@@ -392,6 +392,7 @@ struct WatchLogTests {
         log.answerAboutHeartRate(true)
         #expect(!log.asksAboutHeartRate)
         #expect(log.measures(at: now))
+        #expect(log.keepsInHealth)
         #expect(log.pending.last?.kind == .measureHeartRate(true))
 
         // An answer from before it heard.

@@ -128,6 +128,23 @@ struct RunningWorkoutTests {
         #expect(heard == [at(9000)])
     }
 
+    /// The entry in Apple Health spans the whole evening, without the gaps.
+    @Test func everyGapBeforeAResumeIsKept() {
+        let center = RunningWorkoutCenter(defaults: defaults)
+        let id = start(center)
+        center.finish(at: at(1200))
+        #expect(center.lastFinished?.pauses == nil)
+        center.resume(id, after: 1200, at: at(1800))
+        center.finish(at: at(2400))
+        center.resume(id, after: 1800, at: at(2500))
+        let gaps = [DateInterval(start: at(1200), end: at(1800)), DateInterval(start: at(2400), end: at(2500))]
+        #expect(center.running?.pauses == gaps)
+        center.finish(at: at(3000), automatically: true)
+        #expect(center.lastFinished?.pauses == gaps)
+        center.revive(id, trainedOnAt: at(3100))
+        #expect(center.running?.pauses == gaps)
+    }
+
     @Test func resumeOutlastsALaunch() {
         let id = start(RunningWorkoutCenter(defaults: defaults))
         RunningWorkoutCenter(defaults: defaults).finish(at: at(3000))

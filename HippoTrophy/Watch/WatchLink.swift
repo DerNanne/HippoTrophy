@@ -73,11 +73,8 @@ final class WatchLink: NSObject {
         // Now rather than when the store has settled: the watch is waiting.
         publish()
         let context = container.mainContext
-        let entries = (try? context.fetch(FetchDescriptor<WorkoutSession>(predicate: #Predicate { $0.id == id })).first?.exercises) ?? []
-        let definitions = (try? context.fetch(FetchDescriptor<ExerciseDefinition>())) ?? []
-        let cardio = Set(definitions.filter { $0.category == .cardio }.map(\.id))
-        let isCardio = !entries.isEmpty && entries.allSatisfy { cardio.contains($0.definitionID) }
-        Task { try? await HealthAccess.store.startWatchApp(toHandle: HealthAccess.configuration(isCardio: isCardio)) }
+        let kind = (try? context.fetch(FetchDescriptor<WorkoutSession>(predicate: #Predicate { $0.id == id })).first?.kind()) ?? .strength
+        Task { try? await HealthAccess.store.startWatchApp(toHandle: HealthAccess.configuration(for: kind)) }
     }
 
     func schedulePublish() {
@@ -127,7 +124,9 @@ final class WatchLink: NSObject {
             switch op.kind {
             case .start: watchWorkoutID = op.workoutID
             case .finish, .finishIdle, .discard: if watchWorkoutID == op.workoutID { watchWorkoutID = nil }
-            case .heartRate: bringsHeartRate = true
+            case .heartRate:
+                bringsHeartRate = true
+                HealthKeeper.shared.measured(op.workoutID)
             case .update, .addSet, .switchScale, .goOn, .measureHeartRate: break
             }
         }

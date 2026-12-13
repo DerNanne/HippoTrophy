@@ -178,6 +178,7 @@ struct WatchOperations {
         let startedAt = running.running?.startedAt ?? session.date
         // Ended by itself here before the watch said so: no news any more.
         if running.lastFinished?.sessionID == workoutID { running.closeEndedNotice() }
+        guard running.isRunning(workoutID) else { return finishedBesides(session) }
         TrainingEnd.finish(session, at: durationSeconds.map { startedAt.addingTimeInterval(TimeInterval($0)) } ?? .now, running: running, in: context)
     }
 
@@ -190,14 +191,25 @@ struct WatchOperations {
         guard let training = running.running, training.sessionID == workoutID else {
             // Trained on the watch besides the one on the iPhone.
             session.durationSeconds = max(0, Int(endedAt.timeIntervalSince(session.date).rounded()))
+            finishedBesides(session)
             return
         }
         if training.lastActivityOnWatch != true, let here = training.lastActivityAt, here > idleSince { return }
         TrainingEnd.finishForgotten(session, at: endedAt, running: running, in: context)
     }
 
+    /// The end of one the iPhone was not training: nothing there to stop.
+    private func finishedBesides(_ session: WorkoutSession) {
+        guard let seconds = session.durationSeconds else { return }
+        // Ended by itself here before: the gaps it had are known.
+        let pauses = running.lastFinished.flatMap { $0.sessionID == session.id ? $0.pauses : nil } ?? []
+        let length = pauses.reduce(TimeInterval(seconds)) { $0 + $1.duration }
+        HealthKeeper.shared.finished(session, at: session.date.addingTimeInterval(length), pauses: pauses)
+    }
+
     private func discard(_ workoutID: UUID) {
         guard let session = session(withID: workoutID) else { return }
+        HealthKeeper.shared.remove([workoutID])
         if running.isRunning(workoutID) {
             TrainingEnd.stopTimers()
             running.end()

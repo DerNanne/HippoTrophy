@@ -40,6 +40,6 @@ struct HippoTrophyWatchApp: App {
 /// system kept through a restart is taken up in `WatchStore.activate`.
 final class WatchAppDelegate: NSObject, WKApplicationDelegate {
     func handle(_ workoutConfiguration: HKWorkoutConfiguration) {
-        WatchStore.shared.expectWorkout(isCardio: workoutConfiguration.activityType == .mixedCardio)
+        WatchStore.shared.expectWorkout(WorkoutKind(workoutConfiguration.activityType) ?? .strength)
     }
 }

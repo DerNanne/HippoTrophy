@@ -39,6 +39,7 @@ final class SyncCenter {
     @ObservationIgnored private let secrets: SyncSecrets
     @ObservationIgnored private let session: URLSession
     @ObservationIgnored private let workoutRunning: @MainActor () -> Bool
+    @ObservationIgnored private let health: HealthKeeper
     @ObservationIgnored private let now: () -> Date
     /// A run asked for while one was going: done once that one is through.
     @ObservationIgnored private var owedTrigger: (SyncTrigger, ModelContext)?
@@ -51,12 +52,14 @@ final class SyncCenter {
         secrets: SyncSecrets,
         session: URLSession = .shared,
         workoutRunning: @escaping @MainActor () -> Bool = { RunningWorkoutCenter.shared.running != nil },
+        health: HealthKeeper? = nil,
         now: @escaping () -> Date = { .now }
     ) {
         self.defaults = defaults
         self.secrets = secrets
         self.session = session
         self.workoutRunning = workoutRunning
+        self.health = health ?? .shared
         self.now = now
         state = defaults.data(forKey: Self.stateKey)
             .flatMap { try? JSONDecoder().decode(SyncState.self, from: $0) } ?? SyncState()
@@ -229,6 +232,11 @@ final class SyncCenter {
         var touchedGyms: Set<UUID> = []
         var touchedMachines: Set<UUID> = []
         var reordered = false
+        /// The workouts deleted there that Apple Health still has, which only
+        /// the user can say what to do with, and here.
+        var leftInHealth: Set<UUID> = []
+        /// Those taken out of Apple Health from this notice.
+        var removedFromHealth: Set<UUID> = []
 
         /// Whether Undo has anything to put back.
         var canUndo: Bool {
@@ -296,6 +304,7 @@ final class SyncCenter {
                 }
             }
             note(plan, before: before)
+            await tellHealth(of: plan, before: before, in: context)
             return nil
         } catch {
             return SyncProblem.from(error)
@@ -322,6 +331,33 @@ final class SyncCenter {
         let machineIDs = Set(before.machines.keys).union(plan.result.machines.keys)
         notice.touchedMachines.formUnion(machineIDs.filter { before.machines[$0] != plan.result.machines[$0] })
         notice.reordered = notice.reordered || before.order != plan.result.order
+        inboxNotice = notice
+    }
+
+    /// Apple Health goes along with workouts changed in the web app. One
+    /// deleted there keeps its entry until the user, asked in the notice,
+    /// says otherwise.
+    private func tellHealth(of plan: InboxPlanner.Plan, before: InboxState, in context: ModelContext) async {
+        let deleted = Set(before.workouts.keys).subtracting(plan.result.workouts.keys)
+        followInHealth(Set(plan.result.workouts.keys.filter { before.workouts[$0] != nil && before.workouts[$0] != plan.result.workouts[$0] }), in: context)
+        let left = await health.inHealth(deleted)
+        health.forget(deleted)
+        guard !left.isEmpty, inboxNotice != nil else { return }
+        inboxNotice?.leftInHealth.formUnion(left)
+    }
+
+    private func followInHealth(_ ids: Set<UUID>, in context: ModelContext) {
+        guard !ids.isEmpty else { return }
+        let sessions = (try? context.fetch(FetchDescriptor(predicate: WorkoutSession.trained))) ?? []
+        health.follow(sessions.filter { ids.contains($0.id) })
+    }
+
+    /// The answer in the notice: out of Apple Health too.
+    func removeFromHealth() {
+        guard var notice = inboxNotice, !notice.leftInHealth.isEmpty else { return }
+        health.remove(notice.leftInHealth)
+        notice.removedFromHealth.formUnion(notice.leftInHealth)
+        notice.leftInHealth = []
         inboxNotice = notice
     }
 
@@ -370,6 +406,9 @@ final class SyncCenter {
             state.lastErrorAt = now()
             return
         }
+        followInHealth(notice.touchedWorkouts.subtracting(notice.removedFromHealth), in: context)
+        let sessions = (try? context.fetch(FetchDescriptor(predicate: WorkoutSession.trained))) ?? []
+        sessions.filter { notice.removedFromHealth.contains($0.id) }.forEach(health.add)
         syncInBackground(.automatic, in: context)
     }
 

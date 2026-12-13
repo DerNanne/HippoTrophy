@@ -80,9 +80,9 @@ struct WatchExercise: Codable, Equatable, Identifiable {
     var restSeconds: Int?
     /// `3×8 @ 60 kg`, nil without a last time.
     var lastTime: String?
-    /// Whether it is filed under Cardio: what kind of workout Apple Health
+    /// An `ExerciseCategory` raw value, for what kind of workout Apple Health
     /// is told.
-    var isCardio: Bool?
+    var categoryRawValue: String?
 
     var mode: UnilateralMode {
         UnilateralMode(rawValue: modeRawValue) ?? .bilateral
@@ -124,9 +124,10 @@ struct WatchWorkout: Codable, Equatable, Identifiable {
         }
     }
 
-    /// Cardio and nothing else, so no strength training.
-    var isCardio: Bool {
-        !exercises.isEmpty && exercises.allSatisfy { $0.isCardio == true }
+    /// What Apple Health is told while it is trained. The iPhone has the last
+    /// word, once it is known what was done.
+    var kind: WorkoutKind {
+        WorkoutKind(of: exercises.map { WorkoutKind.Exercise(category: $0.categoryRawValue, catalogKey: $0.catalogKey) })
     }
 
     /// `3 exercises • 12 sets`.
@@ -201,7 +202,8 @@ struct WatchContext: Codable, Equatable {
     /// Whether the watch measures the heart rate; nil as long as nobody was
     /// asked, which the watch does at the first workout.
     var measuresHeartRate: Bool?
-    /// Whether a measured workout is kept in Apple Health too.
+    /// Whether workouts are kept in Apple Health too; nil as long as nobody
+    /// said, and then they are where the watch measures.
     var savesToHealth: Bool?
     /// How the last workouts ended that ended on the iPhone.
     var endings: [WorkoutEnding]?

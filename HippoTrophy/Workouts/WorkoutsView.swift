@@ -31,6 +31,8 @@ struct WorkoutsView: View {
     /// The rows a swipe asked to delete, held until the dialog confirms it.
     /// Nothing else brings a deleted workout back.
     @State private var pendingDeletion: [WorkoutSession] = []
+    /// Those of them with an entry in Apple Health.
+    @State private var pendingInHealth: Set<UUID> = []
 
     /// The workouts done. The one being trained counts once it is finished;
     /// until then it is the banner.
@@ -156,9 +158,9 @@ struct WorkoutsView: View {
                                 sessionRow(session)
                             }
                             .onDelete { offsets in
-                                pendingDeletion = offsets
+                                askAboutDeleting(offsets
                                     .filter { group.sessions.indices.contains($0) }
-                                    .map { group.sessions[$0] }
+                                    .map { group.sessions[$0] })
                             }
                         }
                     }
@@ -252,7 +254,12 @@ struct WorkoutsView: View {
                 deletionTitle,
                 isPresented: Binding(get: { !pendingDeletion.isEmpty }, set: { if !$0 { pendingDeletion = [] } })
             ) {
-                Button("Delete", role: .destructive) { deletePendingSessions() }
+                if pendingInHealth.isEmpty {
+                    Button("Delete", role: .destructive) { deletePendingSessions() }
+                } else {
+                    Button("Delete Here and in Apple Health", role: .destructive) { deletePendingSessions(inHealthToo: true) }
+                    Button("Delete Only Here", role: .destructive) { deletePendingSessions() }
+                }
                 Button("Cancel", role: .cancel) { pendingDeletion = [] }
             } message: {
                 Text(deletionMessage)
@@ -374,16 +381,30 @@ struct WorkoutsView: View {
         WorkoutDeletion.message(
             setCount: pendingDeletion.reduce(0) { $0 + $1.setCount },
             workoutCount: pendingDeletion.count,
-            wasMeasured: pendingDeletion.contains { $0.heartRate != nil }
+            inHealth: pendingInHealth.count
         )
     }
 
-    private func deletePendingSessions() {
+    /// The question says what else goes, so Apple Health is asked first.
+    private func askAboutDeleting(_ sessions: [WorkoutSession]) {
+        Task {
+            pendingInHealth = await HealthKeeper.shared.inHealth(Set(sessions.map(\.id)))
+            pendingDeletion = sessions
+        }
+    }
+
+    private func deletePendingSessions(inHealthToo: Bool = false) {
+        let ids = Set(pendingDeletion.map(\.id))
         for session in pendingDeletion {
             modelContext.delete(session)
         }
         pendingDeletion = []
-        _ = saveContext("Could not delete workout.")
+        guard saveContext("Could not delete workout.") else { return }
+        if inHealthToo {
+            HealthKeeper.shared.remove(ids)
+        } else {
+            HealthKeeper.shared.forget(ids)
+        }
     }
 
     private func duplicateWorkout(_ session: WorkoutSession) {

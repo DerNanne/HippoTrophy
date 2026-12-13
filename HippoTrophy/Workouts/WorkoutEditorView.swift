@@ -28,6 +28,8 @@ struct WorkoutEditorView: View {
     @State private var showAlert = false
     @State private var showExerciseReorder = false
     @State private var showDatePicker = false
+    /// Whether Apple Health has the workout being trained, from its end before.
+    @State private var isInHealth = false
     @State private var selectedSides: [UUID: ExerciseSide] = [:]
     @State private var pendingModeChange: PendingModeChange?
     @State private var pendingEffortScaleChange: PendingEffortScaleChange?
@@ -699,6 +701,10 @@ struct WorkoutEditorView: View {
                 }
                 loadNamesWithHistory()
             }
+            .task(id: HealthKeeper.shared.revision) {
+                guard isBeingTrained else { return }
+                isInHealth = await !HealthKeeper.shared.inHealth([session.id]).isEmpty
+            }
             .task(id: historyHintExerciseID) {
                 guard historyHintExerciseID != nil else { return }
                 try? await Task.sleep(for: .seconds(2))
@@ -724,6 +730,7 @@ struct WorkoutEditorView: View {
             .modifier(DiscardChangesConfirmation(
                 isPresented: $showDiscardConfirmation,
                 trainedSetCount: isBeingTrained && discardSessionOnCancel ? session.setCount : nil,
+                isInHealth: isInHealth,
                 onDiscard: discardWorkout
             ))
             .alert(
@@ -874,7 +881,14 @@ struct WorkoutEditorView: View {
             TemplateShelf.remove(usesUp, in: modelContext)
         }
         if saveContext(session.isTemplate ? "Could not save template." : "Could not save workout.") {
-            endTraining(finishedAt: finishedAt ?? .now)
+            if isBeingTrained {
+                let pauses = runningWorkout.running?.pauses ?? []
+                let end = finishedAt ?? .now
+                endTraining(finishedAt: end)
+                HealthKeeper.shared.finished(session, at: end, pauses: pauses)
+            } else if !session.isTemplate {
+                HealthKeeper.shared.follow([session])
+            }
             dismiss()
         }
     }
@@ -890,6 +904,8 @@ struct WorkoutEditorView: View {
     }
 
     private func discardWorkout() {
+        // One taken up again was in Apple Health already.
+        let discarded: Set<UUID> = discardSessionOnCancel && !session.isTemplate ? [session.id] : []
         if discardSessionOnCancel {
             modelContext.delete(session)
         } else if let initialSnapshot,
@@ -901,6 +917,7 @@ struct WorkoutEditorView: View {
 
         if saveContext("Could not discard workout changes.") {
             endTraining()
+            HealthKeeper.shared.remove(discarded)
             dismiss()
         }
     }
