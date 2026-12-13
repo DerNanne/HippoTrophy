@@ -16,32 +16,25 @@ struct EditorSettingsSheet: View {
     var body: some View {
         NavigationStack {
             Form {
+                EditorSettingsSections(
+                    collapseOtherExercises: binding(\.collapseOtherExercises, \.collapseOtherExercises),
+                    showLastPerformance: binding(\.showLastPerformance, \.showLastPerformance),
+                    showExerciseTexts: binding(\.showExerciseTexts, \.showExerciseTexts),
+                    startWithOneSet: binding(\.startWithOneSet, \.startWithOneSet),
+                    guideThroughWorkout: binding(\.guideThroughWorkout, \.guideThroughWorkout),
+                    usesRestTimer: binding(\.usesRestTimer, \.usesRestTimer),
+                    timesSets: binding(\.timesSets, \.timesSets),
+                    defaultRestSeconds: binding(\.defaultRestSeconds, \.defaultRestSeconds),
+                    betweenSidesRestSeconds: binding(\.betweenSidesRestSeconds, \.betweenSidesRestSeconds),
+                    effortScale: binding(\.effortScale, \.effortScale),
+                    sideLayout: binding(\.sideLayout, \.sideLayout),
+                    showsTraining: isBeingTrained,
+                    explains: false
+                )
+
                 Section {
-                    Toggle("Collapse Other Exercises", isOn: binding(\.collapseOtherExercises, \.collapseOtherExercises))
-                    Toggle("Show Last Performance", isOn: binding(\.showLastPerformance, \.showLastPerformance))
-                    Toggle("Show Instructions and Notes", isOn: binding(\.showExerciseTexts, \.showExerciseTexts))
-                    Toggle("Start with One Set", isOn: binding(\.startWithOneSet, \.startWithOneSet))
-                    if isBeingTrained {
-                        Toggle("Guide Through Workout", isOn: binding(\.guideThroughWorkout, \.guideThroughWorkout))
-                        Toggle("Rest Timer", isOn: binding(\.usesRestTimer, \.usesRestTimer))
-                        restPicker("Rest After a Set", binding(\.defaultRestSeconds, \.defaultRestSeconds))
-                            .disabled(!settings.usesRestTimer)
-                        restPicker("Rest Between Sides", binding(\.betweenSidesRestSeconds, \.betweenSidesRestSeconds))
-                            .disabled(!settings.usesRestTimer)
-                        Toggle("Time Cardio and Isometrics", isOn: binding(\.timesSets, \.timesSets))
-                    }
-                    Picker("Rate Effort", selection: binding(\.effortScale, \.effortScale)) {
-                        ForEach(EffortScale.allCases) { scale in
-                            Text(scale.name).tag(scale)
-                        }
-                    }
-                    Picker("Show Left and Right", selection: binding(\.sideLayout, \.sideLayout)) {
-                        ForEach(SideLayout.allCases) { layout in
-                            Text(layout.title).tag(layout)
-                        }
-                    }
                 } footer: {
-                    Text("These hold for this workout only. What every workout starts with is in Settings → Workout Editor. Rate Effort is for exercises added from now on; those already here keep theirs.")
+                    Text("For this workout only. Settings → Workout Editor has what every workout starts with. Rate Effort is for exercises added from now on.")
                 }
 
                 if !overrides.isEmpty {
@@ -61,14 +54,6 @@ struct EditorSettingsSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
-    }
-
-    private func restPicker(_ title: String, _ selection: Binding<Int>) -> some View {
-        Picker(title, selection: selection) {
-            ForEach(RestDuration.choices, id: \.self) { seconds in
-                Text(RestDuration.text(seconds)).tag(seconds)
-            }
-        }
     }
 
     private func binding<Value: Equatable>(
