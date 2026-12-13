@@ -79,7 +79,7 @@ struct HealthImporter {
         case .time: measurement.durationSeconds.map(Double.init)
         case .heartRate: measurement.heartRate.map { Double($0.average) }
         case .number where field.label.exerciseKey == "Distance (km)".exerciseKey:
-            finds.compactMap(\.candidate.kilometers).max().map { ($0 * 100).rounded() / 100 }
+            HealthImportFind.fullestFirst(finds).compactMap(\.candidate.kilometers).first.map { ($0 * 100).rounded() / 100 }
         default: nil
         }
     }

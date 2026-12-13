@@ -123,6 +123,17 @@ struct HealthImporterTests {
         #expect(ride.energy?.active == 300)
     }
 
+    /// Time and distance belong together, so the longer distance of the other
+    /// recording does not get in between.
+    @Test func theDistanceComesFromTheRecordingTheTimeIsOf() throws {
+        let longer = found(.cycling, minutes: 52, kilometers: 21.4)
+        let shorter = found(.cycling, minutes: 51, kilometers: 21.9, source: "Ride Log")
+        _ = try bringIn([shorter, longer])
+        let ride = try #require(try sessions().first)
+        #expect(ride.durationSeconds == 52 * 60)
+        #expect(values(ride)["Distance (km)"] == 21.4)
+    }
+
     /// Nothing is offered twice, until the workout is deleted here.
     @Test func importedOnceIsImported() throws {
         let ride = found(.cycling)

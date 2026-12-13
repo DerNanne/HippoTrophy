@@ -21,6 +21,7 @@ struct HealthImportRow: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Label(candidate.activity.title, systemImage: candidate.activity.symbolName)
                             .font(.headline)
+                            .labelStyle(RowLabelStyle())
                         Text(candidate.start.formatted(date: .abbreviated, time: .shortened))
                             .font(.subheadline)
                         Text(details)
@@ -28,6 +29,7 @@ struct HealthImportRow: View {
                             .foregroundStyle(.secondary)
                         destination
                             .font(.footnote)
+                            .labelStyle(RowLabelStyle())
                             .padding(.top, 1)
                     }
                     Spacer(minLength: 0)
@@ -121,6 +123,17 @@ struct HealthImportRow: View {
 
     private func isGoing(to id: UUID) -> Bool {
         if case .workout(id, _) = row.destination { true } else { false }
+    }
+
+    /// Icon and words at the left edge of the lines between them. A list
+    /// gives a label's icon a column of its own, which pushes the words in.
+    private struct RowLabelStyle: LabelStyle {
+        func makeBody(configuration: Configuration) -> some View {
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                configuration.icon.foregroundStyle(.tint)
+                configuration.title
+            }
+        }
     }
 
     private static func name(_ workout: HealthImportWorkout) -> String {

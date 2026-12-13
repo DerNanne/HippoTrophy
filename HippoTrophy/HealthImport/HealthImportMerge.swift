@@ -6,8 +6,14 @@ nonisolated struct HealthImportFind: Hashable {
     var heartRate: HeartRate?
 
     /// How many of the measurements it has.
-    fileprivate var content: Int {
+    private var content: Int {
         (heartRate == nil ? 0 : 1) + (candidate.energy == nil ? 0 : 1)
+    }
+
+    /// The fuller recording first, then the longer: what there is twice comes
+    /// from the first that has it.
+    static func fullestFirst(_ finds: [HealthImportFind]) -> [HealthImportFind] {
+        finds.sorted { ($0.content, $0.candidate.trainedSeconds) > ($1.content, $1.candidate.trainedSeconds) }
     }
 }
 
@@ -34,9 +40,7 @@ nonisolated struct HealthImportMeasurement: Equatable {
         var trainedTimes: [DateInterval] = []
         var entries = known
 
-        // The fuller recording first, then the longer.
-        let byContent = finds.sorted { ($0.content, $0.candidate.trainedSeconds) > ($1.content, $1.candidate.trainedSeconds) }
-        for find in byContent {
+        for find in HealthImportFind.fullestFirst(finds) {
             let time = find.candidate.interval
             var entry = find.candidate.entry()
             if let found = find.heartRate, let taken = heartRateTimes, !taken.contains(where: { Self.overlap($0, time) }) {
