@@ -159,29 +159,29 @@ final class WatchStore: NSObject {
             expectsWorkoutUntil = nil
             guard leavesMeasuringTo != workout.id else { return }
             if log.measures(at: now) {
-                meter.start(isCardio: workout.isCardio)
+                meter.start(workout.kind)
             } else {
                 // Not asked for any more, or nothing done for hours: no
                 // workout to keep.
-                meter.end(at: nil, savesToHealth: false)
+                meter.end(nil, savesToHealth: false)
             }
         } else if expectsWorkoutUntil.map({ now < $0 }) != true {
-            meter.end(at: log.lastEnding?.endedAt, savesToHealth: log.savesToHealth ?? true)
+            meter.end(log.lastEnding, savesToHealth: log.keepsInHealth)
         }
     }
 
     /// The iPhone started a workout and opened the app to measure it. The
     /// workout itself is on its way.
-    func expectWorkout(isCardio: Bool) {
+    func expectWorkout(_ kind: WorkoutKind) {
         refresh()
         guard log.workout == nil else { return checkMeasuring() }
         expectsWorkoutUntil = .now.addingTimeInterval(60)
-        meter.start(isCardio: isCardio)
+        meter.start(kind)
         Task {
             try? await Task.sleep(for: .seconds(61))
             guard log.workout == nil else { return }
             expectsWorkoutUntil = nil
-            meter.end(at: nil, savesToHealth: false)
+            meter.end(nil, savesToHealth: false)
         }
     }
 

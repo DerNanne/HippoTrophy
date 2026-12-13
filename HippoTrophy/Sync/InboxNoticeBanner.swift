@@ -39,6 +39,19 @@ struct InboxNoticeBanner: View {
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
+                if !notice.leftInHealth.isEmpty {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(notice.leftInHealth.count == 1 ? "Still in Apple Health." : "\(notice.leftInHealth.count) of them still in Apple Health.")
+                        Spacer()
+                        Button("Remove There Too") { center.removeFromHealth() }
+                            .fontWeight(.semibold)
+                    }
+                    .font(.subheadline)
+                } else if !notice.removedFromHealth.isEmpty {
+                    Text("Removed from Apple Health.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
                 ForEach(Array(notice.conflicts.enumerated()), id: \.offset) { _, conflict in
                     warning("Waits in HippoTrophy Web: \(conflict.text).")
                 }

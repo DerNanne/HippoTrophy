@@ -2,13 +2,16 @@ import Foundation
 import HealthKit
 
 /// What HippoTrophy asks of Apple Health, the same on both devices, since an
-/// answer given on one counts on the other: to save workouts, and to read
-/// what the watch measures in them.
+/// answer given on one counts on the other: to save workouts, and, where the
+/// watch measures, to read what it measured and to tie it to them.
 @MainActor
 enum HealthAccess {
     static let store = HKHealthStore()
 
     static var isAvailable: Bool { HKHealthStore.isHealthDataAvailable() }
+
+    /// What the watch measures in a workout.
+    static let measuredTypes = [HKQuantityType(.heartRate), HKQuantityType(.activeEnergyBurned)]
 
     /// Whether a workout may be kept, without which the watch does not
     /// measure. Whether reading is allowed, Health never says: then there are
@@ -18,20 +21,46 @@ enum HealthAccess {
     }
 
     /// Asks, if nobody was asked yet. True where a workout may be kept.
-    static func request() async -> Bool {
+    /// Someone who does not measure is asked for workouts alone. The right to
+    /// write what is measured is for a workout saved anew after a change:
+    /// without it, its heart rate and calories could not come along.
+    static func request(measuring: Bool) async -> Bool {
         guard isAvailable else { return false }
+        let measured = measuring ? measuredTypes : []
         try? await store.requestAuthorization(
-            toShare: [.workoutType()],
-            read: [HKQuantityType(.heartRate), HKQuantityType(.activeEnergyBurned)]
+            toShare: Set([HKObjectType.workoutType()] + measured as [HKSampleType]),
+            read: Set(measured)
         )
         return status == .sharingAuthorized
     }
 
     /// What Health is told a workout was.
-    static func configuration(isCardio: Bool) -> HKWorkoutConfiguration {
+    static func configuration(for kind: WorkoutKind) -> HKWorkoutConfiguration {
         let configuration = HKWorkoutConfiguration()
-        configuration.activityType = isCardio ? .mixedCardio : .traditionalStrengthTraining
+        configuration.activityType = kind.activityType
         configuration.locationType = .indoor
         return configuration
+    }
+
+    /// Says whose entry it is. Of two with one identifier Health keeps the
+    /// one with the higher version, whichever device wrote it.
+    static func metadata(of workoutID: UUID, version: Int) -> [String: Any] {
+        [HKMetadataKeySyncIdentifier: workoutID.uuidString, HKMetadataKeySyncVersion: version]
+    }
+}
+
+nonisolated extension WorkoutKind {
+    var activityType: HKWorkoutActivityType {
+        switch self {
+        case .strength: .traditionalStrengthTraining
+        case .indoorCycling: .cycling
+        case .mixedCardio: .mixedCardio
+        case .flexibility: .flexibility
+        }
+    }
+
+    init?(_ activityType: HKWorkoutActivityType) {
+        guard let kind = Self.allCases.first(where: { $0.activityType == activityType }) else { return nil }
+        self = kind
     }
 }

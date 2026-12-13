@@ -8,6 +8,9 @@ struct DiscardChangesConfirmation: ViewModifier {
     /// the whole workout: its sets were saved as they were ticked, so
     /// "unsaved changes" would undersell what goes.
     var trainedSetCount: Int?
+    /// Whether that workout is in Apple Health: it was finished before, and
+    /// taken up again.
+    var isInHealth = false
     let onDiscard: () -> Void
 
     func body(content: Content) -> some View {
@@ -16,7 +19,7 @@ struct DiscardChangesConfirmation: ViewModifier {
                 Button("Keep Training", role: .cancel) {}
                 Button("Discard Workout", role: .destructive, action: onDiscard)
             } message: {
-                Text(WorkoutDeletion.message(setCount: trainedSetCount))
+                Text(WorkoutDeletion.message(setCount: trainedSetCount, inHealth: isInHealth ? 1 : 0, takesHealthAlong: true))
             }
         } else {
             content.alert("Discard Changes?", isPresented: $isPresented) {

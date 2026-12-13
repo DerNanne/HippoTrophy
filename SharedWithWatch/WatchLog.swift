@@ -176,6 +176,12 @@ struct WatchLog: Codable, Equatable {
         workout?.startedAt != nil && measuresHeartRate == true && idleVerdict(at: now) != .end
     }
 
+    /// Whether a measured workout is kept in Apple Health: as the iPhone's
+    /// `HealthKeeper.savesWorkouts`.
+    var keepsInHealth: Bool {
+        savesToHealth ?? (measuresHeartRate == true)
+    }
+
     /// Whether to ask about it: once, with the first workout.
     var asksAboutHeartRate: Bool {
         workout?.startedAt != nil && measuresHeartRate == nil

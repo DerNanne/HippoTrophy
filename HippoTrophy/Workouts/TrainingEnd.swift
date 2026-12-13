@@ -31,7 +31,9 @@ enum TrainingEnd {
             if let usesUp { TemplateShelf.remove(usesUp, in: context) }
         }
         stopTimers()
+        let pauses = running.running?.pauses ?? []
         running.finish(at: endedAt, automatically: automatically)
+        HealthKeeper.shared.finished(session, at: endedAt, pauses: pauses)
     }
 
     static func stopTimers() {

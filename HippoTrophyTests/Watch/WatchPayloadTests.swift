@@ -498,7 +498,10 @@ struct WatchPayloadTests {
         #expect(try make(in: context, defaults: store).measuresHeartRate == nil)
         _ = operations.apply([WatchOp(seq: 1, workoutID: UUID(), kind: .measureHeartRate(true))], after: [:])
         #expect(try make(in: context, defaults: store).measuresHeartRate == true)
-        #expect(try make(in: context, defaults: store).savesToHealth == true)
+        // Nobody said, and then it goes with the heart rate.
+        #expect(try make(in: context, defaults: store).savesToHealth == nil)
+        store.set(false, forKey: SettingsKey.savesToHealth)
+        #expect(try make(in: context, defaults: store).savesToHealth == false)
     }
 
     @Test func discardTakesTheWorkoutAway() throws {

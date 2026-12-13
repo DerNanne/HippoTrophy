@@ -12,9 +12,13 @@ struct InboxSyncTests {
     private let defaults: UserDefaults
     private let context: ModelContext
     private let bench: ExerciseDefinition
+    private let shelf = FakeHealth()
+    private let health: HealthKeeper
 
     init() throws {
         defaults = try #require(UserDefaults(suiteName: "InboxSyncTests-\(UUID().uuidString)"))
+        health = HealthKeeper(shelf: shelf, defaults: defaults)
+        health.start()
         context = ModelContext(try ModelContainer(
             for: Schema(AppSchema.models), configurations: ModelConfiguration(isStoredInMemoryOnly: true)
         ))
@@ -30,6 +34,7 @@ struct InboxSyncTests {
             secrets: SyncSecrets(read: { kept.value }, write: { kept.value = $0; return true }),
             session: server.session,
             workoutRunning: { running },
+            health: health,
             now: { Date(timeIntervalSinceReferenceDate: 815_000_000) }
         )
     }
@@ -249,6 +254,57 @@ struct InboxSyncTests {
 
         center.undoInbox(in: context)
         #expect(try workouts().map(\.id) == [chest.id])
+    }
+
+    /// Nobody can be asked while a sync runs, so the notice asks: until then
+    /// the entry in Apple Health stays.
+    @Test func aWorkoutDeletedInTheWebAppLeavesHealthOnlyWhenToldTo() async throws {
+        let session = try #require(try workouts().first)
+        session.durationSeconds = 3600
+        try context.save()
+        let id = session.id
+        health.add(session)
+        await health.settled()
+        let center = try await connected()
+        await center.sync(.automatic, in: context)
+
+        let chest = try #require(try InboxApplier.state(in: context).workouts[id])
+        try leave("1.json", .deleteWorkout(id: id, base: chest))
+        await center.sync(.automatic, in: context)
+        await health.settled()
+        #expect(center.inboxNotice?.leftInHealth == [id])
+        #expect(shelf.held[id] != nil)
+
+        center.removeFromHealth()
+        await health.settled()
+        #expect(center.inboxNotice?.leftInHealth == [])
+        #expect(shelf.held.isEmpty)
+
+        center.undoInbox(in: context)
+        await health.settled()
+        #expect(try workouts().map(\.id) == [id])
+        #expect(shelf.held[id] != nil)
+    }
+
+    @Test func aWorkoutMovedInTheWebAppMovesInHealth() async throws {
+        let session = try #require(try workouts().first)
+        session.durationSeconds = 3600
+        try context.save()
+        let id = session.id
+        health.add(session)
+        let center = try await connected()
+        await center.sync(.automatic, in: context)
+        let chest = try #require(try InboxApplier.state(in: context).workouts[id])
+        var moved = chest
+        moved.date += 7200
+        try leave("1.json", .putWorkout(workout: moved, base: chest))
+        await center.sync(.automatic, in: context)
+        await health.settled()
+        #expect(shelf.held[id]?.entry.start == moved.date)
+
+        center.undoInbox(in: context)
+        await health.settled()
+        #expect(shelf.held[id]?.entry.start == chest.date)
     }
 
     /// A workout with a set done at each of `times`, nil for a set without one.

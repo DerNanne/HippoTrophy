@@ -21,7 +21,7 @@ final class HeartRateMeter: NSObject {
     @ObservationIgnored private var isStarting = false
     @ObservationIgnored private var staleTask: Task<Void, Never>?
     /// Asked to end while it was still starting.
-    @ObservationIgnored private var endWhenStarted: (date: Date?, saves: Bool)?
+    @ObservationIgnored private var endWhenStarted: (ending: WorkoutEnding?, saves: Bool)?
 
     /// A reading older than this says nothing about now.
     private static let staleAfter: Duration = .seconds(30)
@@ -30,7 +30,7 @@ final class HeartRateMeter: NSObject {
 
     /// Starts measuring, unless it does already or may not. Without the
     /// permission the workout goes on as it would without a meter.
-    func start(isCardio: Bool) {
+    func start(_ kind: WorkoutKind) {
         guard !isStarting else {
             endWhenStarted = nil
             return
@@ -39,12 +39,12 @@ final class HeartRateMeter: NSObject {
         isStarting = true
         Task {
             defer { isStarting = false }
-            guard await HealthAccess.request() else {
+            guard await HealthAccess.request(measuring: true) else {
                 endWhenStarted = nil
                 return
             }
             do {
-                let configuration = HealthAccess.configuration(isCardio: isCardio)
+                let configuration = HealthAccess.configuration(for: kind)
                 let session = try HKWorkoutSession(healthStore: HealthAccess.store, configuration: configuration)
                 let builder = session.associatedWorkoutBuilder()
                 builder.dataSource = HKLiveWorkoutDataSource(healthStore: HealthAccess.store, workoutConfiguration: configuration)
@@ -55,9 +55,9 @@ final class HeartRateMeter: NSObject {
             } catch {
                 detach()
             }
-            if let ending = endWhenStarted {
+            if let waiting = endWhenStarted {
                 endWhenStarted = nil
-                end(at: ending.date, savesToHealth: ending.saves)
+                end(waiting.ending, savesToHealth: waiting.saves)
             }
         }
     }
@@ -87,11 +87,14 @@ final class HeartRateMeter: NSObject {
 
     // MARK: - Ending
 
-    /// Ends the session, and keeps the workout in Health as it was until
-    /// `date` — or not at all, with nil or where the user does not want it.
-    func end(at date: Date?, savesToHealth: Bool) {
+    /// Ends the session, and keeps the workout in Health as it was until it
+    /// ended — or not at all, where it was discarded or the user does not
+    /// want it. The entry says which workout it is of. The time it is saved
+    /// at is its version, which is above any the iPhone gave an entry before:
+    /// what was measured takes the place of what the iPhone knew.
+    func end(_ ending: WorkoutEnding?, savesToHealth: Bool) {
         guard !isStarting else {
-            endWhenStarted = (date, savesToHealth)
+            endWhenStarted = (ending, savesToHealth)
             return
         }
         guard let session, let builder else { return }
@@ -99,8 +102,9 @@ final class HeartRateMeter: NSObject {
         detachViews()
         Task {
             session.stopActivity(with: .now)
-            if let date, savesToHealth, let start, date > start {
+            if let ending, let date = ending.endedAt, savesToHealth, let start, date > start {
                 do {
+                    try await builder.addMetadata(HealthAccess.metadata(of: ending.workoutID, version: Int(Date.now.timeIntervalSince1970)))
                     try await builder.endCollection(at: date)
                     try await builder.finishWorkout()
                 } catch {
@@ -152,7 +156,8 @@ extension HeartRateMeter: HKWorkoutSessionDelegate {
         guard toState == .ended || toState == .stopped else { return }
         Task { @MainActor in
             guard workoutSession === session else { return }
-            end(at: date, savesToHealth: WatchStore.shared.log.savesToHealth ?? true)
+            let log = WatchStore.shared.log
+            end(log.workout.map { WorkoutEnding(workoutID: $0.id, endedAt: date) }, savesToHealth: log.keepsInHealth)
             WatchStore.shared.measurementWasTaken()
         }
     }

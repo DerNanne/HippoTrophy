@@ -40,8 +40,8 @@ nonisolated enum SettingsKey {
     /// Whether the watch measures the heart rate in a workout. Off until it
     /// is turned on; unset also means nobody was asked, and the watch does.
     static let measuresHeartRate = "measuresHeartRate"
-    /// Whether the watch keeps a measured workout in Apple Health too. On
-    /// until it is turned off, and nothing without `measuresHeartRate`.
+    /// Whether finished workouts are kept in Apple Health too. Unset they are
+    /// where the watch measures; see `HealthKeeper.savesWorkouts`.
     static let savesToHealth = "savesToHealth"
     /// Whether the backup on the user's server carries what was measured. On
     /// until it is turned off; an export to a file asks each time.
@@ -247,6 +247,9 @@ struct SettingsView: View {
                 // Nothing to set for someone without a watch.
                 if WatchLink.shared.isPaired {
                     WatchSettingsSection()
+                }
+                if HealthAccess.isAvailable {
+                    HealthSettingsSection()
                 }
 
                 Section {

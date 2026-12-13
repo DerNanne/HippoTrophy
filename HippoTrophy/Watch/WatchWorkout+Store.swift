@@ -28,7 +28,7 @@ struct WatchContextBuilder {
             watchWorkout: watchSession.map { workout($0, startedAt: $0.date, overrides: nil) },
             applied: applied,
             measuresHeartRate: defaults.object(forKey: SettingsKey.measuresHeartRate) as? Bool,
-            savesToHealth: defaults.object(forKey: SettingsKey.savesToHealth) as? Bool ?? true,
+            savesToHealth: defaults.object(forKey: SettingsKey.savesToHealth) as? Bool,
             endings: endings
         )
     }
@@ -75,7 +75,7 @@ struct WatchContextBuilder {
                     tracksSets: entry.tracksSets(among: Array(definitions.values)),
                     restSeconds: restDefinition?.restSeconds,
                     lastTime: showsLastTime ? history[entry.identity].flatMap(LastPerformance.init(entry:))?.performance(unit: unit) : nil,
-                    isCardio: definitions[entry.definitionID]?.category == .cardio
+                    categoryRawValue: definitions[entry.definitionID]?.category?.rawValue
                 )
             }
         }

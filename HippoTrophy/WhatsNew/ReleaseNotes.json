@@ -20,8 +20,17 @@
           "points": [
             "Turn it on under Settings → Apple Watch. It stays off until you do.",
             "The watch shows your heart rate beside the set, also for a workout started on your iPhone.",
-            "The workout is saved to Apple Health too, with heart rate and calories, unless you turn that off.",
             "Backups and your own server carry the heart rate. Both have a switch to leave it out."
+          ]
+        },
+        {
+          "symbol": "heart.text.square",
+          "title": "Apple Health",
+          "text": "Your finished workouts can go to Apple Health, with or without a watch.",
+          "points": [
+            "Measuring your heart rate turns it on. Otherwise, or to turn it off, go to Settings → Apple Health.",
+            "Change a workout and its entry follows. Delete it and the app asks about the entry.",
+            "A workout's page says whether it is in Apple Health. Take it out or add it there."
           ]
         },
         {

@@ -4,16 +4,23 @@ import Foundation
 /// goes: swiped away in the list, or discarded while it is being trained.
 nonisolated enum WorkoutDeletion {
     /// "3 logged sets are deleted with it. This cannot be undone."
-    /// One measured by the watch may be in Apple Health too, which is the
-    /// user's to tidy up: it stays there, and the message says so.
-    static func message(setCount: Int, workoutCount: Int = 1, wasMeasured: Bool = false) -> String {
+    /// `inHealth` counts those in Apple Health too. Deleting asks about them,
+    /// with a button for each answer; discarding takes the entry along and
+    /// says so, with `takesHealthAlong`.
+    static func message(setCount: Int, workoutCount: Int = 1, inHealth: Int = 0, takesHealthAlong: Bool = false) -> String {
         let owner = workoutCount == 1 ? "it" : "them"
         let logged = switch setCount {
         case 0: "Nothing was logged in \(owner)."
         case 1: "1 logged set is deleted with \(owner)."
         default: "\(setCount) logged sets are deleted with \(owner)."
         }
-        let health = wasMeasured ? " What was saved to Apple Health stays there." : ""
+        let health = switch inHealth {
+        case 0: ""
+        case _ where takesHealthAlong: " Its entry in Apple Health goes too."
+        case workoutCount: workoutCount == 1 ? " It is also in Apple Health." : " They are also in Apple Health."
+        case 1: " 1 of them is also in Apple Health."
+        default: " \(inHealth) of them are also in Apple Health."
+        }
         return "\(logged) This cannot be undone.\(health)"
     }
 }

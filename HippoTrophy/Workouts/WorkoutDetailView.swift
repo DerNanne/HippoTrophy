@@ -20,6 +20,8 @@ struct WorkoutDetailView: View {
     /// Resume was tapped. The editor opens from the start screen, and only
     /// once this page is off the stack: pushed while it leaves, it stays empty.
     @State private var resumesOnceGone = false
+    /// Whether Apple Health has the workout; nil until it has answered.
+    @State private var isInHealth: Bool?
     @State private var historyExerciseID: UUID?
     @State private var identitiesWithHistory: Set<ExerciseIdentity> = []
     @State private var showExportOptions = false
@@ -90,6 +92,9 @@ struct WorkoutDetailView: View {
                         Label("Resume Workout", systemImage: "play.fill")
                     }
                 }
+                if !session.isTemplate, !RunningWorkoutCenter.shared.isRunning(session.id) {
+                    HealthEntryRow(session: session, isInHealth: $isInHealth)
+                }
             }
 
             if let heartRate = session.heartRate {
@@ -132,6 +137,10 @@ struct WorkoutDetailView: View {
             ExerciseHistoryView(exerciseName: exercise.name, identity: exercise.identity, currentSessionID: session.id)
         }
         .onAppear(perform: loadNamesWithHistory)
+        .task(id: HealthKeeper.shared.revision) {
+            guard !session.isTemplate else { return }
+            isInHealth = await !HealthKeeper.shared.inHealth([session.id]).isEmpty
+        }
         .onDisappear {
             guard resumesOnceGone else { return }
             resumesOnceGone = false
