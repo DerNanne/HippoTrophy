@@ -255,6 +255,16 @@ struct WatchContext: Codable, Equatable {
     var savesToHealth: Bool?
     /// How the last workouts ended that ended on the iPhone.
     var endings: [WorkoutEnding]?
+    /// The last times of every exercise above, newest first, by its
+    /// definition. Nil where it did not fit, and then the watch goes on with
+    /// what it has.
+    var history: [UUID: [WatchPastTime]]?
+
+    var withoutHistory: WatchContext {
+        var context = self
+        context.history = nil
+        return context
+    }
 }
 
 /// One thing done on the watch. Operations are numbered and sent again until

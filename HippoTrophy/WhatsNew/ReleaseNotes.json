@@ -1,6 +1,24 @@
 {
   "builds": [
     {
+      "build": 37,
+      "highlights": [
+        {
+          "symbol": "applewatch",
+          "title": "Your Last Times on the Watch",
+          "text": "See what you lifted the last times, right beside the set.",
+          "points": [
+            "Swipe left from the set for the last ten times of the exercise: weight, reps and effort, set by set.",
+            "During a rest it shows the exercise that comes next.",
+            "It is there with your iPhone in the locker, too."
+          ]
+        }
+      ],
+      "changes": [
+        "On Apple Watch, the Digital Crown changes the number again after you swiped to another page and back."
+      ]
+    },
+    {
       "build": 36,
       "highlights": [
         {

@@ -12,7 +12,8 @@ struct WatchContextBuilder {
         let sessions = try context.fetch(FetchDescriptor<WorkoutSession>())
         let definitions = try context.fetch(FetchDescriptor<ExerciseDefinition>())
         let definitionsByID = Dictionary(definitions.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let history = ExerciseHistory.fetch(in: context, excludingSession: running?.sessionID).latestLogged
+        let allHistory = ExerciseHistory.fetch(in: context, excludingSession: running?.sessionID)
+        let history = allHistory.latestLogged
 
         func workout(_ session: WorkoutSession, startedAt: Date?, overrides: EditorSettingsOverrides?) -> WatchWorkout {
             build(session, startedAt: startedAt, overrides: overrides, definitions: definitionsByID, history: history)
@@ -20,7 +21,7 @@ struct WatchContextBuilder {
 
         let runningSession = running.flatMap { running in sessions.first { $0.id == running.sessionID } }
         let watchSession = watchWorkoutID.flatMap { id in id == running?.sessionID ? nil : sessions.first { $0.id == id } }
-        return WatchContext(
+        var made = WatchContext(
             weightUnitRawValue: defaults.string(forKey: SettingsKey.weightUnit) ?? WeightUnit.kilograms.rawValue,
             effortLayout: defaults.string(forKey: SettingsKey.watchEffortLayout).flatMap(WatchEffortLayout.init(rawValue:)) ?? .standard,
             templates: TemplateShelf(sessions).templates.map { workout($0, startedAt: nil, overrides: nil) },
@@ -31,6 +32,24 @@ struct WatchContextBuilder {
             savesToHealth: defaults.object(forKey: SettingsKey.savesToHealth) as? Bool,
             endings: endings
         )
+        let workouts = made.templates + [made.running, made.watchWorkout].compactMap(\.self)
+        made.history = pastTimes(of: workouts.flatMap(\.exercises), in: allHistory, besides: watchSession?.id)
+        return made
+    }
+
+    /// The last times of each exercise, by its definition, which is what the
+    /// watch knows it by: once each, however many templates it is in.
+    /// `trainedNow` is a workout still going on, which is not its own history.
+    private func pastTimes(of exercises: [WatchExercise], in history: ExerciseHistory, besides trainedNow: UUID?) -> [UUID: [WatchPastTime]] {
+        let identities = Dictionary(
+            exercises.map { ($0.definitionID, ExerciseIdentity(name: $0.name, catalogKey: $0.catalogKey)) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        let unit = WeightUnit.current
+        let earlier = ExerciseHistory(entries: history.entries, excludingSession: trainedNow)
+        let times = earlier.lastLogged(WatchPastTime.count, of: Set(identities.values))
+            .mapValues { $0.compactMap { WatchPastTime(entry: $0, unit: unit) } }
+        return identities.compactMapValues { times[$0] }.filter { !$0.value.isEmpty }
     }
 
     private func build(

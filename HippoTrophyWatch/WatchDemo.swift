@@ -35,7 +35,7 @@ extension WatchLog {
             }
         }
         let template = WatchWorkout(id: UUID(), name: "Push Day", notes: "", gymID: nil, startedAt: nil, usesUpID: nil, defaultRestSeconds: 120, betweenSidesRestSeconds: 30, exercises: [bench, row, curl, press], sets: sets(bench, count: 3, weight: 62.5, reps: 8) + sets(row, count: 3, weight: 27.5, reps: nil) + curlSets + sets(press, count: 2, weight: nil, reps: nil))
-        log.receive(WatchContext(weightUnitRawValue: "kg", effortLayout: state.hasSuffix("grid") ? .grid : .list, templates: [template, { var pull = template; pull.id = UUID(); pull.name = "Pull Day with a rather long name"; return pull }()], running: nil, watchWorkout: nil, applied: [:], measuresHeartRate: state == "ask" ? nil : state == "measure"))
+        log.receive(WatchContext(weightUnitRawValue: "kg", effortLayout: state.hasSuffix("grid") ? .grid : .list, templates: [template, { var pull = template; pull.id = UUID(); pull.name = "Pull Day with a rather long name"; return pull }()], running: nil, watchWorkout: nil, applied: [:], measuresHeartRate: state == "ask" ? nil : state == "measure", history: pastTimes(bench: bench, row: row, curl: curl)))
         guard state != "templates" else { return log }
         if state.hasPrefix("cardio") {
             return cardio(state, in: log) { value("f1", "Duration", .time, 600) }
@@ -58,6 +58,27 @@ extension WatchLog {
             log.select(set.id)
         }
         return log
+    }
+
+    /// Every kind of line the history page has. The press has no history.
+    private static func pastTimes(bench: WatchExercise, row: WatchExercise, curl: WatchExercise) -> [UUID: [WatchPastTime]] {
+        func time(_ daysAgo: Double, _ scale: EffortScale, _ sets: [WatchPastSet]) -> WatchPastTime {
+            WatchPastTime(date: .now.addingTimeInterval(-daysAgo * 86_400), effortScale: scale, sets: sets)
+        }
+        func set(_ load: String, _ reps: Int, _ effort: Double?, side: SetSide? = nil, details: String? = nil) -> WatchPastSet {
+            WatchPastSet(sideRawValue: side?.rawValue, load: load, count: "\(reps) reps", details: details, effortValue: effort)
+        }
+        return [
+            bench.definitionID: [
+                time(3, .levels, [set("60 kg", 8, 1), set("60 kg", 8, 1), set("62,5 kg", 6, 2)]),
+                time(7, .levels, [set("60 kg", 8, 0), set("60 kg", 8, nil), set("102,25 kg", 12, 2, details: "Seat 4")]),
+                time(15, .off, [set("—", 15, nil), set("22,5 kg assist", 12, nil)]),
+                time(22, .levels, [WatchPastSet(load: "10:00", details: "Level 4", effortValue: 1)]),
+                time(80, .levels, [WatchPastSet(load: "10:00", details: "Level 4 · Distance (km) 3,2 · 132 bpm", effortValue: 0)])
+            ],
+            row.definitionID: [time(1, .rir, [set("27,5 kg", 10, 2), set("27,5 kg", 10, 0.5), set("27,5 kg", 9, 0)])],
+            curl.definitionID: [time(2, .levels, [set("12,5 kg", 12, 1, side: .left), set("15 kg", 12, 0, side: .right), set("12,5 kg", 10, 2, side: .left), set("15 kg", 11, 1, side: .right)])]
+        ]
     }
 
     /// A ride to time: before Start, with the clock running, paused, past its

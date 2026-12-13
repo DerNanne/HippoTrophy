@@ -59,6 +59,9 @@ struct WatchLog: Codable, Equatable {
     /// The setting on the iPhone; nil as long as nobody was asked.
     private(set) var measuresHeartRate: Bool?
     private(set) var savesToHealth: Bool?
+    /// The last times of the exercises the watch knows, by their definition.
+    /// Optional, so a log kept by an earlier build reads.
+    private(set) var history: [UUID: [WatchPastTime]]?
     /// The heart rate of `workout` so far.
     private(set) var recorder: HeartRateRecorder?
     /// Its calories so far. Optional, so a log kept by an earlier build reads.
@@ -81,6 +84,16 @@ struct WatchLog: Codable, Equatable {
 
     var currentSet: WatchSet? {
         workout?.sets.first { $0.id == currentSetID }
+    }
+
+    /// The exercise whose set is to do, during a rest the one after it.
+    var currentExercise: WatchExercise? {
+        currentSet.flatMap { workout?.exercise(of: $0) }
+    }
+
+    /// The last times of an exercise, newest first; empty without any.
+    func pastTimes(of exercise: WatchExercise) -> [WatchPastTime] {
+        history?[exercise.definitionID] ?? []
     }
 
     /// The templates to train from here. One without sets has nothing to
@@ -551,6 +564,7 @@ struct WatchLog: Codable, Equatable {
             measuresHeartRate = context.measuresHeartRate
         }
         savesToHealth = context.savesToHealth
+        if let history = context.history { self.history = history }
 
         let known = [context.running, context.watchWorkout].compactMap { $0 }
         if let workout {

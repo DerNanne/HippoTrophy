@@ -78,6 +78,14 @@ struct ExerciseHistory {
         return latest
     }
 
+    /// The last `count` entries measured of each of `identities`, newest first.
+    func lastLogged(_ count: Int, of identities: Set<ExerciseIdentity>) -> [ExerciseIdentity: [ExerciseEntry]] {
+        Dictionary(grouping: trained.filter { identities.contains($0.identity) }, by: \.identity)
+            .mapValues { entries in
+                Array(entries.sorted { Self.date(of: $0) > Self.date(of: $1) }.lazy.filter(\.hasLoggedData).prefix(count))
+            }
+    }
+
     /// The entries logged from one definition, by id — templates' included,
     /// since whatever happens to the definition happens to them too.
     func entries(loggedFrom definitionID: UUID) -> [ExerciseEntry] {
