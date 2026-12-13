@@ -1,9 +1,9 @@
 import Foundation
 
-/// The clock of one set, from Start to Done: for cardio, where how long it
-/// took is the point and a tick says nothing about it. It stands on the set
-/// itself, in the store as on the watch, so a clock started on one device is
-/// the same one on the other and outlasts a quit app.
+/// The clock of one set, from Start to Done: for cardio and isometrics, where
+/// how long it took is the point and a tick says nothing about it. It stands
+/// on the set itself, in the store as on the watch, so a clock started on one
+/// device is the same one on the other and outlasts a quit app.
 ///
 /// Optional throughout: a set only ticked off has none.
 nonisolated struct SetTiming: Codable, Hashable {
@@ -37,6 +37,18 @@ nonisolated struct SetTiming: Codable, Hashable {
         self.pauses = pauses
         self.seconds = seconds
         self.heartRate = heartRate
+    }
+
+    /// What `ExerciseCategory` files under these is trained for a time, so its
+    /// sets can be timed.
+    private static let timedCategories: Set<String> = [WorkoutKind.cardioCategory, WorkoutKind.isometricsCategory]
+    private static let filledKinds: Set<String> = ["time", "heartRate"]
+
+    /// Whether the sets of an exercise offer Start: one trained for a time,
+    /// with a field for the clock to fill. Category and kinds as raw values,
+    /// which is how both devices have them.
+    static func times(category: String?, fieldKinds: [String]) -> Bool {
+        category.map(timedCategories.contains) == true && fieldKinds.contains(where: filledKinds.contains)
     }
 
     /// Not over yet, paused or not.
@@ -191,11 +203,24 @@ nonisolated struct TimedSet: Equatable {
     /// Done: what the clock counted and the watch measured take the place of
     /// what was planned. What was typed since Start stays. `answer` is the time
     /// given to the question whether it still goes on, which is the last word.
-    mutating func finish(at now: Date, after answer: Int? = nil, measured: HeartRate? = nil) {
-        guard var timing = clock else { return }
+    ///
+    /// `tick` and `mode` say whether a side is still to come, as with a tap on
+    /// the tick: after the first of two the set stays open and its time is the
+    /// plan of the other side. The set says one time for both, which is the
+    /// shorter: so long both were held. Without them the set is over either
+    /// way, as with a workout that ends. Returns where the tick stands now.
+    @discardableResult
+    mutating func finish(at now: Date, after answer: Int? = nil, measured: HeartRate? = nil, tick: SetTick = .open, mode: UnilateralMode = .bilateral) -> SetTick {
+        guard var timing = clock else { return tick }
         timing.end(at: now, after: answer)
         if let trained = timing.seconds, answer != nil || seconds == timing.plannedSeconds {
-            seconds = trained
+            let otherSide = tick == .oneSideDone && answer == nil ? timing.plannedSeconds : nil
+            seconds = min(trained, otherSide ?? trained)
+        }
+        let next = tick.tapped(mode: mode)
+        guard next == .done else {
+            self.timing = nil
+            return next
         }
         // The plan is no measurement: without one the field is empty.
         if heartRate == timing.plannedHeartRate { heartRate = nil }
@@ -203,6 +228,7 @@ nonisolated struct TimedSet: Equatable {
         isDone = true
         doneAt = timing.date(after: TimeInterval(timing.seconds ?? 0))
         measure(measured)
+        return next
     }
 
     /// Nobody answered: it took as long as planned, which is what the field

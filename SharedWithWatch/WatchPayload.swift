@@ -133,8 +133,8 @@ struct WatchWorkout: Codable, Equatable, Identifiable {
     var usesUpID: UUID?
     var defaultRestSeconds: Int
     var betweenSidesRestSeconds: Int
-    /// Whether cardio offers Start, by the setting or by this workout's own.
-    var timesCardio: Bool?
+    /// Whether sets offer Start, by the setting or by this workout's own.
+    var timesSets: Bool?
     var exercises: [WatchExercise]
     var sets: [WatchSet]
 
@@ -153,12 +153,11 @@ struct WatchWorkout: Codable, Equatable, Identifiable {
             .min { ($0.timing?.startedAt ?? .distantFuture) < ($1.timing?.startedAt ?? .distantFuture) }
     }
 
-    /// Whether `set` offers Start: an open set of a cardio exercise that has
-    /// something to fill, in a workout being trained, while no clock runs.
+    /// Whether `set` offers Start: an open set of an exercise trained for a
+    /// time, in a workout being trained, while no clock runs.
     func offersStart(_ set: WatchSet) -> Bool {
-        startedAt != nil && timesCardio == true && !set.isDone && clockedSet == nil
-            && exercise(of: set)?.categoryRawValue == WorkoutKind.cardioCategory
-            && set.values.contains { $0.kind == .time || $0.kind == .heartRate }
+        startedAt != nil && timesSets == true && !set.isDone && clockedSet == nil
+            && SetTiming.times(category: exercise(of: set)?.categoryRawValue, fieldKinds: set.values.map(\.kindRawValue))
     }
 
     /// Rates an exercise's sets on `scale` from now on, without the ratings

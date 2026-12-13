@@ -238,35 +238,35 @@ struct SetPage: View {
             store.update { $0.tick(set.id, at: .now) }
             WKInterfaceDevice.current().play(.success)
         } label: {
-            Label(doneTitle(tick, set, exercise), systemImage: tick == .done ? "arrow.uturn.backward" : "checkmark")
-                .fontWeight(.semibold)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .frame(maxWidth: .infinity, minHeight: 30)
+            let title = tick.title(side: set.side, mode: exercise.mode)
+            let symbol = tick == .done ? "arrow.uturn.backward" : "checkmark"
+            // Beside Start there is no room for "Side Done": the checkmark
+            // alone says it.
+            ViewThatFits(in: .horizontal) {
+                Label(title, systemImage: symbol)
+                Image(systemName: symbol)
+            }
+            .fontWeight(.semibold)
+            .lineLimit(1)
+            .frame(maxWidth: .infinity, minHeight: 30)
+            .accessibilityElement()
+            .accessibilityLabel(title)
         }
         .tint(tick == .done ? .gray : .green)
         .buttonStyle(.borderedProminent)
         .buttonBorderShape(.roundedRectangle(radius: 12))
     }
-
-    private func doneTitle(_ tick: SetTick, _ set: WatchSet, _ exercise: WatchExercise) -> String {
-        switch tick {
-        case .open:
-            if let side = set.side.title { return "\(side) Done" }
-            return exercise.mode == .oneSided ? "Side Done" : "Done"
-        case .oneSideDone: return "Other Side Done"
-        case .done: return "Not Done"
-        }
-    }
 }
 
-extension SetSide {
-    /// The side in words, nil for a set that is both.
-    var title: String? {
+extension SetTick {
+    /// What the button says a tap does, with or without a clock on the set.
+    func title(side: SetSide, mode: UnilateralMode) -> String {
         switch self {
-        case .both: return nil
-        case .left: return "Left"
-        case .right: return "Right"
+        case .open:
+            if let side = side.title { return "\(side) Done" }
+            return mode == .oneSided ? "Side Done" : "Done"
+        case .oneSideDone: return "Other Side Done"
+        case .done: return "Not Done"
         }
     }
 }

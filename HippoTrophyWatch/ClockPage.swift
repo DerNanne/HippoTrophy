@@ -8,13 +8,16 @@ struct ClockPage: View {
     let timing: SetTiming
     private let store = WatchStore.shared
 
-    private var exerciseName: String {
-        store.log.workout?.exercise(of: set)?.name ?? ""
+    private var exercise: WatchExercise? { store.log.workout?.exercise(of: set) }
+
+    private var doneTitle: String {
+        SetTick(isDone: set.isDone, oneSideDone: store.log.oneSideDone.contains(set.id), mode: exercise?.mode ?? .bilateral)
+            .title(side: set.side, mode: exercise?.mode ?? .bilateral)
     }
 
     var body: some View {
         VStack(spacing: 4) {
-            Text(exerciseName)
+            Text(exercise?.name ?? "")
                 .font(.footnote.weight(.semibold))
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
@@ -71,8 +74,10 @@ struct ClockPage: View {
                 store.update { $0.finishClock(at: .now) }
                 WKInterfaceDevice.current().play(.success)
             } label: {
-                Label("Done", systemImage: "checkmark")
+                Label(doneTitle, systemImage: "checkmark")
                     .fontWeight(.semibold)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                     .frame(maxWidth: .infinity, minHeight: 30)
             }
             .tint(.green)

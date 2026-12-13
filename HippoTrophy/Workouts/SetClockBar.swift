@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// The clock of a set of cardio, at the bottom of the workout editor where a
-/// rest is otherwise: what it counts beside what was planned, a bar that
-/// fills, and pause, cancel and done. Past the plan it goes on.
+/// The clock of a set, at the bottom of the workout editor where a rest is
+/// otherwise: what it counts beside what was planned, a bar that fills, and
+/// pause, cancel and done. Past the plan it goes on.
 struct SetClockBar: View {
     let clock: SetClock
     let onPause: () -> Void
@@ -11,6 +11,9 @@ struct SetClockBar: View {
     let onDone: () -> Void
 
     private var timing: SetTiming { clock.timing }
+    private var caption: String {
+        [clock.exerciseName, clock.side.title ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
 
     var body: some View {
         VStack(spacing: 8) {
@@ -22,8 +25,8 @@ struct SetClockBar: View {
                             Label(timing.isPaused ? "Paused" : "Training", systemImage: timing.isPaused ? "pause.circle" : "stopwatch")
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(.tint)
-                            if !clock.exerciseName.isEmpty {
-                                Text(clock.exerciseName)
+                            if !caption.isEmpty {
+                                Text(caption)
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                                     .lineLimit(1)
@@ -111,14 +114,14 @@ struct SetClockInlineBar: View {
 }
 
 /// What the rows need for Start, handed down by the editor: which exercises
-/// are cardio that can be timed, none where nothing is being trained.
-struct CardioStart {
+/// can be timed, none where nothing is being trained.
+struct ClockStart {
     var exerciseIDs: Set<UUID> = []
     var start: (SetEntry) -> Void = { _ in }
 }
 
 extension EnvironmentValues {
-    @Entry var cardioStart = CardioStart()
+    @Entry var clockStart = ClockStart()
 }
 
 /// The question whether a clock still goes on, over whatever is on screen.
@@ -128,7 +131,7 @@ struct SetClockQuestion: ViewModifier {
     func body(content: Content) -> some View {
         content
             .alert(
-                "\(center.clock?.exerciseName ?? "Cardio"): Still Going?",
+                "\(center.clock?.exerciseName ?? "Exercise"): Still Going?",
                 isPresented: Binding(get: { center.isAsking && !center.picksTime }, set: { _ in })
             ) {
                 Button("Keep Going") { center.keepGoing() }

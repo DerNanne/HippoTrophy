@@ -92,7 +92,7 @@ struct WatchContextBuilder {
             usesUpID: session.isTemplate && session.plannedFor != nil ? session.id : nil,
             defaultRestSeconds: overrides?.defaultRestSeconds ?? defaults.object(forKey: SettingsKey.defaultRestSeconds) as? Int ?? RestDuration.defaultSeconds,
             betweenSidesRestSeconds: overrides?.betweenSidesRestSeconds ?? defaults.object(forKey: SettingsKey.betweenSidesRestSeconds) as? Int ?? RestDuration.defaultBetweenSidesSeconds,
-            timesCardio: overrides?.timesCardio ?? defaults.object(forKey: SettingsKey.timesCardio) as? Bool ?? true,
+            timesSets: overrides?.timesSets ?? defaults.object(forKey: SettingsKey.timesSets) as? Bool ?? true,
             exercises: exercises,
             sets: sets.map { set in
                 WatchSet(

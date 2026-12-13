@@ -4,7 +4,7 @@ import Foundation
 /// two sides logged once, so its tick takes two taps, one per side. Which side
 /// came first does not matter and is not kept. One side done is not done: the
 /// set stays planned, and nothing counts it until the second tap.
-enum SetTick: Equatable {
+nonisolated enum SetTick: Equatable {
     case open
     case oneSideDone
     case done
