@@ -105,13 +105,17 @@ final class WatchLink: NSObject {
         for op in operations {
             switch op.kind {
             case .start: watchWorkoutID = op.workoutID
-            case .finish, .discard: if watchWorkoutID == op.workoutID { watchWorkoutID = nil }
-            case .update, .addSet, .switchScale: break
+            case .finish, .finishIdle, .discard: if watchWorkoutID == op.workoutID { watchWorkoutID = nil }
+            case .update, .addSet, .switchScale, .goOn: break
             }
         }
         // The ones still open stay; of the rest, the newest.
         let kept = nowApplied.sorted { $0.value > $1.value }.prefix(Self.rememberedWorkouts)
         applied = Dictionary(uniqueKeysWithValues: kept.map { ($0.key, $0.value) })
+        // After the save, which counts as a change made here.
+        if operations.contains(where: { RunningWorkoutCenter.shared.isRunning($0.workoutID) }) {
+            RunningWorkoutCenter.shared.touch(onWatch: true)
+        }
         schedulePublish()
     }
 }
@@ -144,6 +148,8 @@ extension WatchLink: WCSessionDelegate {
         let data = message[WatchWire.operationsKey] as? Data
         Task { @MainActor in
             if let data { receive(data) }
+            // Awake anyway: a workout forgotten here ends before the answer.
+            IdleWorkoutCenter.shared.refresh()
             if let context = contextData(), context.count < Self.largestReply {
                 replyHandler([WatchWire.contextKey: context])
             } else {

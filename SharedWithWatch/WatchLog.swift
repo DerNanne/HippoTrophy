@@ -46,12 +46,19 @@ struct WatchLog: Codable, Equatable {
     /// Whether the iPhone has been heard to know the workout. Until then, not
     /// finding it in an answer says nothing.
     private(set) var iPhoneKnowsWorkout = false
+    /// When something last changed in the workout, here or on the iPhone, and
+    /// whether it was here. Optional, so a log kept by an earlier build reads.
+    private(set) var lastActivityAt: Date?
+    private(set) var lastActivityHere: Bool?
     /// What the iPhone has not confirmed yet, oldest first.
     private(set) var pending: [WatchOp] = []
     private var lastSeq = 0
     /// Workouts ended here, which an answer sent before it heard of that must
     /// not bring back.
     private var endedWorkoutIDs: [UUID] = []
+    /// The operation that ended each. Optional, so a log kept by an earlier
+    /// build reads.
+    private var endedWith: [UUID: Int]?
 
     var weightUnit: WeightUnit {
         WeightUnit(rawValue: weightUnitRawValue) ?? .kilograms
@@ -103,6 +110,51 @@ struct WatchLog: Codable, Equatable {
         rest = nil
         oneSideDone = []
         record(.start(started), workoutID: started.id)
+        touch(at: now)
+    }
+
+    // MARK: - Forgotten
+
+    /// Something changed here, or the user said the workout goes on.
+    mutating func touch(at now: Date, here: Bool = true) {
+        lastActivityAt = now
+        lastActivityHere = here
+    }
+
+    /// What to make of nothing having changed for a while. A workout not
+    /// timed is being logged, and takes as long as it takes.
+    func idleVerdict(at now: Date) -> WorkoutIdle.Verdict {
+        guard workout?.startedAt != nil, let lastActivityAt else { return .active }
+        return WorkoutIdle.verdict(idleSince: lastActivityAt, at: now)
+    }
+
+    /// The question answered with yes. The iPhone hears of it, or it would
+    /// end the workout on its own count.
+    mutating func goOn(at now: Date) {
+        guard let workout else { return }
+        touch(at: now)
+        pending.removeAll { op in
+            if case .goOn = op.kind { return op.workoutID == workout.id }
+            return false
+        }
+        record(.goOn(at: now), workoutID: workout.id)
+    }
+
+    /// The question answered with Finish: with the last set, or now where
+    /// nothing is done. Sets not done stay as planned.
+    mutating func finishForgotten(at now: Date) {
+        finishIdle()
+        if workout != nil { finish(openSets: .keep, at: now) }
+    }
+
+    /// Ends a forgotten workout with its last set. With nothing done there is
+    /// nothing to end, and it stays.
+    mutating func finishIdle() {
+        guard let workout, let lastActivityAt else { return }
+        let done = workout.sets.filter(\.isDone)
+        guard let endedAt = WorkoutIdle.end(lastDoneAt: done.compactMap(\.doneAt).max(), anyDone: !done.isEmpty, idleSince: lastActivityAt) else { return }
+        record(.finishIdle(endedAt: endedAt, idleSince: lastActivityAt), workoutID: workout.id)
+        end(workout.id)
     }
 
     // MARK: - Moving through the sets
@@ -278,6 +330,8 @@ struct WatchLog: Codable, Equatable {
 
     private mutating func end(_ workoutID: UUID) {
         endedWorkoutIDs = Array((endedWorkoutIDs + [workoutID]).suffix(20))
+        endedWith = (endedWith ?? [:]).filter { endedWorkoutIDs.contains($0.key) }
+        endedWith?[workoutID] = lastSeq
         clearWorkout()
     }
 
@@ -287,6 +341,8 @@ struct WatchLog: Codable, Equatable {
         rest = nil
         oneSideDone = []
         iPhoneKnowsWorkout = false
+        lastActivityAt = nil
+        lastActivityHere = nil
     }
 
     // MARK: - What the iPhone says
@@ -295,7 +351,12 @@ struct WatchLog: Codable, Equatable {
     /// here, and the workout is the iPhone's, with what it has not heard yet
     /// done over again on top. A workout it no longer has, and knew, ended
     /// over there.
-    mutating func receive(_ context: WatchContext) {
+    mutating func receive(_ context: WatchContext, at now: Date = .now) {
+        let before = workout
+        defer {
+            // What differs from what was here, the iPhone changed.
+            if let workout, workout != before { touch(at: now, here: false) }
+        }
         templates = context.templates
         weightUnitRawValue = context.weightUnitRawValue
         effortLayout = context.effortLayout
@@ -320,11 +381,19 @@ struct WatchLog: Codable, Equatable {
             } else if iPhoneKnowsWorkout || context.applied[workout.id] != nil {
                 clearWorkout()
             }
-        } else if let running = context.running, !endedWorkoutIDs.contains(running.id) {
+        } else if let running = context.running, !endedWorkoutIDs.contains(running.id) || isTakenUpAgain(running, in: context) {
+            endedWorkoutIDs.removeAll { $0 == running.id }
             self.workout = replaying(pending, on: running)
             iPhoneKnowsWorkout = true
             guideToCurrent()
         }
+    }
+
+    /// A workout ended here which the iPhone, having heard of that, trains:
+    /// it was resumed over there, or never ended for the iPhone.
+    private func isTakenUpAgain(_ running: WatchWorkout, in context: WatchContext) -> Bool {
+        guard let ending = endedWith?[running.id], let applied = context.applied[running.id] else { return false }
+        return applied >= ending
     }
 
     private func replaying(_ operations: [WatchOp], on snapshot: WatchWorkout) -> WatchWorkout {
@@ -342,7 +411,7 @@ struct WatchLog: Codable, Equatable {
                 workout.sets.insert(set, at: index + 1)
             case .switchScale(let exerciseID, let scale):
                 workout.switchEffortScale(of: exerciseID, to: scale)
-            case .start, .finish, .discard:
+            case .start, .finish, .finishIdle, .goOn, .discard:
                 continue
             }
         }

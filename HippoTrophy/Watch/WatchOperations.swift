@@ -35,12 +35,17 @@ struct WatchOperations {
             start(workout)
         case .update(let payload):
             if let set = set(withID: payload.id) { write(payload, onto: set) }
+            if let doneAt = payload.doneAt { running.revive(op.workoutID, trainedOnAt: doneAt) }
         case .addSet(let payload, let sourceID):
             addSet(payload, after: sourceID)
         case .switchScale(let exerciseID, let scale):
             fetchFirst(ExerciseEntry.self) { $0.id == exerciseID }?.switchEffortScale(to: scale)
         case .finish(let durationSeconds, let openSets):
             finish(op.workoutID, durationSeconds: durationSeconds, openSets: openSets)
+        case .finishIdle(let endedAt, let idleSince):
+            finishIdle(op.workoutID, endedAt: endedAt, idleSince: idleSince)
+        case .goOn(let date):
+            running.revive(op.workoutID, trainedOnAt: date)
         case .discard:
             discard(op.workoutID)
         }
@@ -164,26 +169,34 @@ struct WatchOperations {
             }
         }
         session.durationSeconds = durationSeconds
-        if running.isRunning(workoutID) {
-            if let usesUpID = running.running?.usesUpID, let usesUp = self.session(withID: usesUpID) {
-                TemplateShelf.remove(usesUp, in: context)
-            }
-            endTraining()
+        let startedAt = running.running?.startedAt ?? session.date
+        // Ended by itself here before the watch said so: no news any more.
+        if running.lastFinished?.sessionID == workoutID { running.closeEndedNotice() }
+        TrainingEnd.finish(session, at: durationSeconds.map { startedAt.addingTimeInterval(TimeInterval($0)) } ?? .now, running: running, in: context)
+    }
+
+    /// Nothing happened on the watch for so long that it took the workout for
+    /// over. The iPhone knows better if something changed here since: then it
+    /// goes on, and the watch picks it up again with the next answer.
+    private func finishIdle(_ workoutID: UUID, endedAt: Date, idleSince: Date) {
+        // Over here too already, with the same last set.
+        guard let session = session(withID: workoutID), running.lastFinished?.sessionID != workoutID else { return }
+        guard let training = running.running, training.sessionID == workoutID else {
+            // Trained on the watch besides the one on the iPhone.
+            session.durationSeconds = max(0, Int(endedAt.timeIntervalSince(session.date).rounded()))
+            return
         }
+        if training.lastActivityOnWatch != true, let here = training.lastActivityAt, here > idleSince { return }
+        TrainingEnd.finishForgotten(session, at: endedAt, running: running, in: context)
     }
 
     private func discard(_ workoutID: UUID) {
         guard let session = session(withID: workoutID) else { return }
         if running.isRunning(workoutID) {
-            endTraining()
+            TrainingEnd.stopTimers()
+            running.end()
         }
         deleteAfterEditorClosed(session)
-    }
-
-    private func endTraining() {
-        RestTimerCenter.shared.stop()
-        OneSideTicks.shared.removeAll()
-        running.end()
     }
 
     // MARK: - Finding

@@ -30,7 +30,9 @@ struct RunningWorkoutTests {
         #expect(relaunched.running == RunningWorkout(
             sessionID: id,
             startedAt: Date(timeIntervalSinceReferenceDate: 1000),
-            usesUpID: variant
+            usesUpID: variant,
+            lastActivityAt: Date(timeIntervalSinceReferenceDate: 1000),
+            lastActivityOnWatch: false
         ))
         #expect(relaunched.isRunning(id))
         #expect(!relaunched.isRunning(UUID()))
@@ -87,6 +89,86 @@ struct RunningWorkoutTests {
         center.start(UUID(), at: .now, usesUpID: nil, initialSnapshot: WorkoutSnapshot(session: WorkoutSession()))
         #expect(center.initialSnapshot != nil)
         #expect(RunningWorkoutCenter(defaults: defaults).initialSnapshot == nil)
+    }
+
+    // MARK: - Resume
+
+    private func at(_ seconds: TimeInterval) -> Date { Date(timeIntervalSinceReferenceDate: 1000 + seconds) }
+
+    /// The gap between Finish and Resume is no training.
+    @Test func aResumedClockGoesOnFromHowLongItTook() {
+        let center = RunningWorkoutCenter(defaults: defaults)
+        let id = start(center)
+        center.finish(at: at(3000))
+        #expect(center.running == nil)
+
+        center.resume(id, after: 3000, at: at(4000))
+        #expect(center.running?.startedAt == at(1000))
+        #expect(center.running?.resumedAt == at(4000))
+        #expect(center.lastFinished == nil)
+    }
+
+    @Test func resumeOutlastsALaunch() {
+        let id = start(RunningWorkoutCenter(defaults: defaults))
+        RunningWorkoutCenter(defaults: defaults).finish(at: at(3000))
+        #expect(RunningWorkoutCenter(defaults: defaults).canResume(id, at: at(3100)))
+    }
+
+    @Test func onlyTheWorkoutFinishedLastCanBeResumed() {
+        let center = RunningWorkoutCenter(defaults: defaults)
+        let first = start(center)
+        center.finish(at: at(100))
+        let second = start(center)
+        #expect(!center.canResume(first, at: at(200)))
+        center.finish(at: at(300))
+        #expect(!center.canResume(first, at: at(400)))
+        #expect(center.canResume(second, at: at(400)))
+    }
+
+    @Test func aDiscardedWorkoutOrOneLoggedAfterwardsIsNotOfferedAgain() {
+        let center = RunningWorkoutCenter(defaults: defaults)
+        _ = start(center)
+        center.end()
+        #expect(center.lastFinished == nil)
+
+        _ = start(center)
+        center.stopClock()
+        center.finish(at: at(100))
+        #expect(center.lastFinished == nil)
+    }
+
+    @Test func yesterdaysWorkoutStaysFinishedButMidnightEndsNoEvening() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "UTC"))
+        let evening = try #require(calendar.date(from: DateComponents(year: 2026, month: 5, day: 4, hour: 23, minute: 30)))
+        let finished = FinishedWorkout(sessionID: UUID(), startedAt: evening, endedAt: evening, automatically: false)
+        #expect(finished.canResume(at: evening.addingTimeInterval(3600), calendar: calendar))
+        #expect(!finished.canResume(at: evening.addingTimeInterval(8 * 3600), calendar: calendar))
+    }
+
+    /// The watch trained on out of reach: its later set undoes an end nobody
+    /// asked for, and only that.
+    @Test func aLaterSetRevivesAWorkoutThatEndedByItself() {
+        let center = RunningWorkoutCenter(defaults: defaults)
+        let id = start(center)
+        center.finish(at: at(3000), automatically: true)
+        center.revive(id, trainedOnAt: at(2000))
+        #expect(center.running == nil)
+        center.revive(id, trainedOnAt: at(5000))
+        #expect(center.running?.startedAt == at(0))
+        #expect(center.running?.lastActivityAt == at(5000))
+
+        center.finish(at: at(6000))
+        center.revive(id, trainedOnAt: at(7000))
+        #expect(center.running == nil)
+    }
+
+    @Test func aDeletedWorkoutIsNotOfferedAgain() {
+        let center = RunningWorkoutCenter(defaults: defaults)
+        _ = start(center)
+        center.finish(at: at(100), automatically: true)
+        center.forgetIfGone { _ in false }
+        #expect(center.lastFinished == nil)
     }
 
     @Test func somethingUnreadableIsNothingRunning() {

@@ -29,6 +29,12 @@ struct WorkoutPager: View {
                 .tag(Page.list)
         }
         .tabViewStyle(.page)
+        .alert("Still Training?", isPresented: Binding(get: { store.isAskingWhetherItGoesOn }, set: { _ in })) {
+            Button("Still Training") { store.goOn() }
+            Button("Finish") { store.update { $0.finishForgotten(at: .now) } }
+        } message: {
+            Text("Nothing has changed for an hour. Finish ends it with your last set.")
+        }
     }
 }
 
