@@ -16,6 +16,9 @@ struct WorkoutsView: View {
     /// the session was at the last redraw, and opening a template to edit —
     /// which changes nothing else on screen — showed an empty page.
     @State private var editing: EditorTarget?
+    /// The graph opened on the whole screen. Held here, not by the graph: its
+    /// row may leave the list while the cover turns the screen.
+    @State private var expandedGraph: ExpandedGraph?
 
     @State private var alertMessage = ""
     @State private var showAlert = false
@@ -133,7 +136,7 @@ struct WorkoutsView: View {
                     // The pager draws its own cards, so they can slide in
                     // from the screen's edge rather than inside the section's.
                     Section {
-                        ActivityGraphPager(sessions: sessions)
+                        ActivityGraphPager(sessions: sessions) { expandedGraph = ExpandedGraph(category: $0) }
                     }
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
@@ -226,6 +229,9 @@ struct WorkoutsView: View {
                 )
             }
 
+            .fullScreenCover(item: $expandedGraph) { graph in
+                ActivityYearsView(sessions: sessions, opensOn: graph.category)
+            }
             .sheet(isPresented: $showSettings) {
                 SettingsView()
             }
@@ -470,6 +476,12 @@ private struct EditorTarget: Identifiable {
     let usesUp: WorkoutSession?
 
     var id: PersistentIdentifier { session.persistentModelID }
+}
+
+/// The graph opened on the whole screen, by its category.
+private struct ExpandedGraph: Identifiable {
+    let category: CategoryFilter.Option
+    var id: String { category.graphID }
 }
 
 #Preview {

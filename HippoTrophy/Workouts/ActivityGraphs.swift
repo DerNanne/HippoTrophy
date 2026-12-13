@@ -115,6 +115,16 @@ extension ActivityGrid {
         in category: CategoryFilter.Option,
         definitions: [ExerciseDefinition]
     ) -> [(date: Date, count: Int)] {
+        workouts(of: sessions, in: category, definitions: definitions).map { (date: $0.session.date, count: $0.count) }
+    }
+
+    /// The workouts themselves behind `activity(of:in:definitions:)`, each with
+    /// what it is worth.
+    static func workouts(
+        of sessions: [WorkoutSession],
+        in category: CategoryFilter.Option,
+        definitions: [ExerciseDefinition]
+    ) -> [(session: WorkoutSession, count: Int)] {
         var categoryNames: [ExerciseIdentity: String] = [:]
         for definition in definitions {
             categoryNames[definition.identity] = definition.categoryName
@@ -126,9 +136,9 @@ extension ActivityGrid {
                 .filter { filter.includes(categoryName: categoryNames[$0.identity]) }
                 .reduce(0) { $0 + $1.setCount }
             if count == 0, category?.id == ExerciseCategory.strength.id, session.isBareStrengthTraining {
-                return (date: session.date, count: 0)
+                return (session: session, count: 0)
             }
-            return count > 0 ? (date: session.date, count: count) : nil
+            return count > 0 ? (session: session, count: count) : nil
         }
     }
 }

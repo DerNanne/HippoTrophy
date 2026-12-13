@@ -16,7 +16,7 @@ struct ActivityGraphSettingsView: View {
                     Toggle("Show Legend", isOn: $showActivityLegend)
                 }
             } footer: {
-                Text("Your last twelve months, on the workout list. Swipe across its title for the next category; its menu picks them.")
+                Text("Your last twelve months, on the workout list. Swipe across its title for the next category; its menu picks them. The arrows show every year on the whole screen.")
             }
         }
         .navigationTitle("Activity Graph")

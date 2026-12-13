@@ -3,6 +3,7 @@ import SwiftData
 
 @main
 struct HippoTrophyApp: App {
+    @UIApplicationDelegateAdaptor private var orientationLock: OrientationLock
     @Environment(\.scenePhase) private var scenePhase
     /// The store, with the catalog brought in before anything reads it, and
     /// the own exercises settled the first time after the update that
