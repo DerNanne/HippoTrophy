@@ -185,6 +185,15 @@ extension WatchLink: WCSessionDelegate {
         Task { @MainActor in receive(data) }
     }
 
+    /// Nothing the watch waits for an answer to: its heart rate now.
+    nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
+        guard let data = message[WatchWire.heartRateKey] as? Data else { return }
+        Task { @MainActor in
+            guard let reading = try? WatchWire.decode(LiveHeartRate.self, from: data) else { return }
+            LiveHeartRateCenter.shared.receive(reading)
+        }
+    }
+
     /// The answer is the iPhone's word on everything, so a watch that asks or
     /// sends knows at once, whatever the application context does. Past what
     /// a message takes, it waits for the context.

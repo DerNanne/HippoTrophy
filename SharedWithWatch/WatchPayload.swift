@@ -308,6 +308,10 @@ enum WatchWire {
     static let requestKey = "request"
     /// Which app the watch runs, for Settings → About on the iPhone.
     static let buildKey = "build"
+    /// The iPhone shows the heart rate now, or no longer.
+    static let showsHeartRateKey = "showsHeartRate"
+    /// A reading for it, a `LiveHeartRate`.
+    static let heartRateKey = "heartRate"
 
     static func encode<Value: Encodable>(_ value: Value) throws -> Data {
         try (JSONEncoder().encode(value) as NSData).compressed(using: .lzfse) as Data

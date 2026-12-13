@@ -23,9 +23,6 @@ final class HeartRateMeter: NSObject {
     /// Asked to end while it was still starting.
     @ObservationIgnored private var endWhenStarted: (ending: WorkoutEnding?, saves: Bool)?
 
-    /// A reading older than this says nothing about now.
-    private static let staleAfter: Duration = .seconds(30)
-
     // MARK: - Starting
 
     /// Starts measuring, unless it does already or may not. Without the
@@ -136,7 +133,7 @@ final class HeartRateMeter: NSObject {
         onReading?(beats, date)
         staleTask?.cancel()
         staleTask = Task {
-            try? await Task.sleep(for: Self.staleAfter)
+            try? await Task.sleep(for: .seconds(LiveHeartRate.staleAfter))
             guard !Task.isCancelled else { return }
             beatsPerMinute = nil
         }
