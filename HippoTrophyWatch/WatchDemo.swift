@@ -65,7 +65,7 @@ extension WatchLog {
         let set = WatchSet(id: UUID(), exerciseID: bike.id, setNumber: 1, sideRawValue: "both", sideOrder: nil, supersetPosition: nil, isDone: false, doneAt: nil, effortValue: nil, values: [duration(), number("f2", "Distance (km)", .number), number("f3", "Level", .number), number("f4", "Heart Rate", .heartRate)])
         let ago: [String: TimeInterval] = ["cardiorun": 372, "cardiopause": 372, "cardioover": 701, "cardioask": 910]
         let start = Date.now.addingTimeInterval(-(ago[state] ?? 0))
-        log.start(WatchWorkout(id: UUID(), name: "Warm-Up", notes: "", gymID: nil, startedAt: nil, usesUpID: nil, defaultRestSeconds: 120, betweenSidesRestSeconds: 30, timesCardio: true, exercises: [bike], sets: [set]), at: start)
+        log.start(WatchWorkout(id: UUID(), name: "Warm-Up", notes: "", gymID: nil, startedAt: nil, usesUpID: nil, defaultRestSeconds: 120, betweenSidesRestSeconds: 30, timesSets: true, exercises: [bike], sets: [set]), at: start)
         guard state != "cardio", let id = log.currentSetID else { return log }
         log.startClock(on: id, at: start)
         if state == "cardiopause" { log.pauseClock(at: .now) }

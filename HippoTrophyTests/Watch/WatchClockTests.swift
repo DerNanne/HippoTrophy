@@ -7,8 +7,8 @@ import Testing
 struct WatchClockTests {
     private let now = Date(timeIntervalSinceReferenceDate: 1_000_000)
 
-    private func exercise(_ name: String, category: ExerciseCategory, tracksSets: Bool) -> WatchExercise {
-        WatchExercise(id: UUID(), name: name, orderIndex: 0, definitionID: UUID(), catalogKey: nil, instructions: "", supersetID: nil, modeRawValue: UnilateralMode.bilateral.rawValue, effortScale: .off, assistanceRawValue: Assistance.unassisted.rawValue, startSideRawValue: nil, machineID: nil, tracksSets: tracksSets, restSeconds: nil, lastTime: nil, categoryRawValue: category.rawValue)
+    private func exercise(_ name: String, category: ExerciseCategory, tracksSets: Bool, mode: UnilateralMode = .bilateral) -> WatchExercise {
+        WatchExercise(id: UUID(), name: name, orderIndex: 0, definitionID: UUID(), catalogKey: nil, instructions: "", supersetID: nil, modeRawValue: mode.rawValue, effortScale: .off, assistanceRawValue: Assistance.unassisted.rawValue, startSideRawValue: nil, machineID: nil, tracksSets: tracksSets, restSeconds: nil, lastTime: nil, categoryRawValue: category.rawValue)
     }
 
     private func set(_ number: Int, of exercise: WatchExercise, _ fields: [(WatchFieldKind, Double?, Double?)]) -> WatchSet {
@@ -18,10 +18,10 @@ struct WatchClockTests {
     }
 
     /// Two sets on the bike, then one of curls.
-    private func log(planned: Double? = 600, timesCardio: Bool? = true, measures: Bool = false) -> WatchLog {
+    private func log(planned: Double? = 600, timesSets: Bool? = true, measures: Bool = false) -> WatchLog {
         let bike = exercise("Bike", category: .cardio, tracksSets: true)
         let curl = exercise("Curl", category: .strength, tracksSets: true)
-        let template = WatchWorkout(id: UUID(), name: "Both", notes: "", gymID: nil, startedAt: nil, usesUpID: nil, defaultRestSeconds: 120, betweenSidesRestSeconds: 30, timesCardio: timesCardio, exercises: [bike, curl], sets: [
+        let template = WatchWorkout(id: UUID(), name: "Both", notes: "", gymID: nil, startedAt: nil, usesUpID: nil, defaultRestSeconds: 120, betweenSidesRestSeconds: 30, timesSets: timesSets, exercises: [bike, curl], sets: [
             set(1, of: bike, [(.time, planned, 480), (.number, nil, 5), (.heartRate, 150, nil)]),
             set(2, of: bike, [(.time, planned, 480), (.number, nil, 5), (.heartRate, 150, nil)]),
             set(1, of: curl, [(.weight, 20, nil)]),
@@ -29,6 +29,22 @@ struct WatchClockTests {
         var log = WatchLog()
         log.receive(WatchContext(weightUnitRawValue: "kg", templates: [template], running: nil, watchWorkout: nil, applied: [:], measuresHeartRate: measures), at: now)
         log.start(template, at: now)
+        return log
+    }
+
+    /// Two sets of a hold, planned with 45 seconds.
+    private func holds(_ mode: UnilateralMode) -> WatchLog {
+        let hold = exercise("Hold", category: .isometrics, tracksSets: true, mode: mode)
+        var sets = [1, 2].flatMap { number in
+            (mode == .perSide ? [SetSide.left, .right] : [.both]).map { side in
+                var set = set(number, of: hold, [(.weight, 20, nil), (.time, 45, nil)])
+                set.sideRawValue = side.rawValue
+                return set
+            }
+        }
+        for index in sets.indices { sets[index].id = UUID() }
+        var log = WatchLog()
+        log.start(WatchWorkout(id: UUID(), name: "Holds", notes: "", gymID: nil, startedAt: nil, usesUpID: nil, defaultRestSeconds: 120, betweenSidesRestSeconds: 30, timesSets: true, exercises: [hold], sets: sets), at: now)
         return log
     }
 
@@ -47,9 +63,77 @@ struct WatchClockTests {
         #expect(running.sets.map(running.offersStart) == [false, false, false])
     }
 
+    @Test func aHoldIsTimedLikeCardio() throws {
+        var log = holds(.bilateral)
+        let ids = try sets(log).map(\.id)
+        let workout = try #require(log.workout)
+        #expect(workout.sets.map(workout.offersStart) == [true, true])
+        log.startClock(on: ids[0], at: now)
+        log.finishClock(at: now + 38)
+        #expect(try sets(log)[0].isDone)
+        #expect(try sets(log)[0].values.map(\.number) == [20, 38])
+        #expect(log.rest?.kind == .afterSet)
+        #expect(log.currentSetID == ids[1])
+    }
+
+    /// One row for two sides: the clock runs once for each, as the tick takes
+    /// two taps.
+    @Test func sameWeightIsTimedOncePerSide() throws {
+        var log = holds(.oneSided)
+        let ids = try sets(log).map(\.id)
+        log.startClock(on: ids[0], at: now)
+        log.finishClock(at: now + 40)
+        #expect(try !sets(log)[0].isDone)
+        #expect(log.oneSideDone == [ids[0]])
+        #expect(log.rest?.kind == .betweenSides)
+        #expect(log.rest?.endsAt == now + 70)
+        #expect(log.currentSetID == ids[0])
+        #expect(updates(log).last?.timing == nil, "the iPhone's clock is over too")
+
+        log.startClock(on: ids[0], at: now + 70)
+        #expect(log.rest == nil)
+        #expect(log.workout?.clockedSet?.timing?.plannedSeconds == 40)
+        log.finishClock(at: now + 105)
+        #expect(try sets(log)[0].isDone)
+        #expect(try sets(log)[0].values.map(\.number) == [20, 35])
+        #expect(log.oneSideDone.isEmpty)
+        #expect(log.rest?.kind == .afterSet)
+        #expect(log.currentSetID == ids[1])
+    }
+
+    @Test func leftAndRightHaveAClockEach() throws {
+        var log = holds(.perSide)
+        let ids = try sets(log).map(\.id)
+        log.startClock(on: ids[0], at: now)
+        log.finishClock(at: now + 45)
+        #expect(try sets(log).map(\.isDone) == [true, false, false, false])
+        #expect(log.rest?.kind == .betweenSides)
+        #expect(log.currentSetID == ids[1])
+    }
+
+    /// The tick tapped while the clock runs is its Done, a side at a time.
+    @Test func aTapOnTheTickEndsTheClockOfOneSide() throws {
+        var log = holds(.oneSided)
+        let id = try sets(log)[0].id
+        log.startClock(on: id, at: now)
+        log.tick(id, at: now + 40)
+        #expect(try !sets(log)[0].isDone)
+        #expect(log.oneSideDone == [id])
+    }
+
+    /// Nothing is left to train the other side in.
+    @Test func finishOnTheFirstSideEndsTheWholeSet() throws {
+        var log = holds(.oneSided)
+        let id = try sets(log)[0].id
+        log.startClock(on: id, at: now)
+        log.finish(openSets: .keep, at: now + 40)
+        #expect(updates(log).last?.isDone == true)
+        #expect(updates(log).last?.values.last?.number == 40)
+    }
+
     @Test func turnedOffNothingOffersStart() throws {
         for setting in [false, nil] {
-            let workout = try #require(log(timesCardio: setting).workout)
+            let workout = try #require(log(timesSets: setting).workout)
             #expect(!workout.offersStart(workout.sets[0]))
         }
     }

@@ -16,7 +16,7 @@ struct SetRowView: View {
     @AppStorage(SettingsKey.weightUnit) private var weightUnitRaw = WeightUnit.kilograms.rawValue
     @Environment(\.setTicked) private var setTicked
     @Environment(\.setSideTicked) private var setSideTicked
-    @Environment(\.cardioStart) private var cardioStart
+    @Environment(\.clockStart) private var clockStart
     private let restTimer = RestTimerCenter.shared
     private let setClock = SetClockCenter.shared
     private let oneSideTicks = OneSideTicks.shared
@@ -69,13 +69,13 @@ struct SetRowView: View {
 
     private var offersStart: Bool {
         !setEntry.isDone && setClock.clock == nil
-            && setEntry.exercise.map { cardioStart.exerciseIDs.contains($0.id) } == true
+            && setEntry.exercise.map { clockStart.exerciseIDs.contains($0.id) } == true
     }
 
     private var startButton: some View {
         HStack {
             Button {
-                cardioStart.start(setEntry)
+                clockStart.start(setEntry)
             } label: {
                 // Not a `Label`: in a list it keeps the app's blue for the
                 // symbol and spreads the two apart.

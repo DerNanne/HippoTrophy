@@ -16,8 +16,10 @@ nonisolated enum WorkoutKind: String, Codable, CaseIterable {
     }
 
     static let bikeKey = "exercise-bike"
-    /// `ExerciseCategory.cardio`, whose exercises can be timed.
+    /// `ExerciseCategory.cardio` and `.isometrics`, whose exercises can be
+    /// timed — see `SetTiming.times`.
     static let cardioCategory = "cardio"
+    static let isometricsCategory = "isometrics"
 
     /// One kind where every exercise is of it, and strength otherwise: a bike
     /// to warm up makes no bike ride. A treadmill is walked or run on, and an

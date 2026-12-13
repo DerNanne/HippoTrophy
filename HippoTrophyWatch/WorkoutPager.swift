@@ -14,8 +14,8 @@ struct WorkoutPager: View {
     @State private var picksTime = false
 
     private var clockedExerciseName: String {
-        guard let workout = store.log.workout, let set = workout.clockedSet else { return "Cardio" }
-        return workout.exercise(of: set)?.name ?? "Cardio"
+        guard let workout = store.log.workout, let set = workout.clockedSet else { return "Exercise" }
+        return workout.exercise(of: set)?.name ?? "Exercise"
     }
 
     private var clockQuestion: String {

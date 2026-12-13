@@ -65,7 +65,7 @@ struct WorkoutEditorView: View {
     @State private var showEditorSettings = false
     @AppStorage(SettingsKey.weightUnit) private var weightUnitRaw = WeightUnit.kilograms.rawValue
     @AppStorage(SettingsKey.usesRestTimer) private var usesRestTimer = true
-    @AppStorage(SettingsKey.timesCardio) private var timesCardio = true
+    @AppStorage(SettingsKey.timesSets) private var timesSets = true
     @AppStorage(SettingsKey.defaultRestSeconds) private var defaultRest = RestDuration.defaultSeconds
     @AppStorage(SettingsKey.betweenSidesRestSeconds) private var betweenSidesRest = RestDuration.defaultBetweenSidesSeconds
     @AppStorage(SettingsKey.guideThroughWorkout) private var guideThroughWorkout = true
@@ -113,7 +113,7 @@ struct WorkoutEditorView: View {
             startWithOneSet: startWithOneSet,
             guideThroughWorkout: guideThroughWorkout,
             usesRestTimer: usesRestTimer,
-            timesCardio: timesCardio,
+            timesSets: timesSets,
             defaultRestSeconds: defaultRest,
             betweenSidesRestSeconds: betweenSidesRest,
             effortScale: .forNewEntries,
@@ -161,16 +161,15 @@ struct WorkoutEditorView: View {
         return WorkoutGuide.current(done: order.map(\.isDone)).map { order[$0].id }
     }
 
-    /// The exercises whose sets offer Start: cardio with something for a clock
-    /// to fill. Only in a workout timed itself; one logged afterwards has
-    /// nothing running.
-    private var cardioStart: CardioStart {
-        guard startedAt != nil, settings.timesCardio else { return CardioStart() }
+    /// The exercises whose sets offer Start. Only in a workout timed itself;
+    /// one logged afterwards has nothing running.
+    private var clockStart: ClockStart {
+        guard startedAt != nil, settings.timesSets else { return ClockStart() }
         let timed = session.exercises.filter { exercise in
-            guard let definition = definition(of: exercise), definition.category == .cardio else { return false }
-            return definition.fields.contains { $0.type == .time || $0.type == .heartRate }
+            guard let definition = definition(of: exercise) else { return false }
+            return SetTiming.times(category: definition.category?.rawValue, fieldKinds: definition.fields.map(\.type.rawValue))
         }
-        return CardioStart(exerciseIDs: Set(timed.map(\.id)), start: setClock.start(on:))
+        return ClockStart(exerciseIDs: Set(timed.map(\.id)), start: setClock.start(on:))
     }
 
     private func definition(of exercise: ExerciseEntry) -> ExerciseDefinition? {
@@ -579,7 +578,7 @@ struct WorkoutEditorView: View {
             }
             .environment(\.setFieldFocus, guides ? $focusedField : nil)
             .environment(\.setTicked, startRest(after:))
-            .environment(\.cardioStart, cardioStart)
+            .environment(\.clockStart, clockStart)
             .environment(\.setSideTicked, startRestBetweenSides(of:))
             .environment(\.showsExerciseTexts, settings.showExerciseTexts)
             .followsHeartRate(while: isBeingTrained)
@@ -1010,13 +1009,14 @@ struct WorkoutEditorView: View {
     }
 
     /// The clock of a set ended here: its rest follows, or the one after the
-    /// set whose tick asked, and the guide goes on.
+    /// set whose tick asked, and the guide goes on. After the first side of a
+    /// Same Weight set it is the rest before the other, and the guide stays.
     private func goOnAfterClock() {
         guard isBeingTrained, let ended = setClock.lastEnded else { return }
         if let id = ended.restAfter, let set = guideOrder.first(where: { $0.id == id }) {
-            startRest(after: set)
+            if set.isDone { startRest(after: set) } else { startRestBetweenSides(of: set) }
         }
-        if restTimer.timer == nil { guide(after: ended.restAfter ?? ended.setID) }
+        if restTimer.timer == nil { guideAfterRest(of: ended.restAfter ?? ended.setID) }
     }
 
     // MARK: - Guide

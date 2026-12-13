@@ -10,7 +10,8 @@ import SwiftData
 ///
 /// A set is done or only planned — see `isDone`. A planned set keeps its
 /// values, so a workout shows what was meant and not done; nothing counts it.
-/// A set of cardio may also be timed from Start to Done — see `SetTiming`.
+/// A set of cardio or isometrics may also be timed from Start to Done — see
+/// `SetTiming`.
 @Model
 final class SetEntry {
     var id: UUID

@@ -2,7 +2,7 @@ import Foundation
 
 /// How an exercise was trained, and therefore how its sets are logged. Stored
 /// as two booleans on the entry; `unilateralMode` is the only way in or out.
-enum UnilateralMode: String, CaseIterable {
+nonisolated enum UnilateralMode: String, CaseIterable {
     /// Both sides at once: one weight, one set list.
     case bilateral
     /// One side at a time with the same weight on both, logged once. The sets

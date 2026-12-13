@@ -4,11 +4,13 @@ import Observation
 import SwiftData
 import UserNotifications
 
-/// The clock running on a set of cardio, as everything that shows it needs it:
+/// The clock running on a set, as everything that shows it needs it:
 /// which set, what of, and the timing itself.
 struct SetClock: Equatable {
     let setID: UUID
     let exerciseName: String
+    /// Left or right, for a set that is one of them.
+    var side: SetSide = .both
     let timing: SetTiming
 }
 
@@ -92,7 +94,10 @@ final class SetClockCenter {
         guard let set = clockedSet else { return }
         // With the app just woken by an answer, the watch's measurement is not
         // here; it fills the heart rate in as soon as it hears of this.
-        set.clocked.finish(at: .now, after: seconds, measured: nil)
+        let mode = set.exercise?.unilateralMode ?? .bilateral
+        let tick = SetTick(isDone: set.isDone, oneSideDone: OneSideTicks.shared.contains(set.id), mode: mode)
+        let next = set.clocked.finish(at: .now, after: seconds, measured: nil, tick: tick, mode: mode)
+        OneSideTicks.shared.set(set.id, oneSideDone: next == .oneSideDone)
         // One that was over long ago is rested from by now.
         lastEnded = (set.id, askedByTickOn ?? (seconds == nil ? set.id : nil))
         picksTime = false
@@ -175,7 +180,7 @@ final class SetClockCenter {
     func refresh(at now: Date = .now) {
         task?.cancel()
         let found = clockedSet.flatMap { set in
-            set.timing.map { SetClock(setID: set.id, exerciseName: set.exercise?.name ?? "", timing: $0) }
+            set.timing.map { SetClock(setID: set.id, exerciseName: set.exercise?.name ?? "", side: set.side, timing: $0) }
         }
         // Started on the watch: the rest here gives way as well.
         if let found, found.setID != clock?.setID { RestTimerCenter.shared.stop() }

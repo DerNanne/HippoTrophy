@@ -322,21 +322,37 @@ struct WatchLog: Codable, Equatable {
 
     /// Done, or an answer to the question: with all that was counted, or
     /// after `seconds`. Distance and the like are logged as offered, as by a
-    /// tick; what was measured is not offered.
-    mutating func finishClock(at now: Date, after seconds: Int? = nil) {
-        guard let setID = workout?.clockedSet?.id else { return }
+    /// tick; what was measured is not offered. After the first side of a Same
+    /// Weight set the other follows, unless the workout ends with it.
+    mutating func finishClock(at now: Date, after seconds: Int? = nil, endingWorkout: Bool = false) {
+        guard let workout, let clocked = workout.clockedSet, let exercise = workout.exercise(of: clocked) else { return }
+        let setID = clocked.id
         let measured = recorder?.heartRate()
+        let mode = endingWorkout ? .bilateral : exercise.mode
+        let tick = SetTick(isDone: false, oneSideDone: oneSideDone.contains(setID), mode: mode)
+        var next = tick
         changeClock { set in
-            set.clocked.finish(at: now, after: seconds, measured: measured)
-            set.logHints()
+            next = set.clocked.finish(at: now, after: seconds, measured: measured, tick: tick, mode: mode)
+            if next == .done { set.logHints() }
+        }
+        if next == .oneSideDone {
+            oneSideDone.insert(setID)
+        } else {
+            oneSideDone.remove(setID)
         }
         if let asked = askedByTickOn {
             askedByTickOn = nil
             startRest(after: asked, at: now)
         } else {
             // One that was over long ago is rested from by now.
-            if seconds == nil { startRest(after: setID, at: now) }
-            if currentSetID == setID { moveOn(after: setID) }
+            if seconds == nil {
+                if next == .oneSideDone {
+                    startRest(workout.restBetweenSides, for: clocked, of: exercise, at: now)
+                } else {
+                    startRest(after: setID, at: now)
+                }
+            }
+            if next == .done, currentSetID == setID { moveOn(after: setID) }
         }
     }
 
@@ -477,7 +493,7 @@ struct WatchLog: Codable, Equatable {
     }
 
     mutating func finish(openSets: WatchOp.OpenSets, at now: Date) {
-        finishClock(at: now)
+        finishClock(at: now, endingWorkout: true)
         guard let workout else { return }
         let duration = workout.startedAt.map { Int(now.timeIntervalSince($0).rounded()) }
         handOverMeasurement(of: workout.id, until: now)

@@ -24,6 +24,59 @@ struct SetTimingTests {
         ])
     }
 
+    // MARK: - Which exercises
+
+    @Test(arguments: ExerciseCategory.allCases)
+    func onlyWhatIsTrainedForATimeIsTimed(_ category: ExerciseCategory) {
+        let isTimed = category == .cardio || category == .isometrics
+        #expect(SetTiming.times(category: category.rawValue, fieldKinds: [FieldType.weight.rawValue, FieldType.time.rawValue]) == isTimed)
+        #expect(SetTiming.times(category: category.rawValue, fieldKinds: [FieldType.heartRate.rawValue]) == isTimed)
+        #expect(!SetTiming.times(category: category.rawValue, fieldKinds: [FieldType.weight.rawValue, FieldType.number.rawValue]), "nothing to fill")
+    }
+
+    @Test func withoutACategoryNothingIsTimed() {
+        #expect(!SetTiming.times(category: nil, fieldKinds: [FieldType.time.rawValue]))
+    }
+
+    // MARK: - Two sides, one set
+
+    @Test func theFirstSideLeavesTheSetOpenAndIsThePlanOfTheOther() {
+        var set = started(seconds: 45)
+        #expect(set.finish(at: start + 30, mode: .oneSided) == .oneSideDone)
+        #expect(!set.isDone)
+        #expect(set.doneAt == nil)
+        #expect(set.timing == nil)
+        #expect(set.seconds == 30)
+        set.start(at: start + 60)
+        #expect(set.timing?.plannedSeconds == 30)
+    }
+
+    @Test(arguments: [(20, 20), (50, 30)])
+    func theSetSaysTheShorterOfTheTwo(second: Int, logged: Int) {
+        var set = started(seconds: 45)
+        set.finish(at: start + 30, mode: .oneSided)
+        set.start(at: start + 60)
+        #expect(set.finish(at: start + 60 + TimeInterval(second), tick: .oneSideDone, mode: .oneSided) == .done)
+        #expect(set.isDone)
+        #expect(set.seconds == logged)
+        #expect(set.timing?.seconds == second)
+    }
+
+    @Test func cancelledTheOtherSideIsStillToDo() {
+        var set = started(seconds: 45)
+        set.finish(at: start + 30, mode: .oneSided)
+        let before = set
+        set.start(at: start + 60)
+        set.cancel()
+        #expect(set == before)
+    }
+
+    @Test func aSideOfASetLoggedLeftAndRightIsASetOfItsOwn() {
+        var set = started(seconds: 45)
+        #expect(set.finish(at: start + 50, mode: .perSide) == .done)
+        #expect(set.seconds == 50)
+    }
+
     // MARK: - Counting
 
     @Test func pausesDoNotCount() throws {
