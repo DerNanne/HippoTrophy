@@ -16,6 +16,9 @@ final class HeartRateMeter: NSObject {
     private(set) var isMeasuring = false
 
     @ObservationIgnored var onReading: ((Double, Date) -> Void)?
+    /// The calories counted so far, active and resting. Kept for after the
+    /// workout, not shown in it.
+    @ObservationIgnored var onEnergy: ((Double, Double?, Date) -> Void)?
     @ObservationIgnored private var session: HKWorkoutSession?
     @ObservationIgnored private var builder: HKLiveWorkoutBuilder?
     @ObservationIgnored private var isStarting = false
@@ -36,7 +39,10 @@ final class HeartRateMeter: NSObject {
         isStarting = true
         Task {
             defer { isStarting = false }
-            guard await HealthAccess.request(measuring: true) else {
+            // Asked once only: a right that came with an update is the
+            // iPhone's to ask for, not a question in the middle of training.
+            let mayMeasure = HealthAccess.status == .sharingAuthorized
+            guard mayMeasure ? true : await HealthAccess.request(measuring: true) else {
                 endWhenStarted = nil
                 return
             }
@@ -44,7 +50,11 @@ final class HeartRateMeter: NSObject {
                 let configuration = HealthAccess.configuration(for: kind)
                 let session = try HKWorkoutSession(healthStore: HealthAccess.store, configuration: configuration)
                 let builder = session.associatedWorkoutBuilder()
-                builder.dataSource = HKLiveWorkoutDataSource(healthStore: HealthAccess.store, workoutConfiguration: configuration)
+                let source = HKLiveWorkoutDataSource(healthStore: HealthAccess.store, workoutConfiguration: configuration)
+                for type in HealthAccess.measuredTypes where !source.typesToCollect.contains(type) {
+                    source.enableCollection(for: type, predicate: nil)
+                }
+                builder.dataSource = source
                 attach(session, builder)
                 let start = Date.now
                 session.startActivity(with: start)
@@ -170,6 +180,7 @@ extension HeartRateMeter: HKWorkoutSessionDelegate {
 
 extension HeartRateMeter: HKLiveWorkoutBuilderDelegate {
     nonisolated func workoutBuilder(_ workoutBuilder: HKLiveWorkoutBuilder, didCollectDataOf collectedTypes: Set<HKSampleType>) {
+        collectEnergy(of: workoutBuilder, from: collectedTypes)
         let type = HKQuantityType(.heartRate)
         guard collectedTypes.contains(type), let statistics = workoutBuilder.statistics(for: type),
               let beats = statistics.mostRecentQuantity()?.doubleValue(for: .count().unitDivided(by: .minute()))
@@ -178,6 +189,18 @@ extension HeartRateMeter: HKLiveWorkoutBuilderDelegate {
         Task { @MainActor in
             guard workoutBuilder === builder else { return }
             read(beats, at: date)
+        }
+    }
+
+    private nonisolated func collectEnergy(of workoutBuilder: HKLiveWorkoutBuilder, from collectedTypes: Set<HKSampleType>) {
+        let types = [HKQuantityType(.activeEnergyBurned), HKQuantityType(.basalEnergyBurned)]
+        guard types.contains(where: collectedTypes.contains) else { return }
+        let sums = types.map { workoutBuilder.statistics(for: $0)?.sumQuantity()?.doubleValue(for: .kilocalorie()) }
+        guard let active = sums[0] else { return }
+        let date = workoutBuilder.statistics(for: types[0])?.mostRecentQuantityDateInterval()?.end ?? .now
+        Task { @MainActor in
+            guard workoutBuilder === builder else { return }
+            onEnergy?(active, sums[1], date)
         }
     }
 

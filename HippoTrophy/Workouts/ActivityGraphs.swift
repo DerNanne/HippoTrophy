@@ -108,7 +108,8 @@ extension ActivityGrid {
     /// `ExerciseEntry.setCount` counts them. As on the heat map, the category
     /// is the one the exercise carries today, found by name; an entry whose
     /// exercise is gone has none. A workout with nothing in the category is
-    /// left out rather than counted as zero.
+    /// left out rather than counted as zero — but for strength training from
+    /// Apple Health, which knows no sets: the day was trained all the same.
     static func activity(
         of sessions: [WorkoutSession],
         in category: CategoryFilter.Option,
@@ -124,6 +125,9 @@ extension ActivityGrid {
             let count = session.exercises
                 .filter { filter.includes(categoryName: categoryNames[$0.identity]) }
                 .reduce(0) { $0 + $1.setCount }
+            if count == 0, category?.id == ExerciseCategory.strength.id, session.isBareStrengthTraining {
+                return (date: session.date, count: 0)
+            }
             return count > 0 ? (date: session.date, count: count) : nil
         }
     }

@@ -128,13 +128,13 @@ nonisolated struct BackupFileV28: Codable {
     /// catalog's exercises take for the number they logged it as. The user's
     /// own exercises keep what they were given: a number called "Puls" may be
     /// anything. It also brings a set's timing, which no file so far says.
-    func upgraded() -> BackupFile {
+    func upgraded() -> BackupFileV29 {
         func type(_ type: String, label: String, catalogKey: String?) -> String {
             Self.isHeartRate(label: label, type: type, catalogKey: catalogKey) ? "heartRate" : type
         }
-        func entries(_ records: [EntryRecord]) -> [HippoTrophy.EntryRecord] {
+        func entries(_ records: [EntryRecord]) -> [BackupFileV29.EntryRecord] {
             records.map { entry in
-                HippoTrophy.EntryRecord(
+                BackupFileV29.EntryRecord(
                     exercise: entry.exercise,
                     catalogKey: entry.catalogKey,
                     notes: entry.notes,
@@ -146,7 +146,7 @@ nonisolated struct BackupFileV28: Codable {
                     machine: entry.machine,
                     startSide: entry.startSide,
                     sets: entry.sets.map { set in
-                        HippoTrophy.SetRecord(
+                        BackupFileV29.SetRecord(
                             side: set.side,
                             effort: set.effort,
                             supersetPosition: set.supersetPosition,
@@ -155,7 +155,7 @@ nonisolated struct BackupFileV28: Codable {
                             doneAt: set.doneAt,
                             values: set.values.map {
                                 let newType = type($0.type, label: $0.label, catalogKey: entry.catalogKey)
-                                return HippoTrophy.ValueRecord(
+                                return BackupFileV29.ValueRecord(
                                     key: $0.key, label: $0.label, type: newType, text: $0.text,
                                     number: newType == $0.type ? $0.number : $0.number?.rounded()
                                 )
@@ -165,13 +165,14 @@ nonisolated struct BackupFileV28: Codable {
                 )
             }
         }
-        func framing(_ record: FramingRecord) -> HippoTrophy.FramingRecord {
-            HippoTrophy.FramingRecord(x: record.x, y: record.y, zoom: record.zoom)
+        func framing(_ record: FramingRecord) -> BackupFileV29.FramingRecord {
+            BackupFileV29.FramingRecord(x: record.x, y: record.y, zoom: record.zoom)
         }
-        return BackupFile(
+        return BackupFileV29(
+            formatVersion: 29,
             exportedAt: exportedAt,
             exercises: exercises?.map { exercise in
-                HippoTrophy.ExerciseRecord(
+                BackupFileV29.ExerciseRecord(
                     name: exercise.name,
                     category: exercise.category,
                     muscleGroupNames: exercise.muscleGroupNames,
@@ -180,7 +181,7 @@ nonisolated struct BackupFileV28: Codable {
                     sides: exercise.sides,
                     offersAssistance: exercise.offersAssistance,
                     fields: exercise.fields.map {
-                        HippoTrophy.FieldRecord(key: $0.key, label: $0.label, type: type($0.type, label: $0.label, catalogKey: exercise.catalogKey))
+                        BackupFileV29.FieldRecord(key: $0.key, label: $0.label, type: type($0.type, label: $0.label, catalogKey: exercise.catalogKey))
                     },
                     catalogKey: exercise.catalogKey,
                     restSeconds: exercise.restSeconds,
@@ -189,25 +190,25 @@ nonisolated struct BackupFileV28: Codable {
                 )
             },
             workouts: workouts?.map { workout in
-                HippoTrophy.WorkoutRecord(
+                BackupFileV29.WorkoutRecord(
                     id: workout.id, name: workout.name, date: workout.date, notes: workout.notes,
                     durationSeconds: workout.durationSeconds, gym: workout.gym,
                     heartRate: workout.heartRate.map { heartRate in
-                        HeartRate(average: heartRate.average, maximum: heartRate.maximum, parts: heartRate.parts.map {
-                            HeartRatePart(startedAt: $0.startedAt, secondsPerValue: $0.secondsPerValue, values: $0.values)
+                        BackupFileV29.HeartRateRecord(average: heartRate.average, maximum: heartRate.maximum, parts: heartRate.parts.map {
+                            BackupFileV29.HeartRatePartRecord(startedAt: $0.startedAt, secondsPerValue: $0.secondsPerValue, values: $0.values)
                         })
                     },
                     exercises: entries(workout.exercises)
                 )
             },
             templates: templates?.map { template in
-                HippoTrophy.TemplateRecord(
+                BackupFileV29.TemplateRecord(
                     id: template.id, name: template.name, notes: template.notes, archived: template.archived,
                     plannedFor: template.plannedFor, gym: template.gym, exercises: entries(template.exercises)
                 )
             },
-            gyms: gyms?.map { HippoTrophy.GymRecord(name: $0.name, machines: $0.machines) },
-            machines: machines?.map { HippoTrophy.MachineRecord(name: $0.name, photo: $0.photo, photoFraming: $0.photoFraming.map(framing)) }
+            gyms: gyms?.map { BackupFileV29.GymRecord(name: $0.name, machines: $0.machines) },
+            machines: machines?.map { BackupFileV29.MachineRecord(name: $0.name, photo: $0.photo, photoFraming: $0.photoFraming.map(framing)) }
         )
     }
 }

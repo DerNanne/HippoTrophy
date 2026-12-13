@@ -1483,6 +1483,129 @@
           "type": "heartRate"
         }
       ]
+    },
+    {
+      "key": "cycling",
+      "name": "Cycling",
+      "muscleGroupNames": [
+        "quads"
+      ],
+      "secondaryMuscleGroupNames": [
+        "glutes",
+        "hamstrings",
+        "calves"
+      ],
+      "sides": "both",
+      "offersAssistance": false,
+      "category": "Cardio",
+      "tracksSets": false,
+      "fields": [
+        {
+          "key": "f1",
+          "label": "Duration",
+          "type": "time"
+        },
+        {
+          "key": "f2",
+          "label": "Distance (km)",
+          "type": "number"
+        },
+        {
+          "key": "f3",
+          "label": "Heart Rate",
+          "type": "heartRate"
+        }
+      ]
+    },
+    {
+      "key": "walking",
+      "name": "Walking",
+      "muscleGroupNames": [
+        "quads",
+        "hamstrings",
+        "calves"
+      ],
+      "secondaryMuscleGroupNames": [
+        "glutes"
+      ],
+      "sides": "both",
+      "offersAssistance": false,
+      "category": "Cardio",
+      "tracksSets": false,
+      "fields": [
+        {
+          "key": "f1",
+          "label": "Duration",
+          "type": "time"
+        },
+        {
+          "key": "f2",
+          "label": "Distance (km)",
+          "type": "number"
+        },
+        {
+          "key": "f3",
+          "label": "Heart Rate",
+          "type": "heartRate"
+        }
+      ]
+    },
+    {
+      "key": "running",
+      "name": "Running",
+      "muscleGroupNames": [
+        "quads",
+        "hamstrings",
+        "calves"
+      ],
+      "secondaryMuscleGroupNames": [
+        "glutes"
+      ],
+      "sides": "both",
+      "offersAssistance": false,
+      "category": "Cardio",
+      "tracksSets": false,
+      "fields": [
+        {
+          "key": "f1",
+          "label": "Duration",
+          "type": "time"
+        },
+        {
+          "key": "f2",
+          "label": "Distance (km)",
+          "type": "number"
+        },
+        {
+          "key": "f3",
+          "label": "Heart Rate",
+          "type": "heartRate"
+        }
+      ]
+    },
+    {
+      "key": "yoga",
+      "name": "Yoga",
+      "muscleGroupNames": [
+        "core"
+      ],
+      "secondaryMuscleGroupNames": [],
+      "sides": "both",
+      "offersAssistance": false,
+      "category": "Mobility",
+      "tracksSets": false,
+      "fields": [
+        {
+          "key": "f1",
+          "label": "Duration",
+          "type": "time"
+        },
+        {
+          "key": "f2",
+          "label": "Heart Rate",
+          "type": "heartRate"
+        }
+      ]
     }
   ]
 }

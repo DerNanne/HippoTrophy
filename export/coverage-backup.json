@@ -572,6 +572,39 @@
       "tracksSets" : false
     },
     {
+      "catalogKey" : "cycling",
+      "category" : "Cardio",
+      "fields" : [
+        {
+          "key" : "f1",
+          "label" : "Duration",
+          "type" : "time"
+        },
+        {
+          "key" : "f2",
+          "label" : "Distance (km)",
+          "type" : "number"
+        },
+        {
+          "key" : "f3",
+          "label" : "Heart Rate",
+          "type" : "heartRate"
+        }
+      ],
+      "muscleGroupNames" : [
+        "quads"
+      ],
+      "name" : "Cycling",
+      "offersAssistance" : false,
+      "secondaryMuscleGroupNames" : [
+        "glutes",
+        "hamstrings",
+        "calves"
+      ],
+      "sides" : "both",
+      "tracksSets" : false
+    },
+    {
       "catalogKey" : "dumbbell-bench-press",
       "category" : "Strength",
       "fields" : [
@@ -3398,10 +3431,102 @@
       ],
       "sides" : "both",
       "tracksSets" : false
+    },
+    {
+      "catalogKey" : "walking",
+      "category" : "Cardio",
+      "fields" : [
+        {
+          "key" : "f1",
+          "label" : "Duration",
+          "type" : "time"
+        },
+        {
+          "key" : "f2",
+          "label" : "Distance (km)",
+          "type" : "number"
+        },
+        {
+          "key" : "f3",
+          "label" : "Heart Rate",
+          "type" : "heartRate"
+        }
+      ],
+      "muscleGroupNames" : [
+        "quads",
+        "hamstrings",
+        "calves"
+      ],
+      "name" : "Walking",
+      "offersAssistance" : false,
+      "secondaryMuscleGroupNames" : [
+        "glutes"
+      ],
+      "sides" : "both",
+      "tracksSets" : false
+    },
+    {
+      "catalogKey" : "running",
+      "category" : "Cardio",
+      "fields" : [
+        {
+          "key" : "f1",
+          "label" : "Duration",
+          "type" : "time"
+        },
+        {
+          "key" : "f2",
+          "label" : "Distance (km)",
+          "type" : "number"
+        },
+        {
+          "key" : "f3",
+          "label" : "Heart Rate",
+          "type" : "heartRate"
+        }
+      ],
+      "muscleGroupNames" : [
+        "quads",
+        "hamstrings",
+        "calves"
+      ],
+      "name" : "Running",
+      "offersAssistance" : false,
+      "secondaryMuscleGroupNames" : [
+        "glutes"
+      ],
+      "sides" : "both",
+      "tracksSets" : false
+    },
+    {
+      "catalogKey" : "yoga",
+      "category" : "Mobility",
+      "fields" : [
+        {
+          "key" : "f1",
+          "label" : "Duration",
+          "type" : "time"
+        },
+        {
+          "key" : "f2",
+          "label" : "Heart Rate",
+          "type" : "heartRate"
+        }
+      ],
+      "muscleGroupNames" : [
+        "core"
+      ],
+      "name" : "Yoga",
+      "offersAssistance" : false,
+      "secondaryMuscleGroupNames" : [
+
+      ],
+      "sides" : "both",
+      "tracksSets" : false
     }
   ],
   "exportedAt" : "2026-10-03T12:00:00Z",
-  "formatVersion" : 29,
+  "formatVersion" : 30,
   "gyms" : [
     {
       "machines" : [
@@ -4342,6 +4467,10 @@
     {
       "date" : "2026-09-28T16:00:00Z",
       "durationSeconds" : 4140,
+      "energy" : {
+        "active" : 412,
+        "resting" : 96
+      },
       "exercises" : [
         {
           "assistance" : "unassisted",
@@ -5093,6 +5222,9 @@
     {
       "date" : "2026-09-24T05:15:00Z",
       "durationSeconds" : 2715,
+      "energy" : {
+        "active" : 238
+      },
       "exercises" : [
         {
           "assistance" : "unassisted",
@@ -5504,6 +5636,30 @@
         }
       ],
       "gym" : "Downtown Gym",
+      "healthImport" : {
+        "createdWorkout" : false,
+        "entries" : [
+          {
+            "activity" : 50,
+            "gaveEnergy" : true,
+            "gaveHeartRate" : false,
+            "id" : "5B0E4C1A-6D0F-4E55-9B8E-3C0C2B1F7A01",
+            "seconds" : 1500,
+            "source" : "Apple Watch",
+            "startedAt" : "2026-09-24T05:16:10Z"
+          },
+          {
+            "activity" : 13,
+            "gaveEnergy" : true,
+            "gaveHeartRate" : false,
+            "id" : "5B0E4C1A-6D0F-4E55-9B8E-3C0C2B1F7A02",
+            "isIndoor" : true,
+            "seconds" : 1080,
+            "source" : "Apple Watch",
+            "startedAt" : "2026-09-24T05:42:00Z"
+          }
+        ]
+      },
       "heartRate" : {
         "average" : 124,
         "maximum" : 171,
@@ -5534,6 +5690,87 @@
       },
       "id" : "0C0FFEE0-0000-4000-8000-000000000004",
       "name" : "Legs",
+      "notes" : ""
+    },
+    {
+      "date" : "2026-09-22T15:30:00Z",
+      "durationSeconds" : 3120,
+      "energy" : {
+        "active" : 455,
+        "resting" : 71
+      },
+      "exercises" : [
+        {
+          "assistance" : "unassisted",
+          "catalogKey" : "cycling",
+          "effortScale" : "off",
+          "exercise" : "Cycling",
+          "instructions" : "",
+          "mode" : "bilateral",
+          "notes" : "",
+          "sets" : [
+            {
+              "done" : true,
+              "side" : "both",
+              "values" : [
+                {
+                  "key" : "f1",
+                  "label" : "Duration",
+                  "number" : 3120,
+                  "type" : "time"
+                },
+                {
+                  "key" : "f2",
+                  "label" : "Distance (km)",
+                  "number" : 21.4,
+                  "type" : "number"
+                },
+                {
+                  "key" : "f3",
+                  "label" : "Heart Rate",
+                  "number" : 131,
+                  "type" : "heartRate"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "healthImport" : {
+        "createdWorkout" : true,
+        "entries" : [
+          {
+            "activity" : 13,
+            "gaveEnergy" : true,
+            "gaveHeartRate" : true,
+            "id" : "5B0E4C1A-6D0F-4E55-9B8E-3C0C2B1F7A03",
+            "isIndoor" : false,
+            "seconds" : 3300,
+            "source" : "Ride Log",
+            "startedAt" : "2026-09-22T15:30:00Z"
+          }
+        ]
+      },
+      "heartRate" : {
+        "average" : 131,
+        "maximum" : 158,
+        "parts" : [
+          {
+            "secondsPerValue" : 10,
+            "startedAt" : "2026-09-22T15:30:05Z",
+            "values" : [
+              98,
+              112,
+              124,
+              131,
+              139,
+              145
+            ]
+          }
+        ]
+      },
+      "id" : "8D3C6F52-0B7E-4B59-8F43-5A1B9E2D6C01",
+      "name" : "Cycling",
       "notes" : ""
     },
     {
@@ -5990,6 +6227,33 @@
       "id" : "0C0FFEE0-0000-4000-8000-000000000009",
       "name" : "Rest",
       "notes" : "Nur aufgewärmt, Schulter zwickt."
+    },
+    {
+      "date" : "2026-08-30T16:00:00Z",
+      "durationSeconds" : 3000,
+      "energy" : {
+        "active" : 260
+      },
+      "exercises" : [
+
+      ],
+      "healthImport" : {
+        "createdWorkout" : true,
+        "entries" : [
+          {
+            "activity" : 50,
+            "gaveEnergy" : true,
+            "gaveHeartRate" : false,
+            "id" : "5B0E4C1A-6D0F-4E55-9B8E-3C0C2B1F7A04",
+            "seconds" : 3000,
+            "source" : "Apple Watch",
+            "startedAt" : "2026-08-30T16:00:00Z"
+          }
+        ]
+      },
+      "id" : "8D3C6F52-0B7E-4B59-8F43-5A1B9E2D6C02",
+      "name" : "Strength Training",
+      "notes" : ""
     },
     {
       "date" : "2025-07-15T16:00:00Z",

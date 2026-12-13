@@ -45,6 +45,9 @@ nonisolated enum SettingsKey {
     /// Whether finished workouts are kept in Apple Health too. Unset they are
     /// where the watch measures; see `HealthKeeper.savesWorkouts`.
     static let savesToHealth = "savesToHealth"
+    /// Whether a workout's page shows its calories, where it has any. They are
+    /// kept either way. On until it is turned off.
+    static let showsCalories = "showsCalories"
     /// Whether the backup on the user's server carries what was measured. On
     /// until it is turned off; an export to a file asks each time.
     static let syncsHealthData = "syncsHealthData"

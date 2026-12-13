@@ -11,7 +11,7 @@ enum HealthAccess {
     static var isAvailable: Bool { HKHealthStore.isHealthDataAvailable() }
 
     /// What the watch measures in a workout.
-    static let measuredTypes = [HKQuantityType(.heartRate), HKQuantityType(.activeEnergyBurned)]
+    static let measuredTypes = [HKQuantityType(.heartRate), HKQuantityType(.activeEnergyBurned), HKQuantityType(.basalEnergyBurned)]
 
     /// Whether a workout may be kept, without which the watch does not
     /// measure. Whether reading is allowed, Health never says: then there are
@@ -33,6 +33,17 @@ enum HealthAccess {
         )
         return status == .sharingAuthorized
     }
+
+    #if os(iOS)
+    /// Asks again where an update measures more than was asked for, for
+    /// someone who measures already. Nothing happens where all is answered.
+    static func requestWhatIsNew() async {
+        guard isAvailable, status == .sharingAuthorized else { return }
+        let shared = Set([HKObjectType.workoutType()] + measuredTypes as [HKSampleType])
+        guard (try? await store.statusForAuthorizationRequest(toShare: shared, read: Set(measuredTypes))) == .shouldRequest else { return }
+        _ = await request(measuring: true)
+    }
+    #endif
 
     /// What Health is told a workout was.
     static func configuration(for kind: WorkoutKind) -> HKWorkoutConfiguration {

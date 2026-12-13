@@ -60,6 +60,14 @@ struct FAQView: View {
                     answer: "Tap Start under the fields of a cardio exercise in a running workout, on your iPhone or your watch. The clock counts up beside the duration you planned, and you can pause it. Done ticks the exercise off and fills in the time you trained. If your watch measures your heart rate, the average of that time goes into the Heart Rate field; correct the duration later and the average follows. Cancel leaves everything as it was. Left running long past your plan, the app asks whether you are still going. You never have to use the clock: ticking the exercise off works as always. An exercise of your own takes part once it is filed under Cardio and has a Duration or a Heart Rate field. To hide Start, turn off Time Cardio under Settings → Workout Editor."
                 ),
                 FAQEntry(
+                    question: "How do I bring in workouts from Apple Health?",
+                    answer: "Settings → Apple Health → Import Workouts lists the workouts recorded with your watch or other apps that are not here yet. Pick the ones you want, or narrow the list to one kind and tap Select All. Each row says what becomes of it. Rides, walks, runs and yoga become a workout with one exercise. A recording made while you logged a workout here goes to that workout: it gets the heart rate and calories, and the time if it had none; your exercises, sets and notes stay. Where only the day matches, a yellow sign asks you to look. The … button sends a recording somewhere else. Strength training you did not log here comes in without exercises, since Apple Health does not know them. Everything is copied once: a later change in Apple Health does not arrive here, and nothing there is changed. Delete an imported workout here, and the list offers it again."
+                ),
+                FAQEntry(
+                    question: "What do the two calorie numbers mean?",
+                    answer: "Active is what the training took, in total adds what your body uses at rest in the same time. Both are Apple's estimates, from your heart rate and the body data in Apple Health. Without permission to read resting energy there is only the active number. To hide calories, turn off Show Calories under Settings → Apple Health."
+                ),
+                FAQEntry(
                     question: "How do I repeat a workout I already did?",
                     answer: "Press and hold the workout in the History list and pick Copy Workout. You get a copy dated today, with the same exercises and sets as a starting point, opened for editing right away."
                 ),

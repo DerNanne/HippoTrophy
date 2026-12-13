@@ -61,6 +61,8 @@ struct WatchLog: Codable, Equatable {
     private(set) var savesToHealth: Bool?
     /// The heart rate of `workout` so far.
     private(set) var recorder: HeartRateRecorder?
+    /// Its calories so far. Optional, so a log kept by an earlier build reads.
+    private(set) var energyRecorder: EnergyRecorder?
     /// How the last workout here ended, for the measurement still running.
     private(set) var lastEnding: WorkoutEnding?
     /// What the iPhone has not confirmed yet, oldest first.
@@ -172,10 +174,10 @@ struct WatchLog: Codable, Equatable {
         guard let workout, let lastActivityAt else { return }
         let done = workout.sets.filter(\.isDone)
         guard let endedAt = WorkoutIdle.end(lastDoneAt: done.compactMap(\.doneAt).max(), anyDone: !done.isEmpty, idleSince: lastActivityAt) else {
-            recorder = nil
+            dropMeasurement()
             return
         }
-        handOverHeartRate(of: workout.id, until: endedAt)
+        handOverMeasurement(of: workout.id, until: endedAt)
         record(.finishIdle(endedAt: endedAt, idleSince: lastActivityAt), workoutID: workout.id)
         end(workout.id, at: endedAt)
     }
@@ -211,11 +213,26 @@ struct WatchLog: Codable, Equatable {
         recorder?.add(beatsPerMinute, at: date)
     }
 
-    private mutating func handOverHeartRate(of workoutID: UUID, until end: Date?) {
+    /// The calories counted since measuring began.
+    mutating func burned(active: Double, resting: Double?, at date: Date) {
+        guard workout != nil else { return }
+        energyRecorder = energyRecorder ?? EnergyRecorder()
+        energyRecorder?.count(active: active, resting: resting, at: date)
+    }
+
+    private mutating func handOverMeasurement(of workoutID: UUID, until end: Date?) {
         if let heartRate = recorder?.heartRate(until: end) {
             record(.heartRate(heartRate), workoutID: workoutID)
         }
+        if let energy = energyRecorder?.energy(until: end) {
+            record(.energy(energy), workoutID: workoutID)
+        }
+        dropMeasurement()
+    }
+
+    private mutating func dropMeasurement() {
         recorder = nil
+        energyRecorder = nil
     }
 
     // MARK: - Moving through the sets
@@ -463,7 +480,7 @@ struct WatchLog: Codable, Equatable {
         finishClock(at: now)
         guard let workout else { return }
         let duration = workout.startedAt.map { Int(now.timeIntervalSince($0).rounded()) }
-        handOverHeartRate(of: workout.id, until: now)
+        handOverMeasurement(of: workout.id, until: now)
         record(.finish(durationSeconds: duration, openSets: openSets), workoutID: workout.id)
         end(workout.id, at: now)
     }
@@ -488,7 +505,7 @@ struct WatchLog: Codable, Equatable {
         rest = nil
         askedByTickOn = nil
         oneSideDone = []
-        recorder = nil
+        dropMeasurement()
         iPhoneKnowsWorkout = false
         lastActivityAt = nil
         lastActivityHere = nil
@@ -537,7 +554,7 @@ struct WatchLog: Codable, Equatable {
             } else if iPhoneKnowsWorkout || context.applied[workout.id] != nil {
                 // Without a word on how it ended it was finished, just now.
                 let ending = context.endings?.last { $0.workoutID == workout.id } ?? WorkoutEnding(workoutID: workout.id, endedAt: now)
-                if let endedAt = ending.endedAt { handOverHeartRate(of: workout.id, until: endedAt) }
+                if let endedAt = ending.endedAt { handOverMeasurement(of: workout.id, until: endedAt) }
                 lastEnding = ending
                 clearWorkout()
             }
@@ -581,7 +598,7 @@ struct WatchLog: Codable, Equatable {
                 workout.sets.insert(set, at: index + 1)
             case .switchScale(let exerciseID, let scale):
                 workout.switchEffortScale(of: exerciseID, to: scale)
-            case .start, .finish, .finishIdle, .goOn, .heartRate, .measureHeartRate, .discard:
+            case .start, .finish, .finishIdle, .goOn, .heartRate, .energy, .measureHeartRate, .discard:
                 continue
             }
         }

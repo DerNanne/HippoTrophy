@@ -57,7 +57,7 @@ private struct BackupFlow: ViewModifier {
                 ExportBackupView(
                     exerciseCount: definitions.filter { !$0.isCatalog }.count,
                     workoutCount: sessions.count,
-                    measuredCount: sessions.count { $0.heartRateData != nil },
+                    measuredCount: sessions.count { $0.heartRateData != nil || $0.energyData != nil },
                     templateCount: templates.count,
                     exercisePhotos: definitions.compactMap(\.ownPhoto).map(\.data.count),
                     machinePhotos: machines.compactMap(\.photo).map(\.data.count),

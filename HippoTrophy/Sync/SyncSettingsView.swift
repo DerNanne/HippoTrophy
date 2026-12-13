@@ -9,7 +9,7 @@ struct SyncSettingsView: View {
 
     @AppStorage(SettingsKey.syncsHealthData) private var syncsHealthData = true
     @AppStorage(SettingsKey.measuresHeartRate) private var measuresHeartRate = false
-    @Query(filter: #Predicate<WorkoutSession> { $0.heartRateData != nil }) private var measured: [WorkoutSession]
+    @Query(filter: #Predicate<WorkoutSession> { $0.heartRateData != nil || $0.energyData != nil }) private var measured: [WorkoutSession]
     private var hasMeasured: Bool { !measured.isEmpty }
 
     @State private var address = ""

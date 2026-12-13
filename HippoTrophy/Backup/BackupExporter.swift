@@ -35,7 +35,8 @@ enum BackupExporter {
     /// Each photo gets a name that means nothing beyond this package: the
     /// file carries no ids for exercises or machines. `includingPhotos` off
     /// gives the JSON alone, naming none; `includingHealthData` off leaves
-    /// out what the watch measured.
+    /// out heart rate and calories. Where a workout came from stays, or it
+    /// would be offered for import again.
     @MainActor
     static func package(
         definitions: [ExerciseDefinition]?,
@@ -51,7 +52,10 @@ enum BackupExporter {
             definitions: definitions, sessions: sessions, templates: templates, gyms: gyms, machines: machines, at: date
         ))
         if !includingHealthData {
-            for index in (package.file.workouts ?? []).indices { package.file.workouts?[index].heartRate = nil }
+            for index in (package.file.workouts ?? []).indices {
+                package.file.workouts?[index].heartRate = nil
+                package.file.workouts?[index].energy = nil
+            }
         }
         guard includingPhotos else { return package }
         // Named before the record takes the name: adding and naming in one
@@ -114,6 +118,8 @@ enum BackupExporter {
             durationSeconds: session.durationSeconds,
             gym: session.gym?.name,
             heartRate: session.heartRate,
+            energy: session.energy,
+            healthImport: session.healthImport,
             exercises: entryRecords(of: session)
         )
     }

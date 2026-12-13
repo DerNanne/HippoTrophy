@@ -75,7 +75,7 @@ struct ExportBackupView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Everything you leave on lands in one file. Turn parts off to share just those — your exercise list without your training history, for example.")
                         if measuredCount > 0 {
-                            Text("Health Data is the heart rate your watch measured in a workout. An average that stands in an exercise's Heart Rate field belongs to the workout and is always in it.")
+                            Text("Health Data is the heart rate and the calories measured in a workout. An average that stands in an exercise's Heart Rate field belongs to the workout and is always in it.")
                         }
                         if hasPhotos {
                             Text("With photos, the file is a ZIP. Without them it is much smaller, but an import brings no photos back.")

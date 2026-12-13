@@ -46,11 +46,28 @@ final class WorkoutSession {
     /// alone. Nil for a workout without one, and always on a template. Added
     /// in `SchemaV20`.
     private(set) var heartRateData: Data?
+    /// The calories, as `energy` reads them; nil where nobody measured. Added
+    /// in `SchemaV22`.
+    private(set) var energyData: Data?
+    /// What it has from Apple Health, as `healthImport` reads it; nil for
+    /// nothing. Added in `SchemaV22`.
+    private(set) var healthImportData: Data?
 
     /// What the watch measured; a copy of a workout starts without.
     var heartRate: HeartRate? {
         get { heartRateData.flatMap { try? JSONDecoder().decode(HeartRate.self, from: $0) } }
         set { heartRateData = newValue.flatMap { try? JSONEncoder().encode($0) } }
+    }
+
+    /// Like the heart rate, no copy has them.
+    var energy: BurnedEnergy? {
+        get { energyData.flatMap { try? JSONDecoder().decode(BurnedEnergy.self, from: $0) } }
+        set { energyData = newValue.flatMap { try? JSONEncoder().encode($0) } }
+    }
+
+    var healthImport: HealthImport? {
+        get { healthImportData.flatMap { try? JSONDecoder().decode(HealthImport.self, from: $0) } }
+        set { healthImportData = newValue.flatMap { try? JSONEncoder().encode($0) } }
     }
 
     init(name: String = "", date: Date = .now, notes: String = "", exercises: [ExerciseEntry] = []) {
@@ -127,9 +144,17 @@ final class WorkoutSession {
         }
     }
 
+    /// Strength training from Apple Health with nothing logged: it was
+    /// trained, and nobody knows what.
+    var isBareStrengthTraining: Bool {
+        guard exercises.isEmpty, let healthImport, healthImport.createdWorkout else { return false }
+        return healthImport.entries.contains { HealthActivity($0.activity) == .strength }
+    }
+
     /// The line under a workout, in the list and on its own page:
     /// `3 exercises • 12 sets`.
     var summary: String {
+        if isBareStrengthTraining { return "No exercises logged" }
         let exerciseText = CountFormat.text(exerciseCount, "exercise", "exercises")
         let setText = CountFormat.text(setCount, "set", "sets")
         return "\(exerciseText) • \(setText)"

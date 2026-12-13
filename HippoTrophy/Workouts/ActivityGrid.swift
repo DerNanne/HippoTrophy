@@ -5,10 +5,20 @@ import Foundation
 struct ActivityDay: Identifiable, Equatable {
     let date: Date
     let setCount: Int
+    /// The workouts of the day nobody knows any sets of — see
+    /// `WorkoutSession.isBareStrengthTraining`.
+    var bareWorkouts = 0
     let isToday: Bool
     let isFuture: Bool
 
     var id: Date { date }
+
+    /// `12 sets`, or for a day with no sets to count what there was.
+    var text: String {
+        setCount == 0 && bareWorkouts > 0
+            ? CountFormat.text(bareWorkouts, "workout", "workouts")
+            : CountFormat.text(setCount, "set", "sets")
+    }
 }
 
 struct ActivityWeek: Identifiable {
@@ -46,7 +56,8 @@ struct ActivityGrid {
 
     /// - Parameters:
     ///   - activity: what each workout is worth, by when it happened. Workouts
-    ///     on the same day add up.
+    ///     on the same day add up; one worth nothing was trained without
+    ///     anybody knowing the sets.
     ///   - weekCount: columns, the last one being the week of `now`, starting
     ///     on the calendar's first weekday.
     init(
@@ -59,8 +70,10 @@ struct ActivityGrid {
         let today = calendar.startOfDay(for: now)
 
         var counts: [Date: Int] = [:]
+        var bare: [Date: Int] = [:]
         for workout in activity {
             let day = calendar.startOfDay(for: workout.date)
+            if workout.count == 0 { bare[day, default: 0] += 1 }
             counts[day, default: 0] += workout.count
         }
 
@@ -104,6 +117,7 @@ struct ActivityGrid {
                     ActivityDay(
                         date: day,
                         setCount: count,
+                        bareWorkouts: bare[day] ?? 0,
                         isToday: day == today,
                         isFuture: day > today
                     )
@@ -141,5 +155,10 @@ struct ActivityGrid {
     /// Shaded against the busiest day in the grid — see `QuartileLevel`.
     func level(for count: Int) -> Int {
         QuartileLevel.level(count, highestCount: maxCount)
+    }
+
+    /// The lightest shade for a day trained without any sets known.
+    func level(of day: ActivityDay) -> Int {
+        max(level(for: day.setCount), day.bareWorkouts > 0 ? 1 : 0)
     }
 }

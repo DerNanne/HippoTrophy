@@ -123,6 +123,18 @@ struct ActivityGraphsTests {
         #expect(cardioDays.map(\.count) == [1])
         #expect(cardioDays.map(\.date) == [mixed.date])
 
+        // Strength training from Apple Health, with no sets to count, is a day
+        // trained. Any other workout without sets is not.
+        let bare = WorkoutSession(name: "Strength Training", date: mixed.date.addingTimeInterval(86400))
+        context.insert(bare)
+        #expect(ActivityGrid.activity(of: [bare], in: strength, definitions: definitions).isEmpty)
+        bare.healthImport = HealthImport(createdWorkout: true, entries: [HealthImportEntry(
+            id: UUID(), activity: 50, source: "Apple Watch", startedAt: bare.date, seconds: 60, gaveHeartRate: true, gaveEnergy: false
+        )])
+        #expect(ActivityGrid.activity(of: [bare], in: strength, definitions: definitions).map(\.count) == [0])
+        #expect(ActivityGrid.activity(of: [bare], in: cardio, definitions: definitions).isEmpty)
+        #expect(bare.summary == "No exercises logged")
+
         // A blank category and an exercise that is gone both count as none.
         let unfiled = ActivityGrid.activity(of: sessions, in: nil, definitions: definitions)
         #expect(unfiled.map(\.count) == [6])

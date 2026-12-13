@@ -284,6 +284,8 @@ struct WatchOp: Codable, Equatable {
         /// What was measured since the workout started, or since it was taken
         /// up again. Comes before the end of it, or after one on the iPhone.
         case heartRate(HeartRate)
+        /// The calories of the same stretch, likewise.
+        case energy(BurnedEnergy)
         /// The answer to whether to measure, asked on the watch.
         case measureHeartRate(Bool)
         case discard
