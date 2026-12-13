@@ -238,11 +238,19 @@ struct SetPage: View {
             store.update { $0.tick(set.id, at: .now) }
             WKInterfaceDevice.current().play(.success)
         } label: {
-            Label(tick.title(side: set.side, mode: exercise.mode), systemImage: tick == .done ? "arrow.uturn.backward" : "checkmark")
-                .fontWeight(.semibold)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .frame(maxWidth: .infinity, minHeight: 30)
+            let title = tick.title(side: set.side, mode: exercise.mode)
+            let symbol = tick == .done ? "arrow.uturn.backward" : "checkmark"
+            // Beside Start there is no room for "Side Done": the checkmark
+            // alone says it.
+            ViewThatFits(in: .horizontal) {
+                Label(title, systemImage: symbol)
+                Image(systemName: symbol)
+            }
+            .fontWeight(.semibold)
+            .lineLimit(1)
+            .frame(maxWidth: .infinity, minHeight: 30)
+            .accessibilityElement()
+            .accessibilityLabel(title)
         }
         .tint(tick == .done ? .gray : .green)
         .buttonStyle(.borderedProminent)

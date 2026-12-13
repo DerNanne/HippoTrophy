@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// The clock of a set, at the bottom of the workout editor where a
-/// rest is otherwise: what it counts beside what was planned, a bar that
-/// fills, and pause, cancel and done. Past the plan it goes on.
+/// The clock of a set, at the bottom of the workout editor where a rest is
+/// otherwise: what it counts beside what was planned, a bar that fills, and
+/// pause, cancel and done. Past the plan it goes on.
 struct SetClockBar: View {
     let clock: SetClock
     let onPause: () -> Void

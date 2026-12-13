@@ -1,9 +1,9 @@
 import Foundation
 
 /// The clock of one set, from Start to Done: for cardio and isometrics, where
-/// how long it took is the point and a tick says nothing about it. It stands on the set
-/// itself, in the store as on the watch, so a clock started on one device is
-/// the same one on the other and outlasts a quit app.
+/// how long it took is the point and a tick says nothing about it. It stands
+/// on the set itself, in the store as on the watch, so a clock started on one
+/// device is the same one on the other and outlasts a quit app.
 ///
 /// Optional throughout: a set only ticked off has none.
 nonisolated struct SetTiming: Codable, Hashable {
