@@ -92,6 +92,7 @@ struct WatchContextBuilder {
             usesUpID: session.isTemplate && session.plannedFor != nil ? session.id : nil,
             defaultRestSeconds: overrides?.defaultRestSeconds ?? defaults.object(forKey: SettingsKey.defaultRestSeconds) as? Int ?? RestDuration.defaultSeconds,
             betweenSidesRestSeconds: overrides?.betweenSidesRestSeconds ?? defaults.object(forKey: SettingsKey.betweenSidesRestSeconds) as? Int ?? RestDuration.defaultBetweenSidesSeconds,
+            timesCardio: overrides?.timesCardio ?? defaults.object(forKey: SettingsKey.timesCardio) as? Bool ?? true,
             exercises: exercises,
             sets: sets.map { set in
                 WatchSet(
@@ -103,6 +104,7 @@ struct WatchContextBuilder {
                     supersetPosition: set.supersetPosition,
                     isDone: set.isDone,
                     doneAt: set.doneAt,
+                    timing: set.timing,
                     effortValue: set.effortValue,
                     values: set.sortedValues.map { value in
                         WatchValue(
@@ -122,9 +124,10 @@ struct WatchContextBuilder {
 
     /// What the field held in the same set the last time, or in the last set
     /// on that side if there were fewer. Only of the same kind: help is not a
-    /// weight to start from.
+    /// weight to start from. A heart rate is measured or typed: last time's
+    /// is none to log again.
     private func hint(for value: FieldValue, in set: SetEntry, history: [ExerciseIdentity: ExerciseEntry]) -> Double? {
-        guard value.type != .text, let entry = set.exercise, let last = history[entry.identity] else { return nil }
+        guard value.type != .text, value.type != .heartRate, let entry = set.exercise, let last = history[entry.identity] else { return nil }
         let sets = last.doneSets.filter { $0.side == set.side }
         let source = sets.first { $0.setNumber == set.setNumber } ?? sets.last
         let earlier = source?.values.first { $0.fieldKey == value.fieldKey }

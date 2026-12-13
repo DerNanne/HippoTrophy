@@ -182,7 +182,7 @@ struct SyncSettingsView: View {
             Section {
                 Toggle("Include Health Data", isOn: $syncsHealthData)
             } footer: {
-                Text("The heart rate your watch measured in a workout. Off, the next upload leaves it out of backup.zip; copies already in history/ keep it until they are replaced.")
+                Text("The heart rate your watch measured in a workout. Off, the next upload leaves it out of backup.zip; copies already in history/ keep it until they are replaced. An average that stands in an exercise's Heart Rate field belongs to the workout and is always in it.")
             }
         }
 

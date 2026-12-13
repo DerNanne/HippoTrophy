@@ -45,6 +45,7 @@ struct RootView: View {
         } message: {
             Text("Nothing has changed in your workout for an hour. Finish ends it with your last set; sets not done stay as planned.")
         }
+        .modifier(SetClockQuestion())
         .environment(\.resumeWorkout) { session in
             RunningWorkoutCenter.shared.resume(session.id, after: session.durationSeconds)
             openRunningWorkout()

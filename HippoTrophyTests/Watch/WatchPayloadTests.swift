@@ -467,6 +467,40 @@ struct WatchPayloadTests {
         #expect(center.running?.startedAt == startedAt)
     }
 
+    /// Started on the watch, the clock runs here; done here, it is done there.
+    @Test func aClockGoesFromOneDeviceToTheOther() throws {
+        let context = try context()
+        let store = defaults()
+        let center = RunningWorkoutCenter(defaults: store)
+        var (log, applied) = try startOnWatch(context, center) { template in
+            let bike = addEntry("Bike", to: template, in: context, sets: [(nil, nil, .both, false)])
+            let definition = ExerciseDefinition(name: "Bike", orderIndex: 0, categoryName: ExerciseCategory.cardio.name)
+            context.insert(definition)
+            bike.definitionID = definition.id
+            for value in bike.sets.first?.sortedValues ?? [] {
+                value.typeRawValue = (value.fieldKey == "weight" ? FieldType.time : .heartRate).rawValue
+            }
+        }
+        let setID = try #require(log.workout?.sets.first?.id)
+        let workoutID = try #require(log.workout?.id)
+        let start = Date.now.addingTimeInterval(-600)
+        log.startClock(on: setID, at: start)
+        applied = try #require(operations(context, center).apply(log.pending, after: applied))
+
+        let set = try #require(try context.fetch(FetchDescriptor<SetEntry>(predicate: #Predicate { $0.id == setID })).first)
+        #expect(set.timing?.startedAt == start)
+        #expect(!set.isDone)
+        set.clocked.finish(at: start + 300)
+        #expect(set.clocked.seconds == 300)
+
+        // What the watch measured comes after, and fills the average in.
+        let measured = HeartRate(average: 130, maximum: 130, parts: [HeartRatePart(startedAt: start, secondsPerValue: 10, values: Array(repeating: 130, count: 60))])
+        let seq = (applied[workoutID] ?? 0) + 1
+        _ = operations(context, center).apply([WatchOp(seq: seq, workoutID: workoutID, kind: .heartRate(measured))], after: applied)
+        #expect(set.clocked.heartRate == 130)
+        #expect(set.isDone)
+    }
+
     @Test func aHeartRateFromTheWatchIsKeptAndASecondJoinsIt() throws {
         let context = try context()
         let center = running()

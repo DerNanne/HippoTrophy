@@ -123,6 +123,7 @@ struct SetSnapshot: Equatable {
     let sideOrder: Int?
     let isDone: Bool
     let doneAt: Date?
+    let timing: SetTiming?
     let values: [FieldValueSnapshot]
 
     init(_ set: SetEntry) {
@@ -134,6 +135,7 @@ struct SetSnapshot: Equatable {
         sideOrder = set.sideOrder
         isDone = set.isDone
         doneAt = set.doneAt
+        timing = set.timing
         values = set.values.sorted { $0.id.uuidString < $1.id.uuidString }.map(FieldValueSnapshot.init)
     }
 
@@ -146,6 +148,7 @@ struct SetSnapshot: Equatable {
             sideOrder: sideOrder,
             isDone: isDone,
             doneAt: doneAt,
+            timing: timing,
             exercise: exercise
         )
         set.id = id

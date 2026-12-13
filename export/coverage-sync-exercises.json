@@ -253,6 +253,11 @@
         "key" : "f4",
         "label" : "Route",
         "type" : "text"
+      },
+      {
+        "key" : "f5",
+        "label" : "Avg. Pulse",
+        "type" : "heartRate"
       }
     ],
     "muscleGroupNames" : [

@@ -375,6 +375,40 @@ struct InboxSyncTests {
         #expect(after.heartRate == measured)
     }
 
+    /// Its own time goes with the set, and a duration corrected over there
+    /// takes the average over what is left of it.
+    @Test func aDurationCorrectedInTheWebAppTakesItsHeartRateAlong() async throws {
+        let session = try addTimedWorkout([nil])
+        let start = session.date
+        session.heartRate = HeartRate(average: 120, maximum: 140, parts: [
+            HeartRatePart(startedAt: start, secondsPerValue: 10, values: Array(repeating: 100, count: 30) + Array(repeating: 140, count: 30)),
+        ])
+        let set = try #require(session.exercises.first?.sets.first)
+        for (index, type) in [FieldType.time, .heartRate].enumerated() {
+            let value = FieldValue(fieldKey: "f\(index)", label: type.displayName, typeRawValue: type.rawValue, orderIndex: index + 1, set: set)
+            context.insert(value)
+            set.values.append(value)
+        }
+        set.setDone(false, at: nil)
+        set.clocked.start(at: start)
+        set.clocked.finish(at: start + 600, measured: session.heartRate)
+        #expect(set.clocked.seconds == 600 && set.clocked.heartRate == 120)
+        try context.save()
+        let id = session.id
+        let center = try await connected()
+        await center.sync(.automatic, in: context)
+        let base = try #require(try InboxApplier.state(in: context).workouts[id])
+
+        var changed = base
+        changed.exercises[0].sets[0].values[1].number = 300
+        try leave("1.json", .putWorkout(workout: changed, base: base))
+        await center.sync(.automatic, in: context)
+        let after = try #require(try workouts().first { $0.id == id }?.exercises.first?.sets.first)
+        #expect(after.clocked.seconds == 300)
+        #expect(after.clocked.heartRate == 100)
+        #expect(after.timing?.startedAt == start)
+    }
+
     /// With the switch off the backup leaves it out; here it stays.
     @Test func theUploadLeavesHealthDataOutWhenToldTo() async throws {
         let session = try addTimedWorkout([nil])

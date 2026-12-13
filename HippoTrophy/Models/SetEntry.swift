@@ -10,6 +10,7 @@ import SwiftData
 ///
 /// A set is done or only planned — see `isDone`. A planned set keeps its
 /// values, so a workout shows what was meant and not done; nothing counts it.
+/// A set of cardio may also be timed from Start to Done — see `SetTiming`.
 @Model
 final class SetEntry {
     var id: UUID
@@ -35,6 +36,10 @@ final class SetEntry {
     /// time of typing is not the time of training. `setDone` keeps it in step
     /// with `isDone`. Added in `SchemaV19`, nil for everything before.
     var doneAt: Date?
+    /// How the set was timed from Start to Done, or the clock still running on
+    /// it, as `timing` reads it; nil for a set only ticked off. Added in
+    /// `SchemaV21`, nil for everything before.
+    private(set) var timingData: Data?
     @Relationship(deleteRule: .cascade, inverse: \FieldValue.set)
     var values: [FieldValue]
     var exercise: ExerciseEntry?
@@ -47,6 +52,7 @@ final class SetEntry {
         sideOrder: Int? = nil,
         isDone: Bool = true,
         doneAt: Date? = nil,
+        timing: SetTiming? = nil,
         values: [FieldValue] = [],
         exercise: ExerciseEntry? = nil
     ) {
@@ -60,6 +66,7 @@ final class SetEntry {
         self.doneAt = isDone ? doneAt : nil
         self.values = values
         self.exercise = exercise
+        self.timing = timing
     }
 
     /// Ticks the set off, or takes the tick back and its time with it. `time`
@@ -67,8 +74,34 @@ final class SetEntry {
     /// `RunningWorkoutCenter.tickTime`. A set done already keeps its time.
     func setDone(_ done: Bool, at time: Date?) {
         guard done != isDone else { return }
-        isDone = done
-        doneAt = done ? time : nil
+        clocked.tick(done, at: time, measured: timingData == nil ? nil : exercise?.session?.heartRate)
+    }
+
+    /// A copy of a set starts without; `clocked` is the way to change one.
+    var timing: SetTiming? {
+        get { timingData.flatMap { try? JSONDecoder().decode(SetTiming.self, from: $0) } }
+        set { timingData = newValue.flatMap { try? JSONEncoder().encode($0) } }
+    }
+
+    /// The set as its clock sees it. Writing touches only what differs, so a
+    /// repeat is no change to the workout.
+    var clocked: TimedSet {
+        get {
+            TimedSet(
+                timing: timing, isDone: isDone, doneAt: doneAt,
+                seconds: value(of: .time)?.durationSeconds,
+                heartRate: value(of: .heartRate)?.beatsPerMinute,
+                logsHeartRate: value(of: .heartRate) != nil
+            )
+        }
+        set {
+            let old = clocked
+            if old.timing != newValue.timing { timing = newValue.timing }
+            if old.isDone != newValue.isDone { isDone = newValue.isDone }
+            if old.doneAt != newValue.doneAt { doneAt = newValue.doneAt }
+            if old.seconds != newValue.seconds { value(of: .time)?.durationSeconds = newValue.seconds }
+            if old.heartRate != newValue.heartRate { value(of: .heartRate)?.beatsPerMinute = newValue.heartRate }
+        }
     }
 
     /// The rating, read through the entry's scale. A set without an entry has

@@ -22,6 +22,8 @@ enum WatchStep {
             return unit.kilograms(from: inUnit)
         case .reps, .number, .text:
             return 1
+        case .heartRate:
+            return stride == .crown ? 1 : 5
         case .time:
             return stride == .crown ? 5 : 15
         }
@@ -50,6 +52,10 @@ struct WatchLog: Codable, Equatable {
     /// whether it was here. Optional, so a log kept by an earlier build reads.
     private(set) var lastActivityAt: Date?
     private(set) var lastActivityHere: Bool?
+    /// A set ticked off while the clock of another ran, which asks whether that
+    /// one still goes on. Its rest waits for the answer. Optional, so a log
+    /// kept by an earlier build reads.
+    private(set) var askedByTickOn: UUID?
     /// The setting on the iPhone; nil as long as nobody was asked.
     private(set) var measuresHeartRate: Bool?
     private(set) var savesToHealth: Bool?
@@ -109,6 +115,7 @@ struct WatchLog: Codable, Equatable {
             copy.exerciseID = exerciseIDs[set.exerciseID] ?? set.exerciseID
             copy.isDone = false
             copy.doneAt = nil
+            copy.timing = nil
             return copy
         }
         workout = started
@@ -129,9 +136,13 @@ struct WatchLog: Codable, Equatable {
     }
 
     /// What to make of nothing having changed for a while. A workout not
-    /// timed is being logged, and takes as long as it takes.
+    /// timed is being logged, and takes as long as it takes. While a clock
+    /// runs, the question is the clock's: see `clockVerdict`.
     func idleVerdict(at now: Date) -> WorkoutIdle.Verdict {
         guard workout?.startedAt != nil, let lastActivityAt else { return .active }
+        if let clock = workout?.clockedSet?.timing, !clock.isPaused {
+            return clock.verdict(at: now) == .end ? .end : .active
+        }
         return WorkoutIdle.verdict(idleSince: lastActivityAt, at: now)
     }
 
@@ -150,13 +161,14 @@ struct WatchLog: Codable, Equatable {
     /// The question answered with Finish: with the last set, or now where
     /// nothing is done. Sets not done stay as planned.
     mutating func finishForgotten(at now: Date) {
-        finishIdle()
+        finishIdle(at: now)
         if workout != nil { finish(openSets: .keep, at: now) }
     }
 
     /// Ends a forgotten workout with its last set. With nothing done there is
     /// nothing to end, and it stays.
-    mutating func finishIdle() {
+    mutating func finishIdle(at now: Date = .now) {
+        if let clocked = workout?.clockedSet { change(clocked.id) { $0.clocked.giveUp(at: now) } }
         guard let workout, let lastActivityAt else { return }
         let done = workout.sets.filter(\.isDone)
         guard let endedAt = WorkoutIdle.end(lastDoneAt: done.compactMap(\.doneAt).max(), anyDone: !done.isEmpty, idleSince: lastActivityAt) else {
@@ -220,6 +232,7 @@ struct WatchLog: Codable, Equatable {
               let exercise = workout.exercise(of: workout.sets[index])
         else { return }
         let set = workout.sets[index]
+        if set.clocked.clock != nil { return finishClock(at: now) }
         let tick = SetTick(isDone: set.isDone, oneSideDone: oneSideDone.contains(setID), mode: exercise.mode)
             .tapped(mode: exercise.mode)
 
@@ -229,23 +242,102 @@ struct WatchLog: Codable, Equatable {
             startRest(workout.restBetweenSides, for: set, of: exercise, at: now)
         case .open:
             oneSideDone.remove(setID)
-            change(setID) { set in
-                set.isDone = false
-                set.doneAt = nil
-            }
+            change(setID) { $0.clocked.tick(false, at: nil) }
         case .done:
             oneSideDone.remove(setID)
+            let measured = set.timing == nil ? nil : recorder?.heartRate()
             change(setID) { set in
-                set.isDone = true
-                set.doneAt = workout.startedAt == nil ? nil : now
-                for valueIndex in set.values.indices where set.values[valueIndex].isEmpty {
-                    set.values[valueIndex].number = set.values[valueIndex].hint
-                }
+                set.clocked.tick(true, at: workout.startedAt == nil ? nil : now, measured: measured)
+                set.logHints()
             }
-            if let done = self.workout?.sets[index] {
-                startRest(self.workout?.rest(after: done), for: done, of: exercise, at: now)
+            if self.workout?.clockedSet != nil {
+                // Something else was trained: is the bike still going?
+                askedByTickOn = setID
+            } else {
+                startRest(after: setID, at: now)
             }
             moveOn(after: setID)
+        }
+    }
+
+    private mutating func startRest(after setID: UUID, at now: Date) {
+        guard let workout, let done = workout.sets.first(where: { $0.id == setID }), let exercise = workout.exercise(of: done) else { return }
+        startRest(workout.rest(after: done), for: done, of: exercise, at: now)
+    }
+
+    // MARK: - The clock of a set
+
+    /// Whether to ask if the running clock goes on: it went long past its
+    /// plan, or another set was ticked off meanwhile.
+    func asksAboutClock(at now: Date) -> Bool {
+        guard let clock = workout?.clockedSet?.timing else { return false }
+        return askedByTickOn != nil || clock.verdict(at: now) == .ask
+    }
+
+    /// Start: the clock takes the place of a rest still running.
+    mutating func startClock(on setID: UUID, at now: Date) {
+        guard let workout, let set = workout.sets.first(where: { $0.id == setID }), workout.offersStart(set) else { return }
+        rest = nil
+        currentSetID = setID
+        change(setID) { $0.clocked.start(at: now) }
+    }
+
+    mutating func pauseClock(at now: Date) {
+        changeClock { $0.timing?.pause(at: now) }
+    }
+
+    mutating func resumeClock(at now: Date) {
+        changeClock { $0.timing?.resume(at: now) }
+    }
+
+    mutating func cancelClock() {
+        askedByTickOn = nil
+        changeClock { $0.clocked.cancel() }
+    }
+
+    /// The question answered with Keep Going. The rest that waited for the
+    /// answer does not come: the clock goes on in its place.
+    mutating func keepClockGoing(at now: Date) {
+        if askedByTickOn != nil, let clocked = workout?.clockedSet { currentSetID = clocked.id }
+        askedByTickOn = nil
+        changeClock { $0.timing?.keepGoing(at: now) }
+    }
+
+    /// Done, or an answer to the question: with all that was counted, or
+    /// after `seconds`. Distance and the like are logged as offered, as by a
+    /// tick; what was measured is not offered.
+    mutating func finishClock(at now: Date, after seconds: Int? = nil) {
+        guard let setID = workout?.clockedSet?.id else { return }
+        let measured = recorder?.heartRate()
+        changeClock { set in
+            set.clocked.finish(at: now, after: seconds, measured: measured)
+            set.logHints()
+        }
+        if let asked = askedByTickOn {
+            askedByTickOn = nil
+            startRest(after: asked, at: now)
+        } else {
+            // One that was over long ago is rested from by now.
+            if seconds == nil { startRest(after: setID, at: now) }
+            if currentSetID == setID { moveOn(after: setID) }
+        }
+    }
+
+    private mutating func changeClock(_ edit: (inout WatchSet) -> Void) {
+        guard let setID = workout?.clockedSet?.id else { return }
+        change(setID, edit)
+    }
+
+    /// Fills the heart rate in where a timed set was done, or its duration
+    /// corrected, on the iPhone, which has no measurement yet. Only what is
+    /// known here: a set from before the watch was restarted is left alone.
+    private mutating func measureTimedSets() {
+        guard let workout, let measured = recorder?.heartRate() else { return }
+        for set in workout.sets where set.timing?.isRunning == false {
+            var clocked = set.clocked
+            clocked.measure(measured)
+            guard clocked != set.clocked, clocked.heartRate != nil else { continue }
+            change(set.id) { $0.clocked = clocked }
         }
     }
 
@@ -281,7 +373,8 @@ struct WatchLog: Codable, Equatable {
             guard let index = set.values.firstIndex(where: { $0.fieldKey == fieldKey }) else { return }
             let value = set.values[index]
             let size = WatchStep.size(of: value.kind, stride, unit: unit)
-            let start = value.number ?? value.hint ?? 0
+            // Nobody turns up from a heart rate of nothing.
+            let start = value.number ?? value.hint ?? (value.kind == .heartRate ? 100 : 0)
             // A hint the first turn starts from is one step away from where
             // it was; nothing lands below zero.
             set.values[index].number = max(0, start + Double(steps) * size)
@@ -332,6 +425,7 @@ struct WatchLog: Codable, Equatable {
         copy.setNumber = source.setNumber + 1
         copy.isDone = false
         copy.doneAt = nil
+        copy.timing = nil
         workout.sets.insert(copy, at: index + 1)
         self.workout = workout
         currentSetID = copy.id
@@ -359,12 +453,14 @@ struct WatchLog: Codable, Equatable {
 
     // MARK: - Ending
 
-    /// How many sets Finish has to ask about.
+    /// How many sets Finish has to ask about: not the one the clock runs on,
+    /// which Finish ends.
     var openSetCount: Int {
-        workout?.sets.filter { !$0.isDone }.count ?? 0
+        workout?.sets.filter { !$0.isDone && $0.clocked.clock == nil }.count ?? 0
     }
 
     mutating func finish(openSets: WatchOp.OpenSets, at now: Date) {
+        finishClock(at: now)
         guard let workout else { return }
         let duration = workout.startedAt.map { Int(now.timeIntervalSince($0).rounded()) }
         handOverHeartRate(of: workout.id, until: now)
@@ -390,6 +486,7 @@ struct WatchLog: Codable, Equatable {
         workout = nil
         currentSetID = nil
         rest = nil
+        askedByTickOn = nil
         oneSideDone = []
         recorder = nil
         iPhoneKnowsWorkout = false
@@ -428,6 +525,8 @@ struct WatchLog: Codable, Equatable {
                 let wasOpen = currentSet?.isDone == false
                 self.workout = replaying(pending, on: snapshot)
                 iPhoneKnowsWorkout = true
+                followClock(from: workout)
+                measureTimedSets()
                 if currentSet == nil {
                     guideToCurrent()
                 } else if wasOpen, currentSet?.isDone == true, let currentSetID {
@@ -447,7 +546,17 @@ struct WatchLog: Codable, Equatable {
             self.workout = replaying(pending, on: running)
             iPhoneKnowsWorkout = true
             guideToCurrent()
+            followClock(from: nil)
         }
+    }
+
+    /// A clock started on the iPhone shows here, instead of a rest; one
+    /// stopped there leaves nothing to ask.
+    private mutating func followClock(from before: WatchWorkout?) {
+        guard let clocked = workout?.clockedSet else { return askedByTickOn = nil }
+        guard before?.clockedSet?.id != clocked.id else { return }
+        rest = nil
+        currentSetID = clocked.id
     }
 
     /// A workout ended here which the iPhone, having heard of that, trains:
@@ -495,7 +604,7 @@ extension WatchValue {
             return isEmpty ? nil : text
         case .weight, .assistance:
             return (number ?? hint).map { unit.number(fromKilograms: $0) }
-        case .reps:
+        case .reps, .heartRate:
             return (number ?? hint).map { String(Int($0)) }
         case .number:
             return (number ?? hint).map { $0.formatted(.number.grouping(.never)) }
@@ -509,7 +618,19 @@ extension WatchValue {
         switch kind {
         case .weight: return unit.symbol
         case .assistance: return "\(unit.symbol) assist"
+        case .heartRate: return "bpm"
         default: return label
+        }
+    }
+}
+
+extension WatchSet {
+    /// What was offered from the last time is what was done, and now stands
+    /// in the set. Not where a clock or a sensor had the say.
+    fileprivate mutating func logHints() {
+        for index in values.indices where values[index].isEmpty {
+            if values[index].kind == .heartRate || (values[index].kind == .time && timing != nil) { continue }
+            values[index].number = values[index].hint
         }
     }
 }

@@ -35,7 +35,12 @@ struct SetPage: View {
                 if activeField != nil {
                     stepButtons(set)
                 }
-                doneButton(set, exercise)
+                HStack(spacing: 4) {
+                    if store.log.workout?.offersStart(set) == true {
+                        startButton(set)
+                    }
+                    doneButton(set, exercise)
+                }
             }
             .focusable()
             .focused($crownIsHere)
@@ -207,6 +212,26 @@ struct SetPage: View {
 
     // MARK: - Done
 
+    /// Times the set instead of only ticking it off: what it then shows is
+    /// `ClockPage`.
+    private func startButton(_ set: WatchSet) -> some View {
+        Button {
+            store.askForNotifications()
+            store.update { $0.startClock(on: set.id, at: .now) }
+            WKInterfaceDevice.current().play(.start)
+        } label: {
+            Label("Start", systemImage: "play.fill")
+                .labelStyle(.titleOnly)
+                .fontWeight(.semibold)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .frame(maxWidth: .infinity, minHeight: 30)
+        }
+        .tint(.blue)
+        .buttonStyle(.borderedProminent)
+        .buttonBorderShape(.roundedRectangle(radius: 12))
+    }
+
     private func doneButton(_ set: WatchSet, _ exercise: WatchExercise) -> some View {
         let tick = SetTick(isDone: set.isDone, oneSideDone: store.log.oneSideDone.contains(set.id), mode: exercise.mode)
         return Button {
@@ -215,6 +240,8 @@ struct SetPage: View {
         } label: {
             Label(doneTitle(tick, set, exercise), systemImage: tick == .done ? "arrow.uturn.backward" : "checkmark")
                 .fontWeight(.semibold)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
                 .frame(maxWidth: .infinity, minHeight: 30)
         }
         .tint(tick == .done ? .gray : .green)

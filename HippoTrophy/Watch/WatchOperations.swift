@@ -50,6 +50,7 @@ struct WatchOperations {
         case .heartRate(let measured):
             guard let session = session(withID: op.workoutID) else { return }
             session.heartRate = session.heartRate?.joined(with: measured) ?? measured
+            session.measureTimedSets()
         case .measureHeartRate(let measures):
             defaults.set(measures, forKey: SettingsKey.measuresHeartRate)
         case .discard:
@@ -107,6 +108,7 @@ struct WatchOperations {
             sideOrder: payload.sideOrder,
             isDone: payload.isDone,
             doneAt: payload.doneAt,
+            timing: payload.timing,
             exercise: entry
         )
         set.id = payload.id
@@ -139,7 +141,10 @@ struct WatchOperations {
             if value.textValue != payloadValue.text { value.textValue = payloadValue.text }
         }
         if set.effortValue != payload.effortValue { set.effortValue = payload.effortValue }
-        set.setDone(payload.isDone, at: payload.doneAt)
+        if set.isDone != payload.isDone { set.setDone(payload.isDone, at: payload.doneAt) }
+        // After the tick, which takes the clock along when it is taken back.
+        if set.timing != payload.timing { set.timing = payload.timing }
+        if set.isDone, set.doneAt != payload.doneAt { set.doneAt = payload.doneAt }
     }
 
     private func addSet(_ payload: WatchSet, after sourceID: UUID) {
@@ -156,6 +161,8 @@ struct WatchOperations {
 
     private func finish(_ workoutID: UUID, durationSeconds: Int?, openSets: WatchOp.OpenSets) {
         guard let session = session(withID: workoutID) else { return }
+        // One started here the watch had not heard of when it finished.
+        session.clockedSets.forEach { $0.clocked.finish(at: .now) }
         switch openSets {
         case .keep:
             break

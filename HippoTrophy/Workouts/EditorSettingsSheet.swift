@@ -28,6 +28,7 @@ struct EditorSettingsSheet: View {
                             .disabled(!settings.usesRestTimer)
                         restPicker("Rest Between Sides", binding(\.betweenSidesRestSeconds, \.betweenSidesRestSeconds))
                             .disabled(!settings.usesRestTimer)
+                        Toggle("Time Cardio", isOn: binding(\.timesCardio, \.timesCardio))
                     }
                     Picker("Rate Effort", selection: binding(\.effortScale, \.effortScale)) {
                         ForEach(EffortScale.allCases) { scale in

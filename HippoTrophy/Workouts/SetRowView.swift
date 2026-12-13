@@ -16,7 +16,9 @@ struct SetRowView: View {
     @AppStorage(SettingsKey.weightUnit) private var weightUnitRaw = WeightUnit.kilograms.rawValue
     @Environment(\.setTicked) private var setTicked
     @Environment(\.setSideTicked) private var setSideTicked
+    @Environment(\.cardioStart) private var cardioStart
     private let restTimer = RestTimerCenter.shared
+    private let setClock = SetClockCenter.shared
     private let oneSideTicks = OneSideTicks.shared
     @State private var showEffortPicker = false
 
@@ -49,8 +51,49 @@ struct SetRowView: View {
                 RestInlineBar(timer: timer)
                     .transition(.opacity)
             }
+            if isBeingTimed, let timing = setClock.clock?.timing {
+                SetClockInlineBar(timing: timing)
+                    .transition(.opacity)
+            } else if offersStart {
+                startButton
+            }
         }
         .animation(.snappy, value: restTimer.timer?.setID == setEntry.id)
+        .animation(.snappy, value: isBeingTimed)
+    }
+
+    /// Whether the clock runs on this set.
+    private var isBeingTimed: Bool {
+        setClock.clock?.setID == setEntry.id
+    }
+
+    private var offersStart: Bool {
+        !setEntry.isDone && setClock.clock == nil
+            && setEntry.exercise.map { cardioStart.exerciseIDs.contains($0.id) } == true
+    }
+
+    private var startButton: some View {
+        HStack {
+            Button {
+                cardioStart.start(setEntry)
+            } label: {
+                // Not a `Label`: in a list it keeps the app's blue for the
+                // symbol and spreads the two apart.
+                HStack(spacing: 6) {
+                    Image(systemName: "play.fill")
+                        .imageScale(.small)
+                    Text("Start")
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.green)
+            }
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
+            .controlSize(.small)
+            .tint(.green)
+            .accessibilityHint("Times the set until Done")
+            Spacer(minLength: 0)
+        }
     }
 
     private var fields: some View {
@@ -132,6 +175,8 @@ struct SetRowView: View {
 
     private var tick: some View {
         Button {
+            // The tick of a set with the clock on it is Done.
+            guard !isBeingTimed else { return setClock.finish() }
             let next = tickState.tapped(mode: tickMode)
             oneSideTicks.set(setEntry.id, oneSideDone: next == .oneSideDone)
             setEntry.setDone(next == .done, at: RunningWorkoutCenter.shared.tickTime(in: setEntry.exercise?.session?.id))
@@ -280,6 +325,12 @@ private struct ValueCell: View {
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        // The heart rate of a timed set is of its time: corrected, it is
+        // another.
+        .onChange(of: value.numberValue) { _, _ in
+            guard let set = value.set, set.timingData != nil else { return }
+            set.clocked.measure(set.exercise?.session?.heartRate)
+        }
         .sheet(isPresented: $showDurationPicker) {
             DurationPickerSheet(
                 title: value.label.isEmpty ? "Duration" : value.label,

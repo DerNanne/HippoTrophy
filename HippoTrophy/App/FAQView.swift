@@ -56,6 +56,10 @@ struct FAQView: View {
                     answer: "Yes. Turn off Rest Timer in Settings → Workout Editor, or in Editor Settings for one workout. Then no rest is timed and the editor shows nothing of them. The rests you set for single exercises are kept for when you turn it on again."
                 ),
                 FAQEntry(
+                    question: "How do I time my cardio?",
+                    answer: "Tap Start under the fields of a cardio exercise in a running workout, on your iPhone or your watch. The clock counts up beside the duration you planned, and you can pause it. Done ticks the exercise off and fills in the time you trained. If your watch measures your heart rate, the average of that time goes into the Heart Rate field; correct the duration later and the average follows. Cancel leaves everything as it was. Left running long past your plan, the app asks whether you are still going. You never have to use the clock: ticking the exercise off works as always. An exercise of your own takes part once it is filed under Cardio and has a Duration or a Heart Rate field. To hide Start, turn off Time Cardio under Settings → Workout Editor."
+                ),
+                FAQEntry(
                     question: "How do I repeat a workout I already did?",
                     answer: "Press and hold the workout in the History list and pick Copy Workout. You get a copy dated today, with the same exercises and sets as a starting point, opened for editing right away."
                 ),

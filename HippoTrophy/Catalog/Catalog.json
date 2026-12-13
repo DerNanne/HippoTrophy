@@ -1442,7 +1442,7 @@
         {
           "key": "f4",
           "label": "Heart Rate",
-          "type": "number"
+          "type": "heartRate"
         }
       ]
     },
@@ -1480,7 +1480,7 @@
         {
           "key": "f4",
           "label": "Heart Rate",
-          "type": "number"
+          "type": "heartRate"
         }
       ]
     }
