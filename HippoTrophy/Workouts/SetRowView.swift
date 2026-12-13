@@ -77,8 +77,15 @@ struct SetRowView: View {
             Button {
                 cardioStart.start(setEntry)
             } label: {
-                Label("Start", systemImage: "play.fill")
-                    .font(.subheadline.weight(.semibold))
+                // Not a `Label`: in a list it keeps the app's blue for the
+                // symbol and spreads the two apart.
+                HStack(spacing: 6) {
+                    Image(systemName: "play.fill")
+                        .imageScale(.small)
+                    Text("Start")
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.green)
             }
             .buttonStyle(.bordered)
             .buttonBorderShape(.capsule)

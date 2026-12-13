@@ -74,12 +74,7 @@ final class SetEntry {
     /// `RunningWorkoutCenter.tickTime`. A set done already keeps its time.
     func setDone(_ done: Bool, at time: Date?) {
         guard done != isDone else { return }
-        if done {
-            isDone = true
-            doneAt = time
-        } else {
-            clocked.takeBack()
-        }
+        clocked.tick(done, at: time, measured: timingData == nil ? nil : exercise?.session?.heartRate)
     }
 
     /// A copy of a set starts without; `clocked` is the way to change one.

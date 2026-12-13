@@ -156,13 +156,56 @@ struct SetTimingTests {
         #expect(set == before)
     }
 
-    @Test func theTickTakenBackThePlanIsThePlanAgain() {
-        let before = open(seconds: 480, heartRate: 150)
-        var set = before
-        set.start(at: start)
+    /// A second tap on Done takes the tick back; a third brings it again, and
+    /// what was trained is still there.
+    @Test func aTickTakenBackKeepsWhatWasTrained() {
+        var set = started(seconds: 480, heartRate: 150)
         set.finish(at: start + 600, measured: measured)
-        set.takeBack()
-        #expect(set == before)
+        let done = set
+        set.tick(false, at: nil)
+        #expect(!set.isDone && set.doneAt == nil)
+        #expect(set.seconds == 600 && set.heartRate == 100)
+        #expect(set.clock == nil)
+        set.tick(true, at: start + 600, measured: measured)
+        #expect(set == done)
+    }
+
+    @Test func startedOnceMoreThePlanIsThePlanOfBefore() {
+        var set = started(seconds: 480, heartRate: 150)
+        set.finish(at: start + 600, measured: measured)
+        set.tick(false, at: nil)
+        set.start(at: start + 700)
+        #expect(set.clock?.plannedSeconds == 480)
+        #expect(set.seconds == 480 && set.heartRate == 150)
+        set.cancel()
+        #expect(set == open(seconds: 480, heartRate: 150))
+    }
+
+    @Test func startedOnceMoreWithoutAPlanThereIsStillNone() {
+        var set = started()
+        set.finish(at: start + 600, measured: measured)
+        set.tick(false, at: nil)
+        set.start(at: start + 700)
+        #expect(set.clock?.plannedSeconds == nil)
+        #expect(set.seconds == nil && set.heartRate == nil)
+    }
+
+    @Test func aDurationTypedWhileTheTickWasOffIsTheNewPlan() {
+        var set = started(seconds: 480)
+        set.finish(at: start + 600, measured: measured)
+        set.tick(false, at: nil)
+        set.seconds = 900
+        set.start(at: start + 700)
+        #expect(set.clock?.plannedSeconds == 900)
+    }
+
+    @Test func aDurationCorrectedWhileTheTickWasOffTakesTheHeartRateAlong() {
+        var set = started()
+        set.finish(at: start + 1_200, measured: measured)
+        set.tick(false, at: nil)
+        set.seconds = 600
+        set.tick(true, at: start + 1_300, measured: measured)
+        #expect(set.heartRate == 100)
     }
 
     @Test func aDoneSetDoesNotStart() {

@@ -171,8 +171,14 @@ nonisolated struct TimedSet: Equatable {
         return timing
     }
 
+    /// The fields say what is planned. Started once more after the tick was
+    /// taken back, that is the plan of before, not the time trained then.
     mutating func start(at now: Date) {
         guard !isDone, clock == nil else { return }
+        if let last = timing {
+            if seconds == last.seconds { seconds = last.plannedSeconds }
+            if heartRate == last.heartRate { heartRate = last.plannedHeartRate }
+        }
         timing = SetTiming(startedAt: now, plannedSeconds: seconds, plannedHeartRate: heartRate)
     }
 
@@ -212,15 +218,15 @@ nonisolated struct TimedSet: Equatable {
         }
     }
 
-    /// The tick taken back, the plan is the plan again.
-    mutating func takeBack() {
-        guard isDone else { return }
-        isDone = false
-        doneAt = nil
-        guard let timing else { return }
-        if let planned = timing.plannedSeconds, seconds == timing.seconds { seconds = planned }
-        if heartRate == timing.heartRate { heartRate = timing.plannedHeartRate }
-        self.timing = nil
+    /// The tick taken back, or set again. What was trained stays in the
+    /// fields either way, like everything else in a set: a second tap on Done
+    /// must not cost a measurement. Only `start` goes back to the plan.
+    mutating func tick(_ done: Bool, at time: Date?, measured: HeartRate? = nil) {
+        guard done != isDone else { return }
+        isDone = done
+        doneAt = done ? time : nil
+        // The duration may have been corrected while the set was open.
+        measure(measured)
     }
 
     /// Writes the average over the time trained into the heart rate field,

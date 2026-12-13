@@ -158,6 +158,21 @@ struct WatchClockTests {
         #expect(log.workout == nil)
     }
 
+    /// Done twice in a row: the second tap says Not Done, the third brings
+    /// all of it back.
+    @Test func aSecondTapOnDoneCostsNoMeasurement() throws {
+        var log = log(measures: true)
+        let id = try sets(log)[0].id
+        log.startClock(on: id, at: now)
+        for second in stride(from: 0, to: 700, by: 10) { log.heard(120, at: now + TimeInterval(second)) }
+        log.finishClock(at: now + 700)
+        let done = try sets(log)[0]
+        log.tick(id, at: now + 701)
+        #expect(try sets(log)[0].isDone == false)
+        log.tick(id, at: now + 700)
+        #expect(try sets(log)[0] == done)
+    }
+
     @Test func aCopyOfATimedSetHasNoClock() throws {
         var log = log()
         let bike = try #require(log.workout?.exercises.first)

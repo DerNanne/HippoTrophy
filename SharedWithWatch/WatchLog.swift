@@ -242,12 +242,12 @@ struct WatchLog: Codable, Equatable {
             startRest(workout.restBetweenSides, for: set, of: exercise, at: now)
         case .open:
             oneSideDone.remove(setID)
-            change(setID) { $0.clocked.takeBack() }
+            change(setID) { $0.clocked.tick(false, at: nil) }
         case .done:
             oneSideDone.remove(setID)
+            let measured = set.timing == nil ? nil : recorder?.heartRate()
             change(setID) { set in
-                set.isDone = true
-                set.doneAt = workout.startedAt == nil ? nil : now
+                set.clocked.tick(true, at: workout.startedAt == nil ? nil : now, measured: measured)
                 set.logHints()
             }
             if self.workout?.clockedSet != nil {
