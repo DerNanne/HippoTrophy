@@ -171,6 +171,9 @@ private struct ActivityYearsGrid: View {
     /// it is known.
     @State private var gridWidth: CGFloat = 0
     @State private var scrollPosition = ScrollPosition()
+    /// The widths the cells were last scrolled for, so that coming back from a
+    /// workout leaves them where they were.
+    @State private var placedFor: [CGFloat] = []
     @ScaledMetric(relativeTo: .subheadline) private var titleHeight: CGFloat = 24
 
     private static let monthHeight: CGFloat = 16
@@ -205,7 +208,23 @@ private struct ActivityYearsGrid: View {
                         }
                         .scrollPosition($scrollPosition)
                         .scrollDisabled(!layout.scrollsSideways)
+                        // Opened, and turned: on the current month. Told by the
+                        // scroll view once the cells have their new size; asked
+                        // any earlier, it stops where the old ones ended.
+                        .onScrollGeometryChange(for: [CGFloat].self) {
+                            [$0.contentSize.width, $0.containerSize.width]
+                        } action: { _, widths in
+                            guard widths != placedFor, widths[1] > 0,
+                                  let week = years.years.first?.currentWeekIndex else { return }
+                            placedFor = widths
+                            scrollPosition.scrollTo(x: ActivityYearsLayout.offset(
+                                showing: week, columns: years.columnCount, content: widths[0], viewport: widths[1]
+                            ))
+                        }
                         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { gridWidth = $0 }
+                        // A scroll view of its own each way up: one that is
+                        // being turned ignores where it is told to scroll.
+                        .id(layout.scrollsSideways)
                     }
                     .overlay(alignment: .topLeading) {
                         VStack(alignment: .leading, spacing: Self.yearSpacing) {
@@ -222,11 +241,6 @@ private struct ActivityYearsGrid: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
-            }
-            // Opened, and turned: back on the current month.
-            .onChange(of: [layout.pitch, gridWidth], initial: true) {
-                guard gridWidth > 0, let week = years.years.first?.currentWeekIndex else { return }
-                scrollPosition.scrollTo(x: layout.offset(showing: week, columns: years.columnCount, viewport: gridWidth))
             }
         }
     }

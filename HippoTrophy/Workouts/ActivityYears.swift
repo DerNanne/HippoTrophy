@@ -155,10 +155,12 @@ struct ActivityYearsLayout: Equatable {
         return year.weeks[week].days[weekday]
     }
 
-    /// How far to scroll so that `week` is the last column but one in sight,
-    /// never past either end.
-    func offset(showing week: Int, columns: Int, viewport: CGFloat) -> CGFloat {
-        let end = max(width(columns: columns) - viewport, 0)
-        return min(max(CGFloat(week + 2) * pitch - viewport, 0), end)
+    /// How far to scroll `columns` columns, `content` wide, so that `week` is
+    /// the last but one in sight, never past either end. From the width the
+    /// scroll view has rather than from a layout, which may be a turn behind.
+    static func offset(showing week: Int, columns: Int, content: CGFloat, viewport: CGFloat) -> CGFloat {
+        guard columns > 0 else { return 0 }
+        let end = max(content - viewport, 0)
+        return min(max(CGFloat(week + 2) * content / CGFloat(columns) - viewport, 0), end)
     }
 }

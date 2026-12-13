@@ -153,9 +153,13 @@ struct ActivityYearsTests {
     }
 
     @Test func itOpensOnTheCurrentWeekWithoutScrollingPastAnEnd() {
-        let layout = ActivityYearsLayout(size: CGSize(width: 402, height: 778), gridWidth: 340, columns: 53)
-        #expect(layout.offset(showing: 2, columns: 53, viewport: 340) == 0)
-        #expect(layout.offset(showing: 30, columns: 53, viewport: 340) == 32 * layout.pitch - 340)
-        #expect(layout.offset(showing: 52, columns: 53, viewport: 340) == 53 * layout.pitch - 340)
+        func offset(_ week: Int, content: CGFloat = 1060) -> CGFloat {
+            ActivityYearsLayout.offset(showing: week, columns: 53, content: content, viewport: 340)
+        }
+        #expect(offset(2) == 0)
+        #expect(offset(30) == 32 * 20 - 340)
+        #expect(offset(52) == 1060 - 340)
+        // Lying down, the year fits and stays put.
+        #expect(offset(49, content: 340) == 0)
     }
 }
