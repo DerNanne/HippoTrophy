@@ -582,6 +582,7 @@ struct WorkoutEditorView: View {
             .environment(\.cardioStart, cardioStart)
             .environment(\.setSideTicked, startRestBetweenSides(of:))
             .environment(\.showsExerciseTexts, settings.showExerciseTexts)
+            .followsHeartRate(while: isBeingTrained)
             // A template is never trained, so nothing in it rests.
             .safeAreaInset(edge: .bottom) {
                 if isBeingTrained, let clock = setClock.clock {
@@ -648,10 +649,14 @@ struct WorkoutEditorView: View {
 
                 if let startedAt {
                     ToolbarItem(placement: .principal) {
-                        Text(startedAt, style: .timer)
-                            .font(.headline.monospacedDigit())
-                            .foregroundStyle(.secondary)
-                            .accessibilityLabel("Workout time")
+                        VStack(spacing: 0) {
+                            Text(startedAt, style: .timer)
+                                .font(.headline.monospacedDigit())
+                                .accessibilityLabel("Workout time")
+                            LiveHeartRateLabel()
+                                .font(.caption.weight(.semibold))
+                        }
+                        .foregroundStyle(.secondary)
                     }
                 }
 

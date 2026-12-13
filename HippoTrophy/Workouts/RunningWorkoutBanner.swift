@@ -53,9 +53,18 @@ struct RunningWorkoutBanner: View {
                 }
                 Spacer(minLength: 8)
                 if let startedAt {
-                    Text(startedAt, style: .timer)
-                        .font(.title3.monospacedDigit().weight(.semibold))
-                        .accessibilityLabel("Workout time")
+                    VStack(alignment: .trailing, spacing: 1) {
+                        Text(startedAt, style: .timer)
+                            .font(.title3.monospacedDigit().weight(.semibold))
+                            .multilineTextAlignment(.trailing)
+                            .accessibilityLabel("Workout time")
+                        LiveHeartRateLabel()
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                    }
+                    .lineLimit(1)
+                    // In large type the name gives way, not the numbers.
+                    .layoutPriority(1)
                 }
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.semibold))
@@ -70,6 +79,7 @@ struct RunningWorkoutBanner: View {
         .padding(.horizontal, 16)
         .padding(.bottom, 4)
         .accessibilityHint("Goes back to the workout")
+        .followsHeartRate()
     }
 
     /// The rest counts down here as it does in the editor's bar, on the

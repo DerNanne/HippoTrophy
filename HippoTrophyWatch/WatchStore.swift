@@ -17,6 +17,8 @@ final class WatchStore: NSObject {
     /// Opened by the iPhone to measure, before its workout is here: until
     /// then the session runs on this word alone.
     @ObservationIgnored private var expectsWorkoutUntil: Date?
+    @ObservationIgnored private var heartRateDemand = LiveHeartRateDemand()
+    @ObservationIgnored private var lastReading: LiveHeartRate?
     /// Another app took the sensor over; left to it until the next workout.
     @ObservationIgnored private var leavesMeasuringTo: UUID?
 
@@ -206,8 +208,25 @@ final class WatchStore: NSObject {
     /// tick in between keeps it too.
     private func heard(_ beats: Double, at date: Date) {
         log.heard(beats, at: date)
+        let reading = LiveHeartRate(beatsPerMinute: Int(beats.rounded()), at: date)
+        lastReading = reading
+        show(reading)
         guard Date.now.timeIntervalSince(lastKept) > 60 else { return }
         persist()
+    }
+
+    /// To an iPhone with the workout on its screen.
+    private func show(_ reading: LiveHeartRate, at now: Date = .now) {
+        guard heartRateDemand.isOpen(at: now), WCSession.default.isReachable, let data = try? WatchWire.encode(reading) else { return }
+        WCSession.default.sendMessage([WatchWire.heartRateKey: data], replyHandler: nil)
+    }
+
+    private func iPhoneShowsHeartRate(_ isShown: Bool) {
+        guard isShown else { return heartRateDemand.ended() }
+        let wasOpen = heartRateDemand.isOpen(at: .now)
+        heartRateDemand.asked(at: .now)
+        // The next reading may be a while off.
+        if !wasOpen, meter.isMeasuring, let lastReading { show(lastReading) }
     }
 
     /// The answer to the question at the first workout.
@@ -380,6 +399,11 @@ extension WatchStore: WCSessionDelegate {
     nonisolated func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
         guard let data = applicationContext[WatchWire.contextKey] as? Data else { return }
         Task { @MainActor in receive([WatchWire.contextKey: data]) }
+    }
+
+    nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
+        guard let isShown = message[WatchWire.showsHeartRateKey] as? Bool else { return }
+        Task { @MainActor in iPhoneShowsHeartRate(isShown) }
     }
 }
 
