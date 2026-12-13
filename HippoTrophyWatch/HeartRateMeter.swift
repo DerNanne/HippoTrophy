@@ -22,6 +22,11 @@ final class HeartRateMeter: NSObject {
     @ObservationIgnored private var session: HKWorkoutSession?
     @ObservationIgnored private var builder: HKLiveWorkoutBuilder?
     @ObservationIgnored private var isStarting = false
+    /// From launch until the system has said whether it kept a session. One
+    /// started meanwhile would run beside it, and either could win.
+    @ObservationIgnored private var isRecovering = true
+    /// Asked to start meanwhile.
+    @ObservationIgnored private var startWhenRecovered: WorkoutKind?
     @ObservationIgnored private var staleTask: Task<Void, Never>?
     /// Asked to end while it was still starting.
     @ObservationIgnored private var endWhenStarted: (ending: WorkoutEnding?, saves: Bool)?
@@ -31,6 +36,10 @@ final class HeartRateMeter: NSObject {
     /// Starts measuring, unless it does already or may not. Without the
     /// permission the workout goes on as it would without a meter.
     func start(_ kind: WorkoutKind) {
+        guard !isRecovering else {
+            startWhenRecovered = kind
+            return
+        }
         guard !isStarting else {
             endWhenStarted = nil
             return
@@ -50,11 +59,6 @@ final class HeartRateMeter: NSObject {
                 let configuration = HealthAccess.configuration(for: kind)
                 let session = try HKWorkoutSession(healthStore: HealthAccess.store, configuration: configuration)
                 let builder = session.associatedWorkoutBuilder()
-                let source = HKLiveWorkoutDataSource(healthStore: HealthAccess.store, workoutConfiguration: configuration)
-                for type in HealthAccess.measuredTypes where !source.typesToCollect.contains(type) {
-                    source.enableCollection(for: type, predicate: nil)
-                }
-                builder.dataSource = source
                 attach(session, builder)
                 let start = Date.now
                 session.startActivity(with: start)
@@ -69,13 +73,25 @@ final class HeartRateMeter: NSObject {
         }
     }
 
-    /// Takes up a session the system kept while the app was gone.
+    /// Takes up a session the system kept while the app was gone. What it
+    /// collected is kept too, but not where it collected from. Whether it is
+    /// still wanted the caller checks afterwards.
     func recover() async {
-        guard session == nil, let session = try? await HealthAccess.store.recoverActiveWorkoutSession() else { return }
-        attach(session, session.associatedWorkoutBuilder())
+        let kept = try? await HealthAccess.store.recoverActiveWorkoutSession()
+        isRecovering = false
+        if let kept { attach(kept, kept.associatedWorkoutBuilder()) }
+        if let kind = startWhenRecovered {
+            startWhenRecovered = nil
+            start(kind)
+        }
     }
 
     private func attach(_ session: HKWorkoutSession, _ builder: HKLiveWorkoutBuilder) {
+        let source = HKLiveWorkoutDataSource(healthStore: HealthAccess.store, workoutConfiguration: session.workoutConfiguration)
+        for type in HealthAccess.measuredTypes where !source.typesToCollect.contains(type) {
+            source.enableCollection(for: type, predicate: nil)
+        }
+        builder.dataSource = source
         session.delegate = self
         builder.delegate = self
         self.session = session
@@ -100,6 +116,7 @@ final class HeartRateMeter: NSObject {
     /// at is its version, which is above any the iPhone gave an entry before:
     /// what was measured takes the place of what the iPhone knew.
     func end(_ ending: WorkoutEnding?, savesToHealth: Bool) {
+        startWhenRecovered = nil
         guard !isStarting else {
             endWhenStarted = (ending, savesToHealth)
             return
