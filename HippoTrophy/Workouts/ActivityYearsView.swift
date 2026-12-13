@@ -125,7 +125,7 @@ private struct ActivityYearsHeader: View {
             }
         }
         .padding(.horizontal, 16)
-        .padding(.top, 4)
+        .padding(.top, 8)
     }
 
     private func turn(to index: Int) {
