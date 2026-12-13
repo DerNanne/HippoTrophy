@@ -9,14 +9,14 @@ extension WatchLog {
         func value(_ key: String, _ label: String, _ kind: WatchFieldKind, _ number: Double?, hint: Double? = nil) -> WatchValue {
             WatchValue(fieldKey: key, label: label, kindRawValue: kind.rawValue, orderIndex: 0, text: nil, number: number, hint: hint)
         }
-        func exercise(_ name: String, last: String?, scale: EffortScale, mode: UnilateralMode = .bilateral) -> WatchExercise {
-            WatchExercise(id: UUID(), name: name, orderIndex: 0, definitionID: UUID(), catalogKey: nil, instructions: "", supersetID: nil, modeRawValue: mode.rawValue, effortScale: scale, assistanceRawValue: "unassisted", startSideRawValue: nil, machineID: nil, tracksSets: true, restSeconds: nil, lastTime: last)
+        func exercise(_ name: String, scale: EffortScale, mode: UnilateralMode = .bilateral) -> WatchExercise {
+            WatchExercise(id: UUID(), name: name, orderIndex: 0, definitionID: UUID(), catalogKey: nil, instructions: "", supersetID: nil, modeRawValue: mode.rawValue, effortScale: scale, assistanceRawValue: "unassisted", startSideRawValue: nil, machineID: nil, tracksSets: true, restSeconds: nil)
         }
-        var bench = exercise("Bench Press", last: "3×8 @ 62,5 kg", scale: .levels)
+        var bench = exercise("Bench Press", scale: .levels)
         // The longest a machine is likely to be called.
         bench.machineName = "Flat Bench by the Window"
-        let row = exercise("Single Arm Dumbbell Row", last: "3×10 @ 27,5 kg", scale: .rir, mode: .oneSided)
-        let press = exercise("Machine Shoulder Press", last: nil, scale: .off)
+        let row = exercise("Single Arm Dumbbell Row", scale: .rir, mode: .oneSided)
+        let press = exercise("Machine Shoulder Press", scale: .off)
         func sets(_ exercise: WatchExercise, count: Int, weight: Double?, reps: Double?) -> [WatchSet] {
             (1...count).map { number in
                 WatchSet(id: UUID(), exerciseID: exercise.id, setNumber: number, sideRawValue: "both", sideOrder: nil, supersetPosition: nil, isDone: false, doneAt: nil, effortValue: nil, values: [
@@ -25,7 +25,7 @@ extension WatchLog {
                 ])
             }
         }
-        let curl = exercise("Cable Curl", last: "3×12 @ 12,5 kg", scale: .levels, mode: .perSide)
+        let curl = exercise("Cable Curl", scale: .levels, mode: .perSide)
         let curlSets = sets(curl, count: 2, weight: 12.5, reps: 12).flatMap { both -> [WatchSet] in
             [SetSide.left, .right].map { side in
                 var set = both
@@ -85,7 +85,7 @@ extension WatchLog {
     /// plan, and long past it, where the watch asks.
     private static func cardio(_ state: String, in received: WatchLog, duration: () -> WatchValue) -> WatchLog {
         var log = received
-        let bike = WatchExercise(id: UUID(), name: "Exercise Bike", orderIndex: 0, definitionID: UUID(), catalogKey: "exercise-bike", instructions: "", supersetID: nil, modeRawValue: "bilateral", effortScale: .off, assistanceRawValue: "unassisted", startSideRawValue: nil, machineID: nil, tracksSets: false, restSeconds: nil, lastTime: "10:00, Level 4", categoryRawValue: WorkoutKind.cardioCategory)
+        let bike = WatchExercise(id: UUID(), name: "Exercise Bike", orderIndex: 0, definitionID: UUID(), catalogKey: "exercise-bike", instructions: "", supersetID: nil, modeRawValue: "bilateral", effortScale: .off, assistanceRawValue: "unassisted", startSideRawValue: nil, machineID: nil, tracksSets: false, restSeconds: nil, categoryRawValue: WorkoutKind.cardioCategory)
         func number(_ key: String, _ label: String, _ kind: WatchFieldKind) -> WatchValue {
             WatchValue(fieldKey: key, label: label, kindRawValue: kind.rawValue, orderIndex: 1, text: nil, number: nil, hint: nil)
         }

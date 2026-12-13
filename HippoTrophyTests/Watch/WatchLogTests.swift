@@ -17,7 +17,7 @@ struct WatchLogTests {
     }
 
     private func exercise(mode: UnilateralMode = .bilateral, supersetID: UUID? = nil, rest: Int? = nil) -> WatchExercise {
-        WatchExercise(id: UUID(), name: "Curl", orderIndex: 0, definitionID: UUID(), catalogKey: nil, instructions: "", supersetID: supersetID, modeRawValue: mode.rawValue, effortScale: .levels, assistanceRawValue: Assistance.unassisted.rawValue, startSideRawValue: nil, machineID: nil, tracksSets: true, restSeconds: rest, lastTime: nil)
+        WatchExercise(id: UUID(), name: "Curl", orderIndex: 0, definitionID: UUID(), catalogKey: nil, instructions: "", supersetID: supersetID, modeRawValue: mode.rawValue, effortScale: .levels, assistanceRawValue: Assistance.unassisted.rawValue, startSideRawValue: nil, machineID: nil, tracksSets: true, restSeconds: rest)
     }
 
     private func template(_ exercises: [WatchExercise], _ sets: [WatchSet], defaultRest: Int = 120, betweenSides: Int = 30) -> WatchWorkout {

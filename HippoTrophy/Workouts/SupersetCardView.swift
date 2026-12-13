@@ -209,7 +209,7 @@ struct SupersetCardView: View {
                 Button(action: member.actions.openHistory) {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Image(systemName: "chart.xyaxis.line")
-                        Text(performance.summary(unit: weightUnit))
+                        PerformanceText(performance: performance, unit: weightUnit, showsAge: true)
                             .multilineTextAlignment(.leading)
                             .lineLimit(2)
                         Spacer(minLength: 0)

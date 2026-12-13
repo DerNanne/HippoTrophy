@@ -79,8 +79,8 @@ struct SetPage: View {
 
     // MARK: - Header
 
-    /// Which exercise, which set of how many, and the last time's numbers. The
-    /// name shares its line with the clock, so it stops short of it, and it
+    /// Which exercise, and which set of how many. The last times are a page
+    /// further, on `HistoryPage`. The name shares its line with the clock, so it stops short of it, and it
     /// starts clear of the screen's rounded corner.
     private func header(_ set: WatchSet, _ exercise: WatchExercise) -> some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -92,21 +92,19 @@ struct SetPage: View {
                 .padding(.trailing, 50)
             HStack(spacing: 4) {
                 if let side = set.side.title { SideBadge(title: side) }
-                Text(setLine(set, exercise))
-                    .font(.caption2.monospacedDigit())
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+                if let place = store.log.workout?.place(of: set) {
+                    Text(place)
+                        .font(.caption2.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
                 Spacer(minLength: 2)
                 HeartRateLine()
                     .layoutPriority(1)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func setLine(_ set: WatchSet, _ exercise: WatchExercise) -> String {
-        [store.log.workout?.place(of: set), exercise.lastTime].compactMap(\.self).joined(separator: " · ")
     }
 
     // MARK: - Fields

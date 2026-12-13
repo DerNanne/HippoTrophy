@@ -118,7 +118,7 @@ struct FAQView: View {
                 ),
                 FAQEntry(
                     question: "What did I lift for this exercise last time?",
-                    answer: "An open exercise shows the last time you logged it in a line under its name, for example 3 days ago: 3×8 @ 60 kg. Tapping that line, or the chart icon in the exercise header, opens every earlier entry for that exercise. The same history is available per exercise in the Exercises tab. If you would rather have the room, turn Show Last Performance off in Settings → Workout Editor."
+                    answer: "An open exercise shows the last time you logged it in a line under its name, for example 3 days ago: 60 kg × 8, 8, 8. Tapping that line, or the chart icon in the exercise header, opens every earlier entry for that exercise. The same history is available per exercise in the Exercises tab. If you would rather have the room, turn Show Last Performance off in Settings → Workout Editor."
                 ),
                 FAQEntry(
                     question: "How do I see my progress on an exercise?",

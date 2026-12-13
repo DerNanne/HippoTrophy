@@ -8,7 +8,7 @@ struct WatchClockTests {
     private let now = Date(timeIntervalSinceReferenceDate: 1_000_000)
 
     private func exercise(_ name: String, category: ExerciseCategory, tracksSets: Bool, mode: UnilateralMode = .bilateral) -> WatchExercise {
-        WatchExercise(id: UUID(), name: name, orderIndex: 0, definitionID: UUID(), catalogKey: nil, instructions: "", supersetID: nil, modeRawValue: mode.rawValue, effortScale: .off, assistanceRawValue: Assistance.unassisted.rawValue, startSideRawValue: nil, machineID: nil, tracksSets: tracksSets, restSeconds: nil, lastTime: nil, categoryRawValue: category.rawValue)
+        WatchExercise(id: UUID(), name: name, orderIndex: 0, definitionID: UUID(), catalogKey: nil, instructions: "", supersetID: nil, modeRawValue: mode.rawValue, effortScale: .off, assistanceRawValue: Assistance.unassisted.rawValue, startSideRawValue: nil, machineID: nil, tracksSets: tracksSets, restSeconds: nil, categoryRawValue: category.rawValue)
     }
 
     private func set(_ number: Int, of exercise: WatchExercise, _ fields: [(WatchFieldKind, Double?, Double?)]) -> WatchSet {
