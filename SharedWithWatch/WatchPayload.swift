@@ -306,6 +306,8 @@ enum WatchWire {
     static let contextKey = "context"
     static let operationsKey = "operations"
     static let requestKey = "request"
+    /// Which app the watch runs, for Settings → About on the iPhone.
+    static let buildKey = "build"
 
     static func encode<Value: Encodable>(_ value: Value) throws -> Data {
         try (JSONEncoder().encode(value) as NSData).compressed(using: .lzfse) as Data

@@ -74,6 +74,13 @@ final class WatchStore: NSObject {
         send(after: settling ? Self.settling : .zero)
     }
 
+    /// The watch app is updated apart from the iPhone's, so the iPhone shows
+    /// which one this is. The context waits until it can be handed over.
+    private func tellBuild() {
+        guard WCSession.default.activationState == .activated, let build = try? WatchWire.encode(AppBuild.current) else { return }
+        try? WCSession.default.updateApplicationContext([WatchWire.buildKey: build])
+    }
+
     /// Whatever the iPhone says next is what the workout is.
     func refresh() {
         guard WCSession.default.activationState == .activated else { return }
@@ -359,7 +366,10 @@ final class WatchStore: NSObject {
 
 extension WatchStore: WCSessionDelegate {
     nonisolated func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
-        Task { @MainActor in refresh() }
+        Task { @MainActor in
+            tellBuild()
+            refresh()
+        }
     }
 
     nonisolated func sessionReachabilityDidChange(_ session: WCSession) {

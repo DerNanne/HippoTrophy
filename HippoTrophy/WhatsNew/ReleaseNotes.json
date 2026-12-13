@@ -55,7 +55,9 @@
           ]
         }
       ],
-      "changes": []
+      "changes": [
+        "Settings → About says which version you have, on your iPhone and your watch. Tap it to copy it for a message to support."
+      ]
     },
     {
       "build": 33,

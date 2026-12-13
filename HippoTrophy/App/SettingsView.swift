@@ -285,6 +285,15 @@ struct SettingsView: View {
                     } label: {
                         Label("What's New", systemImage: "sparkles")
                     }
+                    NavigationLink {
+                        AboutView()
+                    } label: {
+                        LabeledContent {
+                            Text(AppBuild.current.text)
+                        } label: {
+                            Label("About", systemImage: "info.circle")
+                        }
+                    }
                 } footer: {
                     Text("Where the gestures and the small icons are, and what the one-sided modes do. What's New lists what each build brought.")
                 }
@@ -294,6 +303,20 @@ struct SettingsView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Done") { dismiss() }
                 }
+                #if DEBUG
+                // On every build made from the project, on none from TestFlight
+                // or the App Store.
+                ToolbarItem(placement: .largeTitle) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("Settings").font(.largeTitle.bold())
+                        Spacer(minLength: 8)
+                        Text("Development Version")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.orange)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+                #endif
             }
         }
     }

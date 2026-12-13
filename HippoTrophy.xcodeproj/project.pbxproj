@@ -189,6 +189,7 @@
 				3E1954C72FC9E2EC0089BC81 /* Sources */,
 				3E1954C82FC9E2EC0089BC81 /* Frameworks */,
 				3E1954C92FC9E2EC0089BC81 /* Resources */,
+				3EC231001052F3560069904F /* Write Revision */,
 				3EA139011052F3560069904F /* Embed Foundation Extensions */,
 				3EB20000B052F3560069904F /* Embed Watch Content */,
 			);
@@ -263,6 +264,7 @@
 				3EB200005052F3560069904F /* Sources */,
 				3EB200006052F3560069904F /* Frameworks */,
 				3EB200007052F3560069904F /* Resources */,
+				3EC231002052F3560069904F /* Write Revision */,
 			);
 			buildRules = (
 			);
@@ -357,6 +359,49 @@
 		};
 /* End PBXResourcesBuildPhase section */
 
+/* Begin PBXShellScriptBuildPhase section */
+		3EC231001052F3560069904F /* Write Revision */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Write Revision";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Revision.json",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# Development builds only: in Release the sandbox is on, and the script out of reach.\nif [ \"$CONFIGURATION\" = \"Debug\" ]; then\n  \"$SRCROOT/Config/write-revision.sh\"\nfi\n";
+		};
+		3EC231002052F3560069904F /* Write Revision */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Write Revision";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Revision.json",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# Development builds only: in Release the sandbox is on, and the script out of reach.\nif [ \"$CONFIGURATION\" = \"Debug\" ]; then\n  \"$SRCROOT/Config/write-revision.sh\"\nfi\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
 		3E1954C72FC9E2EC0089BC81 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -445,7 +490,7 @@
 				DEVELOPMENT_TEAM = 3FAHRT63N3;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
-				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GCC_C_LANGUAGE_STANDARD = gnu17;
 				GCC_DYNAMIC_NO_PIC = NO;
 				GCC_NO_COMMON_BLOCKS = YES;
