@@ -157,8 +157,8 @@ struct ActivityYearsTests {
             ActivityYearsLayout.offset(showing: week, columns: 53, content: content, viewport: 340)
         }
         #expect(offset(2) == 0)
-        #expect(offset(30) == 32 * 20 - 340)
-        #expect(offset(52) == 1060 - 340)
+        #expect(offset(30) == 300)
+        #expect(offset(52) == 720)
         // Lying down, the year fits and stays put.
         #expect(offset(49, content: 340) == 0)
     }
