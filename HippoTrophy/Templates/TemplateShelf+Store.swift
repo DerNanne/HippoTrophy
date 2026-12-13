@@ -15,14 +15,14 @@ extension TemplateShelf {
     }
 
     /// Removes a template for good, past Recently Deleted, the rest closing up
-    /// behind it — a day variant once a workout was saved from it. Not saved: the caller saves.
+    /// behind it — a planned workout once a workout was saved from it. Not saved: the caller saves.
     static func remove(_ template: WorkoutSession, in context: ModelContext) {
         let templates = (try? context.fetch(FetchDescriptor<WorkoutSession>(predicate: WorkoutSession.templates))) ?? []
         TemplateShelf(templates).closeUp(without: [template])
         context.delete(template)
     }
 
-    /// Clears away what has had its time: a day variant not used within its
+    /// Clears away what has had its time: a planned workout not trained within its
     /// week goes to Recently Deleted, and what lay there for `Trash.days`
     /// goes for good. Runs when the shelf shows and right after an import,
     /// which can bring either. Not saved: the caller saves. Whether anything
@@ -33,7 +33,7 @@ extension TemplateShelf {
         let over = shelf.deleted.filter { template in
             template.deletedAt.map { Trash.isOver(since: $0, at: date, calendar: calendar) } ?? false
         }
-        let expired = DayVariants.expired(on: shelf, at: date, calendar: calendar)
+        let expired = PlannedWorkouts.expired(on: shelf, at: date, calendar: calendar)
         guard !over.isEmpty || !expired.isEmpty else { return false }
         over.forEach(context.delete)
         if !expired.isEmpty {

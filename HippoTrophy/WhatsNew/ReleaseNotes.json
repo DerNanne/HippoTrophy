@@ -4,13 +4,23 @@
       "build": 36,
       "highlights": [
         {
+          "symbol": "calendar.badge.plus",
+          "title": "Plan Your Week",
+          "text": "Plan a workout for any day, not only for today.",
+          "points": [
+            "Plan Workout in a template's menu asks for the day, then opens a copy to change. The template stays as it is. It replaces Adjust for Today.",
+            "Planned workouts stand first in the row, by their day, on your watch too. Trained, they are gone.",
+            "Change your mind? Edit a planned workout and tap Day to move it, or to keep it as a template."
+          ]
+        },
+        {
           "symbol": "trash",
           "title": "Recently Deleted",
           "text": "Delete a template without worry: you have 90 days to get it back.",
           "points": [
             "Delete is in the template's menu now. The archive is gone.",
             "Tap the trash can next to Templates to restore one, or to delete it for good.",
-            "A template adjusted for one day and not used goes there by itself after a week. Delete Unused Variants is no longer a setting.",
+            "A planned workout you do not train goes there by itself after a week. Delete Unused Variants is no longer a setting.",
             "Templates you had archived are back at the end of the row."
           ]
         }

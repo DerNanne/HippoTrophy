@@ -12,7 +12,7 @@ struct RunningWorkout: Codable, Equatable {
     // Builds up to 24 also kept whether Finish asked to keep a template.
     // Finish no longer asks; a workout carried over from such a build
     // decodes as it is, the flag left unread.
-    /// The day variant the workout was started from, which Finish uses up.
+    /// The planned workout the workout was started from, which Finish uses up.
     let usesUpID: UUID?
     /// What this workout changed about the editor. Optional so a workout
     /// carried over from a build without it still decodes.

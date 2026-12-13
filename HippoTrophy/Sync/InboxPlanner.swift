@@ -522,7 +522,7 @@ nonisolated enum InboxPlanner {
     }
 
     /// Going to Recently Deleted and back is a change like any other, but
-    /// says itself. Restoring may give a day variant a new day with it.
+    /// says itself. Restoring may give a planned workout a new day with it.
     private static func change(from old: SyncTemplate, to new: SyncTemplate) -> Change {
         var otherwise = new
         otherwise.deletedAt = old.deletedAt

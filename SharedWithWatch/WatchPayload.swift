@@ -131,7 +131,7 @@ struct WatchWorkout: Codable, Equatable, Identifiable {
     /// When the training began; nil for a template, and for a workout whose
     /// date was moved by hand, which is logged and not timed.
     var startedAt: Date?
-    /// The day variant its Finish uses up. On a template, itself if it is one.
+    /// The planned workout its Finish uses up. On a template, itself if it is one.
     var usesUpID: UUID?
     var defaultRestSeconds: Int
     var betweenSidesRestSeconds: Int
