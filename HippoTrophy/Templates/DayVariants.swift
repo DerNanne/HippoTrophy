@@ -3,8 +3,8 @@ import Foundation
 /// A day variant is a template adjusted for one day: a copy, changed for a
 /// single workout while the template stays as it is, and marked by
 /// `plannedFor`. It goes once a workout is saved from it; one not used
-/// stays a week and is then put away — archived, or deleted when the
-/// setting says so.
+/// stays a week and then goes to Recently Deleted — see
+/// `TemplateShelf.tidyUp`.
 enum DayVariants {
     /// How many days an unused variant stays on the shelf, its own day
     /// included.

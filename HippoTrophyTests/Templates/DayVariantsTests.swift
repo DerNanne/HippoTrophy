@@ -64,7 +64,7 @@ struct DayVariantsTests {
 
     /// An unused variant stays a week, its own day counted: made on a
     /// Tuesday, it goes on the Tuesday after. Templates kept for good never
-    /// expire, and archived ones are already away.
+    /// expire, and deleted ones are already away.
     @Test(arguments: [
         (Self.day(10, 20, hour: 23), true),
         (Self.day(10, 21, hour: 0), false),
@@ -72,9 +72,9 @@ struct DayVariantsTests {
     ])
     func aVariantExpiresAfterAWeek(plannedFor: Date, expired: Bool) {
         let variant = template("Variant", order: 0, plannedFor: Self.calendar.startOfDay(for: plannedFor))
-        let archived = template("Archived", order: 0, plannedFor: Self.day(9, 1, hour: 0))
-        archived.isArchived = true
-        let shelf = TemplateShelf([variant, template("Kept", order: 1), archived])
+        let deleted = template("Deleted", order: 0, plannedFor: Self.day(9, 1, hour: 0))
+        deleted.deletedAt = Self.day(9, 8)
+        let shelf = TemplateShelf([variant, template("Kept", order: 1), deleted])
 
         let now = Self.day(10, 27, hour: 6)
         #expect(DayVariants.expired(on: shelf, at: now, calendar: Self.calendar).map(\.name) == (expired ? ["Variant"] : []))
@@ -96,20 +96,20 @@ struct DayVariantsTests {
     /// without a gap.
     @Test func severalLeaveTheShelfAtOnce() {
         let sessions = [template("A", order: 0), template("B", order: 1), template("C", order: 2), template("D", order: 3)]
-        TemplateShelf(sessions).archive([sessions[0], sessions[2]])
+        TemplateShelf(sessions).delete([sessions[0], sessions[2]], at: Self.day(10, 27))
         let shelf = TemplateShelf(sessions)
         #expect(shelf.templates.map(\.name) == ["B", "D"])
         #expect(shelf.templates.map(\.templateOrder) == [0, 1])
-        #expect(shelf.archived.map(\.name) == ["A", "C"])
+        #expect(shelf.deleted.map(\.name) == ["A", "C"])
     }
 
-    /// Back from the archive, a variant is today's, or it would be put away
+    /// Restored after its day, a variant is today's, or it would be gone
     /// again at once; a template kept for good comes back as it was.
     @Test func aRestoredVariantIsTodays() {
         let variant = template("Variant", order: 0, plannedFor: Self.day(9, 1, hour: 0))
         let kept = template("Kept", order: 0)
-        variant.isArchived = true
-        kept.isArchived = true
+        variant.deletedAt = Self.day(9, 8)
+        kept.deletedAt = Self.day(9, 8)
         let sessions = [variant, kept, template("A", order: 0)]
 
         TemplateShelf(sessions).restore(variant, on: Self.day(10, 27, hour: 9), calendar: Self.calendar)
@@ -118,6 +118,15 @@ struct DayVariantsTests {
         #expect(variant.plannedFor == Self.day(10, 27, hour: 0))
         #expect(kept.plannedFor == nil)
         #expect(TemplateShelf(sessions).templates.map(\.name) == ["Kept", "Variant", "A"])
+    }
+
+    /// One whose day is still to come, deleted by mistake, keeps it.
+    @Test func aRestoredVariantKeepsADayStillToCome() {
+        let variant = template("Variant", order: 0, plannedFor: Self.day(10, 30, hour: 0))
+        variant.deletedAt = Self.day(10, 27, hour: 8)
+        TemplateShelf([variant]).restore(variant, on: Self.day(10, 27, hour: 9), calendar: Self.calendar)
+        #expect(variant.plannedFor == Self.day(10, 30, hour: 0))
+        #expect(variant.deletedAt == nil)
     }
 
     /// A variant trained is gone for good, and the shelf closes up behind it.
@@ -133,13 +142,13 @@ struct DayVariantsTests {
         let left = try context.fetch(FetchDescriptor<WorkoutSession>(predicate: WorkoutSession.templates))
         #expect(TemplateShelf(left).templates.map(\.name) == ["A", "B"])
         #expect(TemplateShelf(left).templates.map(\.templateOrder) == [0, 1])
-        #expect(TemplateShelf(left).archived.isEmpty)
+        #expect(TemplateShelf(left).deleted.isEmpty)
     }
 
     /// What runs when the shelf shows and after an import: a variant whose
-    /// week is over is archived, the rest close up, a template kept for good
-    /// and this week's variant stay.
-    @Test func anExpiredVariantIsPutAway() throws {
+    /// week is over goes to the trash, the rest close up, a template kept for
+    /// good and this week's variant stay.
+    @Test func anExpiredVariantGoesToTheTrash() throws {
         let context = try container()
         let sessions = [
             template("Old", order: 0, plannedFor: Self.day(10, 3, hour: 0)),
@@ -149,36 +158,48 @@ struct DayVariantsTests {
         sessions.forEach(context.insert)
         try context.save()
 
-        let wentAway = DayVariants.putAwayExpired(in: context, deleting: false, at: Self.day(11, 7), calendar: Self.calendar)
+        let changed = TemplateShelf.tidyUp(in: context, at: Self.day(11, 7), calendar: Self.calendar)
 
         let left = try context.fetch(FetchDescriptor<WorkoutSession>(predicate: WorkoutSession.templates))
-        #expect(wentAway)
+        #expect(changed)
         #expect(TemplateShelf(left).templates.map(\.name) == ["Kept", "Fresh"])
         #expect(TemplateShelf(left).templates.map(\.templateOrder) == [0, 1])
-        #expect(TemplateShelf(left).archived.map(\.name) == ["Old"])
+        #expect(TemplateShelf(left).deleted.map(\.name) == ["Old"])
+        #expect(sessions[0].deletedAt == Self.day(11, 7))
     }
 
-    /// With "Delete Unused Variants" on, it is gone instead.
-    @Test func anExpiredVariantIsDeletedWhenTheSettingSaysSo() throws {
+    /// 90 days in the trash, and it is gone for good — a template as well as
+    /// a variant.
+    @Test func whatLayLongEnoughInTheTrashIsGone() throws {
         let context = try container()
-        let sessions = [template("Old", order: 0, plannedFor: Self.day(10, 3, hour: 0)), template("Kept", order: 1)]
+        let sessions = [
+            template("Over", order: 0), template("Variant over", order: 0, plannedFor: Self.day(6, 1, hour: 0)),
+            template("Last day", order: 0), template("Kept", order: 0)
+        ]
+        sessions[0].deletedAt = Self.day(7, 1)
+        sessions[1].deletedAt = Self.day(7, 1)
+        sessions[2].deletedAt = Self.day(7, 2)
         sessions.forEach(context.insert)
         try context.save()
 
-        DayVariants.putAwayExpired(in: context, deleting: true, at: Self.day(11, 7), calendar: Self.calendar)
+        #expect(TemplateShelf.tidyUp(in: context, at: Self.day(9, 29), calendar: Self.calendar))
         try context.save()
 
         let left = try context.fetch(FetchDescriptor<WorkoutSession>(predicate: WorkoutSession.templates))
-        #expect(left.map(\.name) == ["Kept"])
+        #expect(Set(left.map(\.name)) == ["Last day", "Kept"])
     }
 
-    /// Nothing expired, nothing changes — and the caller has nothing to save.
-    @Test func withoutAnExpiredVariantNothingGoes() throws {
+    /// Nothing to clear away, nothing changes — and the caller has nothing
+    /// to save.
+    @Test func withNothingOverNothingGoes() throws {
         let context = try container()
         context.insert(template("Fresh", order: 0, plannedFor: Self.day(11, 5, hour: 0)))
+        let deleted = template("Deleted", order: 0, plannedFor: Self.day(9, 5, hour: 0))
+        deleted.deletedAt = Self.day(11, 1)
+        context.insert(deleted)
         try context.save()
 
-        #expect(!DayVariants.putAwayExpired(in: context, deleting: true, at: Self.day(11, 7), calendar: Self.calendar))
-        #expect(try context.fetch(FetchDescriptor<WorkoutSession>(predicate: WorkoutSession.templates)).count == 1)
+        #expect(!TemplateShelf.tidyUp(in: context, at: Self.day(11, 7), calendar: Self.calendar))
+        #expect(try context.fetch(FetchDescriptor<WorkoutSession>(predicate: WorkoutSession.templates)).count == 2)
     }
 }

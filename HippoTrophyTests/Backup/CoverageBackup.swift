@@ -10,6 +10,10 @@ import Testing
 enum CoverageBackup {
     private final class BundleToken {}
 
+    /// When the files of older formats are read: what had been archived is in
+    /// the trash from then on. One moment for all, so they can be compared.
+    static let readAt = ISO8601DateFormatter().date(from: "2026-10-03T12:00:00Z")!
+
     /// The file in today's format.
     static func read() throws -> BackupFile {
         try read("CoverageBackup")
@@ -18,103 +22,103 @@ enum CoverageBackup {
     /// The file as format 8 had it — what the first testers hold — brought
     /// forward to today's by the frozen types the app no longer uses.
     static func readFormatEight() throws -> BackupFile {
-        try BackupCoding.decoder.decode(BackupFileV8.self, from: data("CoverageBackup-v8")).upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded()
+        try BackupCoding.decoder.decode(BackupFileV8.self, from: data("CoverageBackup-v8")).upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded(at: readAt)
     }
 
     /// The file as format 9 had it — the first with the catalog — brought
     /// forward to today's.
     static func readFormatNine() throws -> BackupFile {
-        try BackupCoding.decoder.decode(BackupFileV9.self, from: data("CoverageBackup-v9")).upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded()
+        try BackupCoding.decoder.decode(BackupFileV9.self, from: data("CoverageBackup-v9")).upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded(at: readAt)
     }
 
     /// The file as format 10 had it — the last with one-sided training as a
     /// switch — brought forward to today's.
     static func readFormatTen() throws -> BackupFile {
-        try BackupCoding.decoder.decode(BackupFileV10.self, from: data("CoverageBackup-v10")).upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded()
+        try BackupCoding.decoder.decode(BackupFileV10.self, from: data("CoverageBackup-v10")).upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded(at: readAt)
     }
 
     /// The file as format 11 had it — the last without secondary muscles —
     /// read the way the app reads such a file.
     static func readFormatEleven() throws -> BackupFile {
-        try BackupCoding.readBackup(from: data("CoverageBackup-v11"))
+        try BackupCoding.readBackup(from: data("CoverageBackup-v11"), at: readAt)
     }
 
     /// The file as format 12 had it — the last without assistance — read the
     /// way the app reads such a file.
     static func readFormatTwelve() throws -> BackupFile {
-        try BackupCoding.readBackup(from: data("CoverageBackup-v12"))
+        try BackupCoding.readBackup(from: data("CoverageBackup-v12"), at: readAt)
     }
 
     /// The file as format 13 had it — the last without templates — read the
     /// way the app reads such a file.
     static func readFormatThirteen() throws -> BackupFile {
-        try BackupCoding.readBackup(from: data("CoverageBackup-v13"))
+        try BackupCoding.readBackup(from: data("CoverageBackup-v13"), at: readAt)
     }
 
     /// The file as format 14 had it — the last without done sets — read the
     /// way the app reads such a file.
     static func readFormatFourteen() throws -> BackupFile {
-        try BackupCoding.readBackup(from: data("CoverageBackup-v14"))
+        try BackupCoding.readBackup(from: data("CoverageBackup-v14"), at: readAt)
     }
 
     /// The file as format 15 had it — the last without rests — read the way
     /// the app reads such a file.
     static func readFormatFifteen() throws -> BackupFile {
-        try BackupCoding.readBackup(from: data("CoverageBackup-v15"))
+        try BackupCoding.readBackup(from: data("CoverageBackup-v15"), at: readAt)
     }
 
     /// The file as format 16 had it — the last without a workout's
     /// duration — read the way the app reads such a file.
     static func readFormatSixteen() throws -> BackupFile {
-        try BackupCoding.readBackup(from: data("CoverageBackup-v16"))
+        try BackupCoding.readBackup(from: data("CoverageBackup-v16"), at: readAt)
     }
 
     /// The file as format 17 had it — the last without day variants — read
     /// the way the app reads such a file.
     static func readFormatSeventeen() throws -> BackupFile {
-        try BackupCoding.readBackup(from: data("CoverageBackup-v17"))
+        try BackupCoding.readBackup(from: data("CoverageBackup-v17"), at: readAt)
     }
 
     /// The file as format 18 had it — the last without instructions — read
     /// the way the app reads such a file.
     static func readFormatEighteen() throws -> BackupFile {
-        try BackupCoding.readBackup(from: data("CoverageBackup-v18"))
+        try BackupCoding.readBackup(from: data("CoverageBackup-v18"), at: readAt)
     }
 
     /// The file as format 19 had it — the last without gyms and machines —
     /// read the way the app reads such a file.
     static func readFormatNineteen() throws -> BackupFile {
-        try BackupCoding.readBackup(from: data("CoverageBackup-v19"))
+        try BackupCoding.readBackup(from: data("CoverageBackup-v19"), at: readAt)
     }
 
     /// The file as format 20 had it — the last without a start side or an
     /// order across sides — read the way the app reads such a file.
     static func readFormatTwenty() throws -> BackupFile {
-        try BackupCoding.readBackup(from: data("CoverageBackup-v20"))
+        try BackupCoding.readBackup(from: data("CoverageBackup-v20"), at: readAt)
     }
 
     /// The file as format 21 had it — the last with categories of the user's
     /// own — read the way the app reads such a file.
     static func readFormatTwentyOne() throws -> BackupFile {
-        try BackupCoding.readBackup(from: data("CoverageBackup-v21"))
+        try BackupCoding.readBackup(from: data("CoverageBackup-v21"), at: readAt)
     }
 
     /// The file as format 22 had it — the last without photos — read the way
     /// the app reads such a file.
     static func readFormatTwentyTwo() throws -> BackupFile {
-        try BackupCoding.readBackup(from: data("CoverageBackup-v22"))
+        try BackupCoding.readBackup(from: data("CoverageBackup-v22"), at: readAt)
     }
 
     /// The file as format 23 had it — the last without a machine's photo —
     /// read the way the app reads such a file.
     static func readFormatTwentyThree() throws -> BackupFile {
-        try BackupCoding.readBackup(from: data("CoverageBackup-v23"))
+        try BackupCoding.readBackup(from: data("CoverageBackup-v23"), at: readAt)
     }
 
     /// The file as format 24 had it — the last without a photo's framing —
     /// read the way the app reads such a file.
     static func readFormatTwentyFour() throws -> BackupFile {
-        try BackupCoding.readBackup(from: data("CoverageBackup-v24"))
+        try BackupCoding.readBackup(from: data("CoverageBackup-v24"), at: readAt)
     }
 
     /// The format-24 file as a package, with its two photos.
@@ -125,7 +129,7 @@ enum CoverageBackup {
     /// The file as format 25 had it — the last without Isometrics — read the
     /// way the app reads such a file.
     static func readFormatTwentyFive() throws -> BackupFile {
-        try BackupCoding.readBackup(from: data("CoverageBackup-v25"))
+        try BackupCoding.readBackup(from: data("CoverageBackup-v25"), at: readAt)
     }
 
     /// The format-25 file as a package, with its two photos, one framed.
@@ -136,7 +140,7 @@ enum CoverageBackup {
     /// The file as format 26 had it — the last without the time a set was
     /// done — read the way the app reads such a file.
     static func readFormatTwentySix() throws -> BackupFile {
-        try BackupCoding.readBackup(from: data("CoverageBackup-v26"))
+        try BackupCoding.readBackup(from: data("CoverageBackup-v26"), at: readAt)
     }
 
     /// The format-26 file as a package, with its two photos.
@@ -147,7 +151,7 @@ enum CoverageBackup {
     /// The file as format 27 had it — the last without a heart rate — read the
     /// way the app reads such a file.
     static func readFormatTwentySeven() throws -> BackupFile {
-        try BackupCoding.readBackup(from: data("CoverageBackup-v27"))
+        try BackupCoding.readBackup(from: data("CoverageBackup-v27"), at: readAt)
     }
 
     /// The format-27 file as a package, with its two photos.
@@ -158,7 +162,7 @@ enum CoverageBackup {
     /// The file as format 28 had it — the last without a set's timing — read
     /// the way the app reads such a file.
     static func readFormatTwentyEight() throws -> BackupFile {
-        try BackupCoding.readBackup(from: data("CoverageBackup-v28"))
+        try BackupCoding.readBackup(from: data("CoverageBackup-v28"), at: readAt)
     }
 
     /// The format-28 file as a package, with its two photos.
@@ -169,12 +173,23 @@ enum CoverageBackup {
     /// The file as format 29 had it — the last without calories or anything
     /// from Apple Health — read the way the app reads such a file.
     static func readFormatTwentyNine() throws -> BackupFile {
-        try BackupCoding.readBackup(from: data("CoverageBackup-v29"))
+        try BackupCoding.readBackup(from: data("CoverageBackup-v29"), at: readAt)
     }
 
     /// The format-29 file as a package, with its two photos.
     static func packageFormatTwentyNine() throws -> BackupPackage {
         try package("CoverageBackup-v29")
+    }
+
+    /// The file as format 30 had it — the last with an archive for templates —
+    /// read the way the app reads such a file.
+    static func readFormatThirty() throws -> BackupFile {
+        try BackupCoding.readBackup(from: data("CoverageBackup-v30"), at: readAt)
+    }
+
+    /// The format-30 file as a package, with its two photos.
+    static func packageFormatThirty() throws -> BackupPackage {
+        try package("CoverageBackup-v30")
     }
 
     /// The file in today's format as a package, with the photos it names.
@@ -201,7 +216,7 @@ enum CoverageBackup {
 
     private static func read(_ name: String) throws -> BackupFile {
         let url = try #require(Bundle(for: BundleToken.self).url(forResource: name, withExtension: "json"))
-        return try BackupCoding.readBackup(from: Data(contentsOf: url))
+        return try BackupCoding.readBackup(from: Data(contentsOf: url), at: readAt)
     }
 
     /// Imports the file into an empty store, the way the Backup menu does with

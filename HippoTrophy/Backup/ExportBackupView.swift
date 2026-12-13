@@ -34,7 +34,7 @@ struct ExportBackupView: View {
     let workoutCount: Int
     /// How many of them the watch measured.
     let measuredCount: Int
-    /// Archived ones included.
+    /// Those in Recently Deleted included.
     let templateCount: Int
     /// The size in bytes of each photo of the user's own exercises.
     let exercisePhotos: [Int]

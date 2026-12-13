@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The day a variant is for, on its card and in the archive.
+/// The day a variant is for, on its card and in Recently Deleted.
 struct DayVariantBadge: View {
     let day: Date
 

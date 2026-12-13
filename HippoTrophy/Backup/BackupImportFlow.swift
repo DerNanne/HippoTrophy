@@ -149,11 +149,9 @@ private struct BackupImportFlow: ViewModifier {
         try? CatalogSync.run(in: modelContext)
         try? SidesSettlement.dropLeftovers(in: modelContext)
         // A day variant from the file whose week is over goes now, not
-        // a moment after it showed first on the shelf.
-        if DayVariants.putAwayExpired(
-            in: modelContext,
-            deleting: UserDefaults.standard.bool(forKey: SettingsKey.deleteUnusedDayVariants)
-        ) {
+        // a moment after it showed first on the shelf, and so does what
+        // has been deleted long enough.
+        if TemplateShelf.tidyUp(in: modelContext) {
             try? modelContext.save()
         }
         // The server's backup is in: this device holds what it held and

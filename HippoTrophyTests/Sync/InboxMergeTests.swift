@@ -21,7 +21,7 @@ struct InboxPlannerMergeTests {
     private var row: SyncExercise { exercise("Row", fields: [reps, weight, SyncField(key: "f1", label: "Grip", type: "text")]) }
 
     private func file(_ operations: SyncOperation...) -> InboxPlanner.File {
-        InboxPlanner.File(name: "1.json", content: .success(InboxFile(syncFormat: 1, createdAt: .now, operations: operations)))
+        InboxPlanner.File(name: "1.json", content: .success(InboxFile(syncFormat: SyncFormat.current, createdAt: .now, operations: operations)))
     }
 
     private func workout(_ entries: SyncEntry...) -> SyncWorkout {
@@ -131,7 +131,7 @@ struct InboxPlannerMergeTests {
 
     @Test func readsBackWhatItWrites() throws {
         let operation = merge(rowing, into: row, ["weight": "weight", "f1": nil])
-        let data = try SyncFormat.encoder.encode(InboxFile(syncFormat: 1, createdAt: Date(timeIntervalSince1970: 0), operations: [operation]))
+        let data = try SyncFormat.encoder.encode(InboxFile(syncFormat: SyncFormat.current, createdAt: Date(timeIntervalSince1970: 0), operations: [operation]))
         #expect(try InboxFile.read(from: data).get().operations == [operation])
     }
 }
@@ -149,7 +149,7 @@ struct InboxMergeStoreTests {
         let context = try WebExport.store()
         let before = try InboxApplier.state(in: context)
         let operation = try WebExport.mergeOperation(sourceName, into: targetName, catalogKey: catalogKey, on: before)
-        let file = InboxPlanner.File(name: "1.json", content: .success(InboxFile(syncFormat: 1, createdAt: .now, operations: [operation])))
+        let file = InboxPlanner.File(name: "1.json", content: .success(InboxFile(syncFormat: SyncFormat.current, createdAt: .now, operations: [operation])))
         let foreseen = InboxPlanner.plan([file], on: before)
         #expect(foreseen.conflicts.isEmpty)
         #expect(foreseen.result.workoutsByDate != before.workoutsByDate, "the case moves something")
@@ -174,7 +174,7 @@ struct InboxMergeStoreTests {
         let context = try WebExport.store()
         let before = try InboxApplier.state(in: context)
         let operation = try WebExport.mergeOperation(sourceName, into: targetName, catalogKey: catalogKey, on: before)
-        let file = InboxPlanner.File(name: "1.json", content: .success(InboxFile(syncFormat: 1, createdAt: .now, operations: [operation])))
+        let file = InboxPlanner.File(name: "1.json", content: .success(InboxFile(syncFormat: SyncFormat.current, createdAt: .now, operations: [operation])))
         let plan = InboxPlanner.plan([file], on: before)
         try InboxApplier.make(plan.result, from: before, in: context)
         try context.save()
@@ -245,7 +245,7 @@ struct InboxMergeSyncTests {
             base: base, into: SyncMergeTarget(catalogKey: nil, exercise: into),
             fields: [SyncFieldMove(from: "weight", to: "weight"), SyncFieldMove(from: "reps", to: "reps")]
         )
-        let file = InboxFile(syncFormat: 1, createdAt: .now, operations: [operation])
+        let file = InboxFile(syncFormat: SyncFormat.current, createdAt: .now, operations: [operation])
         server.place(try SyncFormat.encoder.encode(file), at: "/dav/HippoTrophy/inbox/1.json")
         let rowID = row.id
         let rowingID = rowing.id

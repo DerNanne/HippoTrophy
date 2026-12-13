@@ -42,12 +42,61 @@ struct CoverageBackupTests {
     }
 
     /// Fails the day the format changes, on purpose: the file here is then
-    /// kept as `CoverageBackup-v30.json`, with a frozen reader, a step to the
+    /// kept as `CoverageBackup-v31.json`, with a frozen reader, a step to the
     /// new format and a test like the ones below; a copy in the new format
     /// takes its place, in the package too.
-    @Test func formatThirtyIsWhatThisFileIsIn() throws {
-        #expect(BackupFile.currentFormatVersion == 30)
-        #expect(try CoverageBackup.read().formatVersion == 30)
+    @Test func formatThirtyOneIsWhatThisFileIsIn() throws {
+        #expect(BackupFile.currentFormatVersion == 31)
+        #expect(try CoverageBackup.read().formatVersion == 31)
+    }
+
+    /// Format 31 gives templates a trash in place of the archive. This file
+    /// is the format-30 one with the two archived templates deleted.
+    @Test func formatThirtyOneIsFormatThirtyWithATrash() throws {
+        let encoder = BackupCoding.encoder
+        let thirty = try CoverageBackup.readFormatThirty()
+        let current = try CoverageBackup.read()
+        func withoutTheTrash(_ file: BackupFile) -> [TemplateRecord] {
+            (file.templates ?? []).map { var template = $0; template.deletedAt = nil; return template }
+                .sorted { $0.id.uuidString < $1.id.uuidString }
+        }
+        #expect(try encoder.encode(withoutTheTrash(current)) == encoder.encode(withoutTheTrash(thirty)))
+        #expect(try encoder.encode(current.workouts) == encoder.encode(thirty.workouts))
+        #expect(try encoder.encode(current.exercises) == encoder.encode(thirty.exercises))
+        #expect(try encoder.encode(current.machines) == encoder.encode(thirty.machines))
+        #expect(try encoder.encode(current.gyms) == encoder.encode(thirty.gyms))
+    }
+
+    /// What the archive held: a template kept for good is back on the shelf,
+    /// behind the others, and a day variant is in the trash from the moment
+    /// the file is read.
+    @Test func whatFormatThirtyHadArchivedComesBackOrGoesToTheTrash() throws {
+        let raw = try BackupCoding.decoder.decode(BackupFileV30.self, from: CoverageBackup.data("CoverageBackup-v30"))
+        #expect(raw.templates?.filter(\.archived).map(\.name) == ["Old Climbing", "Push Day"])
+
+        let templates = try #require(try CoverageBackup.readFormatThirty().templates)
+        #expect(templates.filter { $0.deletedAt == nil }.map(\.name) == ["Legs", "Push Day", "Legs", "Blank", "Old Climbing"])
+        let deleted = templates.filter { $0.deletedAt != nil }
+        #expect(deleted.map(\.name) == ["Push Day"])
+        #expect(deleted.first?.plannedFor != nil)
+        #expect(deleted.first?.deletedAt == CoverageBackup.readAt)
+    }
+
+    /// The format-30 file arrives whole: imported, it exports as the
+    /// format-31 file it was brought forward to.
+    @Test func theFormatThirtyFileArrivesWhole() throws {
+        let thirty = try CoverageBackup.readFormatThirty()
+        let context = ModelContext(try ModelContainer(for: Schema(AppSchema.models), configurations: ModelConfiguration(isStoredInMemoryOnly: true)))
+        try CoverageBackup.importFile(thirty, into: context)
+        try CoverageBackup.expectExport(of: context, toBe: thirty)
+    }
+
+    /// The format-30 package still brings both photos.
+    @Test func theFormatThirtyPackageArrivesWhole() throws {
+        let package = try CoverageBackup.packageFormatThirty()
+        #expect(package.file.formatVersion == BackupFile.currentFormatVersion)
+        #expect(package.photos.count == 2)
+        #expect(package.missingPhotoCount == 0)
     }
 
     /// Format 30 brings a workout's calories and what it has from Apple
@@ -59,7 +108,7 @@ struct CoverageBackupTests {
         let twentyNine = try CoverageBackup.readFormatTwentyNine()
         #expect(twentyNine.workouts?.allSatisfy { $0.energy == nil && $0.healthImport == nil } == true)
 
-        let current = try CoverageBackup.read()
+        let current = try CoverageBackup.readFormatThirty()
         #expect(current.workouts?.filter { $0.healthImport?.createdWorkout == true }.map(\.name) == ["Cycling", "Strength Training"])
         let workouts = current.workouts?.filter { $0.healthImport?.createdWorkout != true }.map { workout in
             var workout = workout
@@ -542,7 +591,7 @@ struct CoverageBackupTests {
         #expect(seventeen.templates?.allSatisfy { $0.plannedFor == nil } == true)
 
         var current = try CoverageBackup.readFormatEighteen()
-        #expect(current.templates?.filter { $0.plannedFor != nil }.map(\.archived) == [false, true])
+        #expect(current.templates?.filter { $0.plannedFor != nil }.map { $0.deletedAt != nil } == [false, true])
         current.templates = current.templates?.filter { $0.plannedFor == nil }
         #expect(try encoder.encode(current.exercises) == encoder.encode(seventeen.exercises))
         #expect(try encoder.encode(current.workouts) == encoder.encode(seventeen.workouts))
@@ -695,8 +744,8 @@ struct CoverageBackupTests {
         #expect(trained.count == file.workouts?.count)
         #expect(templates.count == file.templates?.count)
         let shelf = TemplateShelf(templates)
-        #expect(shelf.templates.map(\.name) == file.templates?.filter { !$0.archived }.map(\.name))
-        #expect(shelf.archived.map(\.name) == file.templates?.filter(\.archived).map(\.name))
+        #expect(shelf.templates.map(\.name) == file.templates?.filter { $0.deletedAt == nil }.map(\.name))
+        #expect(shelf.deleted.map(\.name) == file.templates?.filter { $0.deletedAt != nil }.map(\.name))
     }
 
     /// Importing the same file twice brings its templates once.
@@ -1096,10 +1145,10 @@ struct CoverageBackupTests {
         let templates = file.templates ?? []
         #expect(templates.flatMap(\.exercises).contains { !$0.instructions.isEmpty }, "instructions in a template")
         #expect(templates.flatMap(\.exercises).allSatisfy { $0.notes.isEmpty }, "no note in a template: it is never trained")
-        #expect(templates.contains { $0.archived }, "an archived template")
-        #expect(templates.contains { $0.plannedFor != nil && !$0.archived }, "a day variant on the shelf")
-        #expect(templates.contains { $0.plannedFor != nil && $0.archived }, "a day variant put away unused")
-        #expect(templates.filter { !$0.archived }.count > 1, "several on the shelf, in an order")
+        #expect(templates.contains { $0.deletedAt != nil && $0.plannedFor == nil }, "a deleted template")
+        #expect(templates.contains { $0.plannedFor != nil && $0.deletedAt == nil }, "a day variant on the shelf")
+        #expect(templates.contains { $0.plannedFor != nil && $0.deletedAt != nil }, "a day variant deleted unused")
+        #expect(templates.filter { $0.deletedAt == nil }.count > 1, "several on the shelf, in an order")
         #expect(templates.contains { $0.exercises.isEmpty }, "a template without exercises")
         #expect(templates.contains { $0.exercises.contains { $0.supersetGroup != nil } }, "a superset in a template")
         #expect(templates.contains { $0.exercises.flatMap(\.sets).flatMap(\.values).contains { $0.number != nil } }, "values kept in a template")

@@ -46,7 +46,7 @@ struct InboxSyncTests {
     }
 
     private func template(_ name: String, id: UUID = UUID(), notes: String = "", weight: Double = 60) -> SyncTemplate {
-        SyncTemplate(id: id, name: name, notes: notes, archived: false, plannedFor: nil, gym: nil, exercises: [
+        SyncTemplate(id: id, name: name, notes: notes, deletedAt: nil, plannedFor: nil, gym: nil, exercises: [
             SyncEntry(
                 exercise: "Bench", catalogKey: nil, notes: "", instructions: "", mode: "bilateral",
                 assistance: "unassisted", effortScale: "off", supersetGroup: nil, machine: nil, startSide: nil,
@@ -59,7 +59,7 @@ struct InboxSyncTests {
     }
 
     private func leave(_ name: String, _ operations: SyncOperation...) throws {
-        let file = InboxFile(syncFormat: 1, createdAt: .now, operations: operations)
+        let file = InboxFile(syncFormat: SyncFormat.current, createdAt: .now, operations: operations)
         server.place(try SyncFormat.encoder.encode(file), at: "/dav/HippoTrophy/inbox/\(name)")
     }
 
@@ -141,7 +141,7 @@ struct InboxSyncTests {
 
     @Test func leavesAFileFromANewerWebAppAndSaysSo() async throws {
         let center = try await connected()
-        server.place(Data(#"{"syncFormat": 2, "createdAt": "2026-11-15T10:00:00Z", "operations": []}"#.utf8), at: "/dav/HippoTrophy/inbox/1.json")
+        server.place(Data(#"{"syncFormat": 3, "createdAt": "2026-11-15T10:00:00Z", "operations": []}"#.utf8), at: "/dav/HippoTrophy/inbox/1.json")
         await center.sync(.automatic, in: context)
         #expect(server.files["/dav/HippoTrophy/inbox/1.json"] != nil)
         #expect(center.inboxNotice?.needsUpdate == true)

@@ -143,7 +143,7 @@ enum WebExport {
     static func merges(on state: InboxState) throws -> [Merge] {
         try mergeCases.map { source, target, catalogKey in
             let operation = try mergeOperation(source, into: target, catalogKey: catalogKey, on: state)
-            let file = InboxPlanner.File(name: "1.json", content: .success(InboxFile(syncFormat: 1, createdAt: now, operations: [operation])))
+            let file = InboxPlanner.File(name: "1.json", content: .success(InboxFile(syncFormat: SyncFormat.current, createdAt: now, operations: [operation])))
             let result = InboxPlanner.plan([file], on: state).result
             return Merge(
                 operation: operation,

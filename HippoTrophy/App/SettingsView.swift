@@ -18,9 +18,6 @@ nonisolated enum SettingsKey {
     /// do highlighted, Next on the keyboard, and the next set's first field
     /// once a rest is over. On until it is turned off.
     static let guideThroughWorkout = "guideThroughWorkout"
-    /// Whether a day variant not trained within its week is deleted rather
-    /// than archived. Off until it is turned on.
-    static let deleteUnusedDayVariants = "deleteUnusedDayVariants"
     /// Whether a workout being trained times rests at all. Off, none starts,
     /// not even for an exercise with a rest of its own, and the editor shows
     /// nothing of them; the rests themselves stay as they were set. On until
@@ -114,7 +111,6 @@ nonisolated enum SettingsKey {
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
-    @AppStorage(SettingsKey.deleteUnusedDayVariants) private var deleteUnusedDayVariants = false
     @AppStorage(SettingsKey.showActivityGraph) private var showActivityGraph = true
     @AppStorage(SettingsKey.weightUnit) private var weightUnit = WeightUnit.kilograms
     @AppStorage(SettingsKey.bodyFigure) private var bodyFigure = BodyFigure.male
@@ -143,10 +139,6 @@ struct SettingsView: View {
                         WorkoutEditorSettingsView()
                     } label: {
                         Label("Workout Editor", systemImage: "slider.horizontal.3")
-                    }
-                    Toggle(isOn: $deleteUnusedDayVariants) {
-                        Text("Delete Unused Variants")
-                        Text("A template's day variant left unused for a week is deleted, not archived.")
                     }
                 }
 

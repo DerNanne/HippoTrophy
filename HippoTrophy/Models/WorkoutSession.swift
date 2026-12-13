@@ -23,9 +23,11 @@ final class WorkoutSession {
     /// Added in `SchemaV7`, false for everything before: there were no
     /// templates.
     var isTemplate: Bool = false
-    /// Whether a template is put away: kept, but off the start screen. Read
-    /// only on a template.
-    var isArchived: Bool = false
+    /// When it was deleted: from then on it lies in Recently Deleted, until
+    /// it is restored or its time there is over — see `Trash`. Only a
+    /// template has one so far. Added in `SchemaV23`, where it took the place
+    /// of an archive.
+    var deletedAt: Date?
     /// Where a template stands among the others on the start screen. Read
     /// only on a template.
     var templateOrder: Int = 0
@@ -84,7 +86,7 @@ final class WorkoutSession {
         #Predicate { !$0.isTemplate }
     }
 
-    /// Every template, archived ones included.
+    /// Every template, those in Recently Deleted included.
     static var templates: Predicate<WorkoutSession> {
         #Predicate { $0.isTemplate }
     }

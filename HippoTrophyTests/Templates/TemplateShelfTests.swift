@@ -4,14 +4,14 @@ import Testing
 @testable import HippoTrophy
 
 /// The templates on the start screen: which are there, in what order, and
-/// where a new, duplicated, dragged or archived one ends up.
+/// where a new, duplicated, dragged or deleted one ends up.
 @MainActor
 struct TemplateShelfTests {
-    private func template(_ name: String, order: Int, archived: Bool = false) -> WorkoutSession {
+    private func template(_ name: String, order: Int, deletedAt: Date? = nil) -> WorkoutSession {
         let template = WorkoutSession(name: name)
         template.isTemplate = true
         template.templateOrder = order
-        template.isArchived = archived
+        template.deletedAt = deletedAt
         return template
     }
 
@@ -21,10 +21,10 @@ struct TemplateShelfTests {
 
     @Test func holdsTemplatesInTheirOrderAndNoWorkouts() {
         let workout = WorkoutSession(name: "Monday")
-        let sessions = [template("B", order: 1), workout, template("A", order: 0), template("Old", order: 0, archived: true)]
+        let sessions = [template("B", order: 1), workout, template("A", order: 0), template("Old", order: 0, deletedAt: .now)]
         let shelf = TemplateShelf(sessions)
         #expect(shelf.templates.map(\.name) == ["A", "B"])
-        #expect(shelf.archived.map(\.name) == ["Old"])
+        #expect(shelf.deleted.map(\.name) == ["Old"])
     }
 
     @Test func aNewTemplateStandsFirst() {
@@ -55,16 +55,26 @@ struct TemplateShelfTests {
         #expect(names(sessions) == expected)
     }
 
-    @Test func anArchivedTemplateLeavesTheShelfAndComesBackFirst() {
+    /// The latest first; what went there together, by name.
+    @Test func theTrashHoldsTheLatestFirst() {
+        let monday = Date(timeIntervalSinceReferenceDate: 800_000_000)
+        let sessions = [
+            template("B", order: 0, deletedAt: monday), template("A", order: 0, deletedAt: monday),
+            template("C", order: 0, deletedAt: monday.addingTimeInterval(86_400))
+        ]
+        #expect(TemplateShelf(sessions).deleted.map(\.name) == ["C", "A", "B"])
+    }
+
+    @Test func aDeletedTemplateLeavesTheShelfAndComesBackFirst() {
         let b = template("B", order: 1)
         let sessions = [template("A", order: 0), b, template("C", order: 2)]
-        TemplateShelf(sessions).archive(b)
+        TemplateShelf(sessions).delete(b, at: .now)
         #expect(names(sessions) == ["A", "C"])
-        #expect(TemplateShelf(sessions).archived.map(\.name) == ["B"])
+        #expect(TemplateShelf(sessions).deleted.map(\.name) == ["B"])
 
-        TemplateShelf(sessions).placeFirst(b)
+        TemplateShelf(sessions).restore(b, on: .now)
         #expect(names(sessions) == ["B", "A", "C"])
-        #expect(TemplateShelf(sessions).archived.isEmpty)
+        #expect(TemplateShelf(sessions).deleted.isEmpty)
     }
 
     /// A template's sets are planned, not done: all of them are counted,

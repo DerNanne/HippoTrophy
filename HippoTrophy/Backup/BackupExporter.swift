@@ -130,7 +130,7 @@ enum BackupExporter {
             id: template.id,
             name: template.name,
             notes: template.notes,
-            archived: template.isArchived,
+            deletedAt: template.deletedAt,
             plannedFor: template.plannedFor,
             gym: template.gym?.name,
             exercises: entryRecords(of: template)
