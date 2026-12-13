@@ -1,26 +1,29 @@
 import Foundation
 
 /// What this app measured in a workout and the web app neither shows nor
-/// sends back: the time each set was done. The sync format leaves it out on
+/// sends back: the time each set was done, and the heart rate. The sync format leaves it out on
 /// purpose — nobody edits a measurement — but a workout changed in the web app
 /// is written anew, and what was measured must not go with the old one.
 ///
 /// Kept beside the workout as it was when this was read, so a changed one can
 /// be laid against it.
-nonisolated struct WorkoutMeasurements: Equatable {
+struct WorkoutMeasurements: Equatable {
     private let workout: SyncWorkout
     /// The time of each set, entry by entry, as `workout` has them.
     private let doneAt: [[Date?]]
+    private let heartRate: HeartRate?
 
     init(_ record: WorkoutRecord) {
         workout = SyncWorkout(record)
         doneAt = record.exercises.map { $0.sets.map(\.doneAt) }
+        heartRate = record.heartRate
     }
 
     /// `changed` with what was measured put back: each set that is still done
     /// gets the time of the set it was.
     func restored(to changed: WorkoutRecord) -> WorkoutRecord {
         var result = changed
+        result.heartRate = heartRate
         for (index, source) in Self.entries(of: workout.exercises, in: changed.exercises.map(SyncEntry.init)) {
             for side in SetSide.allCases.map(\.rawValue) {
                 let old = workout.exercises[source].sets.indices.filter { workout.exercises[source].sets[$0].side == side }

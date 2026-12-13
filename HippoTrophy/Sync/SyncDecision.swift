@@ -85,8 +85,8 @@ nonisolated struct SyncUpload: Sendable {
 
 extension BackupExporter {
     /// Everything the store holds, with photos: what a backup with every
-    /// switch on carries.
-    static func everything(in context: ModelContext, at date: Date = .now) throws -> BackupPackage {
+    /// switch on carries. Without health data if the sync is to leave it out.
+    static func everything(in context: ModelContext, includingHealthData: Bool = true, at date: Date = .now) throws -> BackupPackage {
         let sessions = try context.fetch(FetchDescriptor(
             predicate: WorkoutSession.trained, sortBy: [SortDescriptor(\.date, order: .reverse)]
         ))
@@ -98,7 +98,7 @@ extension BackupExporter {
         let machines = try context.fetch(FetchDescriptor<Machine>())
         return package(
             definitions: definitions, sessions: sessions, templates: templates,
-            gyms: gyms, machines: machines, includingPhotos: true, at: date
+            gyms: gyms, machines: machines, includingPhotos: true, includingHealthData: includingHealthData, at: date
         )
     }
 }

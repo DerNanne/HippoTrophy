@@ -1,4 +1,6 @@
 import Foundation
+import HealthKit
+import Observation
 import SwiftData
 import WatchConnectivity
 
@@ -6,12 +8,17 @@ import WatchConnectivity
 /// the workout whenever the store changes, and carries out what comes back.
 /// Without a watch with the app on it, it does nothing.
 @MainActor
+@Observable
 final class WatchLink: NSObject {
     static let shared = WatchLink()
 
-    private var container: ModelContainer?
-    private var publishTask: Task<Void, Never>?
-    private let defaults = UserDefaults.standard
+    /// Whether there is a watch to set anything for. False until the
+    /// connection is up, a moment after the app starts.
+    private(set) var isPaired = false
+
+    @ObservationIgnored private var container: ModelContainer?
+    @ObservationIgnored private var publishTask: Task<Void, Never>?
+    @ObservationIgnored private let defaults = UserDefaults.standard
 
     private static let appliedKey = "watchAppliedOperations"
     private static let workoutKey = "watchWorkoutID"
@@ -55,10 +62,22 @@ final class WatchLink: NSObject {
         WCSession.default.activate()
     }
 
-    /// Whether there is a watch to set anything for. False until the
-    /// connection is up, which it is long before Settings can be opened.
-    var isPaired: Bool {
-        WCSession.isSupported() && WCSession.default.activationState == .activated && WCSession.default.isPaired
+    /// A workout was started here: the watch app opens on it and measures. A
+    /// watch out of reach, or on its charger, is left alone, and the workout
+    /// goes on without.
+    func openWatchAppToMeasure() {
+        guard let container, isPaired, HealthAccess.isAvailable,
+              defaults.bool(forKey: SettingsKey.measuresHeartRate),
+              let id = RunningWorkoutCenter.shared.running?.sessionID
+        else { return }
+        // Now rather than when the store has settled: the watch is waiting.
+        publish()
+        let context = container.mainContext
+        let entries = (try? context.fetch(FetchDescriptor<WorkoutSession>(predicate: #Predicate { $0.id == id })).first?.exercises) ?? []
+        let definitions = (try? context.fetch(FetchDescriptor<ExerciseDefinition>())) ?? []
+        let cardio = Set(definitions.filter { $0.category == .cardio }.map(\.id))
+        let isCardio = !entries.isEmpty && entries.allSatisfy { cardio.contains($0.definitionID) }
+        Task { try? await HealthAccess.store.startWatchApp(toHandle: HealthAccess.configuration(isCardio: isCardio)) }
     }
 
     func schedulePublish() {
@@ -86,7 +105,8 @@ final class WatchLink: NSObject {
         let context = try? builder.make(
             running: RunningWorkoutCenter.shared.running,
             watchWorkoutID: watchWorkoutID,
-            applied: applied
+            applied: applied,
+            endings: RunningWorkoutCenter.shared.endings
         )
         return context.flatMap { try? WatchWire.encode($0) }
     }
@@ -102,11 +122,13 @@ final class WatchLink: NSObject {
             }
         }
         guard let nowApplied = carriedOut.apply(operations, after: applied) else { return }
+        var bringsHeartRate = false
         for op in operations {
             switch op.kind {
             case .start: watchWorkoutID = op.workoutID
             case .finish, .finishIdle, .discard: if watchWorkoutID == op.workoutID { watchWorkoutID = nil }
-            case .update, .addSet, .switchScale, .goOn: break
+            case .heartRate: bringsHeartRate = true
+            case .update, .addSet, .switchScale, .goOn, .measureHeartRate: break
             }
         }
         // The ones still open stay; of the rest, the newest.
@@ -116,13 +138,18 @@ final class WatchLink: NSObject {
         if operations.contains(where: { RunningWorkoutCenter.shared.isRunning($0.workoutID) }) {
             RunningWorkoutCenter.shared.touch(onWatch: true)
         }
+        // Finished on the iPhone, the workout went to the server before the
+        // watch had handed over what it measured.
+        if bringsHeartRate, RunningWorkoutCenter.shared.running == nil {
+            SyncCenter.shared.syncInBackground(.automatic, in: context)
+        }
         schedulePublish()
     }
 }
 
 extension WatchLink: WCSessionDelegate {
     nonisolated func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
-        Task { @MainActor in schedulePublish() }
+        Task { @MainActor in watchStateChanged() }
     }
 
     nonisolated func sessionDidBecomeInactive(_ session: WCSession) {}
@@ -133,7 +160,12 @@ extension WatchLink: WCSessionDelegate {
     }
 
     nonisolated func sessionWatchStateDidChange(_ session: WCSession) {
-        Task { @MainActor in schedulePublish() }
+        Task { @MainActor in watchStateChanged() }
+    }
+
+    private func watchStateChanged() {
+        isPaired = WCSession.default.activationState == .activated && WCSession.default.isPaired
+        schedulePublish()
     }
 
     nonisolated func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {

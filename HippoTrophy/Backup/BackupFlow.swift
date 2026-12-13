@@ -57,6 +57,7 @@ private struct BackupFlow: ViewModifier {
                 ExportBackupView(
                     exerciseCount: definitions.filter { !$0.isCatalog }.count,
                     workoutCount: sessions.count,
+                    measuredCount: sessions.count { $0.heartRateData != nil },
                     templateCount: templates.count,
                     exercisePhotos: definitions.compactMap(\.ownPhoto).map(\.data.count),
                     machinePhotos: machines.compactMap(\.photo).map(\.data.count),
@@ -105,7 +106,8 @@ private struct BackupFlow: ViewModifier {
                 // but not which machine stands in which gym.
                 gyms: gyms,
                 machines: machines,
-                includingPhotos: selection.photos
+                includingPhotos: selection.photos,
+                includingHealthData: selection.healthData
             )
         )
         showExporter = true

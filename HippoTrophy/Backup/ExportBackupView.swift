@@ -9,6 +9,8 @@ struct BackupSelection {
     /// Go along with the exercises and the machines. On, a file with photos
     /// is a ZIP.
     var photos = true
+    /// Go along with the workouts: the heart rate the watch measured.
+    var healthData = true
 
     var isEmpty: Bool { !exercises && !workouts && !templates }
 }
@@ -30,6 +32,8 @@ struct ExportBackupView: View {
     /// entry finds its exercise anywhere, but they are not the user's to count.
     let exerciseCount: Int
     let workoutCount: Int
+    /// How many of them the watch measured.
+    let measuredCount: Int
     /// Archived ones included.
     let templateCount: Int
     /// The size in bytes of each photo of the user's own exercises.
@@ -58,12 +62,21 @@ struct ExportBackupView: View {
                     Toggle(isOn: $draft.workouts) {
                         LabeledContent("Workouts", value: "\(workoutCount)")
                     }
+                    if measuredCount > 0 {
+                        Toggle(isOn: $draft.healthData) {
+                            LabeledContent("Health Data", value: "\(measuredCount)")
+                        }
+                        .disabled(!draft.workouts)
+                    }
                     Toggle(isOn: $draft.templates) {
                         LabeledContent("Templates", value: "\(templateCount)")
                     }
                 } footer: {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Everything you leave on lands in one file. Turn parts off to share just those — your exercise list without your training history, for example.")
+                        if measuredCount > 0 {
+                            Text("Health Data is the heart rate your watch measured in a workout.")
+                        }
                         if hasPhotos {
                             Text("With photos, the file is a ZIP. Without them it is much smaller, but an import brings no photos back.")
                         }

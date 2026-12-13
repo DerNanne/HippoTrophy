@@ -160,7 +160,9 @@ final class SyncCenter {
 
         let upload: SyncUpload
         do {
-            let package = try BackupExporter.everything(in: context, at: now())
+            let package = try BackupExporter.everything(
+                in: context, includingHealthData: defaults.object(forKey: SettingsKey.syncsHealthData) as? Bool ?? true, at: now()
+            )
             upload = try await Task.detached(priority: .utility) { try SyncUpload(package) }.value
         } catch {
             return fail(SyncProblem.from(error))

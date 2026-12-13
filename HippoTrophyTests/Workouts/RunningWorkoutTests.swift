@@ -108,6 +108,26 @@ struct RunningWorkoutTests {
         #expect(center.lastFinished == nil)
     }
 
+    /// It began hours ago by its clock, but nobody forgot it: whoever hears
+    /// of the change must not find it idle, not even for a moment.
+    @Test func aLongWorkoutTakenUpAgainIsNeverIdle() {
+        let center = RunningWorkoutCenter(defaults: defaults)
+        var heard: [Date?] = []
+        center.onChange = { if let running = center.running { heard.append(running.lastActivityAt) } }
+
+        let resumed = start(center)
+        center.finish(at: at(9000))
+        heard = []
+        center.resume(resumed, after: 9000, at: at(9100))
+        #expect(heard == [at(9100)])
+
+        let revived = start(center)
+        center.finish(at: at(3000), automatically: true)
+        heard = []
+        center.revive(revived, trainedOnAt: at(9000))
+        #expect(heard == [at(9000)])
+    }
+
     @Test func resumeOutlastsALaunch() {
         let id = start(RunningWorkoutCenter(defaults: defaults))
         RunningWorkoutCenter(defaults: defaults).finish(at: at(3000))

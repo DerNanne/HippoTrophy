@@ -105,10 +105,10 @@ nonisolated struct BackupFileV26: Codable {
 
     /// Format 27 brings the time a set was done. No file so far says one, and
     /// nothing is guessed for it.
-    func upgraded() -> BackupFile {
-        func entries(_ records: [EntryRecord]) -> [HippoTrophy.EntryRecord] {
+    func upgraded() -> BackupFileV27 {
+        func entries(_ records: [EntryRecord]) -> [BackupFileV27.EntryRecord] {
             records.map { entry in
-                HippoTrophy.EntryRecord(
+                BackupFileV27.EntryRecord(
                     exercise: entry.exercise,
                     catalogKey: entry.catalogKey,
                     notes: entry.notes,
@@ -120,27 +120,28 @@ nonisolated struct BackupFileV26: Codable {
                     machine: entry.machine,
                     startSide: entry.startSide,
                     sets: entry.sets.map { set in
-                        HippoTrophy.SetRecord(
+                        BackupFileV27.SetRecord(
                             side: set.side,
                             effort: set.effort,
                             supersetPosition: set.supersetPosition,
                             sideOrder: set.sideOrder,
                             done: set.done,
                             values: set.values.map {
-                                HippoTrophy.ValueRecord(key: $0.key, label: $0.label, type: $0.type, text: $0.text, number: $0.number)
+                                BackupFileV27.ValueRecord(key: $0.key, label: $0.label, type: $0.type, text: $0.text, number: $0.number)
                             }
                         )
                     }
                 )
             }
         }
-        func framing(_ record: FramingRecord) -> HippoTrophy.FramingRecord {
-            HippoTrophy.FramingRecord(x: record.x, y: record.y, zoom: record.zoom)
+        func framing(_ record: FramingRecord) -> BackupFileV27.FramingRecord {
+            BackupFileV27.FramingRecord(x: record.x, y: record.y, zoom: record.zoom)
         }
-        return BackupFile(
+        return BackupFileV27(
+            formatVersion: 27,
             exportedAt: exportedAt,
             exercises: exercises?.map { exercise in
-                HippoTrophy.ExerciseRecord(
+                BackupFileV27.ExerciseRecord(
                     name: exercise.name,
                     category: exercise.category,
                     muscleGroupNames: exercise.muscleGroupNames,
@@ -148,7 +149,7 @@ nonisolated struct BackupFileV26: Codable {
                     tracksSets: exercise.tracksSets,
                     sides: exercise.sides,
                     offersAssistance: exercise.offersAssistance,
-                    fields: exercise.fields.map { HippoTrophy.FieldRecord(key: $0.key, label: $0.label, type: $0.type) },
+                    fields: exercise.fields.map { BackupFileV27.FieldRecord(key: $0.key, label: $0.label, type: $0.type) },
                     catalogKey: exercise.catalogKey,
                     restSeconds: exercise.restSeconds,
                     photo: exercise.photo,
@@ -156,19 +157,19 @@ nonisolated struct BackupFileV26: Codable {
                 )
             },
             workouts: workouts?.map { workout in
-                HippoTrophy.WorkoutRecord(
+                BackupFileV27.WorkoutRecord(
                     id: workout.id, name: workout.name, date: workout.date, notes: workout.notes,
                     durationSeconds: workout.durationSeconds, gym: workout.gym, exercises: entries(workout.exercises)
                 )
             },
             templates: templates?.map { template in
-                HippoTrophy.TemplateRecord(
+                BackupFileV27.TemplateRecord(
                     id: template.id, name: template.name, notes: template.notes, archived: template.archived,
                     plannedFor: template.plannedFor, gym: template.gym, exercises: entries(template.exercises)
                 )
             },
-            gyms: gyms?.map { HippoTrophy.GymRecord(name: $0.name, machines: $0.machines) },
-            machines: machines?.map { HippoTrophy.MachineRecord(name: $0.name, photo: $0.photo, photoFraming: $0.photoFraming.map(framing)) }
+            gyms: gyms?.map { BackupFileV27.GymRecord(name: $0.name, machines: $0.machines) },
+            machines: machines?.map { BackupFileV27.MachineRecord(name: $0.name, photo: $0.photo, photoFraming: $0.photoFraming.map(framing)) }
         )
     }
 }

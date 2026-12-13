@@ -42,12 +42,49 @@ struct CoverageBackupTests {
     }
 
     /// Fails the day the format changes, on purpose: the file here is then
-    /// kept as `CoverageBackup-v27.json`, with a frozen reader, a step to the
+    /// kept as `CoverageBackup-v28.json`, with a frozen reader, a step to the
     /// new format and a test like the ones below; a copy in the new format
     /// takes its place, in the package too.
-    @Test func formatTwentySevenIsWhatThisFileIsIn() throws {
-        #expect(BackupFile.currentFormatVersion == 27)
-        #expect(try CoverageBackup.read().formatVersion == 27)
+    @Test func formatTwentyEightIsWhatThisFileIsIn() throws {
+        #expect(BackupFile.currentFormatVersion == 28)
+        #expect(try CoverageBackup.read().formatVersion == 28)
+    }
+
+    /// Format 28 brings the heart rate of a workout. A format-27 file has
+    /// none; this file is that one with two workouts measured.
+    @Test func formatTwentyEightIsFormatTwentySevenWithTheHeartRate() throws {
+        let encoder = BackupCoding.encoder
+        let twentySeven = try CoverageBackup.readFormatTwentySeven()
+        #expect(twentySeven.workouts?.allSatisfy { $0.heartRate == nil } == true)
+
+        let current = try CoverageBackup.read()
+        let workouts = current.workouts?.map { workout in
+            var workout = workout
+            workout.heartRate = nil
+            return workout
+        }
+        #expect(try encoder.encode(workouts) == encoder.encode(twentySeven.workouts))
+        #expect(try encoder.encode(current.exercises) == encoder.encode(twentySeven.exercises))
+        #expect(try encoder.encode(current.machines) == encoder.encode(twentySeven.machines))
+        #expect(try encoder.encode(current.gyms) == encoder.encode(twentySeven.gyms))
+        #expect(try encoder.encode(current.templates) == encoder.encode(twentySeven.templates))
+    }
+
+    /// The format-27 file arrives whole: imported, it exports as the
+    /// format-28 file it was brought forward to.
+    @Test func theFormatTwentySevenFileArrivesWhole() throws {
+        let twentySeven = try CoverageBackup.readFormatTwentySeven()
+        let context = ModelContext(try ModelContainer(for: Schema(AppSchema.models), configurations: ModelConfiguration(isStoredInMemoryOnly: true)))
+        try CoverageBackup.importFile(twentySeven, into: context)
+        try CoverageBackup.expectExport(of: context, toBe: twentySeven)
+    }
+
+    /// The format-27 package still brings both photos.
+    @Test func theFormatTwentySevenPackageArrivesWhole() throws {
+        let package = try CoverageBackup.packageFormatTwentySeven()
+        #expect(package.file.formatVersion == BackupFile.currentFormatVersion)
+        #expect(package.photos.count == 2)
+        #expect(package.missingPhotoCount == 0)
     }
 
     /// Format 27 brings the time a set was done. A format-26 file has none;
@@ -57,7 +94,7 @@ struct CoverageBackupTests {
         let twentySix = try CoverageBackup.readFormatTwentySix()
         #expect(twentySix.workouts?.flatMap(\.exercises).flatMap(\.sets).allSatisfy { $0.doneAt == nil } == true)
 
-        let current = try CoverageBackup.read()
+        let current = try CoverageBackup.readFormatTwentySeven()
         let workouts = current.workouts?.map { workout in
             var workout = workout
             for entry in workout.exercises.indices {
@@ -581,6 +618,28 @@ struct CoverageBackupTests {
 
     /// "Replace All" starts the history over from the file; the templates
     /// on the device are no history and stay.
+    /// An export without health data says nothing about a workout's heart
+    /// rate, so replacing with it keeps what was measured here.
+    @Test func anExportWithoutHealthDataTakesNoneAway() throws {
+        let file = try CoverageBackup.read()
+        let context = ModelContext(try ModelContainer(for: Schema(AppSchema.models), configurations: ModelConfiguration(isStoredInMemoryOnly: true)))
+        try CoverageBackup.importFile(file, into: context)
+        let sessions = try context.fetch(FetchDescriptor<WorkoutSession>(predicate: WorkoutSession.trained))
+        let without = BackupExporter.package(definitions: nil, sessions: sessions, includingHealthData: false).file
+        #expect(without.workouts?.allSatisfy { $0.heartRate == nil } == true)
+        #expect(without.workouts?.flatMap(\.exercises).flatMap(\.sets).contains { $0.doneAt != nil } == true)
+
+        _ = BackupImporter(context: context).apply(
+            ImportPlanner.plan(file: without, existing: [], knownWorkoutIDs: []), decisions: ImportDecisions(),
+            selection: ImportSelection(exercises: false, workouts: true, templates: false, replaceWorkouts: true)
+        )
+        try context.save()
+        let after = try context.fetch(FetchDescriptor<WorkoutSession>(predicate: WorkoutSession.trained))
+        let measured = Dictionary(uniqueKeysWithValues: (file.workouts ?? []).map { ($0.id, $0.heartRate) })
+        #expect(after.allSatisfy { $0.heartRate == measured[$0.id] })
+        #expect(after.contains { $0.heartRate != nil })
+    }
+
     @Test func replacingTheWorkoutsKeepsTheTemplates() throws {
         let file = try CoverageBackup.read()
         let context = ModelContext(try ModelContainer(for: Schema(AppSchema.models), configurations: ModelConfiguration(isStoredInMemoryOnly: true)))
@@ -947,6 +1006,11 @@ struct CoverageBackupTests {
         }, "a set counted as done by Finish, without a time, beside timed ones")
         #expect(workouts.contains { !$0.exercises.isEmpty && $0.exercises.flatMap(\.sets).allSatisfy { $0.doneAt == nil } }, "a workout logged afterwards")
         #expect(templates.flatMap(\.exercises).flatMap(\.sets).allSatisfy { $0.doneAt == nil }, "no time in a template")
+
+        // Heart rate
+        #expect(workouts.contains { $0.heartRate?.parts.count == 1 }, "a workout measured in one go")
+        #expect(workouts.contains { ($0.heartRate?.parts.count ?? 0) > 1 }, "a workout measured with a gap")
+        #expect(workouts.contains { $0.heartRate == nil }, "a workout not measured")
 
         // Workouts
         #expect(workouts.contains { $0.name.isEmpty }, "no name")

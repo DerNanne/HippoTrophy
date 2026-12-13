@@ -14,6 +14,17 @@
           ]
         },
         {
+          "symbol": "heart.fill",
+          "title": "Heart Rate",
+          "text": "Your Apple Watch measures while you train, and the curve stays with the workout.",
+          "points": [
+            "Turn it on under Settings → Apple Watch. It stays off until you do.",
+            "The watch shows your heart rate beside the set, also for a workout started on your iPhone.",
+            "The workout is saved to Apple Health too, with heart rate and calories, unless you turn that off.",
+            "Backups and your own server carry the heart rate. Both have a switch to leave it out."
+          ]
+        },
+        {
           "symbol": "flag.checkered",
           "title": "Forgot to Finish?",
           "text": "A workout nobody finished no longer runs all night.",

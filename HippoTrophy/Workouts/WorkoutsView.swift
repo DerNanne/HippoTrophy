@@ -373,7 +373,8 @@ struct WorkoutsView: View {
     private var deletionMessage: String {
         WorkoutDeletion.message(
             setCount: pendingDeletion.reduce(0) { $0 + $1.setCount },
-            workoutCount: pendingDeletion.count
+            workoutCount: pendingDeletion.count,
+            wasMeasured: pendingDeletion.contains { $0.heartRate != nil }
         )
     }
 

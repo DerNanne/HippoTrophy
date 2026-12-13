@@ -37,6 +37,15 @@ nonisolated enum SettingsKey {
     /// A `WatchEffortLayout` raw value: how the watch offers a set's ratings.
     /// Unset means `WatchEffortLayout.standard`.
     static let watchEffortLayout = "watchEffortLayout"
+    /// Whether the watch measures the heart rate in a workout. Off until it
+    /// is turned on; unset also means nobody was asked, and the watch does.
+    static let measuresHeartRate = "measuresHeartRate"
+    /// Whether the watch keeps a measured workout in Apple Health too. On
+    /// until it is turned off, and nothing without `measuresHeartRate`.
+    static let savesToHealth = "savesToHealth"
+    /// Whether the backup on the user's server carries what was measured. On
+    /// until it is turned off; an export to a file asks each time.
+    static let syncsHealthData = "syncsHealthData"
     static let showActivityGraph = "showActivityGraph"
     static let showActivityWeekdays = "showActivityWeekdays"
     static let showActivityLegend = "showActivityLegend"
@@ -111,7 +120,6 @@ struct SettingsView: View {
     @AppStorage(SettingsKey.effortScale) private var effortScaleRaw = EffortScale.defaultForNewEntries.rawValue
     @AppStorage(SettingsKey.sideLayout) private var sideLayout = SideLayout.standard
     @AppStorage(SettingsKey.bodyFigure) private var bodyFigureRaw = BodyFigure.male.rawValue
-    @AppStorage(SettingsKey.watchEffortLayout) private var watchEffortLayout = WatchEffortLayout.standard
 
     private var weightUnit: Binding<WeightUnit> {
         Binding(
@@ -238,17 +246,7 @@ struct SettingsView: View {
 
                 // Nothing to set for someone without a watch.
                 if WatchLink.shared.isPaired {
-                    Section {
-                        Picker("Rate Effort", selection: $watchEffortLayout) {
-                            ForEach(WatchEffortLayout.allCases) { layout in
-                                Text(layout.title).tag(layout)
-                            }
-                        }
-                    } header: {
-                        Text("Apple Watch")
-                    } footer: {
-                        Text("How the watch offers a set's ratings. The list says what each one means; the grid shows them all at once, without scrolling.")
-                    }
+                    WatchSettingsSection()
                 }
 
                 Section {

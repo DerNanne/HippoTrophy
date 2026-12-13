@@ -8,7 +8,7 @@ struct WatchContextBuilder {
     let context: ModelContext
     let defaults: UserDefaults
 
-    func make(running: RunningWorkout?, watchWorkoutID: UUID?, applied: [UUID: Int]) throws -> WatchContext {
+    func make(running: RunningWorkout?, watchWorkoutID: UUID?, applied: [UUID: Int], endings: [WorkoutEnding] = []) throws -> WatchContext {
         let sessions = try context.fetch(FetchDescriptor<WorkoutSession>())
         let definitions = try context.fetch(FetchDescriptor<ExerciseDefinition>())
         let definitionsByID = Dictionary(definitions.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -26,7 +26,10 @@ struct WatchContextBuilder {
             templates: TemplateShelf(sessions).templates.map { workout($0, startedAt: nil, overrides: nil) },
             running: runningSession.map { workout($0, startedAt: running?.startedAt, overrides: running?.editorOverrides) },
             watchWorkout: watchSession.map { workout($0, startedAt: $0.date, overrides: nil) },
-            applied: applied
+            applied: applied,
+            measuresHeartRate: defaults.object(forKey: SettingsKey.measuresHeartRate) as? Bool,
+            savesToHealth: defaults.object(forKey: SettingsKey.savesToHealth) as? Bool ?? true,
+            endings: endings
         )
     }
 
@@ -71,7 +74,8 @@ struct WatchContextBuilder {
                     machineID: entry.machine?.id,
                     tracksSets: entry.tracksSets(among: Array(definitions.values)),
                     restSeconds: restDefinition?.restSeconds,
-                    lastTime: showsLastTime ? history[entry.identity].flatMap(LastPerformance.init(entry:))?.performance(unit: unit) : nil
+                    lastTime: showsLastTime ? history[entry.identity].flatMap(LastPerformance.init(entry:))?.performance(unit: unit) : nil,
+                    isCardio: definitions[entry.definitionID]?.category == .cardio
                 )
             }
         }

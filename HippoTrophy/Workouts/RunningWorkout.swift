@@ -70,6 +70,12 @@ final class RunningWorkoutCenter {
         didSet { persistLastFinished() }
     }
 
+    /// How the last workouts ended, for a watch still measuring in one: kept
+    /// or discarded.
+    private(set) var endings: [WorkoutEnding] {
+        didSet { defaults.set(try? JSONEncoder().encode(endings), forKey: Self.endingsKey) }
+    }
+
     /// Told of every change of `running`: `IdleWorkoutCenter`, which waits
     /// for nothing to change any more.
     @ObservationIgnored var onChange: (() -> Void)?
@@ -84,6 +90,8 @@ final class RunningWorkoutCenter {
     /// no business carrying it.
     static let defaultsKey = "runningWorkout"
     static let lastFinishedKey = "lastFinishedWorkout"
+    static let endingsKey = "endedWorkouts"
+    private static let rememberedEndings = 5
 
     init(defaults: UserDefaults) {
         self.defaults = defaults
@@ -91,6 +99,8 @@ final class RunningWorkoutCenter {
             .flatMap { try? JSONDecoder().decode(RunningWorkout.self, from: $0) }
         lastFinished = defaults.data(forKey: Self.lastFinishedKey)
             .flatMap { try? JSONDecoder().decode(FinishedWorkout.self, from: $0) }
+        endings = defaults.data(forKey: Self.endingsKey)
+            .flatMap { try? JSONDecoder().decode([WorkoutEnding].self, from: $0) } ?? []
     }
 
     /// Whether `sessionID` is the workout being trained.
@@ -106,9 +116,16 @@ final class RunningWorkoutCenter {
     }
 
     func start(_ sessionID: UUID, at date: Date, usesUpID: UUID?, initialSnapshot: WorkoutSnapshot?) {
-        lastFinished = nil
-        running = RunningWorkout(sessionID: sessionID, startedAt: date, usesUpID: usesUpID, lastActivityAt: date, lastActivityOnWatch: false)
+        begin(RunningWorkout(sessionID: sessionID, startedAt: date, usesUpID: usesUpID, lastActivityAt: date, lastActivityOnWatch: false))
         self.initialSnapshot = initialSnapshot
+    }
+
+    /// Set whole, in one go: whoever listens decides at once whether it looks
+    /// forgotten, and one taken up again began hours ago.
+    private func begin(_ workout: RunningWorkout) {
+        lastFinished = nil
+        running = workout
+        initialSnapshot = nil
     }
 
     /// The editor's settings were changed for this workout.
@@ -133,7 +150,7 @@ final class RunningWorkoutCenter {
     /// timed is logged rather than trained, and just ends.
     func finish(at endedAt: Date, automatically: Bool = false) {
         guard let finished = running else { return }
-        end()
+        stop(ending: endedAt)
         guard let startedAt = finished.startedAt else { return }
         lastFinished = FinishedWorkout(
             sessionID: finished.sessionID, startedAt: startedAt, endedAt: endedAt, automatically: automatically
@@ -148,8 +165,10 @@ final class RunningWorkoutCenter {
     /// long it took: the gap was no training.
     func resume(_ sessionID: UUID, after durationSeconds: Int?, at now: Date = .now) {
         guard canResume(sessionID, at: now) else { return }
-        start(sessionID, at: now.addingTimeInterval(-TimeInterval(durationSeconds ?? 0)), usesUpID: nil, initialSnapshot: nil)
-        running?.resumedAt = now
+        begin(RunningWorkout(
+            sessionID: sessionID, startedAt: now.addingTimeInterval(-TimeInterval(durationSeconds ?? 0)), usesUpID: nil,
+            lastActivityAt: now, lastActivityOnWatch: false, resumedAt: now
+        ))
     }
 
     /// Takes back an end nobody asked for, because the training went on:
@@ -158,17 +177,24 @@ final class RunningWorkoutCenter {
         guard running == nil, let lastFinished, lastFinished.sessionID == sessionID,
               lastFinished.automatically, date > lastFinished.endedAt
         else { return }
-        start(sessionID, at: lastFinished.startedAt, usesUpID: nil, initialSnapshot: nil)
-        touch(at: date, onWatch: true)
+        begin(RunningWorkout(
+            sessionID: sessionID, startedAt: lastFinished.startedAt, usesUpID: nil, lastActivityAt: date, lastActivityOnWatch: true
+        ))
     }
 
     func closeEndedNotice() {
         lastFinished?.noticeClosed = true
     }
 
-    /// Finished or discarded.
+    /// Discarded, or gone: what was measured in it goes too.
     func end() {
-        running = nil
+        stop(ending: nil)
+    }
+
+    private func stop(ending: Date?) {
+        guard let running else { return }
+        endings = Array((endings + [WorkoutEnding(workoutID: running.sessionID, endedAt: ending)]).suffix(Self.rememberedEndings))
+        self.running = nil
         initialSnapshot = nil
     }
 

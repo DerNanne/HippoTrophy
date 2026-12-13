@@ -34,7 +34,8 @@ enum BackupExporter {
     /// The file and the photos it names, the exercises' and the machines'.
     /// Each photo gets a name that means nothing beyond this package: the
     /// file carries no ids for exercises or machines. `includingPhotos` off
-    /// gives the JSON alone, naming none.
+    /// gives the JSON alone, naming none; `includingHealthData` off leaves
+    /// out what the watch measured.
     @MainActor
     static func package(
         definitions: [ExerciseDefinition]?,
@@ -43,11 +44,15 @@ enum BackupExporter {
         gyms: [Gym]? = nil,
         machines: [Machine]? = nil,
         includingPhotos: Bool = true,
+        includingHealthData: Bool = true,
         at date: Date = .now
     ) -> BackupPackage {
         var package = BackupPackage(file: file(
             definitions: definitions, sessions: sessions, templates: templates, gyms: gyms, machines: machines, at: date
         ))
+        if !includingHealthData {
+            for index in (package.file.workouts ?? []).indices { package.file.workouts?[index].heartRate = nil }
+        }
         guard includingPhotos else { return package }
         // Named before the record takes the name: adding and naming in one
         // statement would change the package twice at once.
@@ -108,6 +113,7 @@ enum BackupExporter {
             notes: session.notes,
             durationSeconds: session.durationSeconds,
             gym: session.gym?.name,
+            heartRate: session.heartRate,
             exercises: entryRecords(of: session)
         )
     }
