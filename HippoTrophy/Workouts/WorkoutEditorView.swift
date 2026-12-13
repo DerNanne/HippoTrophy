@@ -469,6 +469,8 @@ struct WorkoutEditorView: View {
                                 addGym(named: typed)
                             }
                         }
+                        // Or the line above Day would start at the gym's text.
+                        .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
                         if session.isTemplate {
                             PlannedDayRow(day: Bindable(session).plannedFor)
                         }

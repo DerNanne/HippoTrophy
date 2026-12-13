@@ -11,12 +11,13 @@ struct PlanWorkoutSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("Makes a copy of \"\(templateName)\" for one day. The template stays as it is.")
+                    Text("Makes a copy of \"\(templateName)\" for one day. The original stays as it is.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                     PlannedDayPicker(day: $day)
                 }
                 .padding(.horizontal)
+                .padding(.top, 8)
             }
             .navigationTitle("Plan Workout")
             .navigationBarTitleDisplayMode(.inline)
@@ -93,6 +94,7 @@ private struct PlannedDaySheet: View {
                     }
                 }
                 .padding(.horizontal)
+                .padding(.top, 8)
             }
             .navigationTitle("Day")
             .navigationBarTitleDisplayMode(.inline)

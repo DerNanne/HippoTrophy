@@ -124,7 +124,8 @@ struct WorkoutDetailView: View {
                 }
             }
         }
-        .navigationTitle(session.kindName)
+        // Between Close and Start Workout there is no room for the whole name.
+        .navigationTitle(session.isPlanned ? "Planned" : session.kindName)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if session.isTemplate {
