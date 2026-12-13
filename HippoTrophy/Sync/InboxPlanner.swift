@@ -1,8 +1,8 @@
 import Foundation
 
 /// What the inbox can change, as it sees it: the templates by id and their
-/// order, the archived ones in it too — `templateOrder`, which an archived
-/// template keeps while it is away — the trained workouts by id, and the
+/// order, the deleted ones in it too — `templateOrder`, which a template
+/// keeps while it lies in Recently Deleted — the trained workouts by id, and the
 /// user's own exercises by the id of their definition here. The web app knows an
 /// exercise by its name; one name is one own exercise.
 nonisolated struct InboxState: Equatable {
@@ -209,7 +209,8 @@ nonisolated enum InboxPlanner {
     enum Change: Equatable {
         case added(String)
         case changed(String)
-        case archived(String)
+        /// Moved to Recently Deleted.
+        case trashed(String)
         case restored(String)
         case deleted(String)
         case reordered
@@ -520,14 +521,14 @@ nonisolated enum InboxPlanner {
         return .success(changes)
     }
 
-    /// Archiving is a change like any other, but says itself.
+    /// Going to Recently Deleted and back is a change like any other, but
+    /// says itself. Restoring may give a day variant a new day with it.
     private static func change(from old: SyncTemplate, to new: SyncTemplate) -> Change {
-        var unarchived = new
-        unarchived.archived = old.archived
-        if unarchived == old, old.archived != new.archived {
-            return new.archived ? .archived(new.name) : .restored(new.name)
-        }
-        return .changed(new.name)
+        var otherwise = new
+        otherwise.deletedAt = old.deletedAt
+        if old.deletedAt != nil, new.deletedAt == nil { otherwise.plannedFor = old.plannedFor }
+        guard otherwise == old, (old.deletedAt == nil) != (new.deletedAt == nil) else { return .changed(new.name) }
+        return new.deletedAt == nil ? .restored(new.name) : .trashed(new.name)
     }
 }
 
@@ -536,9 +537,9 @@ extension InboxPlanner.Change {
         switch self {
         case .added(let name): "\(name) added"
         case .changed(let name): "\(name) changed"
-        case .archived(let name): "\(name) archived"
-        case .restored(let name): "\(name) back from the archive"
-        case .deleted(let name): "\(name) deleted"
+        case .trashed(let name): "\(name) deleted"
+        case .restored(let name): "\(name) restored"
+        case .deleted(let name): "\(name) deleted for good"
         case .reordered: "templates reordered"
         case .workoutAdded(let name, let date): "\(workoutLabel(name, date)) added"
         case .workoutChanged(let name, let date): "\(workoutLabel(name, date)) changed"

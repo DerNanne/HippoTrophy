@@ -55,6 +55,7 @@ struct StoreFixtureTests {
         let url = try copyOfStore(version)
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
 
+        let start = Date.now
         let container = try AppSchema.openStore(at: url)
 
         // Each store holds the file it was written from, brought forward. A
@@ -71,7 +72,8 @@ struct StoreFixtureTests {
         // `SchemaV16` store none of a machine, a `SchemaV17` store frames
         // none, a `SchemaV18` store knows no time a set was done, a `SchemaV19` store
         // no heart rate, a `SchemaV20` store no timed set, a `SchemaV21` store
-        // neither calories nor anything from Apple Health. None is run
+        // neither calories nor anything from Apple Health, a `SchemaV22` store
+        // an archive rather than a trash. None is run
         // through `CatalogSync` here, so each still holds exactly what it was given.
         let file: BackupFile = switch version {
         case "SchemaV1": try CoverageBackup.readFormatEight()
@@ -95,9 +97,16 @@ struct StoreFixtureTests {
         case "SchemaV19": try CoverageBackup.readFormatTwentySeven()
         case "SchemaV20": try CoverageBackup.readFormatTwentyEight()
         case "SchemaV21": try CoverageBackup.readFormatTwentyNine()
+        case "SchemaV22": try CoverageBackup.readFormatThirty()
         default: try CoverageBackup.read()
         }
-        try CoverageBackup.expectExport(of: ModelContext(container), toBe: file)
+        let context = ModelContext(container)
+        // What the step to `SchemaV23` put into the trash is there since just
+        // now; the file has it there since it was read.
+        for template in try context.fetch(FetchDescriptor(predicate: WorkoutSession.templates)) {
+            if let deletedAt = template.deletedAt, deletedAt >= start { template.deletedAt = CoverageBackup.readAt }
+        }
+        try CoverageBackup.expectExport(of: context, toBe: file)
     }
 
     /// Since `SchemaV15` the only categories are the app's: an exercise filed

@@ -5,8 +5,8 @@ import Testing
 /// What the inbox comes to, without a store: which file applies, which waits
 /// in the web app, and the templates after.
 struct InboxPlannerTests {
-    private func template(_ name: String, id: UUID = UUID(), notes: String = "", archived: Bool = false) -> SyncTemplate {
-        SyncTemplate(id: id, name: name, notes: notes, archived: archived, plannedFor: nil, gym: nil, exercises: [
+    private func template(_ name: String, id: UUID = UUID(), notes: String = "") -> SyncTemplate {
+        SyncTemplate(id: id, name: name, notes: notes, deletedAt: nil, plannedFor: nil, gym: nil, exercises: [
             SyncEntry(
                 exercise: "Back Squat", catalogKey: "back-squat", notes: "", instructions: "", mode: "bilateral",
                 assistance: "unassisted", effortScale: "off", supersetGroup: nil, machine: nil, startSide: nil,
@@ -19,10 +19,10 @@ struct InboxPlannerTests {
     }
 
     private func file(_ name: String, _ operations: SyncOperation...) -> InboxPlanner.File {
-        InboxPlanner.File(name: name, content: .success(InboxFile(syncFormat: 1, createdAt: .now, operations: operations)))
+        InboxPlanner.File(name: name, content: .success(InboxFile(syncFormat: SyncFormat.current, createdAt: .now, operations: operations)))
     }
 
-    private let legs = SyncTemplate(id: UUID(), name: "Legs", notes: "", archived: false, plannedFor: nil, gym: nil, exercises: [])
+    private let legs = SyncTemplate(id: UUID(), name: "Legs", notes: "", deletedAt: nil, plannedFor: nil, gym: nil, exercises: [])
 
     @Test func aNewTemplateStandsFirst() {
         let state = InboxState(templates: [legs])
@@ -63,15 +63,28 @@ struct InboxPlannerTests {
         #expect(plan.outcomes.map(\.outcome) == [.conflict(.deletedHere("Push"))])
     }
 
-    @Test func archivingSaysItself() {
+    /// Back on the shelf a day variant has a new day, and that is still only
+    /// restoring it.
+    @Test func restoringADayVariantOnANewDaySaysRestored() {
+        var deleted = template("Legs")
+        deleted.deletedAt = Date(timeIntervalSinceReferenceDate: 800_000_000)
+        deleted.plannedFor = Date(timeIntervalSinceReferenceDate: 799_000_000)
+        var back = deleted
+        back.deletedAt = nil
+        back.plannedFor = Date(timeIntervalSinceReferenceDate: 800_100_000)
+        let plan = InboxPlanner.plan([file("1.json", .putTemplate(template: back, base: deleted))], on: InboxState(templates: [deleted]))
+        #expect(plan.changes == [.restored("Legs")])
+    }
+
+    @Test func deletingAndRestoringSayThemselves() {
         let push = template("Push")
-        var archived = push
-        archived.archived = true
-        let plan = InboxPlanner.plan([file("1.json", .putTemplate(template: archived, base: push))], on: InboxState(templates: [push]))
-        #expect(plan.changes == [.archived("Push")])
-        var back = archived
-        back.archived = false
-        #expect(InboxPlanner.plan([file("2.json", .putTemplate(template: back, base: archived))], on: plan.result).changes == [.restored("Push")])
+        var deleted = push
+        deleted.deletedAt = Date(timeIntervalSinceReferenceDate: 800_000_000)
+        let plan = InboxPlanner.plan([file("1.json", .putTemplate(template: deleted, base: push))], on: InboxState(templates: [push]))
+        #expect(plan.changes == [.trashed("Push")])
+        var back = deleted
+        back.deletedAt = nil
+        #expect(InboxPlanner.plan([file("2.json", .putTemplate(template: back, base: deleted))], on: plan.result).changes == [.restored("Push")])
     }
 
     @Test func deletesOnlyWhatTheWebAppSaw() {
@@ -170,7 +183,7 @@ struct InboxPlannerWorkoutTests {
     }
 
     private func file(_ name: String, _ operations: SyncOperation...) -> InboxPlanner.File {
-        InboxPlanner.File(name: name, content: .success(InboxFile(syncFormat: 1, createdAt: .now, operations: operations)))
+        InboxPlanner.File(name: name, content: .success(InboxFile(syncFormat: SyncFormat.current, createdAt: .now, operations: operations)))
     }
 
     @Test func aWorkoutLoggedInTheWebAppIsAdded() {
@@ -241,7 +254,7 @@ struct InboxPlannerExerciseTests {
     }
 
     private func file(_ operations: SyncOperation...) -> InboxPlanner.File {
-        InboxPlanner.File(name: "1.json", content: .success(InboxFile(syncFormat: 1, createdAt: .now, operations: operations)))
+        InboxPlanner.File(name: "1.json", content: .success(InboxFile(syncFormat: SyncFormat.current, createdAt: .now, operations: operations)))
     }
 
     private func workout(with name: String) -> SyncWorkout {
@@ -318,7 +331,7 @@ struct InboxPlannerExerciseTests {
 /// was trained at them.
 struct InboxPlannerGymTests {
     private func file(_ operations: SyncOperation...) -> InboxPlanner.File {
-        InboxPlanner.File(name: "1.json", content: .success(InboxFile(syncFormat: 1, createdAt: .now, operations: operations)))
+        InboxPlanner.File(name: "1.json", content: .success(InboxFile(syncFormat: SyncFormat.current, createdAt: .now, operations: operations)))
     }
 
     private func workout(gym: String?, machine: String?) -> SyncWorkout {
@@ -379,8 +392,8 @@ struct InboxPlannerGymTests {
 
 struct InboxFileTests {
     @Test func readsWhatItWrites() throws {
-        let template = SyncTemplate(id: UUID(), name: "Push", notes: "", archived: false, plannedFor: nil, gym: "Home", exercises: [])
-        let file = InboxFile(syncFormat: 1, createdAt: Date(timeIntervalSinceReferenceDate: 800_000_000), operations: [
+        let template = SyncTemplate(id: UUID(), name: "Push", notes: "", deletedAt: nil, plannedFor: nil, gym: "Home", exercises: [])
+        let file = InboxFile(syncFormat: SyncFormat.current, createdAt: Date(timeIntervalSinceReferenceDate: 800_000_000), operations: [
             .putTemplate(template: template, base: nil),
             .deleteTemplate(id: template.id, base: template),
             .orderTemplates(ids: [template.id]),
@@ -397,11 +410,42 @@ struct InboxFileTests {
     }
 
     @Test func leavesANewerFormatAlone() {
-        #expect(InboxFile.read(from: Data(#"{"syncFormat": 2, "createdAt": "2026-11-15T10:00:00Z", "operations": []}"#.utf8)) == .failure(.tooNew(2)))
+        #expect(InboxFile.read(from: Data(#"{"syncFormat": 3, "createdAt": "2026-11-15T10:00:00Z", "operations": []}"#.utf8)) == .failure(.tooNew(3)))
+    }
+
+    /// A file the web app left before it was updated still counts: a template
+    /// it archived is simply there, a day variant it archived is in the
+    /// trash, and everything else reads as it did.
+    @Test func bringsAVersionOneFileForward() throws {
+        let kept = UUID(), variant = UUID()
+        func template(_ id: UUID, archived: Bool, plannedFor: String? = nil) -> String {
+            let day = plannedFor.map { #", "plannedFor": "\#($0)""# } ?? ""
+            return #"{"id": "\#(id.uuidString)", "name": "Push", "notes": "", "archived": \#(archived), "exercises": []\#(day)}"#
+        }
+        let day = "2026-11-01T00:00:00Z"
+        let json = """
+        {"syncFormat": 1, "createdAt": "2026-11-15T10:00:00Z", "operations": [
+            {"op": "putTemplate", "template": \(template(kept, archived: true)), "base": \(template(kept, archived: false))},
+            {"op": "putTemplate", "template": \(template(variant, archived: true, plannedFor: day)), "base": \(template(variant, archived: false, plannedFor: day))},
+            {"op": "deleteTemplate", "id": "\(kept.uuidString)", "base": \(template(kept, archived: true))},
+            {"op": "orderTemplates", "ids": ["\(kept.uuidString)"]}
+        ]}
+        """
+        let createdAt = try #require(ISO8601DateFormatter().date(from: "2026-11-15T10:00:00Z"))
+        let push = SyncTemplate(id: kept, name: "Push", notes: "", deletedAt: nil, plannedFor: nil, gym: nil, exercises: [])
+        let planned = SyncTemplate(id: variant, name: "Push", notes: "", deletedAt: nil, plannedFor: ISO8601DateFormatter().date(from: day), gym: nil, exercises: [])
+        var away = planned
+        away.deletedAt = createdAt
+        #expect(InboxFile.read(from: Data(json.utf8)) == .success(InboxFile(syncFormat: SyncFormat.current, createdAt: createdAt, operations: [
+            .putTemplate(template: push, base: push),
+            .putTemplate(template: away, base: planned),
+            .deleteTemplate(id: kept, base: push),
+            .orderTemplates(ids: [kept])
+        ])))
     }
 
     @Test func doesNotGuessAnOperationItDoesNotKnow() {
-        let json = #"{"syncFormat": 1, "createdAt": "2026-11-15T10:00:00Z", "operations": [{"op": "putWorkout"}]}"#
+        let json = #"{"syncFormat": 2, "createdAt": "2026-11-15T10:00:00Z", "operations": [{"op": "putWorkout"}]}"#
         #expect(InboxFile.read(from: Data(json.utf8)) == .failure(.unreadable))
         #expect(InboxFile.read(from: Data("<html>".utf8)) == .failure(.unreadable))
     }

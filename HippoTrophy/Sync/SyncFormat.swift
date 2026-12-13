@@ -7,10 +7,13 @@ import Foundation
 /// so it can say what a sync needs — which state a change was made on —
 /// without a backup having to carry it.
 ///
-/// Each version is read by exactly one type, as with the backup: a file of
-/// another version is not half-read.
+/// Each version is read by exactly one type, as with the backup, and an older
+/// one brought forward: a file written before both sides were updated may
+/// still lie in the inbox.
+///
+/// Version 2 gives templates a trash, `deletedAt`, in place of the archive.
 nonisolated enum SyncFormat {
-    static let current = 1
+    static let current = 2
 
     static var encoder: JSONEncoder {
         let encoder = JSONEncoder()
@@ -42,8 +45,14 @@ nonisolated struct InboxFile: Codable, Equatable {
     static func read(from data: Data) -> Result<InboxFile, ReadError> {
         struct Version: Decodable { var syncFormat: Int }
         guard let version = try? SyncFormat.decoder.decode(Version.self, from: data) else { return .failure(.unreadable) }
-        guard version.syncFormat == SyncFormat.current else {
-            return .failure(version.syncFormat > SyncFormat.current ? .tooNew(version.syncFormat) : .unreadable)
+        switch version.syncFormat {
+        case SyncFormat.current:
+            break
+        case 1:
+            guard let file = try? SyncFormat.decoder.decode(InboxFileV1.self, from: data) else { return .failure(.unreadable) }
+            return .success(file.upgraded())
+        case let other:
+            return .failure(other > SyncFormat.current ? .tooNew(other) : .unreadable)
         }
         guard let file = try? SyncFormat.decoder.decode(InboxFile.self, from: data) else {
             // A version this app knows, with an operation it does not: a newer
@@ -58,8 +67,10 @@ nonisolated struct InboxFile: Codable, Equatable {
 /// backup when the change was made; the change applies only while the
 /// record here is still that.
 nonisolated enum SyncOperation: Codable, Equatable {
-    /// A new template (`base` nil) or a changed one, archiving included.
+    /// A new template (`base` nil) or a changed one; moving it to Recently
+    /// Deleted and back is a change of `deletedAt`.
     case putTemplate(template: SyncTemplate, base: SyncTemplate?)
+    /// Deletes a template for good.
     case deleteTemplate(id: UUID, base: SyncTemplate)
     /// The templates' order, as the web app knew them.
     case orderTemplates(ids: [UUID])
@@ -196,7 +207,8 @@ nonisolated struct SyncTemplate: Codable, Equatable {
     var id: UUID
     var name: String
     var notes: String
-    var archived: Bool
+    /// When it was deleted, for one in Recently Deleted. Since version 2.
+    var deletedAt: Date?
     /// Set on a day variant only.
     var plannedFor: Date?
     var gym: String?
@@ -324,14 +336,14 @@ nonisolated struct SyncValue: Codable, Equatable {
 extension SyncTemplate {
     init(_ record: TemplateRecord) {
         self.init(
-            id: record.id, name: record.name, notes: record.notes, archived: record.archived,
+            id: record.id, name: record.name, notes: record.notes, deletedAt: record.deletedAt,
             plannedFor: record.plannedFor, gym: record.gym, exercises: record.exercises.map(SyncEntry.init)
         )
     }
 
     var record: TemplateRecord {
         TemplateRecord(
-            id: id, name: name, notes: notes, archived: archived, plannedFor: plannedFor, gym: gym,
+            id: id, name: name, notes: notes, deletedAt: deletedAt, plannedFor: plannedFor, gym: gym,
             exercises: exercises.map(\.record)
         )
     }

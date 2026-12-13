@@ -11,9 +11,9 @@ enum EditorOpening: Equatable {
 }
 
 /// The "Templates" section of the start screen: the shelf, the way to the
-/// archived templates, and everything the shelf's menus do. Opening the
+/// deleted templates, and everything the shelf's menus do. Opening the
 /// editor is the start screen's, which owns it. Each time the screen comes
-/// up, the day variants whose week is over are put away.
+/// up, what has had its time is cleared away — see `TemplateShelf.tidyUp`.
 struct TemplatesSection: View {
     /// Whether a workout can start: not while one is being trained.
     let canStart: Bool
@@ -23,11 +23,11 @@ struct TemplatesSection: View {
 
     @Environment(\.modelContext) private var modelContext
     @Environment(\.scenePhase) private var scenePhase
-    @AppStorage(SettingsKey.deleteUnusedDayVariants) private var deleteUnusedDayVariants = false
     @Query(filter: WorkoutSession.templates) private var templates: [WorkoutSession]
     @State private var renamingTemplate: WorkoutSession?
     @State private var templateName = ""
-    @State private var showArchived = false
+    @State private var pendingDeletion: WorkoutSession?
+    @State private var showDeleted = false
     /// The template looked at before starting from it.
     @State private var previewing: WorkoutSession?
     /// Set by Start Workout in the preview, acted on once the preview has
@@ -41,8 +41,8 @@ struct TemplatesSection: View {
     var body: some View {
         Section {
             TemplateShelfView(templates: shelf.templates, actions: actions)
-                .sheet(isPresented: $showArchived) {
-                    ArchivedTemplatesView()
+                .sheet(isPresented: $showDeleted) {
+                    RecentlyDeletedView()
                 }
                 .sheet(item: $previewing, onDismiss: startIfAsked) { template in
                     NavigationStack {
@@ -65,6 +65,16 @@ struct TemplatesSection: View {
                     Button("Cancel", role: .cancel) { renamingTemplate = nil }
                     Button("Rename") { rename() }
                 }
+                .alert(
+                    "Delete \"\(pendingDeletion?.name ?? "")\"?",
+                    isPresented: Binding(get: { pendingDeletion != nil }, set: { if !$0 { pendingDeletion = nil } }),
+                    presenting: pendingDeletion
+                ) { template in
+                    Button("Delete", role: .destructive) { delete(template) }
+                    Button("Cancel", role: .cancel) { pendingDeletion = nil }
+                } message: { _ in
+                    Text("You can restore it for \(Trash.days) days. After that it is deleted for good.")
+                }
                 .alert("Templates", isPresented: $showAlert) {
                     Button("OK", role: .cancel) {}
                 } message: {
@@ -73,9 +83,9 @@ struct TemplatesSection: View {
         } header: {
             header
         }
-        .onAppear(perform: putAwayExpiredVariants)
+        .onAppear(perform: tidyUp)
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { putAwayExpiredVariants() }
+            if phase == .active { tidyUp() }
         }
         // The cards scroll in from the screen's edge, like the activity
         // graphs above.
@@ -85,18 +95,25 @@ struct TemplatesSection: View {
         .listRowSeparator(.hidden)
     }
 
-    /// The header carries the way to the archived templates, there only
+    /// The header carries the way to the deleted templates, there only
     /// when there are some.
     private var header: some View {
         HStack(alignment: .firstTextBaseline) {
             Text("Templates")
             Spacer(minLength: 8)
-            if !shelf.archived.isEmpty {
-                Button("Archived (\(shelf.archived.count))") {
-                    showArchived = true
+            if !shelf.deleted.isEmpty {
+                Button {
+                    showDeleted = true
+                } label: {
+                    Image(systemName: "trash")
+                        .font(.footnote)
+                        // More to hit than the small sign, without the
+                        // header growing for it.
+                        .padding(12)
+                        .contentShape(.rect)
+                        .padding(-12)
                 }
-                .font(.footnote)
-                .textCase(nil)
+                .accessibilityLabel("Recently Deleted")
             }
         }
         // The section has no margins of its own; the header keeps the list's.
@@ -128,11 +145,8 @@ struct TemplatesSection: View {
                 }
                 save("Could not duplicate template.")
             },
-            archive: { template in
-                withAnimation {
-                    shelf.archive(template)
-                }
-                save("Could not archive template.")
+            delete: { template in
+                pendingDeletion = template
             },
             move: { template, target in
                 shelf.move(template, to: target)
@@ -155,11 +169,17 @@ struct TemplatesSection: View {
         open(template.trainingCopy(dated: .now, in: modelContext), .new(failure: "Could not start workout."), template.plannedFor == nil ? nil : template)
     }
 
-    /// The day variants whose week is over leave the shelf: archived, or
-    /// deleted when the setting says so.
-    private func putAwayExpiredVariants() {
-        guard DayVariants.putAwayExpired(in: modelContext, deleting: deleteUnusedDayVariants) else { return }
-        save("Could not put away last week's variants.")
+    private func delete(_ template: WorkoutSession) {
+        withAnimation {
+            shelf.delete(template, at: .now)
+        }
+        pendingDeletion = nil
+        save("Could not delete template.")
+    }
+
+    private func tidyUp() {
+        guard TemplateShelf.tidyUp(in: modelContext) else { return }
+        save("Could not clear away old templates.")
     }
 
     /// A name left empty keeps the one there was: a template without one

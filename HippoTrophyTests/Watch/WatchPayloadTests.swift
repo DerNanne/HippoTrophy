@@ -135,8 +135,8 @@ struct WatchPayloadTests {
     @Test func onlyTheTemplatesOnTheShelfGoOver() throws {
         let context = try context()
         _ = template(in: context, name: "Kept")
-        let archived = template(in: context, name: "Away")
-        archived.isArchived = true
+        let deleted = template(in: context, name: "Away")
+        deleted.deletedAt = .now
         context.insert(WorkoutSession(name: "Trained"))
 
         #expect(try make(in: context).templates.map(\.name) == ["Kept"])

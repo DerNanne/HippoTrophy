@@ -530,8 +530,8 @@ struct BackupImporterTests {
             context.insert(template)
         }
         let file = BackupFile(exportedAt: .now, templates: [
-            TemplateRecord(id: UUID(), name: "Push B", notes: "", archived: false, plannedFor: .now, exercises: []),
-            TemplateRecord(id: UUID(), name: "Pull B", notes: "", archived: false, exercises: [])
+            TemplateRecord(id: UUID(), name: "Push B", notes: "", plannedFor: .now, exercises: []),
+            TemplateRecord(id: UUID(), name: "Pull B", notes: "", exercises: [])
         ])
         _ = try run(file, in: context)
 

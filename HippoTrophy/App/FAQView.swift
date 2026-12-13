@@ -77,7 +77,11 @@ struct FAQView: View {
                 ),
                 FAQEntry(
                     question: "Can I change a template for just one day?",
-                    answer: "Yes. Adjust for Today in the template's menu makes a variant of it for one day, first in the row, while the template stays as it is. Once you finish a workout started from the variant, the variant is gone. One you do not use goes to the archive after a week, or is deleted if you turn on Delete Unused Variants in Settings."
+                    answer: "Yes. Adjust for Today in the template's menu makes a variant of it for one day, first in the row, while the template stays as it is. Once you finish a workout started from the variant, the variant is gone. One you do not use goes to Recently Deleted after a week."
+                ),
+                FAQEntry(
+                    question: "How do I get a deleted template back?",
+                    answer: "Tap the trash can next to Templates on the start screen, then Restore in the template's menu. Deleted templates stay there for \(Trash.days) days; each one says how many are left. The trash can only shows while there is something in it. Workouts you started from a template are never deleted with it."
                 ),
                 FAQEntry(
                     question: "How do I repeat a workout I already did?",

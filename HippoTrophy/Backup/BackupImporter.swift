@@ -478,7 +478,7 @@ struct BackupImporter {
                 let template = WorkoutSession(name: item.record.name, notes: item.record.notes)
                 template.id = item.record.id
                 template.isTemplate = true
-                template.isArchived = item.record.archived
+                template.deletedAt = item.record.deletedAt
                 template.plannedFor = item.record.plannedFor
                 template.templateOrder = order
                 order += 1

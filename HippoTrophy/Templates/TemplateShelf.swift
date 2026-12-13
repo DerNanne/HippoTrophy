@@ -4,26 +4,32 @@ import Foundation
 /// change it.
 ///
 /// The order is `templateOrder`, numbered 0, 1, 2 … across the shelf after
-/// every move, so it has no gaps and no ties to break. An archived template
-/// keeps its number while it is away and stands first when it comes back,
-/// like a new one: what was just picked is what is wanted next.
+/// every move, so it has no gaps and no ties to break. A deleted template
+/// keeps its number while it lies in Recently Deleted and stands first when
+/// it is restored, like a new one: what was just picked is what is wanted
+/// next.
 struct TemplateShelf {
     /// On the shelf, in order.
     let templates: [WorkoutSession]
-    /// Put away, by name.
-    let archived: [WorkoutSession]
+    /// In Recently Deleted, the latest first.
+    let deleted: [WorkoutSession]
 
     /// Picks the templates out of `sessions`; workouts are ignored.
     init(_ sessions: [WorkoutSession]) {
         let all = sessions.filter(\.isTemplate)
         templates = all
-            .filter { !$0.isArchived }
+            .filter { $0.deletedAt == nil }
             // Ties only come from outside the shelf's own moves; the newer
             // template goes first, as it would have.
             .sorted { ($0.templateOrder, $1.date) < ($1.templateOrder, $0.date) }
-        archived = all
-            .filter(\.isArchived)
-            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        deleted = all
+            .filter { $0.deletedAt != nil }
+            .sorted {
+                let first = $0.deletedAt ?? .distantPast, second = $1.deletedAt ?? .distantPast
+                if first != second { return first > second }
+                // Put there together: by name, so the list keeps still.
+                return $0.name.localizedStandardCompare($1.name) == .orderedAscending
+            }
     }
 
     /// The name a template made from a workout starts with: the workout's,
@@ -51,9 +57,9 @@ struct TemplateShelf {
         return "\(exercises) • \(sets)"
     }
 
-    /// Puts a template first: a new one, or one back from the archive.
+    /// Puts a template first: a new one, or one restored.
     func placeFirst(_ template: WorkoutSession) {
-        template.isArchived = false
+        template.deletedAt = nil
         number([template] + templates.filter { $0 !== template })
     }
 
@@ -79,26 +85,31 @@ struct TemplateShelf {
         number(order)
     }
 
-    /// Takes a template off the shelf; the rest close up.
-    func archive(_ template: WorkoutSession) {
-        archive([template])
+    /// Moves a template to Recently Deleted; the rest close up.
+    func delete(_ template: WorkoutSession, at date: Date) {
+        delete([template], at: date)
     }
 
-    /// Takes several off the shelf at once — the day variants whose week is
-    /// over; the rest close up.
-    func archive(_ leaving: [WorkoutSession]) {
+    /// Moves several there at once — the day variants whose week is over.
+    func delete(_ leaving: [WorkoutSession], at date: Date) {
         for template in leaving {
-            template.isArchived = true
+            template.deletedAt = date
         }
+        closeUp(without: leaving)
+    }
+
+    /// Numbers the shelf as if `leaving` were gone.
+    func closeUp(without leaving: [WorkoutSession]) {
         number(templates.filter { template in !leaving.contains { $0 === template } })
     }
 
-    /// Brings a template back from the archive, first in line. A day
-    /// variant comes back as today's: brought back on its old day, it would
-    /// be put away again at once.
+    /// Restores a template, first in line. A day variant whose day is over
+    /// comes back as today's: on its old day it would be gone again at once.
+    /// One whose day is still to come keeps it.
     func restore(_ template: WorkoutSession, on date: Date, calendar: Calendar = .current) {
-        if template.plannedFor != nil {
-            template.plannedFor = calendar.startOfDay(for: date)
+        let today = calendar.startOfDay(for: date)
+        if let day = template.plannedFor, day < today {
+            template.plannedFor = today
         }
         placeFirst(template)
     }

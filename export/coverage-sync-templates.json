@@ -1,6 +1,5 @@
 [
   {
-    "archived" : false,
     "exercises" : [
       {
         "assistance" : "unassisted",
@@ -20,7 +19,6 @@
     "plannedFor" : "2026-10-02T22:00:00Z"
   },
   {
-    "archived" : false,
     "exercises" : [
       {
         "assistance" : "unassisted",
@@ -470,7 +468,6 @@
     "notes" : "Schulter vorher 10 Minuten aufgewärmt.\nBank fühlte sich schwer an, Klimmzüge dafür gut.\n\nNächstes Mal: Fly vor dem Rudern."
   },
   {
-    "archived" : false,
     "exercises" : [
       {
         "assistance" : "unassisted",
@@ -819,7 +816,6 @@
     "notes" : "Squat heavy,\nthe rest for volume."
   },
   {
-    "archived" : false,
     "exercises" : [
 
     ],
@@ -828,7 +824,7 @@
     "notes" : ""
   },
   {
-    "archived" : true,
+    "deletedAt" : "2026-10-01T17:30:00Z",
     "exercises" : [
       {
         "assistance" : "unassisted",
@@ -882,7 +878,7 @@
     "notes" : ""
   },
   {
-    "archived" : true,
+    "deletedAt" : "2026-09-28T04:45:12Z",
     "exercises" : [
 
     ],

@@ -4,7 +4,7 @@ import UIKit
 /// The templates on the start screen: one card each, side by side in a row
 /// that scrolls sideways, with a card to make a new one at its end. A tap
 /// on a card shows the template, to start a workout from; its menu edits,
-/// adjusts it for today, renames, duplicates or archives it. A day variant
+/// adjusts it for today, renames, duplicates or deletes it. A day variant
 /// is tinted and says which day it is for. Holding a card picks it up, and
 /// dragging it sideways moves it along the row, the others making room as
 /// it passes them.
@@ -21,7 +21,8 @@ struct TemplateShelfView: View {
         var adjustForToday: (WorkoutSession) -> Void
         var rename: (WorkoutSession) -> Void
         var duplicate: (WorkoutSession) -> Void
-        var archive: (WorkoutSession) -> Void
+        /// Asks first.
+        var delete: (WorkoutSession) -> Void
         /// While a card is dragged: the first template now stands where the
         /// second did.
         var move: (WorkoutSession, WorkoutSession) -> Void
@@ -163,10 +164,10 @@ struct TemplateShelfView: View {
             } label: {
                 Label("Duplicate", systemImage: "plus.square.on.square")
             }
-            Button {
-                actions.archive(template)
+            Button(role: .destructive) {
+                actions.delete(template)
             } label: {
-                Label("Archive", systemImage: "archivebox")
+                Label("Delete", systemImage: "trash")
             }
         } label: {
             Image(systemName: "ellipsis")

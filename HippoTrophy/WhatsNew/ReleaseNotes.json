@@ -2,7 +2,19 @@
   "builds": [
     {
       "build": 36,
-      "highlights": [],
+      "highlights": [
+        {
+          "symbol": "trash",
+          "title": "Recently Deleted",
+          "text": "Delete a template without worry: you have 90 days to get it back.",
+          "points": [
+            "Delete is in the template's menu now. The archive is gone.",
+            "Tap the trash can next to Templates to restore one, or to delete it for good.",
+            "A template adjusted for one day and not used goes there by itself after a week. Delete Unused Variants is no longer a setting.",
+            "Templates you had archived are back at the end of the row."
+          ]
+        }
+      ],
       "changes": [
         "Settings are shorter and tidier: the workout editor, the activity graph, Apple Watch and Apple Health have pages of their own, and longer explanations are in the FAQ."
       ]
