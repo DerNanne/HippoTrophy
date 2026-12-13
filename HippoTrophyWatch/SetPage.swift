@@ -97,10 +97,7 @@ struct SetPage: View {
     }
 
     private func setLine(_ set: WatchSet, _ exercise: WatchExercise) -> String {
-        let side = store.log.workout?.sets(of: exercise.id).filter { $0.side == set.side } ?? []
-        var parts = exercise.tracksSets ? ["Set \(set.setNumber) of \(side.count)"] : []
-        if let lastTime = exercise.lastTime { parts.append(lastTime) }
-        return parts.joined(separator: " · ")
+        [store.log.workout?.place(of: set), exercise.lastTime].compactMap(\.self).joined(separator: " · ")
     }
 
     // MARK: - Fields

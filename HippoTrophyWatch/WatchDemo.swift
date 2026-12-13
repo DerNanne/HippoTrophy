@@ -12,7 +12,9 @@ extension WatchLog {
         func exercise(_ name: String, last: String?, scale: EffortScale, mode: UnilateralMode = .bilateral) -> WatchExercise {
             WatchExercise(id: UUID(), name: name, orderIndex: 0, definitionID: UUID(), catalogKey: nil, instructions: "", supersetID: nil, modeRawValue: mode.rawValue, effortScale: scale, assistanceRawValue: "unassisted", startSideRawValue: nil, machineID: nil, tracksSets: true, restSeconds: nil, lastTime: last)
         }
-        let bench = exercise("Bench Press", last: "3×8 @ 62,5 kg", scale: .levels)
+        var bench = exercise("Bench Press", last: "3×8 @ 62,5 kg", scale: .levels)
+        // The longest a machine is likely to be called.
+        bench.machineName = "Flat Bench by the Window"
         let row = exercise("Single Arm Dumbbell Row", last: "3×10 @ 27,5 kg", scale: .rir, mode: .oneSided)
         let press = exercise("Machine Shoulder Press", last: nil, scale: .off)
         func sets(_ exercise: WatchExercise, count: Int, weight: Double?, reps: Double?) -> [WatchSet] {
@@ -46,6 +48,10 @@ extension WatchLog {
         if state.hasPrefix("side"), let set = log.workout?.sets.first(where: { $0.side == .left }) {
             log.select(set.id)
             if state == "siderest" { log.tick(set.id, at: .now) }
+        }
+        // The rest before an exercise with a long name.
+        if state == "restlong" {
+            for set in log.workout?.sets.prefix(3) ?? [] where !set.isDone { log.tick(set.id, at: .now) }
         }
         // On the exercise that rates in reps in reserve.
         if state.hasPrefix("rir"), let set = log.workout?.sets.first(where: { log.workout?.exercise(of: $0)?.effortScale == .rir }) {
