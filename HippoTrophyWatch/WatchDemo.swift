@@ -35,6 +35,9 @@ extension WatchLog {
         let template = WatchWorkout(id: UUID(), name: "Push Day", notes: "", gymID: nil, startedAt: nil, usesUpID: nil, defaultRestSeconds: 120, betweenSidesRestSeconds: 30, exercises: [bench, row, curl, press], sets: sets(bench, count: 3, weight: 62.5, reps: 8) + sets(row, count: 3, weight: 27.5, reps: nil) + curlSets + sets(press, count: 2, weight: nil, reps: nil))
         log.receive(WatchContext(weightUnitRawValue: "kg", effortLayout: state.hasSuffix("grid") ? .grid : .list, templates: [template, { var pull = template; pull.id = UUID(); pull.name = "Pull Day with a rather long name"; return pull }()], running: nil, watchWorkout: nil, applied: [:], measuresHeartRate: state == "ask" ? nil : state == "measure"))
         guard state != "templates" else { return log }
+        if state.hasPrefix("cardio") {
+            return cardio(state, in: log) { value("f1", "Duration", .time, 600) }
+        }
         log.start(template, at: .now.addingTimeInterval(-1260))
         if let first = log.currentSetID { log.tick(first, at: .now) }
         if state != "rest", state != "pulserest" { log.endRest() }
@@ -48,6 +51,24 @@ extension WatchLog {
         if state.hasPrefix("rir"), let set = log.workout?.sets.first(where: { log.workout?.exercise(of: $0)?.effortScale == .rir }) {
             log.select(set.id)
         }
+        return log
+    }
+
+    /// A ride to time: before Start, with the clock running, paused, past its
+    /// plan, and long past it, where the watch asks.
+    private static func cardio(_ state: String, in received: WatchLog, duration: () -> WatchValue) -> WatchLog {
+        var log = received
+        let bike = WatchExercise(id: UUID(), name: "Exercise Bike", orderIndex: 0, definitionID: UUID(), catalogKey: "exercise-bike", instructions: "", supersetID: nil, modeRawValue: "bilateral", effortScale: .off, assistanceRawValue: "unassisted", startSideRawValue: nil, machineID: nil, tracksSets: false, restSeconds: nil, lastTime: "10:00, Level 4", categoryRawValue: WorkoutKind.cardioCategory)
+        func number(_ key: String, _ label: String, _ kind: WatchFieldKind) -> WatchValue {
+            WatchValue(fieldKey: key, label: label, kindRawValue: kind.rawValue, orderIndex: 1, text: nil, number: nil, hint: nil)
+        }
+        let set = WatchSet(id: UUID(), exerciseID: bike.id, setNumber: 1, sideRawValue: "both", sideOrder: nil, supersetPosition: nil, isDone: false, doneAt: nil, effortValue: nil, values: [duration(), number("f2", "Distance (km)", .number), number("f3", "Level", .number), number("f4", "Heart Rate", .heartRate)])
+        let ago: [String: TimeInterval] = ["cardiorun": 372, "cardiopause": 372, "cardioover": 701, "cardioask": 910]
+        let start = Date.now.addingTimeInterval(-(ago[state] ?? 0))
+        log.start(WatchWorkout(id: UUID(), name: "Warm-Up", notes: "", gymID: nil, startedAt: nil, usesUpID: nil, defaultRestSeconds: 120, betweenSidesRestSeconds: 30, timesCardio: true, exercises: [bike], sets: [set]), at: start)
+        guard state != "cardio", let id = log.currentSetID else { return log }
+        log.startClock(on: id, at: start)
+        if state == "cardiopause" { log.pauseClock(at: .now) }
         return log
     }
 }

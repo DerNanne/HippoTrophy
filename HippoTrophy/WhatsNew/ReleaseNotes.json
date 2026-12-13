@@ -24,6 +24,17 @@
           ]
         },
         {
+          "symbol": "stopwatch",
+          "title": "Time Your Cardio",
+          "text": "Tap Start on a cardio exercise and the clock counts what you really trained.",
+          "points": [
+            "Start, pause and finish on your iPhone or your watch. The time you planned stands beside the clock.",
+            "Done fills in the duration and, if your watch measured, your average heart rate. Correct the duration later and the average follows.",
+            "Forgot to stop? HippoTrophy asks whether you are still going.",
+            "You can always just tick the exercise off. To hide Start, turn off Time Cardio under Settings → Workout Editor."
+          ]
+        },
+        {
           "symbol": "heart.text.square",
           "title": "Apple Health",
           "text": "Your finished workouts can go to Apple Health, with or without a watch.",

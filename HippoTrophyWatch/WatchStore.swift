@@ -349,7 +349,7 @@ final class WatchStore: NSObject {
     /// `list` or `templates`.
     func loadDemo(_ state: String) {
         log = .demo(state)
-        if state.hasPrefix("pulse") { meter.showDemo(118) }
+        if state.hasPrefix("pulse") || state == "cardiorun" { meter.showDemo(118) }
         persist()
         waitForTheEndOfRest()
         checkMeasuring()
