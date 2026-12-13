@@ -19,7 +19,7 @@ struct AboutView: View {
                     VStack(alignment: .leading, spacing: 10) {
                         row("Version", build.text)
                         if let revision = build.revision {
-                            row("Development Version", revision.text)
+                            row("Development", revision.text)
                             row("Built", revision.date.formatted(date: .abbreviated, time: .shortened))
                         }
                     }
@@ -31,7 +31,7 @@ struct AboutView: View {
                     VStack(alignment: .leading, spacing: 10) {
                         row("Apple Watch", watch.text)
                         if let revision = watch.revision {
-                            row("Development Version", revision.text)
+                            row("Development", revision.text)
                             row("Built", revision.date.formatted(date: .abbreviated, time: .shortened))
                         }
                         if !watch.isSame(as: build) {
