@@ -34,6 +34,9 @@ nonisolated enum SettingsKey {
     /// A `SideLayout` raw value: how the editor shows an exercise logged left
     /// and right apart. Unset means `SideLayout.standard`.
     static let sideLayout = "sideLayout"
+    /// A `WatchEffortLayout` raw value: how the watch offers a set's ratings.
+    /// Unset means `WatchEffortLayout.standard`.
+    static let watchEffortLayout = "watchEffortLayout"
     static let showActivityGraph = "showActivityGraph"
     static let showActivityWeekdays = "showActivityWeekdays"
     static let showActivityLegend = "showActivityLegend"
@@ -108,6 +111,7 @@ struct SettingsView: View {
     @AppStorage(SettingsKey.effortScale) private var effortScaleRaw = EffortScale.defaultForNewEntries.rawValue
     @AppStorage(SettingsKey.sideLayout) private var sideLayout = SideLayout.standard
     @AppStorage(SettingsKey.bodyFigure) private var bodyFigureRaw = BodyFigure.male.rawValue
+    @AppStorage(SettingsKey.watchEffortLayout) private var watchEffortLayout = WatchEffortLayout.standard
 
     private var weightUnit: Binding<WeightUnit> {
         Binding(
@@ -230,6 +234,21 @@ struct SettingsView: View {
                     Text("Templates")
                 } footer: {
                     Text("Adjust for Today in a template's menu makes a variant of it for one day, first in the row, while the template stays as it is. Once you finish a workout started from the variant, the variant is gone. One you do not use stays for a week and then goes to the archive — or, with this on, is deleted.")
+                }
+
+                // Nothing to set for someone without a watch.
+                if WatchLink.shared.isPaired {
+                    Section {
+                        Picker("Rate Effort", selection: $watchEffortLayout) {
+                            ForEach(WatchEffortLayout.allCases) { layout in
+                                Text(layout.title).tag(layout)
+                            }
+                        }
+                    } header: {
+                        Text("Apple Watch")
+                    } footer: {
+                        Text("How the watch offers a set's ratings. The list says what each one means; the grid shows them all at once, without scrolling.")
+                    }
                 }
 
                 Section {

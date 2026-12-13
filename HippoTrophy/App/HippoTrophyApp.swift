@@ -18,6 +18,13 @@ struct HippoTrophyApp: App {
         return container
     }
 
+    init() {
+        // Here, not on a view: the watch may wake the app without a scene.
+        if case .success(let container) = store {
+            WatchLink.shared.start(with: container)
+        }
+    }
+
     var body: some Scene {
         WindowGroup {
             switch store {
@@ -26,7 +33,10 @@ struct HippoTrophyApp: App {
                     .modelContainer(container)
                     // A rest may have ended while the app was away.
                     .onChange(of: scenePhase, initial: true) { _, phase in
-                        if phase == .active { RestTimerCenter.shared.refresh() }
+                        if phase == .active {
+                            RestTimerCenter.shared.refresh()
+                            WatchLink.shared.schedulePublish()
+                        }
                         sync(on: phase, in: container.mainContext)
                     }
                     // A workout finished or discarded: what it changed goes

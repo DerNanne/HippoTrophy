@@ -1,6 +1,22 @@
 {
   "builds": [
     {
+      "build": 34,
+      "highlights": [
+        {
+          "symbol": "applewatch",
+          "title": "HippoTrophy on Apple Watch",
+          "text": "Log your sets from your wrist, with your iPhone in the locker.",
+          "points": [
+            "Start a template on the watch, or go on with the workout running on your iPhone.",
+            "Change a number with the Digital Crown, tap Done, and the rest counts down on your wrist.",
+            "Everything reaches your iPhone by itself once it is back in range."
+          ]
+        }
+      ],
+      "changes": []
+    },
+    {
       "build": 33,
       "highlights": [
         {

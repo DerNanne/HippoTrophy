@@ -67,30 +67,6 @@ struct RIRBadge: View {
     }
 }
 
-extension RIRBand {
-    /// From purple at failure, past red, to green; the band beyond takes the
-    /// app's blue — easy, not a warning of anything.
-    var color: Color {
-        switch self {
-        case .failure: return Color(.systemPurple)
-        case .halfRep: return Color(.systemRed)
-        case .oneRep: return Color(.systemOrange)
-        case .twoReps: return Color(.systemYellow)
-        case .threeReps: return Color(.systemGreen)
-        case .fourOrMore: return Color(.systemBlue)
-        }
-    }
-
-    /// Dark on the light colours, white on the deep ones, so the number stays
-    /// readable on every band.
-    var textColor: Color {
-        switch self {
-        case .oneRep, .twoReps, .threeReps: return .black.opacity(0.8)
-        case .failure, .halfRep, .fourOrMore: return .white
-        }
-    }
-}
-
 #Preview {
     VStack(alignment: .leading, spacing: 12) {
         ForEach(EffortScale.allCases) { scale in

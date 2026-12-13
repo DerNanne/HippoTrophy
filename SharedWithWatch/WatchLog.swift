@@ -1,0 +1,379 @@
+import Foundation
+
+/// How far a turn or a tap moves a value, in what the value is stored in.
+enum WatchStep {
+    enum Stride {
+        /// One notch of the Digital Crown: fine.
+        case crown
+        /// One tap on minus or plus: what comes next on the bar.
+        case button
+    }
+
+    static func size(of kind: WatchFieldKind, _ stride: Stride, unit: WeightUnit) -> Double {
+        switch kind {
+        case .weight, .assistance:
+            let inUnit: Double
+            switch (unit, stride) {
+            case (.kilograms, .crown): inUnit = 0.5
+            case (.kilograms, .button): inUnit = 2.5
+            case (.pounds, .crown): inUnit = 1
+            case (.pounds, .button): inUnit = 5
+            }
+            return unit.kilograms(from: inUnit)
+        case .reps, .number, .text:
+            return 1
+        case .time:
+            return stride == .crown ? 5 : 15
+        }
+    }
+}
+
+/// The watch's side of a workout, everything about it and no view: which set
+/// comes next, what a tick does, what is still to be told to the iPhone, and
+/// what becomes of all that when the iPhone answers. Lives on the watch, so
+/// the iPhone can stay in the locker; the views and `WatchStore` carry out
+/// what it decides.
+struct WatchLog: Codable, Equatable {
+    private(set) var templates: [WatchWorkout] = []
+    private(set) var weightUnitRawValue = WeightUnit.kilograms.rawValue
+    private(set) var effortLayout = WatchEffortLayout.standard
+    private(set) var workout: WatchWorkout?
+    private(set) var currentSetID: UUID?
+    private(set) var rest: RestTimer?
+    /// The sets with one side ticked off; see `SetTick`. Like on the iPhone
+    /// only a step on the way to done, and never sent.
+    private(set) var oneSideDone: Set<UUID> = []
+    /// Whether the iPhone has been heard to know the workout. Until then, not
+    /// finding it in an answer says nothing.
+    private(set) var iPhoneKnowsWorkout = false
+    /// What the iPhone has not confirmed yet, oldest first.
+    private(set) var pending: [WatchOp] = []
+    private var lastSeq = 0
+    /// Workouts ended here, which an answer sent before it heard of that must
+    /// not bring back.
+    private var endedWorkoutIDs: [UUID] = []
+
+    var weightUnit: WeightUnit {
+        WeightUnit(rawValue: weightUnitRawValue) ?? .kilograms
+    }
+
+    var currentSet: WatchSet? {
+        workout?.sets.first { $0.id == currentSetID }
+    }
+
+    /// The templates to train from here. One without sets has nothing to
+    /// log, and exercises are added on the iPhone.
+    var startableTemplates: [WatchWorkout] {
+        templates.filter { !$0.sets.isEmpty }
+    }
+
+    // MARK: - Starting
+
+    /// Starts training from a template. Everything gets an id of its own, so
+    /// the workout is the same one on the iPhone when it arrives. Nothing is
+    /// done yet, as in `WorkoutSession.copy`.
+    mutating func start(_ template: WatchWorkout, at now: Date) {
+        guard workout == nil else { return }
+        var started = template
+        started.id = UUID()
+        started.startedAt = now
+        var exerciseIDs: [UUID: UUID] = [:]
+        var supersetIDs: [UUID: UUID] = [:]
+        started.exercises = template.exercises.map { exercise in
+            var copy = exercise
+            copy.id = UUID()
+            exerciseIDs[exercise.id] = copy.id
+            if let old = exercise.supersetID {
+                copy.supersetID = supersetIDs[old] ?? UUID()
+                supersetIDs[old] = copy.supersetID
+            }
+            return copy
+        }
+        started.sets = template.sets.map { set in
+            var copy = set
+            copy.id = UUID()
+            copy.exerciseID = exerciseIDs[set.exerciseID] ?? set.exerciseID
+            copy.isDone = false
+            return copy
+        }
+        workout = started
+        currentSetID = started.sets.first?.id
+        iPhoneKnowsWorkout = false
+        rest = nil
+        oneSideDone = []
+        record(.start(started), workoutID: started.id)
+    }
+
+    // MARK: - Moving through the sets
+
+    mutating func select(_ setID: UUID) {
+        currentSetID = setID
+    }
+
+    /// A tap on Done, or on it again to take it back: `SetTick` decides. What
+    /// was offered from the last time is what was done, and now stands in
+    /// the set. A rest follows, and the guide moves on.
+    mutating func tick(_ setID: UUID, at now: Date) {
+        guard let workout, let index = workout.sets.firstIndex(where: { $0.id == setID }),
+              let exercise = workout.exercise(of: workout.sets[index])
+        else { return }
+        let set = workout.sets[index]
+        let tick = SetTick(isDone: set.isDone, oneSideDone: oneSideDone.contains(setID), mode: exercise.mode)
+            .tapped(mode: exercise.mode)
+
+        switch tick {
+        case .oneSideDone:
+            oneSideDone.insert(setID)
+            startRest(workout.restBetweenSides, for: set, of: exercise, at: now)
+        case .open:
+            oneSideDone.remove(setID)
+            change(setID) { $0.isDone = false }
+        case .done:
+            oneSideDone.remove(setID)
+            change(setID) { set in
+                set.isDone = true
+                for valueIndex in set.values.indices where set.values[valueIndex].isEmpty {
+                    set.values[valueIndex].number = set.values[valueIndex].hint
+                }
+            }
+            if let done = self.workout?.sets[index] {
+                startRest(self.workout?.rest(after: done), for: done, of: exercise, at: now)
+            }
+            moveOn(after: setID)
+        }
+    }
+
+    private mutating func startRest(_ planned: (seconds: Int, kind: RestKind)?, for set: WatchSet, of exercise: WatchExercise, at now: Date) {
+        rest = planned.map { RestTimer(seconds: $0.seconds, exerciseName: exercise.name, setID: set.id, kind: $0.kind, from: now) }
+    }
+
+    private mutating func moveOn(after setID: UUID) {
+        guard let workout else { return }
+        let done = workout.sets.map(\.isDone)
+        let index = workout.sets.firstIndex { $0.id == setID }
+        let next = index.map { WorkoutGuide.next(after: $0, done: done) } ?? WorkoutGuide.current(done: done)
+        // With all done the last one stays on screen, to take back or to see.
+        if let next { currentSetID = workout.sets[next].id }
+    }
+
+    mutating func adjustRest(by seconds: TimeInterval, at now: Date) {
+        rest?.adjust(by: seconds, at: now)
+        if rest?.isOver(at: now) == true { rest = nil }
+    }
+
+    mutating func endRest() {
+        rest = nil
+    }
+
+    // MARK: - Changing a set
+
+    /// Moves a number by `steps`, from what was offered where nothing is
+    /// entered yet. Never below zero.
+    mutating func step(_ fieldKey: String, of setID: UUID, by steps: Int, _ stride: WatchStep.Stride) {
+        let unit = weightUnit
+        change(setID) { set in
+            guard let index = set.values.firstIndex(where: { $0.fieldKey == fieldKey }) else { return }
+            let value = set.values[index]
+            let size = WatchStep.size(of: value.kind, stride, unit: unit)
+            let start = value.number ?? value.hint ?? 0
+            // A hint the first turn starts from is one step away from where
+            // it was; nothing lands below zero.
+            set.values[index].number = max(0, start + Double(steps) * size)
+        }
+    }
+
+    mutating func setText(_ text: String, on fieldKey: String, of setID: UUID) {
+        change(setID) { set in
+            guard let index = set.values.firstIndex(where: { $0.fieldKey == fieldKey }) else { return }
+            set.values[index].text = text.isEmpty ? nil : text
+        }
+    }
+
+    /// A rating, read through the entry's scale; the same again takes it back.
+    mutating func rate(_ setID: UUID, _ effort: SetEffort) {
+        change(setID) { set in
+            set.effortValue = set.effortValue == effort.storedValue ? nil : effort.storedValue
+        }
+    }
+
+    /// How many ratings switching an exercise's scale would drop, for the
+    /// question before it.
+    func ratingsDiscarded(bySwitchingScaleOf exerciseID: UUID) -> Int {
+        guard let workout, let exercise = workout.exercises.first(where: { $0.id == exerciseID }) else { return 0 }
+        return workout.sets(of: exerciseID).filter { exercise.effortScale.effort(storedAs: $0.effortValue) != nil }.count
+    }
+
+    /// Rates an exercise on another scale for the rest of this workout.
+    mutating func switchEffortScale(of exerciseID: UUID, to scale: EffortScale) {
+        guard var workout, workout.exercises.contains(where: { $0.id == exerciseID && $0.effortScale != scale }) else { return }
+        workout.switchEffortScale(of: exerciseID, to: scale)
+        self.workout = workout
+        record(.switchScale(exerciseID: exerciseID, to: scale), workoutID: workout.id)
+    }
+
+    /// Another set of an exercise, a copy of its last, right behind it: what
+    /// the editor's Copy does, values and rating included, and planned.
+    mutating func addSet(to exerciseID: UUID) {
+        guard var workout, let source = workout.sets(of: exerciseID).last,
+              let exercise = workout.exercises.first(where: { $0.id == exerciseID }), exercise.tracksSets,
+              let index = workout.sets.firstIndex(where: { $0.id == source.id })
+        else { return }
+        for other in workout.sets.indices where workout.sets[other].exerciseID == exerciseID && workout.sets[other].side == source.side && workout.sets[other].setNumber > source.setNumber {
+            workout.sets[other].setNumber += 1
+        }
+        var copy = source
+        copy.id = UUID()
+        copy.setNumber = source.setNumber + 1
+        copy.isDone = false
+        workout.sets.insert(copy, at: index + 1)
+        self.workout = workout
+        currentSetID = copy.id
+        record(.addSet(copy, after: source.id), workoutID: workout.id)
+    }
+
+    /// Changes a set, and leaves one operation for it standing: the set as it
+    /// is now. Turning the crown from 60 to 80 is one change.
+    private mutating func change(_ setID: UUID, _ edit: (inout WatchSet) -> Void) {
+        guard var workout, let index = workout.sets.firstIndex(where: { $0.id == setID }) else { return }
+        edit(&workout.sets[index])
+        guard workout.sets[index] != self.workout?.sets[index] else { return }
+        self.workout = workout
+        pending.removeAll { op in
+            if case .update(let set) = op.kind { return set.id == setID }
+            return false
+        }
+        record(.update(workout.sets[index]), workoutID: workout.id)
+    }
+
+    private mutating func record(_ kind: WatchOp.Kind, workoutID: UUID) {
+        lastSeq += 1
+        pending.append(WatchOp(seq: lastSeq, workoutID: workoutID, kind: kind))
+    }
+
+    // MARK: - Ending
+
+    /// How many sets Finish has to ask about.
+    var openSetCount: Int {
+        workout?.sets.filter { !$0.isDone }.count ?? 0
+    }
+
+    mutating func finish(openSets: WatchOp.OpenSets, at now: Date) {
+        guard let workout else { return }
+        let duration = workout.startedAt.map { Int(now.timeIntervalSince($0).rounded()) }
+        record(.finish(durationSeconds: duration, openSets: openSets), workoutID: workout.id)
+        end(workout.id)
+    }
+
+    mutating func discard() {
+        guard let workout else { return }
+        record(.discard, workoutID: workout.id)
+        end(workout.id)
+    }
+
+    private mutating func end(_ workoutID: UUID) {
+        endedWorkoutIDs = Array((endedWorkoutIDs + [workoutID]).suffix(20))
+        clearWorkout()
+    }
+
+    private mutating func clearWorkout() {
+        workout = nil
+        currentSetID = nil
+        rest = nil
+        oneSideDone = []
+        iPhoneKnowsWorkout = false
+    }
+
+    // MARK: - What the iPhone says
+
+    /// The iPhone's word on everything: what it has taken in is forgotten
+    /// here, and the workout is the iPhone's, with what it has not heard yet
+    /// done over again on top. A workout it no longer has, and knew, ended
+    /// over there.
+    mutating func receive(_ context: WatchContext) {
+        templates = context.templates
+        weightUnitRawValue = context.weightUnitRawValue
+        effortLayout = context.effortLayout
+        pending.removeAll { op in
+            context.applied[op.workoutID].map { op.seq <= $0 } ?? false
+        }
+        lastSeq = max(lastSeq, context.applied.values.max() ?? 0)
+
+        let known = [context.running, context.watchWorkout].compactMap { $0 }
+        if let workout {
+            if let snapshot = known.first(where: { $0.id == workout.id }) {
+                let wasOpen = currentSet?.isDone == false
+                self.workout = replaying(pending, on: snapshot)
+                iPhoneKnowsWorkout = true
+                if currentSet == nil {
+                    guideToCurrent()
+                } else if wasOpen, currentSet?.isDone == true, let currentSetID {
+                    // Done on the iPhone. One gone back to on purpose was done
+                    // before, and stays.
+                    moveOn(after: currentSetID)
+                }
+            } else if iPhoneKnowsWorkout || context.applied[workout.id] != nil {
+                clearWorkout()
+            }
+        } else if let running = context.running, !endedWorkoutIDs.contains(running.id) {
+            self.workout = replaying(pending, on: running)
+            iPhoneKnowsWorkout = true
+            guideToCurrent()
+        }
+    }
+
+    private func replaying(_ operations: [WatchOp], on snapshot: WatchWorkout) -> WatchWorkout {
+        var workout = snapshot
+        for op in operations where op.workoutID == snapshot.id {
+            switch op.kind {
+            case .update(let set):
+                if let index = workout.sets.firstIndex(where: { $0.id == set.id }) {
+                    workout.sets[index] = set
+                }
+            case .addSet(let set, let source):
+                guard !workout.sets.contains(where: { $0.id == set.id }),
+                      let index = workout.sets.firstIndex(where: { $0.id == source })
+                else { continue }
+                workout.sets.insert(set, at: index + 1)
+            case .switchScale(let exerciseID, let scale):
+                workout.switchEffortScale(of: exerciseID, to: scale)
+            case .start, .finish, .discard:
+                continue
+            }
+        }
+        return workout
+    }
+
+    private mutating func guideToCurrent() {
+        guard let workout else { return }
+        currentSetID = WorkoutGuide.current(done: workout.sets.map(\.isDone)).map { workout.sets[$0].id }
+            ?? workout.sets.last?.id
+    }
+}
+
+extension WatchValue {
+    /// The value as the watch shows it, without a unit; nil with nothing to
+    /// show.
+    func displayText(unit: WeightUnit) -> String? {
+        switch kind {
+        case .text:
+            return isEmpty ? nil : text
+        case .weight, .assistance:
+            return (number ?? hint).map { unit.number(fromKilograms: $0) }
+        case .reps:
+            return (number ?? hint).map { String(Int($0)) }
+        case .number:
+            return (number ?? hint).map { $0.formatted(.number.grouping(.never)) }
+        case .time:
+            return (number ?? hint).map { DurationFormat.text(forSeconds: Int($0)) }
+        }
+    }
+
+    /// What goes with the number on screen.
+    func caption(unit: WeightUnit) -> String {
+        switch kind {
+        case .weight: return unit.symbol
+        case .assistance: return "\(unit.symbol) assist"
+        default: return label
+        }
+    }
+}

@@ -1,0 +1,128 @@
+import Foundation
+import SwiftData
+
+/// What the iPhone tells the watch, read out of the store. Reads only: a
+/// template's `trainingCopy` would pull the copy into the store through its
+/// gym, so what it decides is worked out here on values.
+struct WatchContextBuilder {
+    let context: ModelContext
+    let defaults: UserDefaults
+
+    func make(running: RunningWorkout?, watchWorkoutID: UUID?, applied: [UUID: Int]) throws -> WatchContext {
+        let sessions = try context.fetch(FetchDescriptor<WorkoutSession>())
+        let definitions = try context.fetch(FetchDescriptor<ExerciseDefinition>())
+        let definitionsByID = Dictionary(definitions.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let history = ExerciseHistory.fetch(in: context, excludingSession: running?.sessionID).latestLogged
+
+        func workout(_ session: WorkoutSession, startedAt: Date?, overrides: EditorSettingsOverrides?) -> WatchWorkout {
+            build(session, startedAt: startedAt, overrides: overrides, definitions: definitionsByID, history: history)
+        }
+
+        let runningSession = running.flatMap { running in sessions.first { $0.id == running.sessionID } }
+        let watchSession = watchWorkoutID.flatMap { id in id == running?.sessionID ? nil : sessions.first { $0.id == id } }
+        return WatchContext(
+            weightUnitRawValue: defaults.string(forKey: SettingsKey.weightUnit) ?? WeightUnit.kilograms.rawValue,
+            effortLayout: defaults.string(forKey: SettingsKey.watchEffortLayout).flatMap(WatchEffortLayout.init(rawValue:)) ?? .standard,
+            templates: TemplateShelf(sessions).templates.map { workout($0, startedAt: nil, overrides: nil) },
+            running: runningSession.map { workout($0, startedAt: running?.startedAt, overrides: running?.editorOverrides) },
+            watchWorkout: watchSession.map { workout($0, startedAt: $0.date, overrides: nil) },
+            applied: applied
+        )
+    }
+
+    private func build(
+        _ session: WorkoutSession,
+        startedAt: Date?,
+        overrides: EditorSettingsOverrides?,
+        definitions: [UUID: ExerciseDefinition],
+        history: [ExerciseIdentity: ExerciseEntry]
+    ) -> WatchWorkout {
+        let entries = session.exercises.sorted { $0.orderIndex < $1.orderIndex }
+        let showsLastTime = defaults.object(forKey: SettingsKey.showLastPerformance) as? Bool ?? true
+        let unit = WeightUnit.current
+
+        /// The side an exercise starts with: a template's, or else the last
+        /// time's, or else left, as in `trainingCopy`. In a workout, its own.
+        func startSide(of entry: ExerciseEntry) -> ExerciseSide? {
+            guard session.isTemplate, entry.unilateralMode != .bilateral, !entry.hasChosenOrder else {
+                return entry.startSideRawValue.flatMap(ExerciseSide.init(rawValue:))
+            }
+            return entry.statedStartSide
+                ?? history[entry.identity]?.startSideRawValue.flatMap(ExerciseSide.init(rawValue:))
+                ?? .left
+        }
+
+        let groups = ExerciseGrouping.groups(entries)
+        let exercises = groups.flatMap { group -> [WatchExercise] in
+            let restDefinition = definitions[(SupersetPair(group)?.b ?? group[0]).definitionID]
+            return group.map { entry in
+                WatchExercise(
+                    id: entry.id,
+                    name: entry.name,
+                    orderIndex: entry.orderIndex,
+                    definitionID: entry.definitionID,
+                    catalogKey: entry.catalogKey,
+                    instructions: entry.instructions,
+                    supersetID: entry.supersetID,
+                    modeRawValue: entry.unilateralMode.rawValue,
+                    effortScale: entry.effortScale,
+                    assistanceRawValue: entry.assistanceRawValue,
+                    startSideRawValue: startSide(of: entry)?.rawValue,
+                    machineID: entry.machine?.id,
+                    tracksSets: entry.tracksSets(among: Array(definitions.values)),
+                    restSeconds: restDefinition?.restSeconds,
+                    lastTime: showsLastTime ? history[entry.identity].flatMap(LastPerformance.init(entry:))?.performance(unit: unit) : nil
+                )
+            }
+        }
+        let sets = groups.flatMap { group -> [SetEntry] in
+            SupersetPair(group)?.orderedSets ?? group.flatMap { $0.setsInOrder(startingWith: startSide(of: $0)) }
+        }
+
+        return WatchWorkout(
+            id: session.id,
+            name: session.name,
+            notes: session.notes,
+            gymID: session.gym?.id,
+            startedAt: startedAt,
+            usesUpID: session.isTemplate && session.plannedFor != nil ? session.id : nil,
+            defaultRestSeconds: overrides?.defaultRestSeconds ?? defaults.object(forKey: SettingsKey.defaultRestSeconds) as? Int ?? RestDuration.defaultSeconds,
+            betweenSidesRestSeconds: overrides?.betweenSidesRestSeconds ?? defaults.object(forKey: SettingsKey.betweenSidesRestSeconds) as? Int ?? RestDuration.defaultBetweenSidesSeconds,
+            exercises: exercises,
+            sets: sets.map { set in
+                WatchSet(
+                    id: set.id,
+                    exerciseID: set.exercise?.id ?? UUID(),
+                    setNumber: set.setNumber,
+                    sideRawValue: set.sideRawValue,
+                    sideOrder: set.sideOrder,
+                    supersetPosition: set.supersetPosition,
+                    isDone: set.isDone,
+                    effortValue: set.effortValue,
+                    values: set.sortedValues.map { value in
+                        WatchValue(
+                            fieldKey: value.fieldKey,
+                            label: value.label,
+                            kindRawValue: value.typeRawValue,
+                            orderIndex: value.orderIndex,
+                            text: value.textValue,
+                            number: value.numberValue,
+                            hint: hint(for: value, in: set, history: history)
+                        )
+                    }
+                )
+            }
+        )
+    }
+
+    /// What the field held in the same set the last time, or in the last set
+    /// on that side if there were fewer. Only of the same kind: help is not a
+    /// weight to start from.
+    private func hint(for value: FieldValue, in set: SetEntry, history: [ExerciseIdentity: ExerciseEntry]) -> Double? {
+        guard value.type != .text, let entry = set.exercise, let last = history[entry.identity] else { return nil }
+        let sets = last.doneSets.filter { $0.side == set.side }
+        let source = sets.first { $0.setNumber == set.setNumber } ?? sets.last
+        let earlier = source?.values.first { $0.fieldKey == value.fieldKey }
+        return earlier?.type == value.type ? earlier?.numberValue : nil
+    }
+}

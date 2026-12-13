@@ -64,13 +64,18 @@ struct ExerciseHistory {
     /// "Last time" for every exercise at once — what the workout editor puts
     /// under each exercise.
     var lastPerformances: [ExerciseIdentity: LastPerformance] {
+        latestLogged.compactMapValues { LastPerformance(entry: $0) }
+    }
+
+    /// The last entry measured of every exercise at once.
+    var latestLogged: [ExerciseIdentity: ExerciseEntry] {
         var latest: [ExerciseIdentity: ExerciseEntry] = [:]
         for entry in trained where entry.hasLoggedData {
             let key = entry.identity
             if let known = latest[key], Self.date(of: known) >= Self.date(of: entry) { continue }
             latest[key] = entry
         }
-        return latest.compactMapValues { LastPerformance(entry: $0) }
+        return latest
     }
 
     /// The entries logged from one definition, by id — templates' included,
