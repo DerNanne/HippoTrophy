@@ -15,6 +15,8 @@ final class WatchLink: NSObject {
     /// Whether there is a watch to set anything for. False until the
     /// connection is up, a moment after the app starts.
     private(set) var isPaired = false
+    /// The app the watch ran when it last had a word; nil before it did.
+    private(set) var watchBuild: AppBuild?
 
     @ObservationIgnored private var container: ModelContainer?
     @ObservationIgnored private var publishTask: Task<Void, Never>?
@@ -164,7 +166,18 @@ extension WatchLink: WCSessionDelegate {
 
     private func watchStateChanged() {
         isPaired = WCSession.default.activationState == .activated && WCSession.default.isPaired
+        readBuild(from: WCSession.default.receivedApplicationContext[WatchWire.buildKey] as? Data)
         schedulePublish()
+    }
+
+    private func readBuild(from data: Data?) {
+        guard let data, let build = try? WatchWire.decode(AppBuild.self, from: data), build != watchBuild else { return }
+        watchBuild = build
+    }
+
+    nonisolated func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
+        let data = applicationContext[WatchWire.buildKey] as? Data
+        Task { @MainActor in readBuild(from: data) }
     }
 
     nonisolated func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {
