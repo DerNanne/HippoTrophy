@@ -209,7 +209,7 @@ nonisolated struct SyncTemplate: Codable, Equatable {
     var notes: String
     /// When it was deleted, for one in Recently Deleted. Since version 2.
     var deletedAt: Date?
-    /// Set on a day variant only.
+    /// Set on a planned workout only.
     var plannedFor: Date?
     var gym: String?
     var exercises: [SyncEntry]

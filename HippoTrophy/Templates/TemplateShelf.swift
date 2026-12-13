@@ -3,25 +3,39 @@ import Foundation
 /// The templates on the start screen, in their order, and the moves that
 /// change it.
 ///
-/// The order is `templateOrder`, numbered 0, 1, 2 … across the shelf after
+/// Planned workouts stand first, by their day; behind them the templates kept
+/// for good, in the user's own order.
+///
+/// That order is `templateOrder`, numbered 0, 1, 2 … across the shelf after
 /// every move, so it has no gaps and no ties to break. A deleted template
-/// keeps its number while it lies in Recently Deleted and stands first when
-/// it is restored, like a new one: what was just picked is what is wanted
+/// keeps its number while it lies in Recently Deleted and stands first among
+/// its kind when it is restored, like a new one: what was just picked is what is wanted
 /// next.
 struct TemplateShelf {
-    /// On the shelf, in order.
-    let templates: [WorkoutSession]
+    /// The workouts planned for a day, the earliest first.
+    let planned: [WorkoutSession]
+    /// The templates kept for good, in the user's order.
+    let kept: [WorkoutSession]
+    /// All on the shelf, in order.
+    var templates: [WorkoutSession] { planned + kept }
     /// In Recently Deleted, the latest first.
     let deleted: [WorkoutSession]
 
     /// Picks the templates out of `sessions`; workouts are ignored.
     init(_ sessions: [WorkoutSession]) {
         let all = sessions.filter(\.isTemplate)
-        templates = all
+        let onShelf = all
             .filter { $0.deletedAt == nil }
             // Ties only come from outside the shelf's own moves; the newer
             // template goes first, as it would have.
             .sorted { ($0.templateOrder, $1.date) < ($1.templateOrder, $0.date) }
+        kept = onShelf.filter { $0.plannedFor == nil }
+        // Two on one day stand as templates would.
+        planned = onShelf
+            .filter { $0.plannedFor != nil }
+            .sorted {
+                ($0.plannedFor ?? .distantPast, $0.templateOrder, $1.date) < ($1.plannedFor ?? .distantPast, $1.templateOrder, $0.date)
+            }
         deleted = all
             .filter { $0.deletedAt != nil }
             .sorted {
@@ -57,7 +71,7 @@ struct TemplateShelf {
         return "\(exercises) • \(sets)"
     }
 
-    /// Puts a template first: a new one, or one restored.
+    /// Puts a template first among its kind: a new one, or one restored.
     func placeFirst(_ template: WorkoutSession) {
         template.deletedAt = nil
         number([template] + templates.filter { $0 !== template })
@@ -73,16 +87,17 @@ struct TemplateShelf {
     }
 
     /// Moves a dragged template to where `target` stands; `target` makes
-    /// room in the direction the drag came from.
+    /// room in the direction the drag came from. Planned workouts stand by
+    /// their day and are not moved.
     func move(_ template: WorkoutSession, to target: WorkoutSession) {
         guard template !== target,
-              let from = templates.firstIndex(where: { $0 === template }),
-              let to = templates.firstIndex(where: { $0 === target })
+              let from = kept.firstIndex(where: { $0 === template }),
+              let to = kept.firstIndex(where: { $0 === target })
         else { return }
-        var order = templates
+        var order = kept
         order.remove(at: from)
         order.insert(template, at: to)
-        number(order)
+        number(planned + order)
     }
 
     /// Moves a template to Recently Deleted; the rest close up.
@@ -90,7 +105,7 @@ struct TemplateShelf {
         delete([template], at: date)
     }
 
-    /// Moves several there at once — the day variants whose week is over.
+    /// Moves several there at once — the planned workouts whose week is over.
     func delete(_ leaving: [WorkoutSession], at date: Date) {
         for template in leaving {
             template.deletedAt = date
@@ -103,7 +118,7 @@ struct TemplateShelf {
         number(templates.filter { template in !leaving.contains { $0 === template } })
     }
 
-    /// Restores a template, first in line. A day variant whose day is over
+    /// Restores a template, first among its kind. A planned workout whose day is over
     /// comes back as today's: on its old day it would be gone again at once.
     /// One whose day is still to come keeps it.
     func restore(_ template: WorkoutSession, on date: Date, calendar: Calendar = .current) {
@@ -132,7 +147,7 @@ struct TemplateShelf {
 
 extension WorkoutSession {
     /// A template of this workout, or of another template: everything `copy`
-    /// keeps, under `name`. A copy of a day variant is one for the same day.
+    /// keeps, under `name`. A copy of a planned workout is one for the same day.
     /// Not inserted, and not on the shelf yet — `TemplateShelf` says where
     /// it stands.
     func templateCopy(named name: String) -> WorkoutSession {

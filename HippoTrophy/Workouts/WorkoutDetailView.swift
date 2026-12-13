@@ -60,6 +60,9 @@ struct WorkoutDetailView: View {
                     // A template was never trained: no date, and its sets
                     // are counted as planned rather than as done.
                     if session.isTemplate {
+                        if let day = session.plannedFor {
+                            PlannedDayBadge(day: day)
+                        }
                         Text(TemplateShelf.summary(of: session))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
@@ -121,7 +124,8 @@ struct WorkoutDetailView: View {
                 }
             }
         }
-        .navigationTitle(session.isTemplate ? "Template" : "Workout")
+        // Between Close and Start Workout there is no room for the whole name.
+        .navigationTitle(session.isPlanned ? "Planned" : session.kindName)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if session.isTemplate {

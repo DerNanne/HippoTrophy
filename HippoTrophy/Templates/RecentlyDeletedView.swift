@@ -3,7 +3,7 @@ import SwiftData
 
 /// The deleted templates, each with the days it has left: it can come back
 /// to the shelf, first in line, or go for good at once. Only what cannot be
-/// taken back asks first. A day variant keeps its badge here, so it is told
+/// taken back asks first. A planned workout keeps its badge here, so it is told
 /// apart from the template it was made of.
 struct RecentlyDeletedView: View {
     @Environment(\.dismiss) private var dismiss
@@ -79,7 +79,7 @@ struct RecentlyDeletedView: View {
                 Text(template.name)
                     .font(.headline)
                 if let day = template.plannedFor {
-                    DayVariantBadge(day: day)
+                    PlannedDayBadge(day: day)
                 }
                 if !template.exercises.isEmpty {
                     Text(TemplateShelf.exerciseLine(of: template))

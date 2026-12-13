@@ -413,8 +413,8 @@ struct WatchPayloadTests {
         }
     }
 
-    /// A day variant is used up by the workout started from it.
-    @Test func finishUsesUpADayVariant() throws {
+    /// A planned workout is used up by the workout started from it.
+    @Test func finishUsesUpAPlannedWorkout() throws {
         let context = try context()
         let center = running()
         var (log, applied) = try startOnWatch(context, center) { variant in

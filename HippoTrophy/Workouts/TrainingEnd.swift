@@ -23,7 +23,7 @@ enum TrainingEnd {
     }
 
     /// Ends the training of `session` if it is the one running, and uses up
-    /// the day variant it was started from. Not saved: the caller saves. One
+    /// the planned workout it was started from. Not saved: the caller saves. One
     /// trained besides it just keeps what it was given.
     static func finish(_ session: WorkoutSession, at endedAt: Date, automatically: Bool = false, running: RunningWorkoutCenter, in context: ModelContext) {
         guard running.isRunning(session.id) else { return }

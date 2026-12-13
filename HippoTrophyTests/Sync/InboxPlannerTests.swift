@@ -63,9 +63,9 @@ struct InboxPlannerTests {
         #expect(plan.outcomes.map(\.outcome) == [.conflict(.deletedHere("Push"))])
     }
 
-    /// Back on the shelf a day variant has a new day, and that is still only
+    /// Back on the shelf a planned workout has a new day, and that is still only
     /// restoring it.
-    @Test func restoringADayVariantOnANewDaySaysRestored() {
+    @Test func restoringAPlannedWorkoutOnANewDaySaysRestored() {
         var deleted = template("Legs")
         deleted.deletedAt = Date(timeIntervalSinceReferenceDate: 800_000_000)
         deleted.plannedFor = Date(timeIntervalSinceReferenceDate: 799_000_000)
@@ -414,7 +414,7 @@ struct InboxFileTests {
     }
 
     /// A file the web app left before it was updated still counts: a template
-    /// it archived is simply there, a day variant it archived is in the
+    /// it archived is simply there, a planned workout it archived is in the
     /// trash, and everything else reads as it did.
     @Test func bringsAVersionOneFileForward() throws {
         let kept = UUID(), variant = UUID()

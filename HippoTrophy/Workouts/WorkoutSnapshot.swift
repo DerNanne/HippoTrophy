@@ -11,6 +11,8 @@ struct WorkoutSnapshot: Equatable {
     let date: Date
     let notes: String
     let gym: Gym?
+    /// The day a template is for, if it is for one.
+    let plannedFor: Date?
     let exercises: [ExerciseSnapshot]
 
     init(session: WorkoutSession) {
@@ -18,6 +20,7 @@ struct WorkoutSnapshot: Equatable {
         date = session.date
         notes = session.notes
         gym = session.gym
+        plannedFor = session.plannedFor
         exercises = session.exercises
             .sorted { $0.orderIndex < $1.orderIndex }
             .map(ExerciseSnapshot.init)
@@ -27,6 +30,7 @@ struct WorkoutSnapshot: Equatable {
         let current = WorkoutSnapshot(session: session)
         return current.date != date
             || current.gym?.id != gym?.id
+            || current.plannedFor != plannedFor
             || current.exercises != exercises
             || workoutName != name
             || notes != self.notes
@@ -41,6 +45,7 @@ struct WorkoutSnapshot: Equatable {
         session.date = date
         session.notes = notes
         session.gym = gym
+        session.plannedFor = plannedFor
 
         for snapshot in exercises {
             let exercise = snapshot.makeExercise(session: session, in: modelContext)

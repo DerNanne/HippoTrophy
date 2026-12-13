@@ -103,6 +103,28 @@ struct InboxSyncTests {
         #expect(try templates().last?.exercises.first?.sortedSets.first?.weightKg == 70)
     }
 
+    /// Planned in the web app, moved there to another day, and made a template
+    /// that stays.
+    @Test func theDayAWorkoutIsPlannedForComesFromTheWebApp() async throws {
+        let center = try await connected()
+        let today = Calendar.current.startOfDay(for: .now)
+        let later = try #require(Calendar.current.date(byAdding: .day, value: 3, to: today))
+        var push = template("Push")
+        push.plannedFor = today
+        try leave("1.json", .putTemplate(template: push, base: nil))
+        await center.sync(.automatic, in: context)
+        #expect(try templates().map(\.plannedFor) == [today])
+
+        for (name, day) in [("2.json", later), ("3.json", nil)] {
+            let seen = try #require(try InboxApplier.state(in: context).templates[push.id])
+            var moved = seen
+            moved.plannedFor = day
+            try leave(name, .putTemplate(template: moved, base: seen))
+            await center.sync(.automatic, in: context)
+            #expect(try templates().map(\.plannedFor) == [day])
+        }
+    }
+
     @Test func movesAChangeOnAnOldStateAsideForTheWebApp() async throws {
         let center = try await connected()
         let push = template("Push")

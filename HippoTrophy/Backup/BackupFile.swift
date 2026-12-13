@@ -214,8 +214,8 @@ nonisolated struct TemplateRecord: Codable {
     /// When it was deleted, for one in Recently Deleted; absent on the
     /// shelf. Since format 31, where it took the place of an archive.
     var deletedAt: Date?
-    /// The day a day variant was adjusted for; absent on a template kept
-    /// for good. Since format 18.
+    /// The day it is planned for, on a planned workout; absent on a template
+    /// kept for good. Since format 18.
     var plannedFor: Date?
     /// The gym a workout from it is trained at; absent when it was not
     /// said. Since format 20.
