@@ -81,7 +81,7 @@ struct FAQView: View {
                 ),
                 FAQEntry(
                     question: "How do I get a deleted template back?",
-                    answer: "Tap the trash can next to Templates on the start screen, then Restore in the template's menu. Deleted templates stay there for \(Trash.days) days; each one says how many are left. The trash can only shows while there is something in it. Workouts you started from a template are never deleted with it."
+                    answer: "Tap the trash can next to Templates on the start screen, then Restore in the template's menu. Deleted templates stay there for \(Trash.days) days; each one says how many are left. The trash can is only there while it holds something. Workouts you started from a template are never deleted with it."
                 ),
                 FAQEntry(
                     question: "How do I repeat a workout I already did?",
