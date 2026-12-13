@@ -65,6 +65,7 @@ struct WorkoutEditorView: View {
     @State private var showEditorSettings = false
     @AppStorage(SettingsKey.weightUnit) private var weightUnitRaw = WeightUnit.kilograms.rawValue
     @AppStorage(SettingsKey.usesRestTimer) private var usesRestTimer = true
+    @AppStorage(SettingsKey.timesCardio) private var timesCardio = true
     @AppStorage(SettingsKey.defaultRestSeconds) private var defaultRest = RestDuration.defaultSeconds
     @AppStorage(SettingsKey.betweenSidesRestSeconds) private var betweenSidesRest = RestDuration.defaultBetweenSidesSeconds
     @AppStorage(SettingsKey.guideThroughWorkout) private var guideThroughWorkout = true
@@ -80,6 +81,7 @@ struct WorkoutEditorView: View {
     /// comes up unasked covers the screen for someone who just ticks.
     @State private var guideFocusesField = false
     private let restTimer = RestTimerCenter.shared
+    private let setClock = SetClockCenter.shared
     private let runningWorkout = RunningWorkoutCenter.shared
     @State private var keyboardFreeListSize: CGSize = .zero
     @FocusState private var notesFocused: Bool
@@ -111,6 +113,7 @@ struct WorkoutEditorView: View {
             startWithOneSet: startWithOneSet,
             guideThroughWorkout: guideThroughWorkout,
             usesRestTimer: usesRestTimer,
+            timesCardio: timesCardio,
             defaultRestSeconds: defaultRest,
             betweenSidesRestSeconds: betweenSidesRest,
             effortScale: .forNewEntries,
@@ -156,6 +159,18 @@ struct WorkoutEditorView: View {
         guard guides else { return nil }
         let order = guideOrder
         return WorkoutGuide.current(done: order.map(\.isDone)).map { order[$0].id }
+    }
+
+    /// The exercises whose sets offer Start: cardio with something for a clock
+    /// to fill. Only in a workout timed itself; one logged afterwards has
+    /// nothing running.
+    private var cardioStart: CardioStart {
+        guard startedAt != nil, settings.timesCardio else { return CardioStart() }
+        let timed = session.exercises.filter { exercise in
+            guard let definition = definition(of: exercise), definition.category == .cardio else { return false }
+            return definition.fields.contains { $0.type == .time || $0.type == .heartRate }
+        }
+        return CardioStart(exerciseIDs: Set(timed.map(\.id)), start: setClock.start(on:))
     }
 
     private func definition(of exercise: ExerciseEntry) -> ExerciseDefinition? {
@@ -564,11 +579,18 @@ struct WorkoutEditorView: View {
             }
             .environment(\.setFieldFocus, guides ? $focusedField : nil)
             .environment(\.setTicked, startRest(after:))
+            .environment(\.cardioStart, cardioStart)
             .environment(\.setSideTicked, startRestBetweenSides(of:))
             .environment(\.showsExerciseTexts, settings.showExerciseTexts)
             // A template is never trained, so nothing in it rests.
             .safeAreaInset(edge: .bottom) {
-                if isBeingTrained, let timer = restTimer.timer {
+                if isBeingTrained, let clock = setClock.clock {
+                    SetClockBar(
+                        clock: clock, onPause: setClock.pause, onResume: setClock.resume,
+                        onCancel: setClock.cancel, onDone: { setClock.finish() }
+                    )
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                } else if isBeingTrained, let timer = restTimer.timer {
                     RestTimerBar(timer: timer, onAdjust: restTimer.adjust(by:), onPause: restTimer.pause, onResume: restTimer.resume) {
                         restTimer.stop()
                         guideAfterRest(of: timer.setID)
@@ -577,7 +599,10 @@ struct WorkoutEditorView: View {
                 }
             }
             .animation(.snappy, value: restTimer.timer == nil)
+            .animation(.snappy, value: setClock.clock == nil)
             .sensoryFeedback(.success, trigger: restTimer.finishedCount)
+            .sensoryFeedback(.success, trigger: setClock.reachedCount)
+            .onChange(of: setClock.endedCount) { _, _ in goOnAfterClock() }
             .onChange(of: restTimer.finishedCount) { _, _ in
                 guideAfterRest(of: restTimer.lastFinishedSetID)
             }
@@ -831,7 +856,8 @@ struct WorkoutEditorView: View {
     private func finish() {
         finishedAt = .now
         if isBeingTrained {
-            let open = session.plannedSets
+            // The set with the clock on it is done with the workout.
+            let open = session.plannedSets.filter { $0.id != setClock.clock?.setID }
             if !open.isEmpty {
                 openSetsOnSave = open
                 return
@@ -869,6 +895,7 @@ struct WorkoutEditorView: View {
 
     /// Saves the workout, or the template.
     private func saveWorkout() {
+        if isBeingTrained { setClock.finishWithWorkout(session, at: finishedAt ?? .now) }
         let trimmedName = workoutName.trimmingCharacters(in: .whitespacesAndNewlines)
         // A template without a name would be a blank card.
         session.name = session.isTemplate ? TemplateShelf.name(forTemplateOf: trimmedName) : trimmedName
@@ -941,6 +968,12 @@ struct WorkoutEditorView: View {
     /// setting's. In a superset only a round rests, on B's rest.
     private func startRest(after set: SetEntry) {
         guard isBeingTrained, let exercise = set.exercise else { return }
+        // Something else was trained: is the bike still going? The rest comes
+        // with the answer.
+        if let clock = setClock.clock, clock.setID != set.id {
+            setClock.ask(becauseOfTickOn: set.id)
+            return
+        }
         // The set is over, so its sides' rest is, whether another follows or not.
         if let timer = restTimer.timer, timer.kind == .betweenSides, timer.setID == set.id {
             restTimer.stop()
@@ -971,6 +1004,16 @@ struct WorkoutEditorView: View {
         restTimer.start(seconds: seconds, exerciseName: exercise.name, setID: set.id, kind: .betweenSides)
     }
 
+    /// The clock of a set ended here: its rest follows, or the one after the
+    /// set whose tick asked, and the guide goes on.
+    private func goOnAfterClock() {
+        guard isBeingTrained, let ended = setClock.lastEnded else { return }
+        if let id = ended.restAfter, let set = guideOrder.first(where: { $0.id == id }) {
+            startRest(after: set)
+        }
+        if restTimer.timer == nil { guide(after: ended.restAfter ?? ended.setID) }
+    }
+
     // MARK: - Guide
 
     /// Next on the keyboard: on to the set's next field, or from its last
@@ -984,6 +1027,11 @@ struct WorkoutEditorView: View {
         else { return }
         if let following = WorkoutGuide.field(after: field, in: WorkoutGuide.typedFields(of: set).map(\.id)) {
             focusedField = following
+            return
+        }
+        // Typed while the clock runs: the set is done when the clock is.
+        if setClock.clock?.setID == set.id {
+            focusedField = nil
             return
         }
         if !set.isDone {
@@ -1069,6 +1117,7 @@ struct WorkoutEditorView: View {
             get: { session.date },
             set: {
                 session.date = $0
+                setClock.cancel()
                 // A workout dated by hand is logged afterwards: the clock
                 // would time the logging.
                 runningWorkout.stopClock()

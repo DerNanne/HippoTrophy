@@ -23,12 +23,17 @@ final class WatchStore: NSObject {
     @ObservationIgnored private var sendTask: Task<Void, Never>?
     @ObservationIgnored private var restTask: Task<Void, Never>?
     @ObservationIgnored private var idleTask: Task<Void, Never>?
+    @ObservationIgnored private var clockTask: Task<Void, Never>?
+    /// Whether the watch asks if the clock of a set still goes on.
+    private(set) var isAskingAboutClock = false
     /// Whether the watch asks if the workout goes on.
     private(set) var isAskingWhetherItGoesOn = false
 
     private static let fileURL = URL.applicationSupportDirectory.appending(path: "watch-log.json")
     private static let notificationID = "rest-timer"
     private static let idleNotificationID = "idle-workout"
+    private static let plannedNotificationID = "set-clock-planned"
+    private static let questionNotificationID = "set-clock-question"
     /// How long a turn of the crown is left to settle before the iPhone hears
     /// of it.
     private static let settling: Duration = .seconds(2)
@@ -97,14 +102,15 @@ final class WatchStore: NSObject {
               let decoded = try? WatchWire.decode(WatchContext.self, from: data)
         else { return }
         let rest = log.rest
-        let owed = log.pending.count
+        let owed = log.pending.last?.seq
         log.receive(decoded)
         persist()
         checkIdle()
         checkMeasuring()
         if log.rest != rest { restChanged() }
-        // The workout ended over there: what was measured in it is owed.
-        if log.pending.count > owed { send(after: .zero) }
+        // The workout ended over there, or a timed set: what was measured in
+        // it is owed.
+        if let last = log.pending.last?.seq, last != owed { send(after: .zero) }
     }
 
     // MARK: - Sending
@@ -209,6 +215,7 @@ final class WatchStore: NSObject {
     /// the last change was made here: the iPhone's own reaches the wrist too.
     func checkIdle(at now: Date = .now) {
         idleTask?.cancel()
+        checkClock(at: now)
         let center = UNUserNotificationCenter.current()
         center.removePendingNotificationRequests(withIdentifiers: [Self.idleNotificationID])
         let verdict = log.idleVerdict(at: now)
@@ -217,12 +224,14 @@ final class WatchStore: NSObject {
         guard log.workout?.startedAt != nil, let idleSince = log.lastActivityAt else { return }
         if verdict == .end {
             log.finishIdle()
+            isAskingAboutClock = false
             persist()
             checkMeasuring()
             send(after: .zero)
             return
         }
-        if verdict == .active, log.lastActivityHere == true {
+        let clockRuns = log.workout?.clockedSet?.timing?.isPaused == false
+        if verdict == .active, log.lastActivityHere == true, !clockRuns {
             let content = UNMutableNotificationContent()
             content.title = "Still Training?"
             content.body = "Nothing has changed in your workout for an hour."
@@ -233,6 +242,8 @@ final class WatchStore: NSObject {
                 trigger: UNTimeIntervalNotificationTrigger(timeInterval: max(1, idleSince.addingTimeInterval(WorkoutIdle.asksAfter).timeIntervalSince(now)), repeats: false)
             ))
         }
+        // While a clock runs, it decides when to look again.
+        if let clock = log.workout?.clockedSet?.timing, !clock.isPaused { return }
         guard let next = WorkoutIdle.nextChange(idleSince: idleSince, after: now) else { return }
         idleTask = Task {
             try? await Task.sleep(for: .seconds(next.timeIntervalSince(now)))
@@ -243,6 +254,52 @@ final class WatchStore: NSObject {
 
     func goOn() {
         update { $0.goOn(at: .now) }
+    }
+
+    // MARK: - The clock of a set
+
+    /// Buzzes when the planned time is reached and when there is something to
+    /// ask, and looks again when the next of these is due. The notifications
+    /// are for a watch whose app sleeps, and only from here if the last change
+    /// was made here, like the one about a forgotten workout.
+    private func checkClock(at now: Date) {
+        clockTask?.cancel()
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: [Self.plannedNotificationID, Self.questionNotificationID])
+        let asks = log.asksAboutClock(at: now)
+        if asks, !isAskingAboutClock { WKInterfaceDevice.current().play(.notification) }
+        if isAskingAboutClock != asks { isAskingAboutClock = asks }
+        guard let workout = log.workout, let set = workout.clockedSet, let clock = set.timing else { return }
+
+        let name = workout.exercise(of: set)?.name ?? ""
+        if log.lastActivityHere == true {
+            if let planned = clock.plannedSeconds, let at = clock.plannedEnd, at > now {
+                notify(Self.plannedNotificationID, "\(DurationFormat.text(forSeconds: planned)) Reached", "\(name) goes on until you tap Done.", at: at, now: now)
+            }
+            if let at = clock.asksAt, at > now {
+                notify(Self.questionNotificationID, "\(name): Still Going?", "Open the app to answer.", at: at, now: now)
+            }
+        }
+
+        let reached = clock.plannedEnd.flatMap { $0 > now ? $0 : nil }
+        guard let next = [reached, clock.nextChange(after: now)].compactMap({ $0 }).min() else { return }
+        clockTask = Task {
+            try? await Task.sleep(for: .seconds(next.timeIntervalSince(now)))
+            guard !Task.isCancelled else { return }
+            if next == reached { WKInterfaceDevice.current().play(.success) }
+            checkIdle()
+        }
+    }
+
+    private func notify(_ id: String, _ title: String, _ body: String, at date: Date, now: Date) {
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        content.sound = .default
+        UNUserNotificationCenter.current().add(UNNotificationRequest(
+            identifier: id, content: content,
+            trigger: UNTimeIntervalNotificationTrigger(timeInterval: max(1, date.timeIntervalSince(now)), repeats: false)
+        ))
     }
 
     // MARK: - Rest

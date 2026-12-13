@@ -16,6 +16,8 @@ nonisolated enum WorkoutKind: String, Codable, CaseIterable {
     }
 
     static let bikeKey = "exercise-bike"
+    /// `ExerciseCategory.cardio`, whose exercises can be timed.
+    static let cardioCategory = "cardio"
 
     /// One kind where every exercise is of it, and strength otherwise: a bike
     /// to warm up makes no bike ride. A treadmill is walked or run on, and an
@@ -25,7 +27,7 @@ nonisolated enum WorkoutKind: String, Codable, CaseIterable {
             self = .strength
         } else if exercises.allSatisfy({ $0.catalogKey == Self.bikeKey }) {
             self = .indoorCycling
-        } else if exercises.allSatisfy({ $0.category == "cardio" }) {
+        } else if exercises.allSatisfy({ $0.category == Self.cardioCategory }) {
             self = .mixedCardio
         } else if exercises.allSatisfy({ $0.category == "mobility" }) {
             self = .flexibility

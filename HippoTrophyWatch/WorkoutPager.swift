@@ -10,6 +10,19 @@ struct WorkoutPager: View {
 
     private let store = WatchStore.shared
     @State private var page = Page.set
+    /// The time is being picked, as the answer to the question.
+    @State private var picksTime = false
+
+    private var clockedExerciseName: String {
+        guard let workout = store.log.workout, let set = workout.clockedSet else { return "Cardio" }
+        return workout.exercise(of: set)?.name ?? "Cardio"
+    }
+
+    private var clockQuestion: String {
+        guard let timing = store.log.workout?.clockedSet?.timing else { return "" }
+        let counted = "\(DurationFormat.text(forSeconds: Int(timing.elapsed(at: .now)))) on the clock"
+        return (timing.plannedSeconds.map { "\(counted), \(DurationFormat.text(forSeconds: $0)) planned." }) ?? "\(counted)."
+    }
 
     var body: some View {
         TabView(selection: $page) {
@@ -19,6 +32,8 @@ struct WorkoutPager: View {
                 Group {
                     if store.log.rest != nil {
                         RestPage()
+                    } else if let set = store.log.currentSet, let timing = set.clocked.clock {
+                        ClockPage(set: set, timing: timing)
                     } else {
                         SetPage()
                     }
@@ -35,7 +50,26 @@ struct WorkoutPager: View {
         } message: {
             Text("Nothing has changed for an hour. Finish ends it with your last set.")
         }
-        .alert("Measure Heart Rate?", isPresented: Binding(get: { store.log.asksAboutHeartRate && !store.isAskingWhetherItGoesOn }, set: { _ in })) {
+        .alert("\(clockedExerciseName): Still Going?", isPresented: Binding(get: { store.isAskingAboutClock && !picksTime }, set: { _ in })) {
+            Button("Keep Going") { store.update { $0.keepClockGoing(at: .now) } }
+            Button("Done Now") { store.update { $0.finishClock(at: .now) } }
+            Button("Set Time…") { picksTime = true }
+        } message: {
+            Text(clockQuestion)
+        }
+        .sheet(isPresented: $picksTime) {
+            if let timing = store.log.workout?.clockedSet?.timing {
+                ClockTimePage(timing: timing) { seconds in
+                    picksTime = false
+                    store.update { $0.finishClock(at: .now, after: seconds) }
+                }
+            }
+        }
+        // Answered on the iPhone meanwhile.
+        .onChange(of: store.log.workout?.clockedSet == nil) { _, isOver in
+            if isOver { picksTime = false }
+        }
+        .alert("Measure Heart Rate?", isPresented: Binding(get: { store.log.asksAboutHeartRate && !store.isAskingWhetherItGoesOn && !store.isAskingAboutClock }, set: { _ in })) {
             Button("Measure") { store.answerAboutHeartRate(true) }
             Button("Don't Measure", role: .cancel) { store.answerAboutHeartRate(false) }
         } message: {
@@ -210,8 +244,8 @@ private struct SetListRow: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Image(systemName: set.isDone ? "checkmark.circle.fill" : oneSideDone ? "circle.lefthalf.filled" : "circle")
-                .foregroundStyle(set.isDone || oneSideDone ? .green : .secondary)
+            Image(systemName: set.clocked.clock != nil ? "stopwatch" : set.isDone ? "checkmark.circle.fill" : oneSideDone ? "circle.lefthalf.filled" : "circle")
+                .foregroundStyle(set.isDone || oneSideDone || set.clocked.clock != nil ? .green : .secondary)
             if let side = set.side.title { SideBadge(title: String(side.prefix(1))).accessibilityLabel(side) }
             Text("\(set.setNumber)")
                 .font(.footnote.monospacedDigit().weight(isCurrent ? .bold : .regular))

@@ -175,6 +175,7 @@ enum BackupExporter {
             sideOrder: set.sideOrder,
             done: set.isDone,
             doneAt: set.doneAt,
+            timing: set.timing.flatMap(TimingRecord.init),
             values: set.sortedValues.map {
                 ValueRecord(key: $0.fieldKey, label: $0.label, type: $0.typeRawValue, text: $0.textValue, number: $0.numberValue)
             }

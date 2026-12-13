@@ -20,13 +20,16 @@ enum FieldType: String, CaseIterable, Codable {
     case text
     case number
     case time
+    /// Beats per minute, averaged over the set. A type of its own so that the
+    /// app knows which field a measurement belongs in — see `SetTiming`.
+    case heartRate
 
     /// The two fields a plain sets-and-reps exercise consists of, in the order
     /// a set row shows them.
     static let standard: [FieldType] = [.weight, .reps]
 
     /// The kinds a user configures freely, with a title of their own.
-    static let custom: [FieldType] = [.text, .number, .time]
+    static let custom: [FieldType] = [.text, .number, .time, .heartRate]
 
     var isStandard: Bool { Self.standard.contains(self) }
 
@@ -48,6 +51,7 @@ enum FieldType: String, CaseIterable, Codable {
         // "Time" invited a clock reading; the field measures how long something
         // took. The raw value stays `time`, because that is what is persisted.
         case .time: return "Duration"
+        case .heartRate: return "Heart Rate"
         }
     }
 
@@ -68,13 +72,14 @@ enum FieldType: String, CaseIterable, Codable {
         case .text: return "text"
         case .number: return "0"
         case .time: return "0:00"
+        case .heartRate: return "bpm"
         }
     }
 
     var keyboardType: UIKeyboardType {
         switch self {
         case .weight, .assistance, .number: return .decimalPad
-        case .reps: return .numberPad
+        case .reps, .heartRate: return .numberPad
         case .text: return .default
         case .time: return .numbersAndPunctuation
         }
@@ -119,7 +124,7 @@ enum FieldType: String, CaseIterable, Codable {
     private var allowsFraction: Bool? {
         switch self {
         case .text, .time: return nil
-        case .reps: return false
+        case .reps, .heartRate: return false
         case .weight, .assistance, .number: return true
         }
     }

@@ -10,6 +10,7 @@ enum TrainingEnd {
     /// alone since ends where it was taken up: its clock went on from there.
     static func finishForgotten(_ session: WorkoutSession, at endedAt: Date, automatically: Bool = true, running: RunningWorkoutCenter, in context: ModelContext) {
         guard let training = running.running, training.sessionID == session.id, let startedAt = training.startedAt else { return }
+        session.clockedSets.forEach { $0.clocked.giveUp(at: .now) }
         let endedAt = max(endedAt, training.resumedAt ?? endedAt)
         session.durationSeconds = max(0, Int(endedAt.timeIntervalSince(startedAt).rounded()))
         finish(session, at: endedAt, automatically: automatically, running: running, in: context)

@@ -41,6 +41,7 @@ enum WatchFieldKind: String, CaseIterable {
     case text
     case number
     case time
+    case heartRate
 }
 
 struct WatchSet: Codable, Equatable, Identifiable {
@@ -53,11 +54,40 @@ struct WatchSet: Codable, Equatable, Identifiable {
     var isDone: Bool
     /// When it was ticked off, on whichever device; see `SetEntry.doneAt`.
     var doneAt: Date?
+    /// How it was timed, or the clock running on it; see `SetTiming`.
+    var timing: SetTiming?
     var effortValue: Double?
     var values: [WatchValue]
 
     var side: SetSide {
         SetSide(rawValue: sideRawValue) ?? .both
+    }
+
+    /// The set as its clock sees it: `SetEntry.clocked`, on values.
+    var clocked: TimedSet {
+        get {
+            TimedSet(
+                timing: timing, isDone: isDone, doneAt: doneAt,
+                seconds: number(.time), heartRate: number(.heartRate),
+                logsHeartRate: values.contains { $0.kind == .heartRate }
+            )
+        }
+        set {
+            timing = newValue.timing
+            isDone = newValue.isDone
+            doneAt = newValue.doneAt
+            write(newValue.seconds, to: .time)
+            write(newValue.heartRate, to: .heartRate)
+        }
+    }
+
+    private func number(_ kind: WatchFieldKind) -> Int? {
+        values.first { $0.kind == kind }?.number.map { Int($0) }
+    }
+
+    private mutating func write(_ number: Int?, to kind: WatchFieldKind) {
+        guard let index = values.firstIndex(where: { $0.kind == kind }), self.number(kind) != number else { return }
+        values[index].number = number.map(Double.init)
     }
 }
 
@@ -103,6 +133,8 @@ struct WatchWorkout: Codable, Equatable, Identifiable {
     var usesUpID: UUID?
     var defaultRestSeconds: Int
     var betweenSidesRestSeconds: Int
+    /// Whether cardio offers Start, by the setting or by this workout's own.
+    var timesCardio: Bool?
     var exercises: [WatchExercise]
     var sets: [WatchSet]
 
@@ -112,6 +144,21 @@ struct WatchWorkout: Codable, Equatable, Identifiable {
 
     func sets(of exerciseID: UUID) -> [WatchSet] {
         sets.filter { $0.exerciseID == exerciseID }
+    }
+
+    /// The set with the clock on it, the one started first where both devices
+    /// started one.
+    var clockedSet: WatchSet? {
+        sets.filter { $0.clocked.clock != nil }
+            .min { ($0.timing?.startedAt ?? .distantFuture) < ($1.timing?.startedAt ?? .distantFuture) }
+    }
+
+    /// Whether `set` offers Start: an open set of a cardio exercise that has
+    /// something to fill, in a workout being trained, while no clock runs.
+    func offersStart(_ set: WatchSet) -> Bool {
+        startedAt != nil && timesCardio == true && !set.isDone && clockedSet == nil
+            && exercise(of: set)?.categoryRawValue == WorkoutKind.cardioCategory
+            && set.values.contains { $0.kind == .time || $0.kind == .heartRate }
     }
 
     /// Rates an exercise's sets on `scale` from now on, without the ratings

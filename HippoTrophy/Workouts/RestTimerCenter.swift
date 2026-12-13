@@ -130,7 +130,7 @@ final class RestTimerCenter: NSObject {
 
     // MARK: - Notification
 
-    private func askForNotificationsOnce() {
+    func askForNotificationsOnce() {
         Task {
             let center = UNUserNotificationCenter.current()
             guard await center.notificationSettings().authorizationStatus == .notDetermined else { return }
@@ -192,15 +192,18 @@ extension RestTimerCenter: UNUserNotificationCenterDelegate {
         willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
         // The app asks on screen itself.
-        notification.request.identifier == IdleWorkoutCenter.notificationID ? [] : [.sound]
+        [IdleWorkoutCenter.notificationID, SetClockCenter.questionID].contains(notification.request.identifier) ? [] : [.sound]
     }
 
-    /// The answers to "Still Training?". A tap on the notification itself
+    /// The answers to "Still Training?" and "Still Going?". A tap on the notification itself
     /// opens the app, which asks again.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         switch response.actionIdentifier {
         case IdleWorkoutCenter.goOnAction: await IdleWorkoutCenter.shared.goOn()
         case IdleWorkoutCenter.finishAction: await IdleWorkoutCenter.shared.finish()
+        case SetClockCenter.keepGoingAction: await SetClockCenter.shared.keepGoing()
+        case SetClockCenter.doneAction: await SetClockCenter.shared.finish()
+        case SetClockCenter.setTimeAction: await SetClockCenter.shared.pickTime()
         default: break
         }
     }

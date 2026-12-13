@@ -234,6 +234,11 @@
             "key" : "f4",
             "label" : "Route",
             "type" : "text"
+          },
+          {
+            "key" : "f5",
+            "label" : "Avg. Pulse",
+            "type" : "heartRate"
           }
         ],
         "muscleGroupNames" : [
@@ -2131,6 +2136,45 @@
                 ]
               }
             ]
+          },
+          {
+            "assistance" : "unassisted",
+            "catalogKey" : "exercise-bike",
+            "effortScale" : "off",
+            "exercise" : "Exercise Bike",
+            "instructions" : "",
+            "mode" : "bilateral",
+            "notes" : "",
+            "sets" : [
+              {
+                "done" : true,
+                "side" : "both",
+                "values" : [
+                  {
+                    "key" : "f1",
+                    "label" : "Duration",
+                    "number" : 140,
+                    "type" : "time"
+                  },
+                  {
+                    "key" : "f2",
+                    "label" : "Distance (km)",
+                    "type" : "number"
+                  },
+                  {
+                    "key" : "f3",
+                    "label" : "Level",
+                    "type" : "number"
+                  },
+                  {
+                    "key" : "f4",
+                    "label" : "Heart Rate",
+                    "number" : 128,
+                    "type" : "heartRate"
+                  }
+                ]
+              }
+            ]
           }
         ],
         "gym" : "Downtown Gym",
@@ -2281,6 +2325,12 @@
                     "label" : "Route",
                     "text" : "Riverside, Old Mill – Harbour, \"Runde 2\"",
                     "type" : "text"
+                  },
+                  {
+                    "key" : "f5",
+                    "label" : "Avg. Pulse",
+                    "number" : 151,
+                    "type" : "heartRate"
                   }
                 ]
               }
@@ -2342,6 +2392,47 @@
         "date" : "2026-09-28T16:00:00Z",
         "durationSeconds" : 4140,
         "exercises" : [
+          {
+            "assistance" : "unassisted",
+            "catalogKey" : "exercise-bike",
+            "effortScale" : "off",
+            "exercise" : "Exercise Bike",
+            "instructions" : "",
+            "mode" : "bilateral",
+            "notes" : "",
+            "sets" : [
+              {
+                "done" : true,
+                "side" : "both",
+                "values" : [
+                  {
+                    "key" : "f1",
+                    "label" : "Duration",
+                    "number" : 100,
+                    "type" : "time"
+                  },
+                  {
+                    "key" : "f2",
+                    "label" : "Distance (km)",
+                    "number" : 0.6,
+                    "type" : "number"
+                  },
+                  {
+                    "key" : "f3",
+                    "label" : "Level",
+                    "number" : 4,
+                    "type" : "number"
+                  },
+                  {
+                    "key" : "f4",
+                    "label" : "Heart Rate",
+                    "number" : 110,
+                    "type" : "heartRate"
+                  }
+                ]
+              }
+            ]
+          },
           {
             "assistance" : "unassisted",
             "catalogKey" : "barbell-bench-press",
@@ -3039,6 +3130,11 @@
             "key" : "f4",
             "label" : "Route",
             "type" : "text"
+          },
+          {
+            "key" : "f5",
+            "label" : "Avg. Pulse",
+            "type" : "heartRate"
           }
         ],
         "muscleGroupNames" : [
@@ -4962,6 +5058,45 @@
                 ]
               }
             ]
+          },
+          {
+            "assistance" : "unassisted",
+            "catalogKey" : "exercise-bike",
+            "effortScale" : "off",
+            "exercise" : "Exercise Bike",
+            "instructions" : "",
+            "mode" : "bilateral",
+            "notes" : "",
+            "sets" : [
+              {
+                "done" : true,
+                "side" : "both",
+                "values" : [
+                  {
+                    "key" : "f1",
+                    "label" : "Duration",
+                    "number" : 140,
+                    "type" : "time"
+                  },
+                  {
+                    "key" : "f2",
+                    "label" : "Distance (km)",
+                    "type" : "number"
+                  },
+                  {
+                    "key" : "f3",
+                    "label" : "Level",
+                    "type" : "number"
+                  },
+                  {
+                    "key" : "f4",
+                    "label" : "Heart Rate",
+                    "number" : 128,
+                    "type" : "heartRate"
+                  }
+                ]
+              }
+            ]
           }
         ],
         "gym" : "Downtown Gym",
@@ -5112,6 +5247,12 @@
                     "label" : "Route",
                     "text" : "Riverside, Old Mill – Harbour, \"Runde 2\"",
                     "type" : "text"
+                  },
+                  {
+                    "key" : "f5",
+                    "label" : "Avg. Pulse",
+                    "number" : 151,
+                    "type" : "heartRate"
                   }
                 ]
               }
@@ -5173,6 +5314,47 @@
         "date" : "2026-09-28T16:00:00Z",
         "durationSeconds" : 4140,
         "exercises" : [
+          {
+            "assistance" : "unassisted",
+            "catalogKey" : "exercise-bike",
+            "effortScale" : "off",
+            "exercise" : "Exercise Bike",
+            "instructions" : "",
+            "mode" : "bilateral",
+            "notes" : "",
+            "sets" : [
+              {
+                "done" : true,
+                "side" : "both",
+                "values" : [
+                  {
+                    "key" : "f1",
+                    "label" : "Duration",
+                    "number" : 100,
+                    "type" : "time"
+                  },
+                  {
+                    "key" : "f2",
+                    "label" : "Distance (km)",
+                    "number" : 0.6,
+                    "type" : "number"
+                  },
+                  {
+                    "key" : "f3",
+                    "label" : "Level",
+                    "number" : 4,
+                    "type" : "number"
+                  },
+                  {
+                    "key" : "f4",
+                    "label" : "Heart Rate",
+                    "number" : 110,
+                    "type" : "heartRate"
+                  }
+                ]
+              }
+            ]
+          },
           {
             "assistance" : "unassisted",
             "catalogKey" : "barbell-bench-press",
@@ -5863,6 +6045,11 @@
             "key" : "f4",
             "label" : "Route",
             "type" : "text"
+          },
+          {
+            "key" : "f5",
+            "label" : "Avg. Pulse",
+            "type" : "heartRate"
           }
         ],
         "muscleGroupNames" : [
@@ -7735,6 +7922,45 @@
                 ]
               }
             ]
+          },
+          {
+            "assistance" : "unassisted",
+            "catalogKey" : "exercise-bike",
+            "effortScale" : "off",
+            "exercise" : "Exercise Bike",
+            "instructions" : "",
+            "mode" : "bilateral",
+            "notes" : "",
+            "sets" : [
+              {
+                "done" : true,
+                "side" : "both",
+                "values" : [
+                  {
+                    "key" : "f1",
+                    "label" : "Duration",
+                    "number" : 140,
+                    "type" : "time"
+                  },
+                  {
+                    "key" : "f2",
+                    "label" : "Distance (km)",
+                    "type" : "number"
+                  },
+                  {
+                    "key" : "f3",
+                    "label" : "Level",
+                    "type" : "number"
+                  },
+                  {
+                    "key" : "f4",
+                    "label" : "Heart Rate",
+                    "number" : 128,
+                    "type" : "heartRate"
+                  }
+                ]
+              }
+            ]
           }
         ],
         "gym" : "Downtown Gym",
@@ -7900,6 +8126,12 @@
                     "label" : "Route",
                     "text" : "Riverside, Old Mill – Harbour, \"Runde 2\"",
                     "type" : "text"
+                  },
+                  {
+                    "key" : "f5",
+                    "label" : "Avg. Pulse",
+                    "number" : 151,
+                    "type" : "heartRate"
                   }
                 ]
               }
@@ -7961,6 +8193,47 @@
         "date" : "2026-09-28T16:00:00Z",
         "durationSeconds" : 4140,
         "exercises" : [
+          {
+            "assistance" : "unassisted",
+            "catalogKey" : "exercise-bike",
+            "effortScale" : "off",
+            "exercise" : "Exercise Bike",
+            "instructions" : "",
+            "mode" : "bilateral",
+            "notes" : "",
+            "sets" : [
+              {
+                "done" : true,
+                "side" : "both",
+                "values" : [
+                  {
+                    "key" : "f1",
+                    "label" : "Duration",
+                    "number" : 100,
+                    "type" : "time"
+                  },
+                  {
+                    "key" : "f2",
+                    "label" : "Distance (km)",
+                    "number" : 0.6,
+                    "type" : "number"
+                  },
+                  {
+                    "key" : "f3",
+                    "label" : "Level",
+                    "number" : 4,
+                    "type" : "number"
+                  },
+                  {
+                    "key" : "f4",
+                    "label" : "Heart Rate",
+                    "number" : 110,
+                    "type" : "heartRate"
+                  }
+                ]
+              }
+            ]
+          },
           {
             "assistance" : "unassisted",
             "catalogKey" : "barbell-bench-press",

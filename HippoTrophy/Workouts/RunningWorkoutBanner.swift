@@ -10,7 +10,7 @@ struct RunningWorkoutSlot: View {
 
     var body: some View {
         if let running = runningWorkout.running, let session = workout(withID: running.sessionID) {
-            RunningWorkoutBanner(name: session.name, startedAt: running.startedAt, rest: RestTimerCenter.shared.timer, open: open)
+            RunningWorkoutBanner(name: session.name, startedAt: running.startedAt, rest: RestTimerCenter.shared.timer, clock: SetClockCenter.shared.clock, open: open)
         } else if let ended = runningWorkout.lastFinished, ended.automatically, !ended.noticeClosed, let session = workout(withID: ended.sessionID) {
             EndedWorkoutNotice(session: session, endedAt: ended.endedAt, canResume: runningWorkout.canResume(session.id))
         }
@@ -26,11 +26,12 @@ struct RunningWorkoutSlot: View {
 }
 
 /// The workout being trained, at the top of a tab while it is left: its name,
-/// its clock and the rest, if one runs. A tap goes back in.
+/// its clock and the rest or the cardio running in it. A tap goes back in.
 struct RunningWorkoutBanner: View {
     let name: String
     let startedAt: Date?
     let rest: RestTimer?
+    let clock: SetClock?
     let open: () -> Void
 
     var body: some View {
@@ -74,7 +75,14 @@ struct RunningWorkoutBanner: View {
     /// The rest counts down here as it does in the editor's bar, on the
     /// system's clock.
     @ViewBuilder private var restLine: some View {
-        if let rest {
+        if let clock {
+            if clock.timing.isPaused {
+                Text("\(clock.exerciseName) paused · \(DurationFormat.text(forSeconds: Int(clock.timing.elapsed(at: .now))))")
+            } else {
+                Text("\(clock.exerciseName) · \(Text(clock.timing.countsFrom(at: .now), style: .timer))")
+                    .monospacedDigit()
+            }
+        } else if let rest {
             if let paused = rest.pausedRemaining {
                 Text("Rest paused · \(DurationFormat.text(forSeconds: Int(paused.rounded(.up))))")
             } else {

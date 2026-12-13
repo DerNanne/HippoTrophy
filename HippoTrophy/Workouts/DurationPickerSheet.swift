@@ -6,6 +6,9 @@ struct DurationPickerSheet: View {
     let title: String
     /// Whole seconds as logged on the value; nil means nothing logged yet.
     @Binding var totalSeconds: Int?
+    /// The longest it can have been, when that is known: more is taken back to
+    /// it, and there is always an answer, so nothing to clear.
+    var limit: Int?
 
     @Environment(\.dismiss) private var dismiss
     @State private var hours = 0
@@ -24,12 +27,19 @@ struct DurationPickerSheet: View {
 
                 Spacer(minLength: 0)
 
-                Button("Clear") {
-                    totalSeconds = nil
-                    dismiss()
+                if let limit {
+                    Text("No more than \(DurationFormat.text(forSeconds: limit)), the time on the clock.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .padding(.bottom, 12)
+                } else {
+                    Button("Clear") {
+                        totalSeconds = nil
+                        dismiss()
+                    }
+                    .padding(.bottom, 12)
+                    .disabled(totalSeconds == nil)
                 }
-                .padding(.bottom, 12)
-                .disabled(totalSeconds == nil)
             }
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
@@ -39,11 +49,11 @@ struct DurationPickerSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") {
-                        totalSeconds = DurationFormat.clampedSeconds(
+                        totalSeconds = min(limit ?? .max, DurationFormat.clampedSeconds(
                             hours: hours,
                             minutes: minutes,
                             seconds: seconds
-                        )
+                        ))
                         dismiss()
                     }
                 }

@@ -1,16 +1,16 @@
 import Foundation
 import SwiftData
 
-/// The store since a workout keeps the heart rate the watch measured in it:
-/// `heartRateData` on `WorkoutSession`.
+/// The store since a set can be timed from its start to its end:
+/// `timingData` on `SetEntry`.
 ///
 /// It lists the live model types, which is right only while it is the newest
 /// version. Before a model changes, the classes as they are here are copied
-/// into this enum and frozen (as `SchemaV1` to `SchemaV19` were), the change
-/// becomes `SchemaV21`, and a stage in `AppMigrationPlan` leads from one to the
+/// into this enum and frozen (as `SchemaV1` to `SchemaV20` were), the change
+/// becomes `SchemaV22`, and a stage in `AppMigrationPlan` leads from one to the
 /// other. `StoreFixtureTests` fails on a model change that skips this.
-nonisolated enum SchemaV20: VersionedSchema {
-    static var versionIdentifier: Schema.Version { Schema.Version(20, 0, 0) }
+nonisolated enum SchemaV21: VersionedSchema {
+    static var versionIdentifier: Schema.Version { Schema.Version(21, 0, 0) }
 
     static var models: [any PersistentModel.Type] {
         [
@@ -33,8 +33,8 @@ nonisolated enum SchemaV20: VersionedSchema {
 /// that is off by an added optional property is quietly migrated — so the
 /// plan is only as true as `StoreFixtureTests` keeps it.
 nonisolated enum AppMigrationPlan: SchemaMigrationPlan {
-    static var schemas: [any VersionedSchema.Type] { [SchemaV1.self, SchemaV2.self, SchemaV3.self, SchemaV4.self, SchemaV5.self, SchemaV6.self, SchemaV7.self, SchemaV8.self, SchemaV9.self, SchemaV10.self, SchemaV11.self, SchemaV12.self, SchemaV13.self, SchemaV14.self, SchemaV15.self, SchemaV16.self, SchemaV17.self, SchemaV18.self, SchemaV19.self, SchemaV20.self] }
-    static var stages: [MigrationStage] { [v1ToV2, v2ToV3, v3ToV4, v4ToV5, v5ToV6, v6ToV7, v7ToV8, v8ToV9, v9ToV10, v10ToV11, v11ToV12, v12ToV13, v13ToV14, v14ToV15, v15ToV16, v16ToV17, v17ToV18, v18ToV19, v19ToV20] }
+    static var schemas: [any VersionedSchema.Type] { [SchemaV1.self, SchemaV2.self, SchemaV3.self, SchemaV4.self, SchemaV5.self, SchemaV6.self, SchemaV7.self, SchemaV8.self, SchemaV9.self, SchemaV10.self, SchemaV11.self, SchemaV12.self, SchemaV13.self, SchemaV14.self, SchemaV15.self, SchemaV16.self, SchemaV17.self, SchemaV18.self, SchemaV19.self, SchemaV20.self, SchemaV21.self] }
+    static var stages: [MigrationStage] { [v1ToV2, v2ToV3, v3ToV4, v4ToV5, v5ToV6, v6ToV7, v7ToV8, v8ToV9, v9ToV10, v10ToV11, v11ToV12, v12ToV13, v13ToV14, v14ToV15, v15ToV16, v16ToV17, v17ToV18, v18ToV19, v19ToV20, v20ToV21] }
 
     /// Adds `catalogKey`, nil for every exercise already there: before the
     /// catalog, every exercise was the user's own. Which of them match a
@@ -153,18 +153,44 @@ nonisolated enum AppMigrationPlan: SchemaMigrationPlan {
     /// Adds `heartRateData` to every workout, nil: until the watch measured,
     /// nobody did.
     static var v19ToV20: MigrationStage { .lightweight(fromVersion: SchemaV19.self, toVersion: SchemaV20.self) }
+
+    /// Adds `timingData` to every set, nil: until there was a Start, nobody
+    /// said when a set began. And the heart rate the catalog's exercises
+    /// logged as a number takes the type there is for it now, with every value
+    /// logged; `BackupFileV28.upgraded()` does the same for a backup.
+    ///
+    /// Before the step, on `SchemaV20`'s frozen types, whose shape holds the
+    /// new type as well as the old: it is only a word to them.
+    static var v20ToV21: MigrationStage {
+        .custom(fromVersion: SchemaV20.self, toVersion: SchemaV21.self, willMigrate: { context in
+            for definition in try context.fetch(FetchDescriptor<SchemaV20.ExerciseDefinition>(predicate: #Predicate { $0.catalogKey != nil })) {
+                for field in definition.fields
+                where BackupFileV28.isHeartRate(label: field.label, type: field.typeRawValue, catalogKey: definition.catalogKey) {
+                    field.typeRawValue = "heartRate"
+                }
+            }
+            for entry in try context.fetch(FetchDescriptor<SchemaV20.ExerciseEntry>(predicate: #Predicate { $0.catalogKey != nil })) {
+                for value in entry.sets.flatMap(\.values)
+                where BackupFileV28.isHeartRate(label: value.label, type: value.typeRawValue, catalogKey: entry.catalogKey) {
+                    value.typeRawValue = "heartRate"
+                    value.numberValue = value.numberValue?.rounded()
+                }
+            }
+            try context.save()
+        }, didMigrate: nil)
+    }
 }
 
 enum AppSchema {
     /// The models as the app writes them today, for containers that never
     /// meet a stored file — previews and tests.
-    static let models = SchemaV20.models
+    static let models = SchemaV21.models
 
     /// The store the app runs on, brought up to the current version. Without a
     /// URL it is the store `.modelContainer(for:)` used before there were
     /// versions, so a device keeps its data across that change.
     static func openStore(at url: URL? = nil) throws -> ModelContainer {
-        let schema = Schema(versionedSchema: SchemaV20.self)
+        let schema = Schema(versionedSchema: SchemaV21.self)
         let configuration = url.map { ModelConfiguration(schema: schema, url: $0) } ?? ModelConfiguration(schema: schema)
         return try ModelContainer(for: schema, migrationPlan: AppMigrationPlan.self, configurations: configuration)
     }

@@ -18,7 +18,7 @@ struct LoggedValueText: View {
             Text(unit.formatted(kilograms: value.numberValue ?? 0))
         case .reps:
             Text("\(Int(value.numberValue ?? 0))")
-        case .text, .number, .time:
+        case .text, .number, .time, .heartRate:
             Text(value.displayText(unit: unit))
         }
     }

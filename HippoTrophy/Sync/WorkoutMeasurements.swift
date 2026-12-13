@@ -1,9 +1,10 @@
 import Foundation
 
 /// What this app measured in a workout and the web app neither shows nor
-/// sends back: the time each set was done, and the heart rate. The sync format leaves it out on
-/// purpose — nobody edits a measurement — but a workout changed in the web app
-/// is written anew, and what was measured must not go with the old one.
+/// sends back: the time each set was done, how it was timed, and the heart
+/// rate. The sync format leaves it out on purpose — nobody edits a
+/// measurement — but a workout changed in the web app is written anew, and
+/// what was measured must not go with the old one.
 ///
 /// Kept beside the workout as it was when this was read, so a changed one can
 /// be laid against it.
@@ -11,16 +12,20 @@ struct WorkoutMeasurements: Equatable {
     private let workout: SyncWorkout
     /// The time of each set, entry by entry, as `workout` has them.
     private let doneAt: [[Date?]]
+    /// How each set was timed, likewise.
+    private let timings: [[TimingRecord?]]
     private let heartRate: HeartRate?
 
     init(_ record: WorkoutRecord) {
         workout = SyncWorkout(record)
         doneAt = record.exercises.map { $0.sets.map(\.doneAt) }
+        timings = record.exercises.map { $0.sets.map(\.timing) }
         heartRate = record.heartRate
     }
 
     /// `changed` with what was measured put back: each set that is still done
-    /// gets the time of the set it was.
+    /// gets the time of the set it was. A duration corrected in the web app
+    /// takes its heart rate along, as it does here.
     func restored(to changed: WorkoutRecord) -> WorkoutRecord {
         var result = changed
         result.heartRate = heartRate
@@ -33,7 +38,11 @@ struct WorkoutMeasurements: Equatable {
                     new: new.map { SyncSet(changed.exercises[index].sets[$0]) }
                 )
                 for pair in pairs where result.exercises[index].sets[new[pair.new]].done {
-                    result.exercises[index].sets[new[pair.new]].doneAt = doneAt[source][old[pair.old]]
+                    var set = result.exercises[index].sets[new[pair.new]]
+                    set.doneAt = doneAt[source][old[pair.old]]
+                    set.timing = timings[source][old[pair.old]]
+                    if set.timing != nil { set.clocked.measure(heartRate) }
+                    result.exercises[index].sets[new[pair.new]] = set
                 }
             }
         }

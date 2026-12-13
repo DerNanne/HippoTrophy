@@ -132,6 +132,6 @@ struct WorkoutReportReadingTests {
             "Pull-Up + Cable Fly: A1 B1 A2 A3 B2",
             "Dumbbell Row (with Push-Up)",
         ])
-        #expect(data.skippedNames == ["Push-Up", "Farmer's Carry", "Rowing Erg"])
+        #expect(data.skippedNames == ["Exercise Bike", "Push-Up", "Farmer's Carry", "Rowing Erg"])
     }
 }

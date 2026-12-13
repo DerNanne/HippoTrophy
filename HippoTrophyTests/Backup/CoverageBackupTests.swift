@@ -42,12 +42,74 @@ struct CoverageBackupTests {
     }
 
     /// Fails the day the format changes, on purpose: the file here is then
-    /// kept as `CoverageBackup-v28.json`, with a frozen reader, a step to the
+    /// kept as `CoverageBackup-v29.json`, with a frozen reader, a step to the
     /// new format and a test like the ones below; a copy in the new format
     /// takes its place, in the package too.
-    @Test func formatTwentyEightIsWhatThisFileIsIn() throws {
-        #expect(BackupFile.currentFormatVersion == 28)
-        #expect(try CoverageBackup.read().formatVersion == 28)
+    @Test func formatTwentyNineIsWhatThisFileIsIn() throws {
+        #expect(BackupFile.currentFormatVersion == 29)
+        #expect(try CoverageBackup.read().formatVersion == 29)
+    }
+
+    /// Format 29 brings a field type for the heart rate, which the catalog's
+    /// exercises take on the way, and how a set was timed. This file is the
+    /// format-28 one with two rides on the bike, both timed, and a heart rate
+    /// on the user's own Running.
+    @Test func formatTwentyNineIsFormatTwentyEightWithTimedSets() throws {
+        let encoder = BackupCoding.encoder
+        let twentyEight = try CoverageBackup.readFormatTwentyEight()
+        #expect(twentyEight.workouts?.flatMap(\.exercises).flatMap(\.sets).allSatisfy { $0.timing == nil } == true)
+        let raw = try BackupCoding.decoder.decode(BackupFileV28.self, from: CoverageBackup.data("CoverageBackup-v28"))
+        #expect(raw.exercises?.first { $0.catalogKey == "exercise-bike" }?.fields.last?.type == "number")
+        #expect(twentyEight.exercises?.first { $0.catalogKey == "exercise-bike" }?.fields.last?.type == "heartRate")
+
+        let current = try CoverageBackup.read()
+        let exercises = current.exercises?.map { exercise in
+            var exercise = exercise
+            if exercise.name == "Running" { exercise.fields.removeAll { $0.type == "heartRate" } }
+            return exercise
+        }
+        let workouts = current.workouts?.map { workout in
+            var workout = workout
+            workout.exercises.removeAll { $0.catalogKey == "exercise-bike" }
+            for entry in workout.exercises.indices {
+                for set in workout.exercises[entry].sets.indices {
+                    workout.exercises[entry].sets[set].values.removeAll { $0.type == "heartRate" }
+                }
+            }
+            return workout
+        }
+        #expect(try encoder.encode(workouts) == encoder.encode(twentyEight.workouts))
+        #expect(try encoder.encode(exercises) == encoder.encode(twentyEight.exercises))
+        #expect(try encoder.encode(current.machines) == encoder.encode(twentyEight.machines))
+        #expect(try encoder.encode(current.gyms) == encoder.encode(twentyEight.gyms))
+        #expect(try encoder.encode(current.templates) == encoder.encode(twentyEight.templates))
+    }
+
+    /// The format-28 file arrives whole: imported, it exports as the
+    /// format-29 file it was brought forward to.
+    @Test func theFormatTwentyEightFileArrivesWhole() throws {
+        let twentyEight = try CoverageBackup.readFormatTwentyEight()
+        let context = ModelContext(try ModelContainer(for: Schema(AppSchema.models), configurations: ModelConfiguration(isStoredInMemoryOnly: true)))
+        try CoverageBackup.importFile(twentyEight, into: context)
+        try CoverageBackup.expectExport(of: context, toBe: twentyEight)
+    }
+
+    /// The format-28 package still brings both photos.
+    @Test func theFormatTwentyEightPackageArrivesWhole() throws {
+        let package = try CoverageBackup.packageFormatTwentyEight()
+        #expect(package.file.formatVersion == BackupFile.currentFormatVersion)
+        #expect(package.photos.count == 2)
+        #expect(package.missingPhotoCount == 0)
+    }
+
+    /// What the catalog's bike and treadmill logged as a number is a heart
+    /// rate now. A field of the user's own stays what it was made.
+    @Test func onlyTheCatalogsHeartRateTakesTheNewType() {
+        #expect(BackupFileV28.isHeartRate(label: "Heart Rate", type: "number", catalogKey: "treadmill"))
+        #expect(BackupFileV28.isHeartRate(label: "heart rate", type: "number", catalogKey: "exercise-bike"))
+        #expect(!BackupFileV28.isHeartRate(label: "Heart Rate", type: "number", catalogKey: nil))
+        #expect(!BackupFileV28.isHeartRate(label: "Level", type: "number", catalogKey: "exercise-bike"))
+        #expect(!BackupFileV28.isHeartRate(label: "Heart Rate", type: "text", catalogKey: "treadmill"))
     }
 
     /// Format 28 brings the heart rate of a workout. A format-27 file has
@@ -57,7 +119,7 @@ struct CoverageBackupTests {
         let twentySeven = try CoverageBackup.readFormatTwentySeven()
         #expect(twentySeven.workouts?.allSatisfy { $0.heartRate == nil } == true)
 
-        let current = try CoverageBackup.read()
+        let current = try CoverageBackup.readFormatTwentyEight()
         let workouts = current.workouts?.map { workout in
             var workout = workout
             workout.heartRate = nil
@@ -1011,6 +1073,19 @@ struct CoverageBackupTests {
         #expect(workouts.contains { $0.heartRate?.parts.count == 1 }, "a workout measured in one go")
         #expect(workouts.contains { ($0.heartRate?.parts.count ?? 0) > 1 }, "a workout measured with a gap")
         #expect(workouts.contains { $0.heartRate == nil }, "a workout not measured")
+
+        // Timed sets
+        let timed = sets.filter { $0.timing != nil }
+        #expect(timed.contains { $0.timing?.pauses.isEmpty == false && $0.timing?.heartRate != nil }, "a set timed with a pause and measured")
+        #expect(timed.contains { set in
+            set.timing?.heartRate == nil && set.values.contains { $0.type == FieldType.heartRate.rawValue && $0.number != nil }
+        }, "a heart rate typed into a timed set")
+        #expect(timed.contains { set in
+            set.values.contains { $0.type == FieldType.time.rawValue && $0.number.map { Int($0) } != set.timing?.seconds }
+        }, "a duration corrected after Done")
+        #expect(entries.contains { entry in
+            entry.catalogKey == nil && entry.sets.contains { $0.values.contains { $0.type == FieldType.heartRate.rawValue } }
+        }, "a heart rate in an own exercise")
 
         // Workouts
         #expect(workouts.contains { $0.name.isEmpty }, "no name")

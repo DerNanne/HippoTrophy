@@ -47,6 +47,8 @@ struct ExercisePreview: Equatable {
             return Cell(title: title, value: pick(["12", "12", "10"]))
         case .time:
             return Cell(title: title, value: pick(["1:30", "1:30", "1:15"]))
+        case .heartRate:
+            return Cell(title: title, value: pick(["142", "142", "148"]))
         case .text:
             return Cell(title: title, value: "Text")
         }

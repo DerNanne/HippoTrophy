@@ -25,6 +25,8 @@ nonisolated enum SettingsKey {
     /// nothing of them; the rests themselves stay as they were set. On until
     /// it is turned off.
     static let usesRestTimer = "usesRestTimer"
+    /// Whether sets of cardio offer Start. On until it is turned off.
+    static let timesCardio = "timesCardio"
     /// The rest after a set, in seconds, for an exercise without one of its
     /// own; 0 is no rest timer. Unset means `RestDuration.defaultSeconds`.
     static let defaultRestSeconds = "defaultRestSeconds"
@@ -111,6 +113,7 @@ struct SettingsView: View {
     @AppStorage(SettingsKey.guideThroughWorkout) private var guideThroughWorkout = true
     @AppStorage(SettingsKey.deleteUnusedDayVariants) private var deleteUnusedDayVariants = false
     @AppStorage(SettingsKey.usesRestTimer) private var usesRestTimer = true
+    @AppStorage(SettingsKey.timesCardio) private var timesCardio = true
     @AppStorage(SettingsKey.defaultRestSeconds) private var defaultRestSeconds = RestDuration.defaultSeconds
     @AppStorage(SettingsKey.betweenSidesRestSeconds) private var betweenSidesRestSeconds = RestDuration.defaultBetweenSidesSeconds
     @AppStorage(SettingsKey.showActivityGraph) private var showActivityGraph = true
@@ -220,6 +223,7 @@ struct SettingsView: View {
                         }
                     }
                     .disabled(!usesRestTimer)
+                    Toggle("Time Cardio", isOn: $timesCardio)
                     Picker("Rate Effort", selection: effortScale) {
                         ForEach(EffortScale.allCases) { scale in
                             Text(scale.name).tag(scale)
@@ -233,7 +237,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Workout Editor")
                 } footer: {
-                    Text("Collapsing keeps only the exercise you are working on expanded. Last Performance puts what you logged for that exercise the time before under its name, so you can see what to beat without opening the history. Instructions and Notes puts an exercise's instructions and note there too; off, the note button still opens them. Start with One Set adds the first set the moment an exercise is added, instead of leaving it empty. A set counts once it is ticked off. Guide Through Workout highlights the set to do next; Next on the keyboard goes from weight to reps and then ticks the set off, and when the rest is over the next set is ready to type into. Rest Timer off means no rest is timed, not even for an exercise with a rest of its own; the times are kept for when you turn it on again. Rate Effort is how newly added exercises rate their sets — Reps in Reserve counts the reps you had left, 0 meaning failure. Exercises already logged keep the way they were rated. Show Left and Right is for exercises logged L/R: a tab per side, or one list going from side to side. These are what every workout starts with; the editor's own Editor Settings change them for one workout.")
+                    Text("Collapsing keeps only the exercise you are working on expanded. Last Performance puts what you logged for that exercise the time before under its name, so you can see what to beat without opening the history. Instructions and Notes puts an exercise's instructions and note there too; off, the note button still opens them. Start with One Set adds the first set the moment an exercise is added, instead of leaving it empty. A set counts once it is ticked off. Guide Through Workout highlights the set to do next; Next on the keyboard goes from weight to reps and then ticks the set off, and when the rest is over the next set is ready to type into. Rest Timer off means no rest is timed, not even for an exercise with a rest of its own; the times are kept for when you turn it on again. Time Cardio puts a Start button on the sets of cardio exercises, here and on the watch: Done then fills in the time trained and, with a watch measuring, the average heart rate. You can always just tick a set off instead. Rate Effort is how newly added exercises rate their sets — Reps in Reserve counts the reps you had left, 0 meaning failure. Exercises already logged keep the way they were rated. Show Left and Right is for exercises logged L/R: a tab per side, or one list going from side to side. These are what every workout starts with; the editor's own Editor Settings change them for one workout.")
                 }
 
                 Section {

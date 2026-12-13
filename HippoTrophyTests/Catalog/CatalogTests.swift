@@ -216,7 +216,7 @@ struct CatalogTests {
             #expect(exercise.sides == .both, "\(exercise.key)")
             #expect(exercise.fieldRecords.first?.type == "time", "\(exercise.key)")
             #expect(exercise.fieldRecords.map(\.label).contains("Distance (km)"), "\(exercise.key)")
-            #expect(exercise.fieldRecords.map(\.label).contains("Heart Rate"), "\(exercise.key)")
+            #expect(exercise.fieldRecords.first { $0.label == "Heart Rate" }?.type == "heartRate", "\(exercise.key)")
         }
         #expect(bike.name == "Exercise Bike")
         #expect(bike.fieldRecords.map(\.label) == ["Duration", "Distance (km)", "Level", "Heart Rate"])

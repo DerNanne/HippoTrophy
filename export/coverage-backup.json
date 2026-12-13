@@ -365,6 +365,11 @@
           "key" : "f4",
           "label" : "Route",
           "type" : "text"
+        },
+        {
+          "key" : "f5",
+          "label" : "Avg. Pulse",
+          "type" : "heartRate"
         }
       ],
       "muscleGroupNames" : [
@@ -550,7 +555,7 @@
         {
           "key" : "f4",
           "label" : "Heart Rate",
-          "type" : "number"
+          "type" : "heartRate"
         }
       ],
       "muscleGroupNames" : [
@@ -3378,7 +3383,7 @@
         {
           "key" : "f4",
           "label" : "Heart Rate",
-          "type" : "number"
+          "type" : "heartRate"
         }
       ],
       "muscleGroupNames" : [
@@ -3396,7 +3401,7 @@
     }
   ],
   "exportedAt" : "2026-10-03T12:00:00Z",
-  "formatVersion" : 28,
+  "formatVersion" : 29,
   "gyms" : [
     {
       "machines" : [
@@ -4340,6 +4345,59 @@
       "exercises" : [
         {
           "assistance" : "unassisted",
+          "catalogKey" : "exercise-bike",
+          "effortScale" : "off",
+          "exercise" : "Exercise Bike",
+          "instructions" : "",
+          "mode" : "bilateral",
+          "notes" : "",
+          "sets" : [
+            {
+              "done" : true,
+              "doneAt" : "2026-09-28T16:02:05Z",
+              "side" : "both",
+              "timing" : {
+                "heartRate" : 110,
+                "pauses" : [
+                  {
+                    "from" : "2026-09-28T16:01:05Z",
+                    "to" : "2026-09-28T16:01:25Z"
+                  }
+                ],
+                "seconds" : 100,
+                "startedAt" : "2026-09-28T16:00:05Z"
+              },
+              "values" : [
+                {
+                  "key" : "f1",
+                  "label" : "Duration",
+                  "number" : 100,
+                  "type" : "time"
+                },
+                {
+                  "key" : "f2",
+                  "label" : "Distance (km)",
+                  "number" : 0.6,
+                  "type" : "number"
+                },
+                {
+                  "key" : "f3",
+                  "label" : "Level",
+                  "number" : 4,
+                  "type" : "number"
+                },
+                {
+                  "key" : "f4",
+                  "label" : "Heart Rate",
+                  "number" : 110,
+                  "type" : "heartRate"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "assistance" : "unassisted",
           "catalogKey" : "barbell-bench-press",
           "effortScale" : "levels",
           "exercise" : "Barbell Bench Press",
@@ -4858,6 +4916,12 @@
                   "label" : "Route",
                   "text" : "Riverside, Old Mill – Harbour, \"Runde 2\"",
                   "type" : "text"
+                },
+                {
+                  "key" : "f5",
+                  "label" : "Avg. Pulse",
+                  "number" : 151,
+                  "type" : "heartRate"
                 }
               ]
             }
@@ -5386,6 +5450,53 @@
                   "label" : "Tempo",
                   "text" : "langsam",
                   "type" : "text"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "assistance" : "unassisted",
+          "catalogKey" : "exercise-bike",
+          "effortScale" : "off",
+          "exercise" : "Exercise Bike",
+          "instructions" : "",
+          "mode" : "bilateral",
+          "notes" : "",
+          "sets" : [
+            {
+              "done" : true,
+              "doneAt" : "2026-09-24T06:00:15Z",
+              "side" : "both",
+              "timing" : {
+                "pauses" : [
+
+                ],
+                "seconds" : 145,
+                "startedAt" : "2026-09-24T05:57:50Z"
+              },
+              "values" : [
+                {
+                  "key" : "f1",
+                  "label" : "Duration",
+                  "number" : 140,
+                  "type" : "time"
+                },
+                {
+                  "key" : "f2",
+                  "label" : "Distance (km)",
+                  "type" : "number"
+                },
+                {
+                  "key" : "f3",
+                  "label" : "Level",
+                  "type" : "number"
+                },
+                {
+                  "key" : "f4",
+                  "label" : "Heart Rate",
+                  "number" : 128,
+                  "type" : "heartRate"
                 }
               ]
             }

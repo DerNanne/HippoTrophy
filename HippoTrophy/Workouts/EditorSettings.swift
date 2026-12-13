@@ -9,6 +9,8 @@ nonisolated struct EditorSettings: Equatable {
     var startWithOneSet: Bool
     var guideThroughWorkout: Bool
     var usesRestTimer: Bool
+    /// Whether sets of cardio offer Start: see `SetTiming`.
+    var timesCardio: Bool
     var defaultRestSeconds: Int
     var betweenSidesRestSeconds: Int
     /// How exercises added from here on rate their sets.
@@ -44,6 +46,7 @@ nonisolated struct EditorSettingsOverrides: Codable, Equatable {
     var startWithOneSet: Bool?
     var guideThroughWorkout: Bool?
     var usesRestTimer: Bool?
+    var timesCardio: Bool?
     var defaultRestSeconds: Int?
     var betweenSidesRestSeconds: Int?
     var effortScale: EffortScale?
@@ -61,6 +64,7 @@ nonisolated struct EditorSettingsOverrides: Codable, Equatable {
             startWithOneSet: startWithOneSet ?? defaults.startWithOneSet,
             guideThroughWorkout: guideThroughWorkout ?? defaults.guideThroughWorkout,
             usesRestTimer: usesRestTimer ?? defaults.usesRestTimer,
+            timesCardio: timesCardio ?? defaults.timesCardio,
             defaultRestSeconds: defaultRestSeconds ?? defaults.defaultRestSeconds,
             betweenSidesRestSeconds: betweenSidesRestSeconds ?? defaults.betweenSidesRestSeconds,
             effortScale: effortScale ?? defaults.effortScale,

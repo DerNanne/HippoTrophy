@@ -40,6 +40,7 @@ final class IdleWorkoutCenter {
 
     func start(with container: ModelContainer) {
         self.container = container
+        SetClockCenter.shared.start(with: container)
         running.onChange = { [weak self] in self?.refresh() }
         NotificationCenter.default.addObserver(forName: ModelContext.didSave, object: nil, queue: .main) { [weak self] note in
             let changed = Self.changesTraining(note.userInfo)
@@ -54,7 +55,7 @@ final class IdleWorkoutCenter {
                 UNNotificationAction(identifier: Self.finishAction, title: "Finish Workout"),
             ],
             intentIdentifiers: []
-        )])
+        ), SetClockCenter.notificationCategory])
         refresh()
     }
 
@@ -84,6 +85,14 @@ final class IdleWorkoutCenter {
 
     func refresh(at now: Date = .now) {
         task?.cancel()
+        SetClockCenter.shared.refresh(at: now)
+        // While a clock runs, the question is whether that goes on. One that
+        // stands still says nothing, and an hour is an hour again.
+        if let clock = SetClockCenter.shared.clock, !clock.timing.isPaused {
+            isAsking = false
+            removeNotification()
+            return
+        }
         guard let idleSince else {
             isAsking = false
             removeNotification()
@@ -132,6 +141,15 @@ final class IdleWorkoutCenter {
         end(idleSince: idleSince, orAt: .now)
     }
 
+    /// The clock of a set was given up, two hours after it asked: the workout
+    /// is as forgotten as one without a change for as long.
+    func endForgotten() {
+        guard let idleSince else { return }
+        isAsking = false
+        removeNotification()
+        end(idleSince: idleSince, orAt: nil)
+    }
+
     /// Ends the workout with its last set, or with `fallback` where nothing is
     /// done. Without one it stays open: there is nothing to finish, and
     /// nothing is ever deleted by itself.
@@ -139,8 +157,10 @@ final class IdleWorkoutCenter {
         guard let container, let training = running.running else { return }
         let context = container.mainContext
         let id = training.sessionID
-        guard let session = try? context.fetch(FetchDescriptor<WorkoutSession>(predicate: #Predicate { $0.id == id })).first,
-              let endedAt = TrainingEnd.end(of: session, idleSince: idleSince) ?? fallback
+        guard let session = try? context.fetch(FetchDescriptor<WorkoutSession>(predicate: #Predicate { $0.id == id })).first else { return }
+        // A clock left standing still: the set is what was trained until then.
+        session.clockedSets.forEach { $0.clocked.giveUp(at: .now) }
+        guard let endedAt = TrainingEnd.end(of: session, idleSince: idleSince) ?? fallback
         else { return }
         TrainingEnd.finishForgotten(session, at: endedAt, automatically: fallback == nil, running: running, in: context)
         try? context.save()

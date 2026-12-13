@@ -54,6 +54,12 @@ final class FieldValue {
         set { numberValue = newValue.map(Double.init) }
     }
 
+    /// Beats per minute of a `.heartRate` value.
+    var beatsPerMinute: Int? {
+        get { numberValue.map { Int($0) } }
+        set { numberValue = newValue.map(Double.init) }
+    }
+
     /// True when the field was left unfilled.
     var isEmpty: Bool {
         Self.isEmpty(textValue: textValue, numberValue: numberValue)
@@ -75,7 +81,7 @@ final class FieldValue {
         case .weight, .assistance:
             guard let numberValue else { return "" }
             return unit.number(fromKilograms: numberValue)
-        case .reps:
+        case .reps, .heartRate:
             guard let numberValue else { return "" }
             return String(Int(numberValue))
         case .number:
@@ -116,7 +122,7 @@ final class FieldValue {
             // 60.001 the moment the row is shown in pounds.
             if let parsed, let numberValue, abs(parsed - numberValue) <= unit.storageTolerance { return }
             if numberValue != parsed { numberValue = parsed }
-        case .reps:
+        case .reps, .heartRate:
             let parsed = FieldType.wholeNumber(fromInput: input).map(Double.init)
             if numberValue != parsed { numberValue = parsed }
         case .number:
@@ -167,7 +173,7 @@ final class FieldValue {
             // carries over — as the whole seconds a duration is stored in.
             let seconds = numberValue.map { min(max(Int($0.rounded()), 0), DurationFormat.maxSeconds) }
             return (nil, seconds.map(Double.init), false)
-        case (_, .reps):
+        case (_, .reps), (_, .heartRate):
             return (nil, numberValue.map { $0.rounded() }, false)
         default:
             return (nil, numberValue, false)

@@ -97,6 +97,24 @@ final class WorkoutSession {
             .filter { !$0.isDone }
     }
 
+    /// The sets with a clock running on them, paused or not: one, unless both
+    /// devices started one before they heard of each other.
+    var clockedSets: [SetEntry] {
+        exercises
+            .sorted { $0.orderIndex < $1.orderIndex }
+            .flatMap(\.sortedSets)
+            .filter { $0.timingData != nil && $0.clocked.clock != nil }
+    }
+
+    /// Writes what was measured into the heart rate fields of the timed sets:
+    /// after a measurement arrived, or a duration was corrected.
+    func measureTimedSets() {
+        guard let heartRate else { return }
+        for set in exercises.flatMap(\.sets) where set.timingData != nil {
+            set.clocked.measure(heartRate)
+        }
+    }
+
     /// Whether there is anything to start a template from: an exercise with
     /// a value in a set — done or planned, a plan is what a template is — or
     /// with instructions. A note does not count: it stays with its workout,
