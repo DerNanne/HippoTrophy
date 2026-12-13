@@ -341,6 +341,7 @@ final class SyncCenter {
             }
             for id in notice.touchedWorkouts {
                 target.workouts[id] = notice.before.workouts[id]
+                target.measurements[id] = notice.before.measurements[id]
             }
             for id in notice.touchedExercises {
                 target.exercises[id] = notice.before.exercises[id]

@@ -251,6 +251,80 @@ struct InboxSyncTests {
         #expect(try workouts().map(\.id) == [chest.id])
     }
 
+    /// A workout with a set done at each of `times`, nil for a set without one.
+    private func addTimedWorkout(_ times: [Date?]) throws -> WorkoutSession {
+        let session = WorkoutSession(name: "Timed", date: Date(timeIntervalSinceReferenceDate: 800_100_000))
+        context.insert(session)
+        let entry = ExerciseEntry(name: "Bench", orderIndex: 0, definitionID: bench.id, effortScale: .off, session: session)
+        context.insert(entry)
+        session.exercises.append(entry)
+        for (index, time) in times.enumerated() {
+            let set = SetEntry(setNumber: index + 1, isDone: true, doneAt: time, exercise: entry)
+            context.insert(set)
+            entry.sets.append(set)
+            let value = FieldValue(fieldKey: "reps", label: "Reps", typeRawValue: "reps", orderIndex: 0, numberValue: Double(8 + index), set: set)
+            context.insert(value)
+            set.values.append(value)
+        }
+        try context.save()
+        return session
+    }
+
+    private func times(of id: UUID) throws -> [Date?] {
+        let session = try #require(try workouts().first { $0.id == id })
+        return session.exercises[0].sortedSets.map(\.doneAt)
+    }
+
+    /// The web app knows nothing of the times: a set changed there keeps its
+    /// own, one added has none, and Undo has them all again.
+    @Test func aWorkoutChangedInTheWebAppKeepsWhenItsSetsWereDone() async throws {
+        let start = Date(timeIntervalSinceReferenceDate: 800_100_000)
+        let measured = [start + 60, start + 120, start + 180]
+        let id = try addTimedWorkout(measured).id
+        let center = try await connected()
+        await center.sync(.automatic, in: context)
+        let base = try #require(try InboxApplier.state(in: context).workouts[id])
+
+        var changed = base
+        changed.exercises[0].sets[1].values[0].number = 12
+        changed.exercises[0].sets.append(changed.exercises[0].sets[2])
+        try leave("1.json", .putWorkout(workout: changed, base: base))
+        await center.sync(.automatic, in: context)
+        #expect(try times(of: id) == measured + [nil])
+
+        center.undoInbox(in: context)
+        #expect(try times(of: id) == measured)
+    }
+
+    @Test func aSetDeletedInTheWebAppTakesOnlyItsOwnTime() async throws {
+        let start = Date(timeIntervalSinceReferenceDate: 800_100_000)
+        let id = try addTimedWorkout([start + 60, start + 120, start + 180]).id
+        let center = try await connected()
+        await center.sync(.automatic, in: context)
+        let base = try #require(try InboxApplier.state(in: context).workouts[id])
+
+        var changed = base
+        changed.exercises[0].sets.remove(at: 1)
+        try leave("1.json", .putWorkout(workout: changed, base: base))
+        await center.sync(.automatic, in: context)
+        #expect(try times(of: id) == [start + 60, start + 180])
+    }
+
+    /// Open again in the web app, a set was not done at any time.
+    @Test func aSetTakenBackInTheWebAppLosesItsTime() async throws {
+        let start = Date(timeIntervalSinceReferenceDate: 800_100_000)
+        let id = try addTimedWorkout([start + 60, start + 120]).id
+        let center = try await connected()
+        await center.sync(.automatic, in: context)
+        let base = try #require(try InboxApplier.state(in: context).workouts[id])
+
+        var changed = base
+        changed.exercises[0].sets[0].done = false
+        try leave("1.json", .putWorkout(workout: changed, base: base))
+        await center.sync(.automatic, in: context)
+        #expect(try times(of: id) == [nil, start + 120])
+    }
+
     // MARK: - Own exercises
 
     private func definitions() throws -> [ExerciseDefinition] {

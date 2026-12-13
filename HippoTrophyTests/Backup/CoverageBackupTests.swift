@@ -42,12 +42,51 @@ struct CoverageBackupTests {
     }
 
     /// Fails the day the format changes, on purpose: the file here is then
-    /// kept as `CoverageBackup-v26.json`, with a frozen reader, a step to the
+    /// kept as `CoverageBackup-v27.json`, with a frozen reader, a step to the
     /// new format and a test like the ones below; a copy in the new format
     /// takes its place, in the package too.
-    @Test func formatTwentySixIsWhatThisFileIsIn() throws {
-        #expect(BackupFile.currentFormatVersion == 26)
-        #expect(try CoverageBackup.read().formatVersion == 26)
+    @Test func formatTwentySevenIsWhatThisFileIsIn() throws {
+        #expect(BackupFile.currentFormatVersion == 27)
+        #expect(try CoverageBackup.read().formatVersion == 27)
+    }
+
+    /// Format 27 brings the time a set was done. A format-26 file has none;
+    /// this file is that one with the sets of two workouts timed.
+    @Test func formatTwentySevenIsFormatTwentySixWithTheTimeOfASet() throws {
+        let encoder = BackupCoding.encoder
+        let twentySix = try CoverageBackup.readFormatTwentySix()
+        #expect(twentySix.workouts?.flatMap(\.exercises).flatMap(\.sets).allSatisfy { $0.doneAt == nil } == true)
+
+        let current = try CoverageBackup.read()
+        let workouts = current.workouts?.map { workout in
+            var workout = workout
+            for entry in workout.exercises.indices {
+                for set in workout.exercises[entry].sets.indices { workout.exercises[entry].sets[set].doneAt = nil }
+            }
+            return workout
+        }
+        #expect(try encoder.encode(workouts) == encoder.encode(twentySix.workouts))
+        #expect(try encoder.encode(current.exercises) == encoder.encode(twentySix.exercises))
+        #expect(try encoder.encode(current.machines) == encoder.encode(twentySix.machines))
+        #expect(try encoder.encode(current.gyms) == encoder.encode(twentySix.gyms))
+        #expect(try encoder.encode(current.templates) == encoder.encode(twentySix.templates))
+    }
+
+    /// The format-26 file arrives whole: imported, it exports as the
+    /// format-27 file it was brought forward to.
+    @Test func theFormatTwentySixFileArrivesWhole() throws {
+        let twentySix = try CoverageBackup.readFormatTwentySix()
+        let context = ModelContext(try ModelContainer(for: Schema(AppSchema.models), configurations: ModelConfiguration(isStoredInMemoryOnly: true)))
+        try CoverageBackup.importFile(twentySix, into: context)
+        try CoverageBackup.expectExport(of: context, toBe: twentySix)
+    }
+
+    /// The format-26 package still brings both photos.
+    @Test func theFormatTwentySixPackageArrivesWhole() throws {
+        let package = try CoverageBackup.packageFormatTwentySix()
+        #expect(package.file.formatVersion == BackupFile.currentFormatVersion)
+        #expect(package.photos.count == 2)
+        #expect(package.missingPhotoCount == 0)
     }
 
     /// Format 26 brings the Isometrics category. A format-25 file has nothing
@@ -59,7 +98,7 @@ struct CoverageBackupTests {
         let isometrics = ExerciseCategory.isometrics.name
         #expect(twentyFive.exercises?.contains { $0.category == isometrics } == false)
 
-        let current = try CoverageBackup.read()
+        let current = try CoverageBackup.readFormatTwentySix()
         let before = Set((twentyFive.exercises ?? []).map(\.name))
         let added = (current.exercises ?? []).filter { !before.contains($0.name) }
         #expect(added.filter { $0.category == isometrics }.map(\.name) == ["Isometric Leg Extension"])
@@ -900,6 +939,14 @@ struct CoverageBackupTests {
         // Done and planned
         #expect(sets.contains { !$0.done && $0.values.contains { $0.text != nil || $0.number != nil } }, "a set planned and not done")
         #expect(sets.contains { !$0.done && $0.values.allSatisfy { $0.text == nil && $0.number == nil } }, "an empty set left open")
+
+        // When a set was done
+        #expect(workouts.contains { workout in
+            let done = workout.exercises.flatMap(\.sets).filter(\.done)
+            return done.contains { $0.doneAt != nil } && done.contains { $0.doneAt == nil }
+        }, "a set counted as done by Finish, without a time, beside timed ones")
+        #expect(workouts.contains { !$0.exercises.isEmpty && $0.exercises.flatMap(\.sets).allSatisfy { $0.doneAt == nil } }, "a workout logged afterwards")
+        #expect(templates.flatMap(\.exercises).flatMap(\.sets).allSatisfy { $0.doneAt == nil }, "no time in a template")
 
         // Workouts
         #expect(workouts.contains { $0.name.isEmpty }, "no name")

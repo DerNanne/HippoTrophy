@@ -69,9 +69,8 @@ struct StoreFixtureTests {
         // that held a category of the user's own holds none now, nor does
         // its file brought forward; a `SchemaV15` store has no photos, a
         // `SchemaV16` store none of a machine, a `SchemaV17` store frames
-        // none. None is
-        // run through `CatalogSync` here,
-        // so each still holds exactly what it was given.
+        // none, a `SchemaV18` store knows no time a set was done. None is run
+        // through `CatalogSync` here, so each still holds exactly what it was given.
         let file: BackupFile = switch version {
         case "SchemaV1": try CoverageBackup.readFormatEight()
         case "SchemaV2": try Self.withoutKeysOnEntries(CoverageBackup.readFormatNine())

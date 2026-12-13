@@ -51,6 +51,8 @@ struct WatchSet: Codable, Equatable, Identifiable {
     var sideOrder: Int?
     var supersetPosition: Int?
     var isDone: Bool
+    /// When it was ticked off, on whichever device; see `SetEntry.doneAt`.
+    var doneAt: Date?
     var effortValue: Double?
     var values: [WatchValue]
 

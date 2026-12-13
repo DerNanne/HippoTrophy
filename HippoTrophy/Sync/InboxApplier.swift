@@ -20,14 +20,19 @@ enum InboxApplier {
         }
         let gyms = try context.fetch(FetchDescriptor<Gym>())
         let machines = try context.fetch(FetchDescriptor<Machine>())
-        return InboxState(
+        let workoutRecords = workouts.map { BackupExporter.record($0) }
+        var state = InboxState(
             templates: templates.map { SyncTemplate(BackupExporter.templateRecord($0)).normalized },
-            workouts: workouts.map { SyncWorkout(BackupExporter.record($0)).normalized },
+            workouts: workoutRecords.map { SyncWorkout($0).normalized },
             exercises: Dictionary(own.map { ($0.id, SyncExercise(BackupExporter.record($0))) }, uniquingKeysWith: { first, _ in first }),
             gyms: Dictionary(gyms.map { ($0.id, SyncGym(BackupExporter.record($0))) }, uniquingKeysWith: { first, _ in first }),
             machines: Dictionary(machines.map { ($0.id, SyncMachine(name: $0.name)) }, uniquingKeysWith: { first, _ in first }),
             catalog: Dictionary(catalog, uniquingKeysWith: { first, _ in first })
         )
+        state.measurements = Dictionary(
+            workoutRecords.map { ($0.id, WorkoutMeasurements($0)) }, uniquingKeysWith: { first, _ in first }
+        )
+        return state
     }
 
     /// Makes the store's templates and workouts `target`: those that differ
@@ -165,7 +170,10 @@ enum InboxApplier {
             }
         }
         guard !changed.isEmpty else { return }
-        try importing(BackupFile(exportedAt: .now, workouts: changed.sorted { $0.date < $1.date }.map(\.record)),
+        let records = changed.sorted { $0.date < $1.date }.map { workout in
+            target.measurements[workout.id]?.restored(to: workout.record) ?? workout.record
+        }
+        try importing(BackupFile(exportedAt: .now, workouts: records),
                       selection: ImportSelection(exercises: false, workouts: true, templates: false), in: context)
     }
 

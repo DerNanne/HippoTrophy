@@ -15,7 +15,7 @@ nonisolated struct BackupFile: Codable {
     /// before the sides assistant are refused with a pointer to support,
     /// which converts them by hand, and anything newer is refused rather
     /// than half-read.
-    static let currentFormatVersion = 26
+    static let currentFormatVersion = 27
 
     /// The oldest format read.
     static let oldestReadFormatVersion = 11
@@ -310,6 +310,9 @@ nonisolated struct SetRecord: Codable {
     /// Whether the set was trained, or only planned and kept to show what was
     /// meant. Since format 15, and read as strictly as the rest.
     var done: Bool = true
+    /// When it was done, while the workout was being trained; absent where
+    /// nobody knows. Since format 27.
+    var doneAt: Date?
     /// In display order. A weight is kilograms, and so is the help logged in
     /// its place; a duration whole seconds.
     var values: [ValueRecord]
@@ -392,36 +395,38 @@ nonisolated enum BackupCoding {
         switch version {
         case BackupFile.currentFormatVersion:
             return try decoder.decode(BackupFile.self, from: data)
+        case 26:
+            return try decoder.decode(BackupFileV26.self, from: data).upgraded()
         case 25:
-            return try decoder.decode(BackupFileV25.self, from: data).upgraded()
+            return try decoder.decode(BackupFileV25.self, from: data).upgraded().upgraded()
         case 24:
-            return try decoder.decode(BackupFileV24.self, from: data).upgraded().upgraded()
+            return try decoder.decode(BackupFileV24.self, from: data).upgraded().upgraded().upgraded()
         case 23:
-            return try decoder.decode(BackupFileV23.self, from: data).upgraded().upgraded().upgraded()
+            return try decoder.decode(BackupFileV23.self, from: data).upgraded().upgraded().upgraded().upgraded()
         case 22:
-            return try decoder.decode(BackupFileV22.self, from: data).upgraded().upgraded().upgraded().upgraded()
+            return try decoder.decode(BackupFileV22.self, from: data).upgraded().upgraded().upgraded().upgraded().upgraded()
         case 21:
-            return try decoder.decode(BackupFileV21.self, from: data).upgraded().upgraded().upgraded().upgraded().upgraded()
+            return try decoder.decode(BackupFileV21.self, from: data).upgraded().upgraded().upgraded().upgraded().upgraded().upgraded()
         case 20:
-            return try decoder.decode(BackupFileV20.self, from: data).upgraded().upgraded().upgraded().upgraded().upgraded().upgraded()
+            return try decoder.decode(BackupFileV20.self, from: data).upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded()
         case 19:
-            return try decoder.decode(BackupFileV19.self, from: data).upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded()
+            return try decoder.decode(BackupFileV19.self, from: data).upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded()
         case 18:
-            return try decoder.decode(BackupFileV18.self, from: data).upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded()
+            return try decoder.decode(BackupFileV18.self, from: data).upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded()
         case 17:
-            return try decoder.decode(BackupFileV17.self, from: data).upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded()
+            return try decoder.decode(BackupFileV17.self, from: data).upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded()
         case 16:
-            return try decoder.decode(BackupFileV16.self, from: data).upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded()
+            return try decoder.decode(BackupFileV16.self, from: data).upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded()
         case 15:
-            return try decoder.decode(BackupFileV15.self, from: data).upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded()
+            return try decoder.decode(BackupFileV15.self, from: data).upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded()
         case 14:
-            return try decoder.decode(BackupFileV14.self, from: data).upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded()
+            return try decoder.decode(BackupFileV14.self, from: data).upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded()
         case 13:
-            return try decoder.decode(BackupFileV13.self, from: data).upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded()
+            return try decoder.decode(BackupFileV13.self, from: data).upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded()
         case 12:
-            return try decoder.decode(BackupFileV12.self, from: data).upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded()
+            return try decoder.decode(BackupFileV12.self, from: data).upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded()
         case 11:
-            return try decoder.decode(BackupFileV11.self, from: data).upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded()
+            return try decoder.decode(BackupFileV11.self, from: data).upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded().upgraded()
         default:
             throw BackupReadError.otherFormat(version)
         }

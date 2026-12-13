@@ -844,7 +844,8 @@ struct WorkoutEditorView: View {
         case .keep:
             break
         case .markDone:
-            open.forEach { $0.isDone = true }
+            // No time: they were done at some point, not now.
+            open.forEach { $0.setDone(true, at: nil) }
         case .remove:
             for set in open {
                 guard let exercise = set.exercise else { continue }
@@ -965,7 +966,7 @@ struct WorkoutEditorView: View {
             return
         }
         if !set.isDone {
-            set.isDone = true
+            set.setDone(true, at: RunningWorkoutCenter.shared.tickTime(in: session.id))
             _ = saveContext("Could not tick the set off.")
             startRest(after: set)
         }

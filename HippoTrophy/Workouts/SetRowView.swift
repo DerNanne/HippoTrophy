@@ -134,7 +134,7 @@ struct SetRowView: View {
         Button {
             let next = tickState.tapped(mode: tickMode)
             oneSideTicks.set(setEntry.id, oneSideDone: next == .oneSideDone)
-            setEntry.isDone = next == .done
+            setEntry.setDone(next == .done, at: RunningWorkoutCenter.shared.tickTime(in: setEntry.exercise?.session?.id))
             switch next {
             case .open: break
             case .oneSideDone: setSideTicked(setEntry)

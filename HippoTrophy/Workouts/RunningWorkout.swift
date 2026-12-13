@@ -53,6 +53,13 @@ final class RunningWorkoutCenter {
         running?.sessionID == sessionID
     }
 
+    /// The time a set ticked off at `now` gets: now, while its workout is
+    /// being trained against the clock, and none for one logged afterwards.
+    func tickTime(in sessionID: UUID?, at now: Date = .now) -> Date? {
+        guard let running, running.sessionID == sessionID, running.startedAt != nil else { return nil }
+        return now
+    }
+
     func start(_ sessionID: UUID, at date: Date, usesUpID: UUID?, initialSnapshot: WorkoutSnapshot?) {
         running = RunningWorkout(sessionID: sessionID, startedAt: date, usesUpID: usesUpID)
         self.initialSnapshot = initialSnapshot

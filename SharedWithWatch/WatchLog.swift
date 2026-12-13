@@ -94,6 +94,7 @@ struct WatchLog: Codable, Equatable {
             copy.id = UUID()
             copy.exerciseID = exerciseIDs[set.exerciseID] ?? set.exerciseID
             copy.isDone = false
+            copy.doneAt = nil
             return copy
         }
         workout = started
@@ -127,11 +128,15 @@ struct WatchLog: Codable, Equatable {
             startRest(workout.restBetweenSides, for: set, of: exercise, at: now)
         case .open:
             oneSideDone.remove(setID)
-            change(setID) { $0.isDone = false }
+            change(setID) { set in
+                set.isDone = false
+                set.doneAt = nil
+            }
         case .done:
             oneSideDone.remove(setID)
             change(setID) { set in
                 set.isDone = true
+                set.doneAt = workout.startedAt == nil ? nil : now
                 for valueIndex in set.values.indices where set.values[valueIndex].isEmpty {
                     set.values[valueIndex].number = set.values[valueIndex].hint
                 }
@@ -225,6 +230,7 @@ struct WatchLog: Codable, Equatable {
         copy.id = UUID()
         copy.setNumber = source.setNumber + 1
         copy.isDone = false
+        copy.doneAt = nil
         workout.sets.insert(copy, at: index + 1)
         self.workout = workout
         currentSetID = copy.id

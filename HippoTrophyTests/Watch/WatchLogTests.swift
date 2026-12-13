@@ -13,7 +13,7 @@ struct WatchLogTests {
     }
 
     private func set(_ number: Int, of exercise: WatchExercise, side: SetSide = .both, values: [WatchValue]? = nil) -> WatchSet {
-        WatchSet(id: UUID(), exerciseID: exercise.id, setNumber: number, sideRawValue: side.rawValue, sideOrder: nil, supersetPosition: nil, isDone: false, effortValue: nil, values: values ?? [value()])
+        WatchSet(id: UUID(), exerciseID: exercise.id, setNumber: number, sideRawValue: side.rawValue, sideOrder: nil, supersetPosition: nil, isDone: false, doneAt: nil, effortValue: nil, values: values ?? [value()])
     }
 
     private func exercise(mode: UnilateralMode = .bilateral, supersetID: UUID? = nil, rest: Int? = nil) -> WatchExercise {
@@ -84,6 +84,15 @@ struct WatchLogTests {
         #expect(log.currentSetID == sets[1].id)
         #expect(log.rest?.setID == sets[0].id)
         #expect(log.rest?.totalSeconds == 120)
+    }
+
+    @Test func aTickKeepsItsTimeAndTakingItBackForgetsIt() throws {
+        var log = simple()
+        let first = try #require(log.currentSetID)
+        log.tick(first, at: now + 60)
+        #expect(log.workout?.sets[0].doneAt == now + 60)
+        log.tick(first, at: now + 90)
+        #expect(log.workout?.sets[0].doneAt == nil)
     }
 
     @Test func doneOnTheLastSetLeavesItOnScreen() throws {

@@ -168,6 +168,7 @@ enum BackupExporter {
             supersetPosition: set.supersetPosition,
             sideOrder: set.sideOrder,
             done: set.isDone,
+            doneAt: set.doneAt,
             values: set.sortedValues.map {
                 ValueRecord(key: $0.fieldKey, label: $0.label, type: $0.typeRawValue, text: $0.textValue, number: $0.numberValue)
             }

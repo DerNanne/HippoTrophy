@@ -95,6 +95,7 @@ struct WatchOperations {
             supersetPosition: payload.supersetPosition,
             sideOrder: payload.sideOrder,
             isDone: payload.isDone,
+            doneAt: payload.doneAt,
             exercise: entry
         )
         set.id = payload.id
@@ -127,7 +128,7 @@ struct WatchOperations {
             if value.textValue != payloadValue.text { value.textValue = payloadValue.text }
         }
         if set.effortValue != payload.effortValue { set.effortValue = payload.effortValue }
-        if set.isDone != payload.isDone { set.isDone = payload.isDone }
+        set.setDone(payload.isDone, at: payload.doneAt)
     }
 
     private func addSet(_ payload: WatchSet, after sourceID: UUID) {
@@ -148,7 +149,7 @@ struct WatchOperations {
         case .keep:
             break
         case .markDone:
-            session.plannedSets.forEach { $0.isDone = true }
+            session.plannedSets.forEach { $0.setDone(true, at: nil) }
         case .remove:
             for set in session.plannedSets {
                 guard let entry = set.exercise else { continue }

@@ -1,16 +1,15 @@
 import Foundation
 import SwiftData
 
-/// The store since a photo says which part of it a tile shows: `framingX`,
-/// `framingY` and `framingZoom` on `ExercisePhoto` and `MachinePhoto`.
+/// The store since a set knows when it was done: `doneAt` on `SetEntry`.
 ///
 /// It lists the live model types, which is right only while it is the newest
 /// version. Before a model changes, the classes as they are here are copied
-/// into this enum and frozen (as `SchemaV1` to `SchemaV17` were), the change
-/// becomes `SchemaV19`, and a stage in `AppMigrationPlan` leads from one to the
+/// into this enum and frozen (as `SchemaV1` to `SchemaV18` were), the change
+/// becomes `SchemaV20`, and a stage in `AppMigrationPlan` leads from one to the
 /// other. `StoreFixtureTests` fails on a model change that skips this.
-nonisolated enum SchemaV18: VersionedSchema {
-    static var versionIdentifier: Schema.Version { Schema.Version(18, 0, 0) }
+nonisolated enum SchemaV19: VersionedSchema {
+    static var versionIdentifier: Schema.Version { Schema.Version(19, 0, 0) }
 
     static var models: [any PersistentModel.Type] {
         [
@@ -33,8 +32,8 @@ nonisolated enum SchemaV18: VersionedSchema {
 /// that is off by an added optional property is quietly migrated — so the
 /// plan is only as true as `StoreFixtureTests` keeps it.
 nonisolated enum AppMigrationPlan: SchemaMigrationPlan {
-    static var schemas: [any VersionedSchema.Type] { [SchemaV1.self, SchemaV2.self, SchemaV3.self, SchemaV4.self, SchemaV5.self, SchemaV6.self, SchemaV7.self, SchemaV8.self, SchemaV9.self, SchemaV10.self, SchemaV11.self, SchemaV12.self, SchemaV13.self, SchemaV14.self, SchemaV15.self, SchemaV16.self, SchemaV17.self, SchemaV18.self] }
-    static var stages: [MigrationStage] { [v1ToV2, v2ToV3, v3ToV4, v4ToV5, v5ToV6, v6ToV7, v7ToV8, v8ToV9, v9ToV10, v10ToV11, v11ToV12, v12ToV13, v13ToV14, v14ToV15, v15ToV16, v16ToV17, v17ToV18] }
+    static var schemas: [any VersionedSchema.Type] { [SchemaV1.self, SchemaV2.self, SchemaV3.self, SchemaV4.self, SchemaV5.self, SchemaV6.self, SchemaV7.self, SchemaV8.self, SchemaV9.self, SchemaV10.self, SchemaV11.self, SchemaV12.self, SchemaV13.self, SchemaV14.self, SchemaV15.self, SchemaV16.self, SchemaV17.self, SchemaV18.self, SchemaV19.self] }
+    static var stages: [MigrationStage] { [v1ToV2, v2ToV3, v3ToV4, v4ToV5, v5ToV6, v6ToV7, v7ToV8, v8ToV9, v9ToV10, v10ToV11, v11ToV12, v12ToV13, v13ToV14, v14ToV15, v15ToV16, v16ToV17, v17ToV18, v18ToV19] }
 
     /// Adds `catalogKey`, nil for every exercise already there: before the
     /// catalog, every exercise was the user's own. Which of them match a
@@ -145,18 +144,22 @@ nonisolated enum AppMigrationPlan: SchemaMigrationPlan {
     /// Adds the framing to every photo, centred and unzoomed: what a tile
     /// showed of it until then.
     static var v17ToV18: MigrationStage { .lightweight(fromVersion: SchemaV17.self, toVersion: SchemaV18.self) }
+
+    /// Adds `doneAt` to every set, nil: until a tick kept its time, nobody
+    /// wrote down when a set was done, and its workout's start is no answer.
+    static var v18ToV19: MigrationStage { .lightweight(fromVersion: SchemaV18.self, toVersion: SchemaV19.self) }
 }
 
 enum AppSchema {
     /// The models as the app writes them today, for containers that never
     /// meet a stored file — previews and tests.
-    static let models = SchemaV18.models
+    static let models = SchemaV19.models
 
     /// The store the app runs on, brought up to the current version. Without a
     /// URL it is the store `.modelContainer(for:)` used before there were
     /// versions, so a device keeps its data across that change.
     static func openStore(at url: URL? = nil) throws -> ModelContainer {
-        let schema = Schema(versionedSchema: SchemaV18.self)
+        let schema = Schema(versionedSchema: SchemaV19.self)
         let configuration = url.map { ModelConfiguration(schema: schema, url: $0) } ?? ModelConfiguration(schema: schema)
         return try ModelContainer(for: schema, migrationPlan: AppMigrationPlan.self, configurations: configuration)
     }

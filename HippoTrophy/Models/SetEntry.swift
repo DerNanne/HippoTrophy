@@ -30,6 +30,11 @@ final class SetEntry {
     /// Next after its last value. Added in `SchemaV8`, true for
     /// everything before: every set logged then was done.
     var isDone: Bool = true
+    /// When the set was ticked off, while the workout was being trained; nil
+    /// for a planned set, and for one logged or corrected afterwards: the
+    /// time of typing is not the time of training. `setDone` keeps it in step
+    /// with `isDone`. Added in `SchemaV19`, nil for everything before.
+    var doneAt: Date?
     @Relationship(deleteRule: .cascade, inverse: \FieldValue.set)
     var values: [FieldValue]
     var exercise: ExerciseEntry?
@@ -41,6 +46,7 @@ final class SetEntry {
         supersetPosition: Int? = nil,
         sideOrder: Int? = nil,
         isDone: Bool = true,
+        doneAt: Date? = nil,
         values: [FieldValue] = [],
         exercise: ExerciseEntry? = nil
     ) {
@@ -51,8 +57,18 @@ final class SetEntry {
         self.supersetPosition = supersetPosition
         self.sideOrder = sideOrder
         self.isDone = isDone
+        self.doneAt = isDone ? doneAt : nil
         self.values = values
         self.exercise = exercise
+    }
+
+    /// Ticks the set off, or takes the tick back and its time with it. `time`
+    /// is nil where no workout is being timed — see
+    /// `RunningWorkoutCenter.tickTime`. A set done already keeps its time.
+    func setDone(_ done: Bool, at time: Date?) {
+        guard done != isDone else { return }
+        isDone = done
+        doneAt = done ? time : nil
     }
 
     /// The rating, read through the entry's scale. A set without an entry has

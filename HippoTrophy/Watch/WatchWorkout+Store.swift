@@ -98,6 +98,7 @@ struct WatchContextBuilder {
                     sideOrder: set.sideOrder,
                     supersetPosition: set.supersetPosition,
                     isDone: set.isDone,
+                    doneAt: set.doneAt,
                     effortValue: set.effortValue,
                     values: set.sortedValues.map { value in
                         WatchValue(

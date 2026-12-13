@@ -17,7 +17,7 @@ extension WatchLog {
         let press = exercise("Machine Shoulder Press", last: nil, scale: .off)
         func sets(_ exercise: WatchExercise, count: Int, weight: Double?, reps: Double?) -> [WatchSet] {
             (1...count).map { number in
-                WatchSet(id: UUID(), exerciseID: exercise.id, setNumber: number, sideRawValue: "both", sideOrder: nil, supersetPosition: nil, isDone: false, effortValue: nil, values: [
+                WatchSet(id: UUID(), exerciseID: exercise.id, setNumber: number, sideRawValue: "both", sideOrder: nil, supersetPosition: nil, isDone: false, doneAt: nil, effortValue: nil, values: [
                     value("weight", "Weight", .weight, weight, hint: 62.5),
                     value("reps", "Reps", .reps, reps, hint: 8)
                 ])

@@ -106,4 +106,34 @@ struct SetDoneTests {
 
         #expect(workout.plannedSets.map { "\($0.exercise?.name ?? "") \($0.setNumber)" } == ["Bench 2", "Row 1"])
     }
+
+    // MARK: - When
+
+    @Test func aTickKeepsItsTimeAndTakingItBackForgetsIt() {
+        let time = Date(timeIntervalSinceReferenceDate: 1_000)
+        let set = SetEntry(setNumber: 1, isDone: false)
+        set.setDone(true, at: time)
+        #expect(set.doneAt == time)
+        // Already done: said again, by the watch or by Finish, it stays.
+        set.setDone(true, at: time + 60)
+        #expect(set.doneAt == time)
+        set.setDone(false, at: time + 90)
+        #expect(set.doneAt == nil)
+    }
+
+    /// A tick's time is the time of training only while the workout is
+    /// trained: one corrected later, or logged for another day, has none.
+    @Test func onlyAWorkoutBeingTimedGivesATickATime() throws {
+        let defaults = try #require(UserDefaults(suiteName: "SetDoneTests-\(UUID().uuidString)"))
+        let center = RunningWorkoutCenter(defaults: defaults)
+        let id = UUID()
+        let now = Date(timeIntervalSinceReferenceDate: 1_000)
+        #expect(center.tickTime(in: id, at: now) == nil)
+        center.start(id, at: now, usesUpID: nil, initialSnapshot: nil)
+        #expect(center.tickTime(in: id, at: now) == now)
+        #expect(center.tickTime(in: UUID(), at: now) == nil)
+        #expect(center.tickTime(in: nil, at: now) == nil)
+        center.stopClock()
+        #expect(center.tickTime(in: id, at: now) == nil)
+    }
 }
