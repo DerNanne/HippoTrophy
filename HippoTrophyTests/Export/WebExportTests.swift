@@ -6,11 +6,12 @@ import Testing
 
 /// What HippoTrophy Web, the web app, takes from this app instead of
 /// drawing or counting it a second time: the body outlines of the heat map,
-/// the backup an iPhone holding `CoverageBackup.json` would upload, and what
+/// the backup an iPhone holding `CoverageBackup.json` would upload, the
+/// document the same iPhone would share with its other devices, and what
 /// the app makes of it — each workout's sets,
 /// the sets a day, the sets per muscle for every period, the progress of
-/// every exercise. The web app keeps a copy of `export/` and tests its own
-/// counting against it, so the two cannot drift apart unnoticed.
+/// every exercise. The web app tests its own reading and counting against
+/// `export/`, so the two cannot drift apart unnoticed.
 ///
 /// `exportIsCurrent` goes red when the app counts or draws differently from
 /// the files. Then the change is meant or it is not; if it is, write the
@@ -98,6 +99,9 @@ enum WebExport {
             ("outlines.json", try encoder.encode(outlines()) + Data("\n".utf8)),
             ("coverage-backup.json", try BackupCoding.encoder.encode(BackupExporter.everything(in: context, at: now).file) + Data("\n".utf8)),
             ("coverage-expected.json", try encoder.encode(expected(in: context)) + Data("\n".utf8)),
+            // The same store as the document the devices share (sync format 3): what the web app
+            // has to turn into the backup beside it, to show and count as before.
+            ("coverage-document.json", try encoder.encode(document(in: context)) + Data("\n".utf8)),
             // The templates, workouts, own exercises and gyms as the sync format carries them: what
             // the web app has to make of the backup's for a change's `base` to match
             // this app's.
@@ -163,8 +167,70 @@ enum WebExport {
         ))
         try CoverageBackup.importFile(CoverageBackup.read(), into: context)
         try CatalogSync.run(in: context)
+        try giveFixedIDs(in: context)
         try context.save()
         return context
+    }
+
+    // MARK: Document
+
+    /// The build the document's catalog section says it was written by. A
+    /// number of its own, or the file would change with every release.
+    static let build = 1
+
+    static func document(in context: ModelContext) throws -> SyncDocument {
+        try DocumentReader.read(context, build: build, calendar: calendar)
+    }
+
+    /// Numbers what an import numbers at random — own exercises, machines,
+    /// gyms, entries, sets, supersets — in a fixed order instead, so the
+    /// document read from this store is the same file on every run. The
+    /// first group of an id says the kind, the last counts. Templates and
+    /// workouts keep the ids the file gives them.
+    static func giveFixedIDs(in context: ModelContext) throws {
+        func id(_ kind: Int, _ number: Int) -> UUID {
+            UUID(uuidString: String(format: "%08X-0000-4000-8000-%012X", kind, number))!
+        }
+        var exercises: [UUID: UUID] = [:]
+        let own = try context.fetch(FetchDescriptor<ExerciseDefinition>())
+            .filter { !$0.isCatalog }
+            .sorted { ($0.orderIndex, $0.name) < ($1.orderIndex, $1.name) }
+        for (index, definition) in own.enumerated() {
+            exercises[definition.id] = id(1, index + 1)
+            definition.id = id(1, index + 1)
+        }
+        for (index, machine) in try context.fetch(FetchDescriptor<Machine>()).sorted(by: { $0.name < $1.name }).enumerated() {
+            machine.id = id(2, index + 1)
+        }
+        for (index, gym) in try context.fetch(FetchDescriptor<Gym>()).sorted(by: { $0.name < $1.name }).enumerated() {
+            gym.id = id(3, index + 1)
+        }
+
+        var entries = 0, sets = 0
+        var supersets: [UUID: UUID] = [:]
+        // Of entries whose own exercise is no longer there.
+        var gone: [UUID: UUID] = [:]
+        let sessions = try context.fetch(FetchDescriptor<WorkoutSession>()).sorted { $0.id.uuidString < $1.id.uuidString }
+        for session in sessions {
+            for entry in session.exercises.sorted(by: { $0.orderIndex < $1.orderIndex }) {
+                entries += 1
+                entry.id = id(4, entries)
+                if entry.catalogKey == nil {
+                    let fixed = exercises[entry.definitionID] ?? gone[entry.definitionID] ?? id(7, gone.count + 1)
+                    if exercises[entry.definitionID] == nil { gone[entry.definitionID] = fixed }
+                    entry.definitionID = fixed
+                }
+                if let old = entry.supersetID {
+                    let fixed = supersets[old] ?? id(6, supersets.count + 1)
+                    supersets[old] = fixed
+                    entry.supersetID = fixed
+                }
+                for set in entry.sortedSets {
+                    sets += 1
+                    set.id = id(5, sets)
+                }
+            }
+        }
     }
 
     // MARK: Outlines

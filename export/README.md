@@ -11,6 +11,16 @@ here and tests its own code against them (`npm test` in `web/client/`).
 - `coverage-backup.json` — `HippoTrophyTests/Backup/CoverageBackup.json`
   imported and exported again: the backup an iPhone holding it would upload,
   catalog exercises settled. The web app reads this one.
+- `coverage-document.json` — the same store as the document the devices of
+  one person share (sync format 3, `HippoTrophy/Sync/SyncDocument.swift`), as
+  `DocumentReader` reads it, with days counted in UTC: records in tables under
+  their ids, naming each other by id. The ids an import gives at random are
+  numbered here, so the file is the same on every run; the first group of an
+  id says what it is of (1 an own exercise, 2 a machine, 3 a gym, 4 an entry,
+  5 a set, 6 a superset). The web app's view of this file has to be
+  `coverage-backup.json`, but for what a document does not carry: the order
+  exercises were made in, the numbers of the photos, the hour a planned day
+  began.
 - `coverage-expected.json` — what the app makes of `coverage-backup.json`,
   counted at `now` in UTC with
   weeks from Monday: each workout's sets, the sets a day, the sets per muscle

@@ -20,7 +20,7 @@ export interface BackupFile {
   workouts?: WorkoutRecord[]
   templates?: TemplateRecord[]
   gyms?: { name: string; machines: string[] }[]
-  machines?: { name: string; photo?: string }[]
+  machines?: { name: string; photo?: string; photoFraming?: { x: number; y: number; zoom: number } }[]
 }
 
 export interface ExerciseRecord {
