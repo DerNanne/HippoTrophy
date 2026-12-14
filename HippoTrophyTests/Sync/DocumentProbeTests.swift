@@ -15,6 +15,11 @@ import Testing
 ///         '-only-testing:HippoTrophyTests/DocumentProbeTests'
 ///
 ///     TEST_RUNNER_PROBE_BACKUP=/path/to/backup.json TEST_RUNNER_PROBE_FOLDER=…
+///
+/// With a store, its document is also written into a new store, and with a
+/// backup beside it into a store that holds the backup — the same data under
+/// other ids, as another installation has it. `apply.txt` says how long that
+/// took.
 @MainActor
 struct DocumentProbeTests {
     private static let store = ProcessInfo.processInfo.environment["PROBE_STORE"]
@@ -38,6 +43,66 @@ struct DocumentProbeTests {
         try CatalogSync.run(in: context)
         try context.save()
         try write(context)
+    }
+
+    @Test(.enabled(if: store != nil && folder != nil))
+    func writeAStoreOfOnesOwnIntoAnother() throws {
+        let source = ModelContext(try AppSchema.openStore(at: URL(filePath: try #require(Self.store))))
+        let document = try DocumentReader.read(source, build: 1)
+        var photos: [String: Data] = [:]
+        for data in try source.fetch(FetchDescriptor<ExercisePhoto>()).map(\.data) + source.fetch(FetchDescriptor<MachinePhoto>()).map(\.data) {
+            photos[DocumentReader.photo(data, framing: .centered).hash] = data
+        }
+        var lines: [String] = []
+
+        func apply(onto context: ModelContext, called name: String) throws {
+            try CatalogSync.run(in: context)
+            try context.save()
+            let before = try DocumentReader.read(context, build: 1)
+            let needed = try DocumentApplier.photosNeeded(for: document, from: before, in: context)
+            #expect(needed.isSubset(of: Set(photos.keys)))
+            let start = Date.now
+            let report = try DocumentApplier.apply(document, from: before, in: context) { photos[$0] }
+            let applied = Date.now
+            try context.save()
+            let saved = Date.now
+            #expect(report.awaitedPhotos.isEmpty)
+            // All but the catalog, which is the app's own.
+            var expected = document
+            let after = try DocumentReader.read(context, build: 1)
+            expected.catalog = after.catalog
+            for key in report.unknownCatalogKeys {
+                expected.catalogSettings[key] = nil
+            }
+            #expect(after == expected)
+            // Told again, there is nothing left to do.
+            _ = try DocumentApplier.apply(document, from: after, in: context) { photos[$0] }
+            #expect(!context.hasChanges)
+            _ = try DocumentApplier.apply(expected, from: SyncDocument(), in: context) { photos[$0] }
+            #expect(!context.hasChanges)
+            lines.append(
+                "\(name): \(document.workouts.count) workouts, \(document.templates.count) templates, "
+                    + "\(needed.count) photos needed, \(report.unknownCatalogKeys.count) settings without an exercise, "
+                    + String(format: "applied in %.2f s, saved in %.2f s, same afterwards: %@",
+                             applied.timeIntervalSince(start), saved.timeIntervalSince(applied), after == expected ? "yes" : "NO")
+            )
+        }
+
+        func memory() throws -> ModelContext {
+            ModelContext(try ModelContainer(for: Schema(AppSchema.models), configurations: ModelConfiguration(isStoredInMemoryOnly: true)))
+        }
+        try apply(onto: try memory(), called: "a new store")
+        if let backup = Self.backup {
+            let context = try memory()
+            let data = try Data(contentsOf: URL(filePath: backup))
+            let plan = ImportPlanner.plan(file: try BackupCoding.readBackup(from: data), existing: [], knownWorkoutIDs: [])
+            _ = BackupImporter(context: context).apply(plan, decisions: ImportDecisions(), selection: ImportSelection())
+            try apply(onto: context, called: "a store holding the backup")
+        }
+
+        let folder = URL(filePath: try #require(Self.folder), directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data(lines.joined(separator: "\n").utf8).write(to: folder.appending(path: "apply.txt"))
     }
 
     private func write(_ context: ModelContext) throws {
