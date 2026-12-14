@@ -1,8 +1,7 @@
-import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { gzipSync, strToU8 } from 'fflate'
 import { describe, expect, test } from 'vitest'
-import { parseBackup, readBackup, type BackupFile, type EntryRecord, type WorkoutRecord } from '../src/lib/backup'
+import { parseBackup, type BackupFile, type EntryRecord, type WorkoutRecord } from '../src/lib/backup'
 import { backupView, photoName } from '../src/lib/backupView'
 import { dayKey, type Zone } from '../src/lib/calendar'
 import { DocumentError, documentFormat, parseDocument, readDocument, type Entry, type SyncDocument } from '../src/lib/document'
@@ -69,13 +68,13 @@ describe('the backup view of the document', () => {
   })
 
   // A photo is the same photo on every device because it is named by its
-  // bytes; the web app will have to name one it uploads the same way.
-  test('names a photo by the SHA-256 of its bytes', () => {
-    const zip = readFileSync(new URL('../../../HippoTrophyTests/Backup/CoverageBackup.zip', import.meta.url))
-    const { file, photos } = readBackup(new Uint8Array(zip))
-    const inZip = file.machines!.find((m) => m.name === 'Leg Extension Black')!.photo!
-    const hash = createHash('sha256').update(photos.get(inZip)!).digest('hex')
-    expect(view.machines!.find((m) => m.name === 'Leg Extension Black')!.photo).toBe(photoName(hash))
+  // bytes: their SHA-256, in hex. That the name is the bytes' own is the
+  // app's to assure, where the bytes are (`DocumentReaderTests`); the view
+  // passes the name on.
+  test('names a photo by the hash the document gives it', () => {
+    const machine = Object.values(document.machines).find((m) => m.name === 'Leg Extension Black')!
+    expect(machine.photo!.hash).toMatch(/^[0-9a-f]{64}$/)
+    expect(view.machines!.find((m) => m.name === 'Leg Extension Black')!.photo).toBe(photoName(machine.photo!.hash))
     expect(view.exercises!.filter((e) => e.photo).map((e) => e.name)).toEqual(['Bouldering'])
   })
 
