@@ -105,10 +105,20 @@ struct TemplateShelf {
         delete([template], at: date)
     }
 
-    /// Moves several there at once — the planned workouts whose week is over.
+    /// Moves several there at once.
     func delete(_ leaving: [WorkoutSession], at date: Date) {
         for template in leaving {
             template.deletedAt = date
+        }
+        closeUp(without: leaving)
+    }
+
+    /// Moves the planned workouts whose week is over there, each as of the
+    /// day it was over rather than of now — see `PlannedWorkouts.expiry`.
+    func expire(_ leaving: [WorkoutSession], calendar: Calendar = .current) {
+        for template in leaving {
+            guard let day = template.plannedFor else { continue }
+            template.deletedAt = PlannedWorkouts.expiry(of: day, calendar: calendar)
         }
         closeUp(without: leaving)
     }
