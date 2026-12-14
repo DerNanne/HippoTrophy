@@ -6,7 +6,8 @@ import { categories, exerciseKey, muscleGroups } from './training'
  * Making and changing the user's own exercises, as the app's exercise
  * editor does (`ExerciseEditorView.swift`, `FieldType.swift`): at most six
  * fields, Weight and Reps once each under their fixed keys and titles, the
- * others under `f1`, `f2`…; help only with a weight to log it in.
+ * others under a key drawn at random (older ones under `f1`, `f2`…); help
+ * only with a weight to log it in.
  */
 export const maxFields = 6
 export const fieldTypes = ['weight', 'reps', 'number', 'time', 'heartRate', 'text'] as const
@@ -34,14 +35,24 @@ export function addableTypes(fields: SyncField[]): string[] {
   return fieldTypes.filter((t) => !isStandard(t) || !fields.some((f) => f.type === t))
 }
 
-/** A field of a type, under the key the app would give it. */
-export function addField(exercise: SyncExercise, type: string): SyncExercise {
+/**
+ * The key of a field of the user's own, as the app draws it (`FieldKey.swift`):
+ * `f_` and eight hex digits at random, so that two devices adding a field to
+ * the same exercise never give one key to two different fields. Counting up
+ * did, and gave a field the key of one deleted before it.
+ */
+export function freshFieldKey(): string {
+  const [number] = crypto.getRandomValues(new Uint32Array(1))
+  return `f_${number!.toString(16).padStart(8, '0')}`
+}
+
+/** A field of a type: a standard one under its fixed key, any other under one from `newKey` no field here has. */
+export function addField(exercise: SyncExercise, type: string, newKey: () => string = freshFieldKey): SyncExercise {
   if (exercise.fields.length >= maxFields || !addableTypes(exercise.fields).includes(type)) return exercise
   let key = type
   if (!isStandard(type)) {
-    let n = 1
-    while (exercise.fields.some((f) => f.key === `f${n}`)) n += 1
-    key = `f${n}`
+    do key = newKey()
+    while (exercise.fields.some((f) => f.key === key))
   }
   const label = isStandard(type) ? fieldTypeNames[type]! : ''
   return { ...exercise, fields: [...exercise.fields, { key, label, type }] }
