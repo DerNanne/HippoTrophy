@@ -1,0 +1,705 @@
+{
+  "base" : {
+    "catalog" : {
+      "exercises" : {
+        "back-squat" : {
+          "category" : "Strength",
+          "fields" : [
+            {
+              "key" : "weight",
+              "label" : "Weight",
+              "type" : "weight"
+            },
+            {
+              "key" : "reps",
+              "label" : "Reps",
+              "type" : "reps"
+            }
+          ],
+          "muscleGroupNames" : [
+
+          ],
+          "name" : "Back Squat",
+          "offersAssistance" : false,
+          "secondaryMuscleGroupNames" : [
+
+          ],
+          "sides" : "both",
+          "tracksSets" : true
+        },
+        "pull-up" : {
+          "category" : "Strength",
+          "fields" : [
+            {
+              "key" : "weight",
+              "label" : "Weight",
+              "type" : "weight"
+            },
+            {
+              "key" : "reps",
+              "label" : "Reps",
+              "type" : "reps"
+            }
+          ],
+          "muscleGroupNames" : [
+
+          ],
+          "name" : "Pull-Up",
+          "offersAssistance" : false,
+          "secondaryMuscleGroupNames" : [
+
+          ],
+          "sides" : "both",
+          "tracksSets" : true
+        }
+      },
+      "writtenByBuild" : 36
+    },
+    "catalogSettings" : {
+
+    },
+    "exercises" : {
+      "e0000001-0000-4000-8000-000000000000" : {
+        "category" : "Strength",
+        "fields" : [
+          {
+            "key" : "f_1a2b3c4d",
+            "label" : "Hold",
+            "type" : "time"
+          }
+        ],
+        "muscleGroupNames" : [
+
+        ],
+        "name" : "Dead Hang",
+        "offersAssistance" : false,
+        "secondaryMuscleGroupNames" : [
+
+        ],
+        "sides" : "both",
+        "tracksSets" : true
+      }
+    },
+    "gyms" : {
+
+    },
+    "machines" : {
+
+    },
+    "measurements" : {
+
+    },
+    "redirects" : {
+      "exercises" : {
+
+      },
+      "gyms" : {
+
+      },
+      "machines" : {
+
+      }
+    },
+    "stamps" : {
+      "catalogSettings" : {
+
+      },
+      "exercises" : {
+        "e0000001-0000-4000-8000-000000000000" : "2026-12-14T10:00:00Z"
+      },
+      "gyms" : {
+
+      },
+      "machines" : {
+
+      },
+      "measurements" : {
+
+      },
+      "templates" : {
+
+      },
+      "workouts" : {
+        "d0000001-0000-4000-8000-000000000000" : "2026-12-14T10:00:00Z"
+      }
+    },
+    "syncFormat" : 3,
+    "templateOrder" : [
+
+    ],
+    "templates" : {
+
+    },
+    "workouts" : {
+      "d0000001-0000-4000-8000-000000000000" : {
+        "date" : "2026-12-14T08:30:00Z",
+        "durationSeconds" : 3600,
+        "exercises" : [
+          {
+            "assistance" : "unassisted",
+            "effortScale" : "off",
+            "exercise" : {
+              "own" : "e0000001-0000-4000-8000-000000000000"
+            },
+            "id" : "f0000001-0000-4000-8000-000000000000",
+            "instructions" : "",
+            "mode" : "bilateral",
+            "notes" : "",
+            "sets" : [
+              {
+                "done" : true,
+                "doneAt" : "2026-12-14T09:00:00Z",
+                "id" : "f0000001-0000-4000-8000-000000000001",
+                "side" : "both",
+                "values" : [
+                  {
+                    "key" : "f_1a2b3c4d",
+                    "label" : "Hold",
+                    "number" : 45,
+                    "type" : "time"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "name" : "Core",
+        "notes" : ""
+      }
+    }
+  },
+  "name" : "a field retitled here rewrites its workouts",
+  "own" : {
+    "catalog" : {
+      "exercises" : {
+        "back-squat" : {
+          "category" : "Strength",
+          "fields" : [
+            {
+              "key" : "weight",
+              "label" : "Weight",
+              "type" : "weight"
+            },
+            {
+              "key" : "reps",
+              "label" : "Reps",
+              "type" : "reps"
+            }
+          ],
+          "muscleGroupNames" : [
+
+          ],
+          "name" : "Back Squat",
+          "offersAssistance" : false,
+          "secondaryMuscleGroupNames" : [
+
+          ],
+          "sides" : "both",
+          "tracksSets" : true
+        },
+        "pull-up" : {
+          "category" : "Strength",
+          "fields" : [
+            {
+              "key" : "weight",
+              "label" : "Weight",
+              "type" : "weight"
+            },
+            {
+              "key" : "reps",
+              "label" : "Reps",
+              "type" : "reps"
+            }
+          ],
+          "muscleGroupNames" : [
+
+          ],
+          "name" : "Pull-Up",
+          "offersAssistance" : false,
+          "secondaryMuscleGroupNames" : [
+
+          ],
+          "sides" : "both",
+          "tracksSets" : true
+        }
+      },
+      "writtenByBuild" : 36
+    },
+    "catalogSettings" : {
+
+    },
+    "exercises" : {
+      "e0000001-0000-4000-8000-000000000000" : {
+        "category" : "Strength",
+        "fields" : [
+          {
+            "key" : "f_1a2b3c4d",
+            "label" : "Time",
+            "type" : "time"
+          }
+        ],
+        "muscleGroupNames" : [
+
+        ],
+        "name" : "Dead Hang",
+        "offersAssistance" : false,
+        "secondaryMuscleGroupNames" : [
+
+        ],
+        "sides" : "both",
+        "tracksSets" : true
+      }
+    },
+    "gyms" : {
+
+    },
+    "machines" : {
+
+    },
+    "measurements" : {
+
+    },
+    "redirects" : {
+      "exercises" : {
+
+      },
+      "gyms" : {
+
+      },
+      "machines" : {
+
+      }
+    },
+    "stamps" : {
+      "catalogSettings" : {
+
+      },
+      "exercises" : {
+        "e0000001-0000-4000-8000-000000000000" : "2026-12-14T10:10:00Z"
+      },
+      "gyms" : {
+
+      },
+      "machines" : {
+
+      },
+      "measurements" : {
+
+      },
+      "templates" : {
+
+      },
+      "workouts" : {
+        "d0000001-0000-4000-8000-000000000000" : "2026-12-14T10:10:00Z"
+      }
+    },
+    "syncFormat" : 3,
+    "templateOrder" : [
+
+    ],
+    "templates" : {
+
+    },
+    "workouts" : {
+      "d0000001-0000-4000-8000-000000000000" : {
+        "date" : "2026-12-14T08:30:00Z",
+        "durationSeconds" : 3600,
+        "exercises" : [
+          {
+            "assistance" : "unassisted",
+            "effortScale" : "off",
+            "exercise" : {
+              "own" : "e0000001-0000-4000-8000-000000000000"
+            },
+            "id" : "f0000001-0000-4000-8000-000000000000",
+            "instructions" : "",
+            "mode" : "bilateral",
+            "notes" : "",
+            "sets" : [
+              {
+                "done" : true,
+                "doneAt" : "2026-12-14T09:00:00Z",
+                "id" : "f0000001-0000-4000-8000-000000000001",
+                "side" : "both",
+                "values" : [
+                  {
+                    "key" : "f_1a2b3c4d",
+                    "label" : "Time",
+                    "number" : 45,
+                    "type" : "time"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "name" : "Core",
+        "notes" : ""
+      }
+    }
+  },
+  "report" : {
+    "conflicts" : [
+      {
+        "record" : "workouts/d0000001-0000-4000-8000-000000000000",
+        "winner" : "own"
+      }
+    ],
+    "folded" : [
+
+    ],
+    "kept" : [
+
+    ],
+    "renamed" : [
+
+    ],
+    "serverChanged" : [
+
+    ],
+    "serverCreated" : [
+
+    ],
+    "serverDeleted" : [
+
+    ]
+  },
+  "result" : {
+    "catalog" : {
+      "exercises" : {
+        "back-squat" : {
+          "category" : "Strength",
+          "fields" : [
+            {
+              "key" : "weight",
+              "label" : "Weight",
+              "type" : "weight"
+            },
+            {
+              "key" : "reps",
+              "label" : "Reps",
+              "type" : "reps"
+            }
+          ],
+          "muscleGroupNames" : [
+
+          ],
+          "name" : "Back Squat",
+          "offersAssistance" : false,
+          "secondaryMuscleGroupNames" : [
+
+          ],
+          "sides" : "both",
+          "tracksSets" : true
+        },
+        "pull-up" : {
+          "category" : "Strength",
+          "fields" : [
+            {
+              "key" : "weight",
+              "label" : "Weight",
+              "type" : "weight"
+            },
+            {
+              "key" : "reps",
+              "label" : "Reps",
+              "type" : "reps"
+            }
+          ],
+          "muscleGroupNames" : [
+
+          ],
+          "name" : "Pull-Up",
+          "offersAssistance" : false,
+          "secondaryMuscleGroupNames" : [
+
+          ],
+          "sides" : "both",
+          "tracksSets" : true
+        }
+      },
+      "writtenByBuild" : 36
+    },
+    "catalogSettings" : {
+
+    },
+    "exercises" : {
+      "e0000001-0000-4000-8000-000000000000" : {
+        "category" : "Strength",
+        "fields" : [
+          {
+            "key" : "f_1a2b3c4d",
+            "label" : "Time",
+            "type" : "time"
+          }
+        ],
+        "muscleGroupNames" : [
+
+        ],
+        "name" : "Dead Hang",
+        "offersAssistance" : false,
+        "secondaryMuscleGroupNames" : [
+
+        ],
+        "sides" : "both",
+        "tracksSets" : true
+      }
+    },
+    "gyms" : {
+
+    },
+    "machines" : {
+
+    },
+    "measurements" : {
+
+    },
+    "redirects" : {
+      "exercises" : {
+
+      },
+      "gyms" : {
+
+      },
+      "machines" : {
+
+      }
+    },
+    "stamps" : {
+      "catalogSettings" : {
+
+      },
+      "exercises" : {
+        "e0000001-0000-4000-8000-000000000000" : "2026-12-14T10:10:00Z"
+      },
+      "gyms" : {
+
+      },
+      "machines" : {
+
+      },
+      "measurements" : {
+
+      },
+      "templates" : {
+
+      },
+      "workouts" : {
+        "d0000001-0000-4000-8000-000000000000" : "2026-12-14T10:10:00Z"
+      }
+    },
+    "syncFormat" : 3,
+    "templateOrder" : [
+
+    ],
+    "templates" : {
+
+    },
+    "workouts" : {
+      "d0000001-0000-4000-8000-000000000000" : {
+        "date" : "2026-12-14T08:30:00Z",
+        "durationSeconds" : 3600,
+        "exercises" : [
+          {
+            "assistance" : "unassisted",
+            "effortScale" : "off",
+            "exercise" : {
+              "own" : "e0000001-0000-4000-8000-000000000000"
+            },
+            "id" : "f0000001-0000-4000-8000-000000000000",
+            "instructions" : "",
+            "mode" : "bilateral",
+            "notes" : "",
+            "sets" : [
+              {
+                "done" : true,
+                "doneAt" : "2026-12-14T09:00:00Z",
+                "id" : "f0000001-0000-4000-8000-000000000001",
+                "side" : "both",
+                "values" : [
+                  {
+                    "key" : "f_1a2b3c4d",
+                    "label" : "Time",
+                    "number" : 45,
+                    "type" : "time"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "name" : "Core",
+        "notes" : ""
+      }
+    }
+  },
+  "server" : {
+    "catalog" : {
+      "exercises" : {
+        "back-squat" : {
+          "category" : "Strength",
+          "fields" : [
+            {
+              "key" : "weight",
+              "label" : "Weight",
+              "type" : "weight"
+            },
+            {
+              "key" : "reps",
+              "label" : "Reps",
+              "type" : "reps"
+            }
+          ],
+          "muscleGroupNames" : [
+
+          ],
+          "name" : "Back Squat",
+          "offersAssistance" : false,
+          "secondaryMuscleGroupNames" : [
+
+          ],
+          "sides" : "both",
+          "tracksSets" : true
+        },
+        "pull-up" : {
+          "category" : "Strength",
+          "fields" : [
+            {
+              "key" : "weight",
+              "label" : "Weight",
+              "type" : "weight"
+            },
+            {
+              "key" : "reps",
+              "label" : "Reps",
+              "type" : "reps"
+            }
+          ],
+          "muscleGroupNames" : [
+
+          ],
+          "name" : "Pull-Up",
+          "offersAssistance" : false,
+          "secondaryMuscleGroupNames" : [
+
+          ],
+          "sides" : "both",
+          "tracksSets" : true
+        }
+      },
+      "writtenByBuild" : 36
+    },
+    "catalogSettings" : {
+
+    },
+    "exercises" : {
+      "e0000001-0000-4000-8000-000000000000" : {
+        "category" : "Strength",
+        "fields" : [
+          {
+            "key" : "f_1a2b3c4d",
+            "label" : "Hold",
+            "type" : "time"
+          }
+        ],
+        "muscleGroupNames" : [
+
+        ],
+        "name" : "Dead Hang",
+        "offersAssistance" : false,
+        "secondaryMuscleGroupNames" : [
+
+        ],
+        "sides" : "both",
+        "tracksSets" : true
+      }
+    },
+    "gyms" : {
+
+    },
+    "machines" : {
+
+    },
+    "measurements" : {
+
+    },
+    "redirects" : {
+      "exercises" : {
+
+      },
+      "gyms" : {
+
+      },
+      "machines" : {
+
+      }
+    },
+    "stamps" : {
+      "catalogSettings" : {
+
+      },
+      "exercises" : {
+        "e0000001-0000-4000-8000-000000000000" : "2026-12-14T10:00:00Z"
+      },
+      "gyms" : {
+
+      },
+      "machines" : {
+
+      },
+      "measurements" : {
+
+      },
+      "templates" : {
+
+      },
+      "workouts" : {
+        "d0000001-0000-4000-8000-000000000000" : "2026-12-14T10:05:00Z"
+      }
+    },
+    "syncFormat" : 3,
+    "templateOrder" : [
+
+    ],
+    "templates" : {
+
+    },
+    "workouts" : {
+      "d0000001-0000-4000-8000-000000000000" : {
+        "date" : "2026-12-14T08:30:00Z",
+        "durationSeconds" : 3600,
+        "exercises" : [
+          {
+            "assistance" : "unassisted",
+            "effortScale" : "off",
+            "exercise" : {
+              "own" : "e0000001-0000-4000-8000-000000000000"
+            },
+            "id" : "f0000001-0000-4000-8000-000000000000",
+            "instructions" : "",
+            "mode" : "bilateral",
+            "notes" : "",
+            "sets" : [
+              {
+                "done" : true,
+                "doneAt" : "2026-12-14T09:00:00Z",
+                "id" : "f0000001-0000-4000-8000-000000000001",
+                "side" : "both",
+                "values" : [
+                  {
+                    "key" : "f_1a2b3c4d",
+                    "label" : "Hold",
+                    "number" : 45,
+                    "type" : "time"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "name" : "Core",
+        "notes" : "Changed on the web."
+      }
+    }
+  }
+}

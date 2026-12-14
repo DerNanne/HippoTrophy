@@ -1,0 +1,611 @@
+{
+  "base" : {
+    "catalog" : {
+      "exercises" : {
+        "back-squat" : {
+          "category" : "Strength",
+          "fields" : [
+            {
+              "key" : "weight",
+              "label" : "Weight",
+              "type" : "weight"
+            },
+            {
+              "key" : "reps",
+              "label" : "Reps",
+              "type" : "reps"
+            }
+          ],
+          "muscleGroupNames" : [
+
+          ],
+          "name" : "Back Squat",
+          "offersAssistance" : false,
+          "secondaryMuscleGroupNames" : [
+
+          ],
+          "sides" : "both",
+          "tracksSets" : true
+        },
+        "pull-up" : {
+          "category" : "Strength",
+          "fields" : [
+            {
+              "key" : "weight",
+              "label" : "Weight",
+              "type" : "weight"
+            },
+            {
+              "key" : "reps",
+              "label" : "Reps",
+              "type" : "reps"
+            }
+          ],
+          "muscleGroupNames" : [
+
+          ],
+          "name" : "Pull-Up",
+          "offersAssistance" : false,
+          "secondaryMuscleGroupNames" : [
+
+          ],
+          "sides" : "both",
+          "tracksSets" : true
+        }
+      },
+      "writtenByBuild" : 36
+    },
+    "catalogSettings" : {
+
+    },
+    "exercises" : {
+
+    },
+    "gyms" : {
+
+    },
+    "machines" : {
+
+    },
+    "measurements" : {
+
+    },
+    "redirects" : {
+      "exercises" : {
+
+      },
+      "gyms" : {
+
+      },
+      "machines" : {
+
+      }
+    },
+    "stamps" : {
+      "catalogSettings" : {
+
+      },
+      "exercises" : {
+
+      },
+      "gyms" : {
+
+      },
+      "machines" : {
+
+      },
+      "measurements" : {
+
+      },
+      "templateOrder" : "2026-12-14T10:00:00Z",
+      "templates" : {
+        "70000001-0000-4000-8000-000000000000" : "2026-12-14T10:00:00Z",
+        "70000002-0000-4000-8000-000000000000" : "2026-12-14T10:00:00Z",
+        "70000003-0000-4000-8000-000000000000" : "2026-12-14T10:00:00Z"
+      },
+      "workouts" : {
+
+      }
+    },
+    "syncFormat" : 3,
+    "templateOrder" : [
+      "70000001-0000-4000-8000-000000000000",
+      "70000002-0000-4000-8000-000000000000",
+      "70000003-0000-4000-8000-000000000000"
+    ],
+    "templates" : {
+      "70000001-0000-4000-8000-000000000000" : {
+        "exercises" : [
+
+        ],
+        "name" : "Legs",
+        "notes" : ""
+      },
+      "70000002-0000-4000-8000-000000000000" : {
+        "exercises" : [
+
+        ],
+        "name" : "Pull",
+        "notes" : ""
+      },
+      "70000003-0000-4000-8000-000000000000" : {
+        "exercises" : [
+
+        ],
+        "name" : "Push",
+        "notes" : ""
+      }
+    },
+    "workouts" : {
+
+    }
+  },
+  "name" : "a new template stands first on a shelf sorted elsewhere",
+  "own" : {
+    "catalog" : {
+      "exercises" : {
+        "back-squat" : {
+          "category" : "Strength",
+          "fields" : [
+            {
+              "key" : "weight",
+              "label" : "Weight",
+              "type" : "weight"
+            },
+            {
+              "key" : "reps",
+              "label" : "Reps",
+              "type" : "reps"
+            }
+          ],
+          "muscleGroupNames" : [
+
+          ],
+          "name" : "Back Squat",
+          "offersAssistance" : false,
+          "secondaryMuscleGroupNames" : [
+
+          ],
+          "sides" : "both",
+          "tracksSets" : true
+        },
+        "pull-up" : {
+          "category" : "Strength",
+          "fields" : [
+            {
+              "key" : "weight",
+              "label" : "Weight",
+              "type" : "weight"
+            },
+            {
+              "key" : "reps",
+              "label" : "Reps",
+              "type" : "reps"
+            }
+          ],
+          "muscleGroupNames" : [
+
+          ],
+          "name" : "Pull-Up",
+          "offersAssistance" : false,
+          "secondaryMuscleGroupNames" : [
+
+          ],
+          "sides" : "both",
+          "tracksSets" : true
+        }
+      },
+      "writtenByBuild" : 36
+    },
+    "catalogSettings" : {
+
+    },
+    "exercises" : {
+
+    },
+    "gyms" : {
+
+    },
+    "machines" : {
+
+    },
+    "measurements" : {
+
+    },
+    "redirects" : {
+      "exercises" : {
+
+      },
+      "gyms" : {
+
+      },
+      "machines" : {
+
+      }
+    },
+    "stamps" : {
+      "catalogSettings" : {
+
+      },
+      "exercises" : {
+
+      },
+      "gyms" : {
+
+      },
+      "machines" : {
+
+      },
+      "measurements" : {
+
+      },
+      "templateOrder" : "2026-12-14T10:10:00Z",
+      "templates" : {
+        "70000001-0000-4000-8000-000000000000" : "2026-12-14T10:00:00Z",
+        "70000002-0000-4000-8000-000000000000" : "2026-12-14T10:00:00Z",
+        "70000003-0000-4000-8000-000000000000" : "2026-12-14T10:00:00Z",
+        "70000004-0000-4000-8000-000000000000" : "2026-12-14T10:10:00Z"
+      },
+      "workouts" : {
+
+      }
+    },
+    "syncFormat" : 3,
+    "templateOrder" : [
+      "70000004-0000-4000-8000-000000000000",
+      "70000001-0000-4000-8000-000000000000",
+      "70000002-0000-4000-8000-000000000000",
+      "70000003-0000-4000-8000-000000000000"
+    ],
+    "templates" : {
+      "70000001-0000-4000-8000-000000000000" : {
+        "exercises" : [
+
+        ],
+        "name" : "Legs",
+        "notes" : ""
+      },
+      "70000002-0000-4000-8000-000000000000" : {
+        "exercises" : [
+
+        ],
+        "name" : "Pull",
+        "notes" : ""
+      },
+      "70000003-0000-4000-8000-000000000000" : {
+        "exercises" : [
+
+        ],
+        "name" : "Push",
+        "notes" : ""
+      },
+      "70000004-0000-4000-8000-000000000000" : {
+        "exercises" : [
+
+        ],
+        "name" : "Core",
+        "notes" : ""
+      }
+    },
+    "workouts" : {
+
+    }
+  },
+  "report" : {
+    "conflicts" : [
+      {
+        "record" : "templateOrder",
+        "winner" : "server"
+      }
+    ],
+    "folded" : [
+
+    ],
+    "kept" : [
+
+    ],
+    "renamed" : [
+
+    ],
+    "serverChanged" : [
+
+    ],
+    "serverCreated" : [
+
+    ],
+    "serverDeleted" : [
+
+    ]
+  },
+  "result" : {
+    "catalog" : {
+      "exercises" : {
+        "back-squat" : {
+          "category" : "Strength",
+          "fields" : [
+            {
+              "key" : "weight",
+              "label" : "Weight",
+              "type" : "weight"
+            },
+            {
+              "key" : "reps",
+              "label" : "Reps",
+              "type" : "reps"
+            }
+          ],
+          "muscleGroupNames" : [
+
+          ],
+          "name" : "Back Squat",
+          "offersAssistance" : false,
+          "secondaryMuscleGroupNames" : [
+
+          ],
+          "sides" : "both",
+          "tracksSets" : true
+        },
+        "pull-up" : {
+          "category" : "Strength",
+          "fields" : [
+            {
+              "key" : "weight",
+              "label" : "Weight",
+              "type" : "weight"
+            },
+            {
+              "key" : "reps",
+              "label" : "Reps",
+              "type" : "reps"
+            }
+          ],
+          "muscleGroupNames" : [
+
+          ],
+          "name" : "Pull-Up",
+          "offersAssistance" : false,
+          "secondaryMuscleGroupNames" : [
+
+          ],
+          "sides" : "both",
+          "tracksSets" : true
+        }
+      },
+      "writtenByBuild" : 36
+    },
+    "catalogSettings" : {
+
+    },
+    "exercises" : {
+
+    },
+    "gyms" : {
+
+    },
+    "machines" : {
+
+    },
+    "measurements" : {
+
+    },
+    "redirects" : {
+      "exercises" : {
+
+      },
+      "gyms" : {
+
+      },
+      "machines" : {
+
+      }
+    },
+    "stamps" : {
+      "catalogSettings" : {
+
+      },
+      "exercises" : {
+
+      },
+      "gyms" : {
+
+      },
+      "machines" : {
+
+      },
+      "measurements" : {
+
+      },
+      "templateOrder" : "2026-12-14T10:20:00Z",
+      "templates" : {
+        "70000001-0000-4000-8000-000000000000" : "2026-12-14T10:00:00Z",
+        "70000002-0000-4000-8000-000000000000" : "2026-12-14T10:00:00Z",
+        "70000003-0000-4000-8000-000000000000" : "2026-12-14T10:00:00Z",
+        "70000004-0000-4000-8000-000000000000" : "2026-12-14T10:10:00Z"
+      },
+      "workouts" : {
+
+      }
+    },
+    "syncFormat" : 3,
+    "templateOrder" : [
+      "70000004-0000-4000-8000-000000000000",
+      "70000003-0000-4000-8000-000000000000",
+      "70000002-0000-4000-8000-000000000000",
+      "70000001-0000-4000-8000-000000000000"
+    ],
+    "templates" : {
+      "70000001-0000-4000-8000-000000000000" : {
+        "exercises" : [
+
+        ],
+        "name" : "Legs",
+        "notes" : ""
+      },
+      "70000002-0000-4000-8000-000000000000" : {
+        "exercises" : [
+
+        ],
+        "name" : "Pull",
+        "notes" : ""
+      },
+      "70000003-0000-4000-8000-000000000000" : {
+        "exercises" : [
+
+        ],
+        "name" : "Push",
+        "notes" : ""
+      },
+      "70000004-0000-4000-8000-000000000000" : {
+        "exercises" : [
+
+        ],
+        "name" : "Core",
+        "notes" : ""
+      }
+    },
+    "workouts" : {
+
+    }
+  },
+  "server" : {
+    "catalog" : {
+      "exercises" : {
+        "back-squat" : {
+          "category" : "Strength",
+          "fields" : [
+            {
+              "key" : "weight",
+              "label" : "Weight",
+              "type" : "weight"
+            },
+            {
+              "key" : "reps",
+              "label" : "Reps",
+              "type" : "reps"
+            }
+          ],
+          "muscleGroupNames" : [
+
+          ],
+          "name" : "Back Squat",
+          "offersAssistance" : false,
+          "secondaryMuscleGroupNames" : [
+
+          ],
+          "sides" : "both",
+          "tracksSets" : true
+        },
+        "pull-up" : {
+          "category" : "Strength",
+          "fields" : [
+            {
+              "key" : "weight",
+              "label" : "Weight",
+              "type" : "weight"
+            },
+            {
+              "key" : "reps",
+              "label" : "Reps",
+              "type" : "reps"
+            }
+          ],
+          "muscleGroupNames" : [
+
+          ],
+          "name" : "Pull-Up",
+          "offersAssistance" : false,
+          "secondaryMuscleGroupNames" : [
+
+          ],
+          "sides" : "both",
+          "tracksSets" : true
+        }
+      },
+      "writtenByBuild" : 36
+    },
+    "catalogSettings" : {
+
+    },
+    "exercises" : {
+
+    },
+    "gyms" : {
+
+    },
+    "machines" : {
+
+    },
+    "measurements" : {
+
+    },
+    "redirects" : {
+      "exercises" : {
+
+      },
+      "gyms" : {
+
+      },
+      "machines" : {
+
+      }
+    },
+    "stamps" : {
+      "catalogSettings" : {
+
+      },
+      "exercises" : {
+
+      },
+      "gyms" : {
+
+      },
+      "machines" : {
+
+      },
+      "measurements" : {
+
+      },
+      "templateOrder" : "2026-12-14T10:20:00Z",
+      "templates" : {
+        "70000001-0000-4000-8000-000000000000" : "2026-12-14T10:00:00Z",
+        "70000002-0000-4000-8000-000000000000" : "2026-12-14T10:00:00Z",
+        "70000003-0000-4000-8000-000000000000" : "2026-12-14T10:00:00Z"
+      },
+      "workouts" : {
+
+      }
+    },
+    "syncFormat" : 3,
+    "templateOrder" : [
+      "70000003-0000-4000-8000-000000000000",
+      "70000002-0000-4000-8000-000000000000",
+      "70000001-0000-4000-8000-000000000000"
+    ],
+    "templates" : {
+      "70000001-0000-4000-8000-000000000000" : {
+        "exercises" : [
+
+        ],
+        "name" : "Legs",
+        "notes" : ""
+      },
+      "70000002-0000-4000-8000-000000000000" : {
+        "exercises" : [
+
+        ],
+        "name" : "Pull",
+        "notes" : ""
+      },
+      "70000003-0000-4000-8000-000000000000" : {
+        "exercises" : [
+
+        ],
+        "name" : "Push",
+        "notes" : ""
+      }
+    },
+    "workouts" : {
+
+    }
+  }
+}
