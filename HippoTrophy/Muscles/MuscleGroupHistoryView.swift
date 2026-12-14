@@ -88,10 +88,9 @@ struct MuscleGroupHistoryView: View {
                     Text(entry.name)
                         .foregroundStyle(.primary)
                     if let performance {
-                        Text(Self.unbroken(performance.performance(unit: weightUnit), unit: weightUnit))
+                        PerformanceText(performance: performance, unit: weightUnit)
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
-                            .accessibilityLabel(performance.spokenPerformance(unit: weightUnit))
                     } else if note.isEmpty {
                         Text("Nothing logged")
                             .font(.subheadline)
@@ -121,14 +120,6 @@ struct MuscleGroupHistoryView: View {
         }
         .buttonStyle(.plain)
         .accessibilityHint("Opens the history of \(entry.name)")
-    }
-
-    /// Keeps `3×8 @ 60 kg` on one line when the row wraps, so a line breaks
-    /// between sets rather than between a weight and its unit.
-    private static func unbroken(_ text: String, unit: WeightUnit) -> String {
-        text
-            .replacingOccurrences(of: " @ ", with: "\u{00A0}@\u{00A0}")
-            .replacingOccurrences(of: " \(unit.symbol)", with: "\u{00A0}\(unit.symbol)")
     }
 
     private func header(for session: WorkoutSession) -> String {

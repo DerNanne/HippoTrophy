@@ -276,7 +276,7 @@ struct ExerciseCardView: View {
             Button(action: actions.openHistory) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Image(systemName: "chart.xyaxis.line")
-                    Text(lastPerformance.summary(unit: weightUnit))
+                    PerformanceText(performance: lastPerformance, unit: weightUnit, showsAge: true)
                         .multilineTextAlignment(.leading)
                         .lineLimit(2)
                     Spacer(minLength: 0)

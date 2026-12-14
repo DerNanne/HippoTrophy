@@ -1,7 +1,7 @@
 import Foundation
 
 /// The one question the exercise editor asks about what gets logged. Weight
-/// and Reps are worth a choice of their own because volume, "3×8 @ 60 kg" and
+/// and Reps are worth a choice of their own because volume, "60 kg × 8, 8, 8" and
 /// the report look for exactly those two fields.
 enum ExerciseLogKind: CaseIterable {
     /// Sets of Weight and Reps, which stay, and fields of its own beside them.

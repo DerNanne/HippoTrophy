@@ -7,7 +7,7 @@ import UIKit
 ///
 /// `weight` and `reps` are the two standard fields: fixed in name and type,
 /// switched on or off per exercise rather than configured. Everything that
-/// knows what a set of weight training is — volume, "3×8 @ 60 kg", the report
+/// knows what a set of weight training is — volume, "60 kg × 8, 8, 8", the report
 /// — looks for exactly these two.
 ///
 /// `assistance` is no field of an exercise: it is what the weight field logs

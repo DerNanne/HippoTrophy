@@ -222,7 +222,69 @@ struct SessionSummaryTests {
             weightSet(number, reps: 8, weightKg: 60, in: context, of: squat)
         }
         let performance = try #require(LastPerformance(entry: squat))
-        #expect(performance.summary(unit: .kilograms).hasSuffix("3×8 @ 60 kg"))
+        #expect(performance.summary(unit: .kilograms).hasSuffix(": 60 kg × 8, 8, 8"))
+    }
+
+    @Test func everyWeightStandsBeforeTheRepsDoneAtIt() throws {
+        let context = try context()
+        let session = session(in: context)
+        let squat = entry("Squat", in: context, session: session)
+        for (index, set) in [(60.0, 8), (60, 7), (62.5, 6), (60, 8)].enumerated() {
+            weightSet(index + 1, reps: set.1, weightKg: set.0, in: context, of: squat)
+        }
+        let performance = try #require(LastPerformance(entry: squat))
+        let heavier = WeightUnit.kilograms.formatted(kilograms: 62.5)
+        #expect(performance.performance(unit: .kilograms) == "60 kg × 8, 7 · \(heavier) × 6 · 60 kg × 8")
+        #expect(performance.loads(unit: .kilograms) == ["60 kg", heavier, "60 kg"])
+    }
+
+    @Test func setsWithoutAWeightReadAsTheirReps() throws {
+        let context = try context()
+        let session = session(in: context)
+        let pushUp = entry("Push-Up", in: context, session: session)
+        weightSet(1, reps: 15, weightKg: 0, in: context, of: pushUp)
+        #expect(try #require(LastPerformance(entry: pushUp)).performance(unit: .kilograms) == "15 reps")
+        weightSet(2, reps: 12, weightKg: 0, in: context, of: pushUp)
+        let performance = try #require(LastPerformance(entry: pushUp))
+        #expect(performance.performance(unit: .kilograms) == "15, 12 reps")
+        #expect(performance.loads(unit: .kilograms).isEmpty)
+    }
+
+    /// An exercise with no field for a weight at all, every set of it.
+    @Test func repsOnTheirOwnReadAsSetsToo() throws {
+        let context = try context()
+        let session = session(in: context)
+        let pushUp = entry("Push-Up", in: context, session: session)
+        for (index, reps) in [20.0, 18, 15].enumerated() {
+            let set = SetEntry(setNumber: index + 1, exercise: pushUp)
+            context.insert(set)
+            context.insert(FieldValue(fieldKey: "reps", label: "Reps", typeRawValue: "reps", orderIndex: 0, numberValue: reps, set: set))
+        }
+        let performance = try #require(LastPerformance(entry: pushUp))
+        #expect(performance.performance(unit: .kilograms) == "20, 18, 15 reps")
+    }
+
+    @Test func aWeightWithoutRepsStandsAlone() throws {
+        let context = try context()
+        let session = session(in: context)
+        let carry = entry("Carry", in: context, session: session)
+        weightSet(1, reps: 0, weightKg: 24, in: context, of: carry)
+        #expect(try #require(LastPerformance(entry: carry)).performance(unit: .kilograms) == "24 kg")
+    }
+
+    @Test func sidesLoggedApartEachHaveTheirWeights() throws {
+        let context = try context()
+        let session = session(in: context)
+        let curl = entry("Curl", in: context, session: session)
+        curl.unilateralMode = .perSide
+        for (side, weight) in [(SetSide.left, 10.0), (.right, 12)] {
+            for number in 1...2 {
+                weightSet(number, reps: 10, weightKg: weight, in: context, of: curl).sideRawValue = side.rawValue
+            }
+        }
+        let performance = try #require(LastPerformance(entry: curl))
+        #expect(performance.performance(unit: .kilograms) == "L\u{00A0}10 kg × 10, 10 — R\u{00A0}12 kg × 10, 10")
+        #expect(performance.loads(unit: .kilograms) == ["10 kg", "12 kg"])
     }
 
     /// VoiceOver says the sets in words, so a single one has to read as one.
@@ -273,7 +335,7 @@ struct SessionSummaryTests {
         assistedSet(3, reps: 6, assistanceKg: 20, in: context, of: pullUp)
 
         let performance = try #require(LastPerformance(entry: pullUp))
-        #expect(performance.performance(unit: .kilograms) == "2×8 @ 25 kg assist · 1×6 @ 20 kg assist")
+        #expect(performance.performance(unit: .kilograms) == "25 kg assist × 8, 8 · 20 kg assist × 6")
         #expect(performance.spokenPerformance(unit: .kilograms) == "2 sets of 8 with 25 kilograms of assistance, 1 set of 6 with 20 kilograms of assistance")
     }
 }

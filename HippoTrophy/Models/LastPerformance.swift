@@ -32,10 +32,11 @@ struct LastPerformance: Equatable {
     init?(entry: ExerciseEntry) {
         guard let date = entry.session?.date else { return nil }
 
-        // Weight training reads as sets; anything else as the values of the
-        // last set, which for an exercise without sets is the only one.
+        // Weight training reads as sets, and so do reps on their own; anything
+        // else as the values of the last set, which for an exercise without
+        // sets is the only one.
         let logged = entry.doneSets
-            .filter { $0.logsWeightAndReps }
+            .filter { $0.logsWeightAndReps || $0.logsOnlyReps }
             .compactMap { set -> LoggedSet? in
                 let reps = set.reps ?? 0
                 let weight = set.weightKg ?? 0
@@ -59,18 +60,18 @@ struct LastPerformance: Equatable {
         self.fields = fields
     }
 
-    /// The line itself, e.g. `3 days ago: 3×8 @ 60 kg`.
+    /// The line itself, e.g. `3 days ago: 60 kg × 8, 8, 8`.
     func summary(unit: WeightUnit) -> String {
         "\(age(now: .now)): \(performance(unit: unit))"
     }
 
-    /// The same line for VoiceOver, which would read `3×8 @ 60 kg` as a string
+    /// The same line for VoiceOver, which would read `60 kg × 8, 8` as a string
     /// of symbols.
     func spokenSummary(unit: WeightUnit) -> String {
         "Last time, \(age(now: .now)): \(spokenPerformance(unit: unit))"
     }
 
-    /// What was done, without when — `3×8 @ 60 kg`. For a list that already
+    /// What was done, without when — `60 kg × 8, 8, 8`. For a list that already
     /// says the date, like a muscle group's history.
     func performance(unit: WeightUnit) -> String {
         body(unit: unit, spoken: false)
@@ -112,7 +113,7 @@ struct LastPerformance: Equatable {
                     let sideSets = sets.filter { $0.side == side }
                     guard !sideSets.isEmpty else { return nil }
                     let list = setList(sideSets, unit: unit, spoken: spoken)
-                    return spoken ? "\(spokenName): \(list)" : "\(short) \(list)"
+                    return spoken ? "\(spokenName): \(list)" : "\(short)\u{00A0}\(list)"
                 }
             // A dash between the sides, where the sets themselves are separated
             // by a mid-dot: with one separator for both, the point where the
@@ -123,58 +124,64 @@ struct LastPerformance: Equatable {
         }
     }
 
-    /// Sets that ran the same reps at the same weight — or the same help —
-    /// are folded into one term, which is how the sets get said out loud
-    /// anyway: three by eight at sixty.
+    /// The weights of the line in the order they stand in it.
+    func loads(unit: WeightUnit) -> [String] {
+        let sides = mode == .perSide ? [SetSide.left, .right].map { side in sets.filter { $0.side == side } } : [sets]
+        return (sides.allSatisfy(\.isEmpty) ? [sets] : sides)
+            .flatMap { Self.runs(of: $0) { $0.load(unit: unit) } }
+            .compactMap { $0[0].load(unit: unit) }
+    }
+
+    /// The weight first, which is what one looks for, then the reps of every
+    /// set at it: `60 kg × 8, 8 · 62.5 kg × 6`. Out loud the sets are counted
+    /// instead, the way they get said anyway: two sets of eight at sixty.
     private func setList(_ sets: [LoggedSet], unit: WeightUnit, spoken: Bool) -> String {
-        var terms: [String] = []
-        var index = sets.startIndex
-
-        while index < sets.endIndex {
-            let set = sets[index]
-            let load = loadText(of: set, unit: unit)
-            var count = 1
-            var next = sets.index(after: index)
-            while next < sets.endIndex,
-                  sets[next].reps == set.reps,
-                  loadText(of: sets[next], unit: unit) == load {
-                count += 1
-                next = sets.index(after: next)
-            }
-            terms.append(term(count: count, of: set, unit: unit, spoken: spoken))
-            index = next
-        }
-
-        return terms.joined(separator: spoken ? ", " : " · ")
-    }
-
-    /// What two sets must share to fold into one term, as printed.
-    private func loadText(of set: LoggedSet, unit: WeightUnit) -> String {
-        set.assistanceKg.map { "assist " + unit.formatted(kilograms: $0) } ?? unit.formatted(kilograms: set.weightKg)
-    }
-
-    /// A weight of zero is left off rather than printed: bodyweight sets are
-    /// logged that way, and `0 kg` claims a measurement that was never made.
-    /// Help is printed whatever it is — `0 kg assist` was set on the machine.
-    private func term(count: Int, of set: LoggedSet, unit: WeightUnit, spoken: Bool) -> String {
-        let reps = set.reps
-        let hasWeight = set.weightKg > 0
-
         if spoken {
-            let base = "\(CountFormat.text(count, "set", "sets")) of \(reps)"
-            if let assistance = set.assistanceKg {
-                return "\(base) with \(unit.number(fromKilograms: assistance)) \(unit.spokenName) of assistance"
-            }
-            guard hasWeight else { return base }
-            let value = unit.number(fromKilograms: set.weightKg)
-            return "\(base) at \(value) \(unit.spokenName)"
+            return Self.runs(of: sets) { [$0.load(unit: unit), String($0.reps)] }
+                .map { Self.spokenTerm(count: $0.count, of: $0[0], unit: unit) }
+                .joined(separator: ", ")
         }
+        return Self.runs(of: sets) { $0.load(unit: unit) }
+            .map { Self.term($0, unit: unit) }
+            .joined(separator: " · ")
+    }
 
-        let base = "\(count)×\(reps)"
-        if let assistance = set.assistanceKg {
-            return "\(base) @ \(unit.formatted(kilograms: assistance)) assist"
+    /// Sets in a row that share what `key` says of them.
+    private static func runs<Key: Equatable>(of sets: [LoggedSet], by key: (LoggedSet) -> Key) -> [[LoggedSet]] {
+        sets.reduce(into: []) { runs, set in
+            if let last = runs.last?.last, key(last) == key(set) {
+                runs[runs.count - 1].append(set)
+            } else {
+                runs.append([set])
+            }
         }
-        guard hasWeight else { return base }
-        return "\(base) @ \(unit.formatted(kilograms: set.weightKg))"
+    }
+
+    private static func term(_ run: [LoggedSet], unit: WeightUnit) -> String {
+        let reps = run.map { String($0.reps) }.joined(separator: ", ")
+        guard let load = run[0].load(unit: unit) else {
+            return run.count == 1 ? CountFormat.text(run[0].reps, "rep", "reps") : "\(reps) reps"
+        }
+        return run.allSatisfy { $0.reps == 0 } ? load : "\(load) × \(reps)"
+    }
+
+    private static func spokenTerm(count: Int, of set: LoggedSet, unit: WeightUnit) -> String {
+        let base = "\(CountFormat.text(count, "set", "sets")) of \(set.reps)"
+        if let assistance = set.assistanceKg {
+            return "\(base) with \(unit.number(fromKilograms: assistance)) \(unit.spokenName) of assistance"
+        }
+        guard set.weightKg > 0 else { return base }
+        return "\(base) at \(unit.number(fromKilograms: set.weightKg)) \(unit.spokenName)"
+    }
+}
+
+extension LastPerformance.LoggedSet {
+    /// `60 kg`, or `20 kg assist`. A weight of zero is left off rather than
+    /// printed: bodyweight sets are logged that way, and `0 kg` claims a
+    /// measurement that was never made. Help is printed whatever it is —
+    /// `0 kg assist` was set on the machine.
+    func load(unit: WeightUnit) -> String? {
+        if let assistanceKg { return "\(unit.formatted(kilograms: assistanceKg)) assist" }
+        return weightKg > 0 ? unit.formatted(kilograms: weightKg) : nil
     }
 }

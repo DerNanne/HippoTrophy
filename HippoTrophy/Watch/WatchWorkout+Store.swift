@@ -60,8 +60,6 @@ struct WatchContextBuilder {
         history: [ExerciseIdentity: ExerciseEntry]
     ) -> WatchWorkout {
         let entries = session.exercises.sorted { $0.orderIndex < $1.orderIndex }
-        let showsLastTime = defaults.object(forKey: SettingsKey.showLastPerformance) as? Bool ?? true
-        let unit = WeightUnit.current
 
         /// The side an exercise starts with: a template's, or else the last
         /// time's, or else left, as in `trainingCopy`. In a workout, its own.
@@ -94,7 +92,6 @@ struct WatchContextBuilder {
                     machineName: entry.machine?.name,
                     tracksSets: entry.tracksSets(among: Array(definitions.values)),
                     restSeconds: restDefinition?.restSeconds,
-                    lastTime: showsLastTime ? history[entry.identity].flatMap(LastPerformance.init(entry:))?.performance(unit: unit) : nil,
                     categoryRawValue: definitions[entry.definitionID]?.category?.rawValue
                 )
             }

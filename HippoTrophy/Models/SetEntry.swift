@@ -147,6 +147,12 @@ final class SetEntry {
         (value(of: .weight) != nil || value(of: .assistance) != nil) && value(of: .reps) != nil
     }
 
+    /// Whether reps are all that was entered: a push-up has no weight to log.
+    var logsOnlyReps: Bool {
+        let entered = values.filter { !$0.isEmpty }
+        return !entered.isEmpty && entered.allSatisfy { $0.type == .reps }
+    }
+
     /// Whether anything was entered in this set, done or planned — what a
     /// row shows. Whether it counts is `hasLoggedData`.
     var hasValues: Bool {

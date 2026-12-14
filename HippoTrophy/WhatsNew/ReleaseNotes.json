@@ -15,6 +15,8 @@
         }
       ],
       "changes": [
+        "The last time under an exercise starts with the weight now: 60 kg × 8, 8 instead of 2×8 @ 60 kg. A muscle group's history reads the same.",
+        "On Apple Watch, the set's page only says which set it is. The last times have the page beside it.",
         "On Apple Watch, the Digital Crown changes the number again after you swiped to another page and back."
       ]
     },

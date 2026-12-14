@@ -110,8 +110,6 @@ struct WatchExercise: Codable, Equatable, Identifiable {
     /// The exercise's own rest, nil where it follows the setting. In a
     /// superset the one a round rests on: B's.
     var restSeconds: Int?
-    /// `3×8 @ 60 kg`, nil without a last time.
-    var lastTime: String?
     /// An `ExerciseCategory` raw value, for what kind of workout Apple Health
     /// is told.
     var categoryRawValue: String?
