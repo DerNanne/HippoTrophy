@@ -5,7 +5,7 @@ import { applied, idKey, stateOf } from '../src/lib/inbox'
 import { courseLines, courseMarks, courseRange, energyText, healthImportText, isBareStrengthTraining } from '../src/lib/measurements'
 import { activityByDay, bareStrengthDays } from '../src/lib/stats'
 
-const file = parseBackup(readFileSync(new URL('./export/coverage-backup.json', import.meta.url), 'utf8'))
+const file = parseBackup(readFileSync(new URL('../../../export/coverage-backup.json', import.meta.url), 'utf8'))
 const named = (name: string) => file.workouts!.find((w) => w.name === name)!
 
 test('calories read as in the app, the total only where resting is known', () => {

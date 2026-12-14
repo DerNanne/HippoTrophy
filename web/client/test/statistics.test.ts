@@ -4,7 +4,7 @@ import { parseBackup, type EntryRecord } from '../src/lib/backup'
 import { age, performance } from '../src/lib/performance'
 import { MuscleHistory } from '../src/lib/stats'
 
-const file = parseBackup(readFileSync(new URL('./export/coverage-backup.json', import.meta.url), 'utf8'))
+const file = parseBackup(readFileSync(new URL('../../../export/coverage-backup.json', import.meta.url), 'utf8'))
 const entry = (mode: string, sets: [string, number | undefined, number | undefined][], assisted = false): EntryRecord => ({
   exercise: 'Row', notes: '', mode, effortScale: 'off', assistance: assisted ? 'machine' : 'unassisted',
   sets: sets.map(([side, kg, reps]) => ({

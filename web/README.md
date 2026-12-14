@@ -1,6 +1,6 @@
 # HippoTrophy Web
 
-The big-screen companion of [HippoTrophy](https://github.com/DerNanne/HippoTrophy),
+The big-screen companion of [HippoTrophy](../README.md),
 self-hosted: one container that keeps the iPhone app's backups over WebDAV
 and shows them in the browser. Nothing goes anywhere but your own server.
 
@@ -30,10 +30,17 @@ with Undo. What is there already stays as it is there; photos and what was measu
 
 ## Run it
 
+In this folder:
+
 ```
 cp .env.example .env      # set a user and a password
 docker compose up -d --build
 ```
+
+The image is built from the root of the repository, because the web app
+takes the body outlines, the test data and the pictograms from the iPhone
+app beside it; `compose.yaml` says so, and by hand it is
+`docker build -f web/Dockerfile .` from the root.
 
 That serves plain HTTP on `127.0.0.1:8080`, for a reverse proxy of your own
 in front. Without one, the `caddy` profile adds HTTPS:
@@ -66,24 +73,26 @@ and password from `.env`. The app keeps its backup in
   `/dav/`, one login for both. Each user only reaches `/dav/<user>/`.
 - `server/entrypoint.sh` — writes the login from `.env` at every start.
 - `caddy/Caddyfile` — the optional HTTPS in front.
-- `web/` — the web app: Svelte 5, Vite and TypeScript, built into the image.
-  `web/src/lib` reads the backup and counts like the app does, and foresees
+- `client/` — the web app: Svelte 5, Vite and TypeScript, built into the image.
+  `client/src/lib` reads the backup and counts like the app does, and foresees
   what the app makes of the inbox (`inbox.ts`, the app's `InboxPlanner`);
-  `web/test` checks that against the app's own numbers for the same backup.
-- The data lives in the `data` volume; backing it up is yours to do.
+  `client/test` checks that against the app's own numbers for the same backup.
+- The data lives in the volume `hippotrophy-web_data`; backing it up is yours
+  to do.
 
 ## Work on the web app
 
-With the container running (`docker compose up -d`), `npm run dev` in `web/`
-serves the page from Vite and passes `/dav` and `/whoami` on to the
+With the container running (`docker compose up -d`), `npm run dev` in
+`client/` serves the page from Vite and passes `/dav` and `/whoami` on to the
 container, signed in with the login from `.env`. `npm test` runs the tests,
 `npm run check` the type check.
 
-The app's repository writes `export/` — its body outlines, a backup, and
-what it counts from that backup. After it changed, `npm run export` takes it
-over (the app checked out at `../app`, as in the project folder); a test
-fails while the copy is behind.
+The iPhone app writes `export/` at the root of the repository — its body
+outlines, a backup, and what it counts from that backup. The web app reads
+those files where they are, and the pictograms from the app's asset catalog:
+there is no copy here, and a change of the app's that the web app does not
+follow fails `npm test` in the same branch.
 
 ## License
 
-AGPL-3.0-only, like the app. See `LICENSE`.
+AGPL-3.0-only, like the app. See `LICENSE` at the root of the repository.

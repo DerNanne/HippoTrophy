@@ -8,8 +8,7 @@
     "dev": "vite",
     "build": "vite build",
     "check": "svelte-check --tsconfig ./tsconfig.json",
-    "test": "vitest run",
-    "export": "node scripts/take-export.mjs"
+    "test": "vitest run"
   },
   "dependencies": {
     "fflate": "^0.8.3"

@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitest/config'
 import { svelte } from '@sveltejs/vite-plugin-svelte'
 
@@ -18,6 +19,9 @@ function devLogin(): string | undefined {
   }
 }
 
+/** The repository: the page takes the body outlines from export/ and the pictograms from the app's assets. */
+const repository = fileURLToPath(new URL('../..', import.meta.url))
+
 const target = process.env.WEB_DEV_TARGET ?? 'http://127.0.0.1:8080'
 const login = devLogin()
 const proxy = { target, changeOrigin: true, headers: login ? { Authorization: login } : {} }
@@ -26,6 +30,6 @@ export default defineConfig({
   plugins: [svelte()],
   // In development the page comes from Vite and the data from the running
   // container, signed in with the login from ../.env.
-  server: { proxy: { '/dav': proxy, '/whoami': proxy } },
+  server: { fs: { allow: [repository] }, proxy: { '/dav': proxy, '/whoami': proxy } },
   test: { include: ['test/**/*.test.ts'] },
 })

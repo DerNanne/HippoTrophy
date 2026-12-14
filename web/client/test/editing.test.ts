@@ -6,7 +6,7 @@ import {
   addSet, blocks, choosableExercises, exerciseOf, inputText, moveEntry, newEntry, parseValue, removeEntry, removeSet, setValue,
 } from '../src/lib/editing'
 
-const file = parseBackup(readFileSync(new URL('./export/coverage-backup.json', import.meta.url), 'utf8'))
+const file = parseBackup(readFileSync(new URL('../../../export/coverage-backup.json', import.meta.url), 'utf8'))
 const templates = (file.templates ?? []).map(syncTemplate)
 const push = templates.find((t) => t.name === 'Push Day' && !t.plannedFor)!
 const legs = templates.find((t) => t.name === 'Legs' && !t.plannedFor)!

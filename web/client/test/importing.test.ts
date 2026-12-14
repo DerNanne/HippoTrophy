@@ -4,7 +4,7 @@ import { parseBackup } from '../src/lib/backup'
 import { plan, stateOf, type InboxState } from '../src/lib/inbox'
 import { check, importOperations, neededExercises, planImport, summarize } from '../src/lib/importing'
 
-const file = parseBackup(readFileSync(new URL('./export/coverage-backup.json', import.meta.url), 'utf8'))
+const file = parseBackup(readFileSync(new URL('../../../export/coverage-backup.json', import.meta.url), 'utf8'))
 const all = { exercises: true, workouts: true, templates: true }
 const empty: InboxState = { templates: new Map(), order: [], workouts: new Map(), exercises: new Map(), gyms: new Map(), machines: new Map(), catalog: new Map() }
 

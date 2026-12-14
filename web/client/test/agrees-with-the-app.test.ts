@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
 import { parseBackup } from '../src/lib/backup'
 import { dayKey } from '../src/lib/calendar'
@@ -8,11 +8,11 @@ import {
 import { muscleGroups, workoutSetCount } from '../src/lib/training'
 
 /**
- * The app's own numbers for the same backup — see app/export/README.md. If
+ * The app's own numbers for the same backup — see export/README.md. If
  * one of these fails, the web app counts differently from the iPhone.
  */
-const file = parseBackup(readFileSync(new URL('./export/coverage-backup.json', import.meta.url), 'utf8'))
-const expected = JSON.parse(readFileSync(new URL('./export/coverage-expected.json', import.meta.url), 'utf8')) as {
+const file = parseBackup(readFileSync(new URL('../../../export/coverage-backup.json', import.meta.url), 'utf8'))
+const expected = JSON.parse(readFileSync(new URL('../../../export/coverage-expected.json', import.meta.url), 'utf8')) as {
   now: string
   workouts: { id: string; day: string; setCount: number }[]
   activity: { day: string; sets: number }[]
@@ -74,21 +74,4 @@ describe('agrees with the app', () => {
       expect(records, `${want.identity} records`).toEqual(want.records)
     }
   })
-})
-
-/** The copy in test/export is the app's current one, when the app is checked out beside this repository. */
-test.skipIf(!existsSync(new URL('../../../app/export/', import.meta.url)))('the copy of the export is current', () => {
-  for (const name of ['coverage-backup.json', 'coverage-expected.json', 'coverage-sync-templates.json', 'coverage-sync-workouts.json', 'coverage-sync-exercises.json', 'coverage-sync-gyms.json', 'coverage-sync-merges.json']) {
-    const app = readFileSync(new URL(`../../../app/export/${name}`, import.meta.url), 'utf8')
-    const copy = readFileSync(new URL(`./export/${name}`, import.meta.url), 'utf8')
-    expect(copy, `${name} differs from app/export — run npm run export`).toBe(app)
-  }
-  const assets = new URL('../../../app/HippoTrophy/Resources/Assets.xcassets/Pictograms/', import.meta.url)
-  const keys = readdirSync(assets).filter((n) => n.startsWith('pictogram-') && n.endsWith('.imageset')).map((n) => n.slice(10, -9)).sort()
-  expect(readdirSync(new URL('../public/pictograms/', import.meta.url)).map((n) => n.slice(0, -4)).sort(), 'pictograms differ — run npm run export').toEqual(keys)
-  for (const key of keys) {
-    expect(readFileSync(new URL(`../public/pictograms/${key}.svg`, import.meta.url), 'utf8')).toBe(readFileSync(new URL(`pictogram-${key}.imageset/pictogram-${key}.svg`, assets), 'utf8'))
-  }
-  const outlines = readFileSync(new URL('../../../app/export/outlines.json', import.meta.url), 'utf8')
-  expect(readFileSync(new URL('../src/lib/outlines.json', import.meta.url), 'utf8')).toBe(outlines)
 })

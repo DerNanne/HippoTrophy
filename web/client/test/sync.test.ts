@@ -5,11 +5,11 @@ import { inOrder, plan, stateOf } from '../src/lib/inbox'
 import { moves, suggested } from '../src/lib/merging'
 import { inboxFile, syncExercise, syncTemplate, syncWorkout } from '../src/lib/sync'
 
-const file = parseBackup(readFileSync(new URL('./export/coverage-backup.json', import.meta.url), 'utf8'))
-const appTemplates = JSON.parse(readFileSync(new URL('./export/coverage-sync-templates.json', import.meta.url), 'utf8'))
-const appExercises = JSON.parse(readFileSync(new URL('./export/coverage-sync-exercises.json', import.meta.url), 'utf8'))
-const appGyms = JSON.parse(readFileSync(new URL('./export/coverage-sync-gyms.json', import.meta.url), 'utf8'))
-const appWorkouts = JSON.parse(readFileSync(new URL('./export/coverage-sync-workouts.json', import.meta.url), 'utf8'))
+const file = parseBackup(readFileSync(new URL('../../../export/coverage-backup.json', import.meta.url), 'utf8'))
+const appTemplates = JSON.parse(readFileSync(new URL('../../../export/coverage-sync-templates.json', import.meta.url), 'utf8'))
+const appExercises = JSON.parse(readFileSync(new URL('../../../export/coverage-sync-exercises.json', import.meta.url), 'utf8'))
+const appGyms = JSON.parse(readFileSync(new URL('../../../export/coverage-sync-gyms.json', import.meta.url), 'utf8'))
+const appWorkouts = JSON.parse(readFileSync(new URL('../../../export/coverage-sync-workouts.json', import.meta.url), 'utf8'))
 
 // The app compares a change's base with its own template; if the web app built it
 // differently, every change would wait as a conflict.
@@ -42,7 +42,7 @@ test('names inbox files by time, so the app takes them in order', () => {
 
 // A merge sent from the web app lands as the app plans it: the same entries moved,
 // the same values under the same keys, the same fields on the target.
-const appMerges = JSON.parse(readFileSync(new URL('./export/coverage-sync-merges.json', import.meta.url), 'utf8'))
+const appMerges = JSON.parse(readFileSync(new URL('../../../export/coverage-sync-merges.json', import.meta.url), 'utf8'))
 
 const mergeCases: { name: string; index: number }[] = appMerges.map((m: { operation: { base: { name: string } } }, index: number) => ({ name: m.operation.base.name, index }))
 

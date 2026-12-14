@@ -4,7 +4,7 @@ import { expect, test } from 'vitest'
 import { parseBackup, readBackup } from '../src/lib/backup'
 import { everything, exportBackup, fileName, isEmpty, summary } from '../src/lib/exporting'
 
-const text = readFileSync(new URL('./export/coverage-backup.json', import.meta.url), 'utf8')
+const text = readFileSync(new URL('../../../export/coverage-backup.json', import.meta.url), 'utf8')
 const file = parseBackup(text)
 const now = new Date(2026, 10, 18, 9, 30)
 

@@ -1,10 +1,10 @@
 <script lang="ts">
-  import outlines from '../lib/outlines.json'
+  import outlines from '../../../../export/outlines.json'
   import { heatColor, type Heat } from '../lib/stats'
   import { muscleNames, type MuscleGroup } from '../lib/training'
 
   /**
-   * The app's body outlines (`BodyOutline`, taken over from its export),
+   * The app's body outlines (`BodyOutline`, from its export),
    * front and back, each muscle in the colour of its share of the most
    * trained one.
    */

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { centered, categoryTints, visibleRect, type Framing } from '../lib/browsing'
+  import { pictogram } from '../lib/pictograms'
 
   /**
    * An exercise's picture, 3 : 2, as the app's list shows it: the pictogram
@@ -29,12 +30,13 @@
   })
   let aspect = $state<number | undefined>()
   const rect = $derived(aspect ? visibleRect(framing ?? centered, aspect, 3 / 2) : undefined)
-  let broken = $state(false)
+  /** A catalog exercise the app has no pictogram for is drawn like an own one. */
+  const drawn = $derived(catalogKey != null ? pictogram(catalogKey) : undefined)
 </script>
 
 <span class="tile" class:light={catalogKey != null} style:width="{width}px" style:height="{height}px" aria-hidden="true">
-  {#if catalogKey != null && !broken}
-    <img src="/pictograms/{catalogKey}.svg" alt="" onerror={() => (broken = true)} />
+  {#if drawn}
+    <img src={drawn} alt="" />
   {:else if url}
     <img
       class="photo"
