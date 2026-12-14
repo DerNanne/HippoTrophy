@@ -5,6 +5,8 @@ import WatchKit
 /// the crown and two buttons to change them, and one big Done. Most sets go as
 /// planned and take a single tap.
 struct SetPage: View {
+    /// Whether this is the page on screen, and the crown its own.
+    let isShown: Bool
     private let store = WatchStore.shared
 
     @State private var selectedField: String?
@@ -50,7 +52,14 @@ struct SetPage: View {
                 store.update(settling: true) { $0.step(field.fieldKey, of: set.id, by: Int(new - old), .crown) }
             }
             .onChange(of: set.id) { _, _ in selectedField = nil }
-            .onAppear { crownIsHere = true }
+            // A page that scrolls takes the crown and does not give it back,
+            // and asked for while this one still slides in, it is refused.
+            .task(id: isShown) {
+                crownIsHere = false
+                guard isShown else { return }
+                try? await Task.sleep(for: .milliseconds(400))
+                crownIsHere = !Task.isCancelled
+            }
             .sheet(isPresented: $showEffort) {
                 NavigationStack {
                     // The title beside the clock leaves room for one row more.

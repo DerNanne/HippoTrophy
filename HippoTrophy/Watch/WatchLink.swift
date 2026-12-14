@@ -92,22 +92,33 @@ final class WatchLink: NSObject {
     /// turn wrong while the app ran, and with no watch app this only fails.
     private func publish() {
         let session = WCSession.default
-        guard session.activationState == .activated, session.isPaired, let data = contextData() else { return }
-        // Too large is the one way this fails, and then the watch goes on with
-        // what it has.
-        try? session.updateApplicationContext([WatchWire.contextKey: data])
+        guard session.activationState == .activated, session.isPaired, let context = watchContext() else { return }
+        // Too large is the one way this fails. The history is what can wait,
+        // and without it too, the watch goes on with what it has.
+        for context in [context, context.withoutHistory] {
+            guard let data = try? WatchWire.encode(context) else { continue }
+            if (try? session.updateApplicationContext([WatchWire.contextKey: data])) != nil { return }
+        }
     }
 
-    private func contextData() -> Data? {
+    private func watchContext() -> WatchContext? {
         guard let container else { return nil }
         let builder = WatchContextBuilder(context: container.mainContext, defaults: defaults)
-        let context = try? builder.make(
+        return try? builder.make(
             running: RunningWorkoutCenter.shared.running,
             watchWorkoutID: watchWorkoutID,
             applied: applied,
             endings: RunningWorkoutCenter.shared.endings
         )
-        return context.flatMap { try? WatchWire.encode($0) }
+    }
+
+    /// What fits into a message: without the history if need be, which then
+    /// comes with the application context.
+    private func replyData() -> Data? {
+        guard let context = watchContext() else { return nil }
+        return [context, context.withoutHistory].lazy
+            .compactMap { try? WatchWire.encode($0) }
+            .first { $0.count < Self.largestReply }
     }
 
     private func receive(_ data: Data) {
@@ -205,11 +216,7 @@ extension WatchLink: WCSessionDelegate {
             if let data { receive(data) }
             // Awake anyway: a workout forgotten here ends before the answer.
             IdleWorkoutCenter.shared.refresh()
-            if let context = contextData(), context.count < Self.largestReply {
-                replyHandler([WatchWire.contextKey: context])
-            } else {
-                replyHandler([:])
-            }
+            replyHandler(replyData().map { [WatchWire.contextKey: $0] } ?? [:])
         }
     }
 }

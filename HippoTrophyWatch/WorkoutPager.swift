@@ -1,11 +1,11 @@
 import SwiftUI
 
-/// A workout on the watch, three pages across like Apple's own Workout app:
-/// the way out, the set to do, and all the sets. Across rather than down, as
+/// A workout on the watch, pages across like Apple's own Workout app: the way
+/// out, the set to do, the last times of its exercise, and all the sets. Across rather than down, as
 /// the crown belongs to the number on the set's page.
 struct WorkoutPager: View {
     private enum Page {
-        case controls, set, list
+        case controls, set, history, list
     }
 
     private let store = WatchStore.shared
@@ -35,11 +35,14 @@ struct WorkoutPager: View {
                     } else if let set = store.log.currentSet, let timing = set.clocked.clock {
                         ClockPage(set: set, timing: timing)
                     } else {
-                        SetPage()
+                        SetPage(isShown: page == .set)
                     }
                 }
             }
             .tag(Page.set)
+            // In a stack, so that what scrolls up fades out below the clock.
+            NavigationStack { HistoryPage() }
+                .tag(Page.history)
             SetListPage { page = .set }
                 .tag(Page.list)
         }

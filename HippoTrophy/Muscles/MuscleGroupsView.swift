@@ -188,7 +188,7 @@ struct MuscleGroupsView: View {
                 Text(muscle.displayName)
                 Group {
                     if let last {
-                        Text("Last trained \(LastPerformance.age(of: last, now: .now))")
+                        Text("Last trained \(DayAge.text(of: last, now: .now))")
                     } else {
                         Text("Not trained yet")
                     }

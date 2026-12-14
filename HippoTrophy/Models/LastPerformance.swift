@@ -80,43 +80,9 @@ struct LastPerformance: Equatable {
         body(unit: unit, spoken: true)
     }
 
-    /// How long ago it was, rather than when it was: standing in the gym, the
-    /// question is whether this is last session's number or one from a training
-    /// block that ended long ago, and "3 days ago" answers that without any
-    /// counting. Past a couple of months the distance stops meaning anything and
-    /// the date says more, so that is where it hands over.
+    /// How long ago it was; see `DayAge`.
     func age(now: Date, calendar: Calendar = .current) -> String {
-        Self.age(of: date, now: now, calendar: calendar)
-    }
-
-    /// The same reading for any day — how long ago a muscle was last trained
-    /// is the same question as how long ago an exercise was.
-    static func age(of date: Date, now: Date, calendar: Calendar = .current) -> String {
-        let days = calendar.dateComponents(
-            [.day],
-            from: calendar.startOfDay(for: date),
-            to: calendar.startOfDay(for: now)
-        ).day ?? 0
-
-        switch days {
-        case ..<0: return dateText(for: date)
-        case 0: return "today"
-        case 1: return "yesterday"
-        case 2..<14: return "\(CountFormat.text(days, "day", "days")) ago"
-        case 14...62:
-            let weeks = days / 7
-            return "\(CountFormat.text(weeks, "week", "weeks")) ago"
-        default: return dateText(for: date)
-        }
-    }
-
-    /// Carries the year once the entry is old enough to be from another one.
-    private static func dateText(for date: Date) -> String {
-        let sameYear = Calendar.current.component(.year, from: date)
-            == Calendar.current.component(.year, from: .now)
-        return sameYear
-            ? date.formatted(.dateTime.day().month(.abbreviated))
-            : date.formatted(.dateTime.day().month(.abbreviated).year())
+        DayAge.text(of: date, now: now, calendar: calendar)
     }
 
     /// Sets first, then the fields, each part left out when it is empty.
