@@ -44,7 +44,8 @@ export class AccountError extends Error {
 }
 
 const validName = /^[A-Za-z0-9_-][A-Za-z0-9._-]{0,63}$/
-const longestPassword = 1024
+export const longestName = 64
+export const longestPassword = 1024
 
 /** One login name, however its capitals are typed. */
 function same(one: string, other: string): boolean {
@@ -143,6 +144,15 @@ export class Accounts {
     const salt = randomBytes(16)
     const key = await this.oneAtATime(() => derive(password, salt, this.cost))
     return { ...this.cost, salt: salt.toString('base64'), hash: key.toString('base64') }
+  }
+
+  /**
+   * Makes the stand-in hash that a name nobody has is checked against. Done
+   * before the server listens, the first such name after a start takes no
+   * longer than any other.
+   */
+  async prepare(): Promise<void> {
+    await this.theDecoy()
   }
 
   private theDecoy(): Promise<Password> {

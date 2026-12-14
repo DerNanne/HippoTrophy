@@ -1,15 +1,15 @@
-import { readdir, readFile, writeFile } from 'node:fs/promises'
+import { readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { describe, expect, test } from 'vitest'
 import { Queues } from '../src/queue.ts'
-import { refusal, Store, type Meta, type Step, type Write } from '../src/store.ts'
+import { isBefore, refusal, Store, type Meta, type Step, type Write } from '../src/store.ts'
 import { bench, datasetId, day, device, document, folder, read, sha256, tag, write } from './helpers.ts'
 
 const account = 'a1b2c3d4-0000-4000-8000-00000000000a'
 
 /** A store on a folder, as a server that has just started has one. */
-function storeOn(root: string, clock: { now: Date }, interrupt?: (step: Step) => void): Store {
-  return new Store(root, new Queues(), () => clock.now, 14, interrupt)
+function storeOn(root: string, clock: { now: Date }, interrupt?: (step: Step) => void, log: (line: string) => void = () => undefined): Store {
+  return new Store(root, new Queues(), () => clock.now, 14, log, interrupt)
 }
 
 async function currentOf(store: Store): Promise<{ meta: Meta; bytes: Buffer }> {
@@ -203,5 +203,59 @@ describe('the days kept, on the volume', () => {
       photoHashes: string[]
     }
     expect(kept.photoHashes).toEqual([name])
+  })
+})
+
+describe('clearing up after a write', () => {
+  test('takes the revisions before the current one and what is no revision, and nothing else', () => {
+    expect(isBefore('6-0a0b0c0d.json.gz', 7)).toBe(true)
+    expect(isBefore('7-0a0b0c0d.json.gz.tmp', 7)).toBe(true)
+    expect(isBefore('notes.txt', 7)).toBe(true)
+    expect(isBefore('7-0a0b0c0d.json.gz', 7)).toBe(false)
+    expect(isBefore('8-0a0b0c0d.json.gz', 7)).toBe(false)
+    expect(isBefore('10-0a0b0c0d.json.gz', 9)).toBe(false)
+  })
+
+  test('a revision of the same number from elsewhere is left alone, in case a second server wrote it; the next write takes it', async () => {
+    const root = await folder()
+    const clock = { now: new Date('2026-03-02T10:00:00Z') }
+    const store = storeOn(root, clock)
+    const datasetId = (await store.meta(account)).datasetId
+    const one = document('one')
+    const revisions = join(store.folder(account), 'revisions')
+    const first = await store.write(account, { datasetId, syncFormat: 3, precondition: { ifNoneMatch: '*' }, photos: [], document: one })
+    const theirs = '2-0a0b0c0d.json.gz'
+    await writeFile(join(revisions, theirs), 'what another server wrote as its second')
+
+    const onOne = `1-${sha256(one).slice(0, 8)}`
+    const second = await store.write(account, { datasetId, syncFormat: 3, precondition: { ifMatch: onOne }, photos: [], document: document('two') })
+    expect((await readdir(revisions)).sort()).toEqual([theirs, second.meta.currentFile].sort())
+    expect(first.meta.currentFile).not.toBe(second.meta.currentFile)
+
+    const third = await store.write(account, {
+      datasetId,
+      syncFormat: 3,
+      precondition: { ifMatch: second.meta.etag ?? '' },
+      photos: [],
+      document: document('three'),
+    })
+    expect(await readdir(revisions)).toEqual([third.meta.currentFile])
+  })
+
+  test('that fails does not make a failure of the write: it stands, and the trouble is written down', async () => {
+    const root = await folder()
+    const clock = { now: new Date('2026-03-02T10:00:00Z') }
+    const lines: string[] = []
+    const store = storeOn(root, clock, undefined, (line) => void lines.push(line))
+    const datasetId = (await store.meta(account)).datasetId
+    // Where the days are kept there is a file: looking through them fails.
+    await writeFile(join(store.folder(account), 'history'), 'in the way')
+    const one = document('one')
+    const outcome = await store.write(account, { datasetId, syncFormat: 3, precondition: { ifNoneMatch: '*' }, photos: [], document: one })
+    expect(outcome.kind).toBe('stored')
+    expect((await currentOf(store)).bytes.equals(one)).toBe(true)
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).toContain('Could not clear up')
+    await rm(join(store.folder(account), 'history'))
   })
 })

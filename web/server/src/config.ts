@@ -13,6 +13,15 @@ export interface Limits {
   photo: number
 }
 
+export interface Attempts {
+  /** Wrong logins from one address or for one name … */
+  limit: number
+  /** … in this many milliseconds, and the next ones wait. */
+  window: number
+  /** Passwords are checked one at a time. This many logins waiting for that, and the next is told to come back. */
+  waiting: number
+}
+
 export interface FormatRange {
   min: number
   max: number
@@ -27,12 +36,17 @@ export interface Config {
   /** The sync formats the built web app reads; unknown without a web app. */
   webFormats: FormatRange | undefined
   limits: Limits
+  /**
+   * An upload is held in memory until it is on the disk. This many bytes of
+   * uploads at once, all accounts together, and the next is told to come back.
+   */
+  uploadsHeld: number
   /** Off only for development on plain HTTP: a browser sends a `Secure` cookie over HTTPS alone. */
   secureCookie: boolean
   /** Behind a reverse proxy: the address a login comes from is the last one in X-Forwarded-For. */
   trustProxy: boolean
   lifetimes: Lifetimes
-  attempts: { limit: number; window: number }
+  attempts: Attempts
   scrypt: ScryptCost
   /** The daily copies kept. */
   keepDays: number
@@ -52,10 +66,11 @@ export function defaults(dataFolder: string): Config {
     commit: undefined,
     webFormats: undefined,
     limits: { data: 16 * mebibyte, envelope: mebibyte, photo: 10 * mebibyte },
+    uploadsHeld: 96 * mebibyte,
     secureCookie: true,
     trustProxy: false,
     lifetimes,
-    attempts: { limit: 10, window: 15 * 60 * 1000 },
+    attempts: { limit: 10, window: 15 * 60 * 1000, waiting: 16 },
     scrypt: scryptCost,
     keepDays: 14,
     now: () => new Date(),
@@ -92,6 +107,7 @@ export async function fromEnvironment(env: NodeJS.ProcessEnv): Promise<Settings>
     envelope: bytes(env, 'HIPPOTROPHY_MAX_ENVELOPE_BYTES', config.limits.envelope),
     photo: bytes(env, 'HIPPOTROPHY_MAX_PHOTO_BYTES', config.limits.photo),
   }
+  config.uploadsHeld = bytes(env, 'HIPPOTROPHY_MAX_HELD_BYTES', config.uploadsHeld)
   config.secureCookie = !on(env.HIPPOTROPHY_INSECURE_COOKIE)
   config.trustProxy = on(env.HIPPOTROPHY_TRUST_PROXY)
   const name = env.HIPPOTROPHY_USER

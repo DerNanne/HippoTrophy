@@ -152,3 +152,25 @@ describe('which days go', () => {
     expect(utcDay(new Date('2026-03-03T00:00:00+02:00'))).toBe('2026-03-02')
   })
 })
+
+describe('a clock that is set back', () => {
+  test('does not write over a day that is kept', async () => {
+    const server = await bench()
+    const alex = await device(server)
+    const monday = document('the last of monday')
+    const tuesday = document('on tuesday')
+    const mondayAgain = document('with the clock back on monday')
+    const tuesdayAgain = document('on tuesday, the clock right again')
+    await write(server, alex, monday, null)
+    server.at('2026-03-03T08:00:00Z')
+    expect((await write(server, alex, tuesday, tag(1, monday))).status).toBe(200)
+    server.at('2026-03-02T20:00:00Z')
+    expect((await write(server, alex, mondayAgain, tag(2, tuesday))).status).toBe(200)
+    server.at('2026-03-03T09:00:00Z')
+    expect((await write(server, alex, tuesdayAgain, tag(3, mondayAgain))).status).toBe(200)
+
+    expect((await days(server, alex)).map((kept) => [kept.day, kept.rev])).toEqual([['2026-03-02', 1]])
+    const kept = await fetch(`${server.url}/api/history/2026-03-02`, { headers: alex })
+    expect(Buffer.from(await kept.arrayBuffer()).equals(monday)).toBe(true)
+  })
+})

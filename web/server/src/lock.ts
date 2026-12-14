@@ -23,6 +23,8 @@ export interface LockWatcher {
   onLost: () => void
   /** There is a mark, and it is being watched before anything else happens. */
   onWaiting?: () => void
+  /** For tests only: called when the new mark lies ready beside a stale one, before it is moved over it. */
+  beforeTakeover?: () => Promise<void>
 }
 
 interface Mark {
@@ -47,6 +49,7 @@ export class FolderLock {
   private readonly times: LockTimes
   private readonly onLost: () => void
   private readonly onWaiting: () => void
+  private readonly beforeTakeover: () => Promise<void>
   private beat = 0
   private timer: NodeJS.Timeout | undefined
   private beating: Promise<void> = Promise.resolve()
@@ -58,6 +61,7 @@ export class FolderLock {
     this.times = times
     this.onLost = watcher.onLost
     this.onWaiting = watcher.onWaiting ?? (() => undefined)
+    this.beforeTakeover = watcher.beforeTakeover ?? (() => Promise.resolve())
   }
 
   static async take(folder: string, watcher: LockWatcher, times: LockTimes = lockTimes): Promise<FolderLock> {
@@ -93,10 +97,26 @@ export class FolderLock {
       }
       if (now !== found) throw new FolderInUse('Another HippoTrophy server is running on this data folder.')
     }
-    await this.write()
+    await this.takeOver(found)
     // Two that waited side by side both get here. The later mark stands; the other one sees that it is not its own.
     await sleep(this.times.poll)
     if ((await this.holder()) !== this.id) throw new FolderInUse('Another HippoTrophy server has taken this data folder.')
+  }
+
+  /**
+   * Puts the own mark in the place of the stale one. Writing it to the disk
+   * can take a while, and in that while another one may have taken the
+   * folder and found it to be theirs. So the mark is written beside first,
+   * and moved over only if the stale one is still what lies there.
+   */
+  private async takeOver(stale: string | undefined): Promise<void> {
+    const beside = await this.writeBeside()
+    await this.beforeTakeover()
+    if ((await this.read()) !== stale) {
+      await unlink(beside).catch(() => undefined)
+      throw new FolderInUse('Another HippoTrophy server has taken this data folder.')
+    }
+    await rename(beside, this.path)
   }
 
   private async refresh(): Promise<void> {
@@ -138,6 +158,10 @@ export class FolderLock {
    * each other's file.
    */
   private async write(): Promise<void> {
+    await rename(await this.writeBeside(), this.path)
+  }
+
+  private async writeBeside(): Promise<string> {
     const beside = `${this.path}.${this.id}.tmp`
     const handle = await open(beside, 'w', 0o600)
     try {
@@ -146,7 +170,7 @@ export class FolderLock {
     } finally {
       await handle.close()
     }
-    await rename(beside, this.path)
+    return beside
   }
 
   private mark(): string {

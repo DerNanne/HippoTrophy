@@ -50,9 +50,10 @@ export function readBody(req: IncomingMessage, limit: number, reason: string): P
       stop()
       resolve(Buffer.concat(chunks))
     }
-    const onError = (error: Error): void => {
+    // The client broke off or sent what is no HTTP. Its doing, not a failure here.
+    const onError = (): void => {
       stop()
-      reject(error)
+      reject(new Refusal(400, 'incomplete'))
     }
     const onClose = (): void => {
       stop()
@@ -104,9 +105,13 @@ export function tagsIn(header: string | undefined): string[] {
     .map((part) => part.slice(1, -1))
 }
 
-/** The one tag a write is built on, as this server hands them out. Anything else is not one. */
+/**
+ * The one tag a write is built on, as this server hands them out. Anything
+ * else is not one. A `W/` in front is let pass: a proxy that compresses an
+ * answer marks its tag as weak, and the tag still names the same bytes here.
+ */
 export function ownTagIn(header: string): string | undefined {
-  const part = header.trim()
+  const part = header.trim().replace(/^W\//, '')
   if (!part.startsWith('"') || !part.endsWith('"')) return undefined
   const tag = part.slice(1, -1)
   return ownTag.test(tag) ? tag : undefined

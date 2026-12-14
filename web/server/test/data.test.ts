@@ -2,6 +2,8 @@ import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { describe, expect, test } from 'vitest'
 import type { Meta } from '../src/store.ts'
+import { connect } from 'node:net'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { bench, datasetId, device, document, raw, read, sha256, tag, write } from './helpers.ts'
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
@@ -182,12 +184,31 @@ describe('the revision', () => {
     expect(await refusedWith({ 'X-Sync-Format': 'three' })).toBe('bad_sync_format')
     expect(await refusedWith({ 'X-Sync-Format': '0' })).toBe('bad_sync_format')
     expect(await refusedWith({ 'X-Dataset-Id': 'mine' })).toBe('bad_dataset_id')
-    // Anything goes, a weak tag, two tags, and both conditions at once: none of them says one revision.
+    // Anything goes, two tags, and both conditions at once: none of them says one revision.
     expect(await refusedWith({ 'If-Match': '*' })).toBe('bad_precondition')
-    expect(await refusedWith({ 'If-Match': `W/${tag(1, one)}` })).toBe('bad_precondition')
     expect(await refusedWith({ 'If-Match': `${tag(1, one)}, "2-0a0b0c0d"` })).toBe('bad_precondition')
     expect(await refusedWith({ 'If-None-Match': '*' })).toBe('bad_precondition')
     expect((await read(server, alex)).bytes.equals(one)).toBe(true)
+  })
+
+  test('a tag that a proxy on the way marked as weak still names its revision', async () => {
+    const server = await bench()
+    const alex = await device(server)
+    const one = document('one')
+    const two = document('two')
+    await write(server, alex, one, null)
+    expect((await write(server, alex, two, `W/${tag(1, one)}`)).status).toBe(200)
+    // And a weak one that is not current is as stale as a strong one.
+    expect((await write(server, alex, document('three'), `W/${tag(1, one)}`)).status).toBe(412)
+    expect((await read(server, alex)).bytes.equals(two)).toBe(true)
+  })
+
+  test('the dataset id in capitals, as a client that keeps it as a UUID may send it, is the same id', async () => {
+    const server = await bench()
+    const alex = await device(server)
+    const id = await datasetId(server, alex)
+    expect(id).toBe(id.toLowerCase())
+    expect((await write(server, alex, document('one'), null, { datasetId: id.toUpperCase() })).status).toBe(201)
   })
 
   test('what is not gzip is not taken', async () => {
@@ -353,5 +374,27 @@ describe('on the volume', () => {
     })
     expect(await readdir(join(folder, 'revisions'))).toEqual([meta.currentFile])
     expect((await readFile(join(folder, 'revisions', meta.currentFile ?? ''))).equals(two)).toBe(true)
+  })
+})
+
+describe('a client that leaves', () => {
+  test('before its answer has begun is nothing to write down', async () => {
+    const lines: string[] = []
+    const server = await bench({ log: (line) => void lines.push(line) })
+    const alex = await device(server)
+    await write(server, alex, document('one'), null)
+    const [hostname, port] = server.host.split(':')
+    const asked = 12
+    for (let client = 0; client < asked; client += 1) {
+      const socket = connect(Number(port), hostname)
+      // Asks for the document and hangs up without waiting for it.
+      socket.write(`GET /api/data HTTP/1.1\r\nHost: ${server.host}\r\nAuthorization: ${alex.Authorization}\r\n\r\n`, () => socket.destroy())
+    }
+    const answered = (): number => lines.filter((line) => line.includes('GET /api/data ')).length
+    for (let tries = 0; tries < 300 && answered() < asked; tries += 1) await sleep(10)
+    expect(answered()).toBe(asked)
+    expect(lines.filter((line) => line.includes('broke off') || line.includes('failed'))).toEqual([])
+    // The server goes on answering.
+    expect((await read(server, alex)).response.status).toBe(200)
   })
 })

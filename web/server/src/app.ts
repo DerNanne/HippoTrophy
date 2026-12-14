@@ -2,7 +2,7 @@ import type { FileHandle } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { join } from 'node:path'
 import { pipeline } from 'node:stream/promises'
-import { Accounts } from './accounts.ts'
+import { Accounts, longestName, longestPassword } from './accounts.ts'
 import { Attempts } from './attempts.ts'
 import type { Config } from './config.ts'
 import { cookie, discardBody, header, ownTagIn, quoted, readBody, Refusal, sendJSON, sendNothing, tagsIn } from './http.ts'
@@ -30,11 +30,15 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 export function createApp(config: Config): App {
   const queues = new Queues()
   const accounts = new Accounts(config.dataFolder, config.scrypt, config.now)
-  const store = new Store(join(config.dataFolder, 'accounts'), queues, config.now, config.keepDays, config.interrupt)
+  const store = new Store(join(config.dataFolder, 'accounts'), queues, config.now, config.keepDays, config.log, config.interrupt)
   const sessions = new Sessions((id) => store.folder(id), queues, config.now, config.lifetimes)
   const attempts = new Attempts(config.attempts.limit, config.attempts.window)
   // __Host-: a browser takes such a cookie only over HTTPS, for this host alone and for all of its paths.
   const cookieName = config.secureCookie ? '__Host-hippotrophy' : 'hippotrophy'
+  /** Logins whose password is being checked or waits to be. */
+  let signingIn = 0
+  /** Bytes of uploads in memory, or still to come of those begun. */
+  let held = 0
 
   function cookieWith(key: string, seconds: number): string {
     return `${cookieName}=${key}; Path=/; Max-Age=${seconds}; HttpOnly; SameSite=Strict${config.secureCookie ? '; Secure' : ''}`
@@ -121,16 +125,30 @@ export function createApp(config: Config): App {
     }
     const { user, password } = body ?? {}
     if (typeof user !== 'string' || typeof password !== 'string' || user === '' || password === '') throw new Refusal(400, 'bad_request')
+    // Longer than any name or password here can be: no login, and so not a
+    // try either. Counted, such tries would cost nothing to make and could
+    // push the ones that matter out of the count.
+    if (user.length > longestName || password.length > longestPassword) throw new Refusal(400, 'bad_request')
 
     const now = config.now().getTime()
-    const keys = [`address:${address(req)}`, `user:${user.toLowerCase().slice(0, 64)}`]
+    const keys = [`address:${address(req)}`, `user:${user.toLowerCase()}`]
     const wait = attempts.blockedFor(keys, now)
     if (wait > 0) {
       const seconds = Math.ceil(wait / 1000)
       throw new Refusal(429, 'too_many_attempts', { retryAfter: seconds }, { 'Retry-After': String(seconds) })
     }
+    // Every try from here on waits for its turn at the password check. With
+    // no end to that line, a flood of logins would be kept, each with its
+    // connection, and counted before any of them had cost anything.
+    if (signingIn >= config.attempts.waiting) throw new Refusal(503, 'busy', {}, { 'Retry-After': '2' })
     attempts.begin(keys, now)
-    const account = await accounts.verify(user, password)
+    signingIn += 1
+    let account
+    try {
+      account = await accounts.verify(user, password)
+    } finally {
+      signingIn -= 1
+    }
     // One answer for a wrong password and a name nobody has.
     if (!account) throw new Refusal(401, 'wrong_login')
     attempts.forgive(keys, now)
@@ -197,6 +215,24 @@ export function createApp(config: Config): App {
     throw new Refusal(400, 'bad_precondition')
   }
 
+  /**
+   * Makes room in memory for an upload of up to `limit` bytes, or says to
+   * come back: an upload is held whole until it is on the disk, and without
+   * a bound a handful of slow ones would take all the memory there is. One
+   * upload alone always has room. Returns what gives the room back.
+   */
+  function hold(req: IncomingMessage, limit: number): () => void {
+    const declared = Number(header(req, 'content-length'))
+    const bytes = Number.isFinite(declared) && declared >= 0 ? Math.min(declared, limit) : limit
+    if (held > 0 && held + bytes > config.uploadsHeld) throw new Refusal(503, 'busy', {}, { 'Retry-After': '2' })
+    held += bytes
+    let given = false
+    return () => {
+      if (!given) held -= bytes
+      given = true
+    }
+  }
+
   /** The first line of a write: the photos the document names. The server reads this line and nothing after it. */
   function photosIn(line: Buffer): string[] {
     let envelope: unknown
@@ -216,10 +252,26 @@ export function createApp(config: Config): App {
     const who = await signedIn(req, res)
     const format = header(req, 'x-sync-format') ?? ''
     if (!/^[1-9]\d{0,8}$/.test(format)) throw new Refusal(400, 'bad_sync_format')
-    const datasetId = header(req, 'x-dataset-id') ?? ''
+    // In small letters, as the server hands it out. A client that keeps it as a UUID may well send capitals.
+    const datasetId = (header(req, 'x-dataset-id') ?? '').toLowerCase()
     if (!uuid.test(datasetId)) throw new Refusal(400, 'bad_dataset_id')
     const precondition = preconditionOf(req)
 
+    const { limits } = config
+    const release = hold(req, limits.envelope + 1 + limits.data)
+    try {
+      await takeData(req, res, who, { datasetId, syncFormat: Number(format), precondition })
+    } finally {
+      release()
+    }
+  }
+
+  async function takeData(
+    req: IncomingMessage,
+    res: ServerResponse,
+    who: Session,
+    write: { datasetId: string; syncFormat: number; precondition: Precondition },
+  ): Promise<void> {
     const { limits } = config
     const body = await readBody(req, limits.envelope + 1 + limits.data, 'data_too_large')
     const end = body.indexOf(0x0a)
@@ -232,7 +284,7 @@ export function createApp(config: Config): App {
     // Gzip by its first two bytes. What is inside is the apps' to read.
     if (document[0] !== 0x1f || document[1] !== 0x8b) throw new Refusal(400, 'not_gzip')
 
-    const outcome = await store.write(who.account.id, { datasetId, syncFormat: Number(format), precondition, photos, document })
+    const outcome = await store.write(who.account.id, { ...write, photos, document })
     const { meta } = outcome
     switch (outcome.kind) {
       case 'stored':
@@ -253,10 +305,15 @@ export function createApp(config: Config): App {
     only(req, 'GET', 'HEAD', 'PUT')
     const who = await signedIn(req, res)
     if (req.method === 'PUT') {
-      const bytes = await readBody(req, config.limits.photo, 'photo_too_large')
-      const outcome = await store.addPhoto(who.account.id, name, bytes)
-      if (outcome === 'mismatch') throw new Refusal(422, 'hash_mismatch')
-      return sendNothing(res, outcome === 'created' ? 201 : 204)
+      const release = hold(req, config.limits.photo)
+      try {
+        const bytes = await readBody(req, config.limits.photo, 'photo_too_large')
+        const outcome = await store.addPhoto(who.account.id, name, bytes)
+        if (outcome === 'mismatch') throw new Refusal(422, 'hash_mismatch')
+        return sendNothing(res, outcome === 'created' ? 201 : 204)
+      } finally {
+        release()
+      }
     }
     const found = await store.photo(who.account.id, name)
     if (!found) throw new Refusal(404, 'not_found')
@@ -332,8 +389,9 @@ export function createApp(config: Config): App {
       else await sendStatic(req, res, config.publicFolder, path)
     } catch (error) {
       if (res.headersSent) {
-        // Cut off in the middle of an answer; mostly the client went away.
-        if ((error as { code?: unknown }).code !== 'ERR_STREAM_PREMATURE_CLOSE') config.log(`${req.method} ${path} broke off: ${String(error)}`)
+        // Cut off in the middle of an answer. A client that went away, before or while it was sent, is nothing to write down.
+        const code = (error as { code?: unknown }).code
+        if (code !== 'ERR_STREAM_PREMATURE_CLOSE' && code !== 'ERR_STREAM_UNABLE_TO_PIPE') config.log(`${req.method} ${path} broke off: ${String(error)}`)
         res.destroy()
       } else if (error instanceof Refusal) {
         discardBody(req, res)

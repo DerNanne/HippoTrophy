@@ -11,8 +11,8 @@ export class Attempts {
   private readonly window: number
   private readonly tries = new Map<string, number[]>()
 
-  /** More keys than this and the oldest go: the names tried are whatever a stranger types. */
-  private static readonly mostKeys = 10_000
+  /** More keys than this and some go: the names tried are whatever a stranger types. */
+  static readonly mostKeys = 10_000
 
   constructor(limit: number, window: number) {
     this.limit = limit
@@ -38,9 +38,19 @@ export class Attempts {
       this.tries.delete(key)
       this.tries.set(key, recent)
     }
-    for (const key of this.tries.keys()) {
+    this.letGo(now)
+  }
+
+  /**
+   * With too many keys, the ones longest untouched go — but never one that
+   * is being held back. Whoever fills this with made-up names and addresses
+   * must not free the name they were guessing at.
+   */
+  private letGo(now: number): void {
+    if (this.tries.size <= Attempts.mostKeys) return
+    for (const key of [...this.tries.keys()]) {
       if (this.tries.size <= Attempts.mostKeys) break
-      this.tries.delete(key)
+      if (this.recent(key, now).length < this.limit) this.tries.delete(key)
     }
   }
 

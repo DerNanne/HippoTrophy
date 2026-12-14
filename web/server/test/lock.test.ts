@@ -1,4 +1,5 @@
-import { readFile, writeFile } from 'node:fs/promises'
+import { readdir, readFile, writeFile } from 'node:fs/promises'
+import { connect } from 'node:net'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { describe, expect, test } from 'vitest'
@@ -112,6 +113,25 @@ describe('one server for one folder', () => {
     expect(refused?.status === 'rejected' && refused.reason).toBeInstanceOf(FolderInUse)
   })
 
+  test('a stale mark that another one took over while the new mark was being written is left to them', async () => {
+    const path = await folder()
+    await writeFile(join(path, '.lock'), JSON.stringify({ id: 'left by a crash', beat: 7 }))
+    const theirs = JSON.stringify({ id: 'the one that was quicker', beat: 0 })
+    const taking = FolderLock.take(
+      path,
+      {
+        onLost: () => undefined,
+        // The new mark lies ready beside the stale one. Just then, the other one moves theirs over it.
+        beforeTakeover: () => writeFile(join(path, '.lock'), theirs),
+      },
+      times,
+    )
+    await expect(taking).rejects.toBeInstanceOf(FolderInUse)
+    expect(await readFile(join(path, '.lock'), 'utf8')).toBe(theirs)
+    // And nothing of the one that gave way is left lying beside it.
+    expect(await readdir(path)).toEqual(['.lock'])
+  })
+
   test('a server whose mark another one wrote over is told, and leaves the other mark alone', async () => {
     const path = await folder()
     let lost = false
@@ -161,6 +181,32 @@ describe('the server and its folder', () => {
     const second = await start(settings(path), { lockTimes: times })
     afterwards(() => second.close())
     expect((await fetch(`http://127.0.0.1:${second.port}/api/version`)).status).toBe(200)
+  })
+
+  test('asked to stop a second time while it is stopping, it still lets go of the folder first', async () => {
+    const path = await folder()
+    const server = await start(settings(path), { lockTimes: times })
+    void server.close()
+    // As a second signal would: whoever waits for this one leaves right after.
+    await server.close()
+    expect(await exists(join(path, '.lock'))).toBe(false)
+  })
+
+  test('a connection on which nothing moves is closed after a while', async () => {
+    const path = await folder()
+    const server = await start(settings(path), { lockTimes: times, patience: { silence: 150, request: 60_000 } })
+    afterwards(() => server.close())
+    const socket = connect(server.port, '127.0.0.1')
+    const began = performance.now()
+    await new Promise<void>((resolve, reject) => {
+      socket.once('close', () => resolve())
+      socket.once('error', reject)
+      // A request that begins and never goes on.
+      socket.write('GET /api/version HTTP/1.1\r\nHost: 127.0.0.1\r\n')
+    })
+    expect(performance.now() - began).toBeLessThan(5000)
+    // The server itself goes on answering.
+    expect((await fetch(`http://127.0.0.1:${server.port}/api/version`)).status).toBe(200)
   })
 
   test('a server that lost the folder stops answering', async () => {

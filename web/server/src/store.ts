@@ -112,13 +112,15 @@ export class Store {
   private readonly queues: Queues
   private readonly now: () => Date
   private readonly keepDays: number
+  private readonly log: (line: string) => void
   private readonly interrupt: ((step: Step) => void) | undefined
 
-  constructor(root: string, queues: Queues, now: () => Date, keepDays: number, interrupt?: (step: Step) => void) {
+  constructor(root: string, queues: Queues, now: () => Date, keepDays: number, log: (line: string) => void, interrupt?: (step: Step) => void) {
     this.root = root
     this.queues = queues
     this.now = now
     this.keepDays = keepDays
+    this.log = log
     this.interrupt = interrupt
   }
 
@@ -183,7 +185,8 @@ export class Store {
       await writeWhole(join(folder, 'meta.json'), JSON.stringify(next))
       this.interrupt?.('switch')
 
-      await this.tidy(folder, next)
+      // The write stands. Clearing up after it must not make a failure of it.
+      await this.tidy(folder, next).catch((error: unknown) => this.log(`Could not clear up in ${folder}: ${String(error)}`))
       return { kind: 'stored', first: meta.currentFile === null, meta: next }
     })
   }
@@ -280,6 +283,8 @@ export class Store {
     const history = join(folder, 'history')
     const day = utcDay(meta.updatedAt)
     await makeFolder(history)
+    // A day that is kept stays as it is. With the clock set back, a later state would claim the same day.
+    if ((await this.dayEntry(history, day)) !== undefined) return
     await writeWhole(join(history, `${day}.json.gz`), await readFile(join(folder, 'revisions', meta.currentFile)))
     const entry: Day = {
       day,
@@ -294,14 +299,20 @@ export class Store {
   }
 
   /**
-   * Clears away what the switch left behind: every revision but the current
-   * one, and the days beyond those kept. The write stands without it, so a
-   * file that will not go is tried again after the next write.
+   * Clears away what the switch left behind: the revisions before the
+   * current one, what is no revision at all, and the days beyond those kept.
+   * The write stands without it, so a file that will not go is tried again
+   * after the next write.
+   *
+   * A revision with the current number and other bytes stays until the next
+   * write. There is none while one server has the folder — but should two
+   * ever write side by side, neither clears away the file the other's
+   * meta.json may name.
    */
   private async tidy(folder: string, meta: Meta): Promise<void> {
     const revisions = join(folder, 'revisions')
     for (const name of await names(revisions)) {
-      if (name !== meta.currentFile) await unlink(join(revisions, name)).catch(() => undefined)
+      if (isBefore(name, meta.rev)) await unlink(join(revisions, name)).catch(() => undefined)
     }
     const history = join(folder, 'history')
     for (const day of daysToDrop(await this.dayNames(history), this.keepDays)) {
@@ -324,6 +335,14 @@ export class Store {
   private async dayEntry(history: string, day: string): Promise<Day | undefined> {
     return (await readJSON(join(history, `${day}.meta.json`))) as Day | undefined
   }
+}
+
+const revisionFile = /^(\d+)-[0-9a-f]{8}\.json\.gz$/
+
+/** A revision from before `rev`, or no revision at all: what a write that was cut off left beside one. */
+export function isBefore(name: string, rev: number): boolean {
+  const found = revisionFile.exec(name)
+  return found === null || Number(found[1]) < rev
 }
 
 async function names(folder: string): Promise<string[]> {

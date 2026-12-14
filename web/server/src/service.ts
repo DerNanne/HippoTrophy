@@ -12,8 +12,19 @@ export interface Running {
   close(): Promise<void>
 }
 
+/** How long the server waits for a client, in milliseconds. */
+export interface Patience {
+  /** A connection on which nothing moves for this long is closed: a client that asked and then stopped reading. */
+  silence: number
+  /** A request has to have arrived whole within this. Ten minutes: a full document over a phone's worst reception. */
+  request: number
+}
+
+export const patience: Patience = { silence: 2 * 60_000, request: 10 * 60_000 }
+
 export interface StartOptions {
   lockTimes?: LockTimes
+  patience?: Patience
   /** Another server took the data folder; this one has stopped. */
   onLost?: () => void
 }
@@ -27,13 +38,15 @@ export async function start(settings: Settings, options: StartOptions = {}): Pro
   const { config } = settings
   let server: Server | undefined
   let lock: FolderLock | undefined
-  let closed = false
+  let closing: Promise<void> | undefined
 
-  async function close(): Promise<void> {
-    if (closed) return
-    closed = true
-    if (server?.listening) await stop(server)
-    await lock?.release()
+  /** However often it is asked for, there is one closing, and everyone waits for that one: a second signal must not leave before the mark is gone. */
+  function close(): Promise<void> {
+    closing ??= (async () => {
+      if (server?.listening) await stop(server)
+      await lock?.release()
+    })()
+    return closing
   }
 
   await makeFolder(config.dataFolder)
@@ -58,7 +71,10 @@ export async function start(settings: Settings, options: StartOptions = {}): Pro
         config.log('There is no user yet. Make one with: hippotrophy user add <name>')
       }
     }
-    const listening = createServer(app.handler)
+    await app.accounts.prepare()
+    const { silence, request } = options.patience ?? patience
+    const listening = createServer({ requestTimeout: request }, app.handler)
+    listening.timeout = silence
     server = listening
     await new Promise<void>((resolve, reject) => {
       listening.once('error', reject)

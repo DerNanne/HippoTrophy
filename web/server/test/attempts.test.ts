@@ -51,3 +51,27 @@ describe('counting tries', () => {
     expect(attempts.blockedFor(['a'], 6)).toBe(10 * minute - 6)
   })
 })
+
+describe('more keys than are kept', () => {
+  test('one that is held back stays held back, however many others come after it', () => {
+    const attempts = new Attempts(2, 15 * minute)
+    attempts.begin(['user:alex'], 1000)
+    attempts.begin(['user:alex'], 2000)
+    expect(attempts.blockedFor(['user:alex'], 3000)).toBeGreaterThan(0)
+    for (let other = 0; other < Attempts.mostKeys + 50; other += 1) attempts.begin([`user:made-up-${other}`], 3000)
+    // Until its first try is the window ago, as if nothing had come in between.
+    expect(attempts.blockedFor(['user:alex'], 4000)).toBe(1000 + 15 * minute - 4000)
+  })
+
+  test('the ones longest untouched are forgotten first: the price of not keeping every name a stranger types', () => {
+    const attempts = new Attempts(2, 15 * minute)
+    attempts.begin(['user:early'], 1000)
+    for (let other = 0; other < Attempts.mostKeys; other += 1) attempts.begin([`user:made-up-${other}`], 2000)
+    // `early` had one try of two. It is the oldest and went; its count starts anew.
+    attempts.begin(['user:early'], 3000)
+    expect(attempts.blockedFor(['user:early'], 3000)).toBe(0)
+    // The newest of the others is still counted.
+    attempts.begin([`user:made-up-${Attempts.mostKeys - 1}`], 3000)
+    expect(attempts.blockedFor([`user:made-up-${Attempts.mostKeys - 1}`], 3000)).toBeGreaterThan(0)
+  })
+})
