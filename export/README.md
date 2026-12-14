@@ -43,6 +43,16 @@ here and tests its own code against them (`npm test` in `web/client/`).
   catalog exercise, into an own one with a field more, and into one that
   takes a field over.
 
+- `merge/` — the merge of two versions of a document, a file a case: the
+  document both began with (`base`), this device's (`own`), the server's
+  (`server`), and what `DocumentMerge` makes of the three — the `result` and
+  the `report`, or the `problem` it ends with. Small documents made by hand
+  in `HippoTrophyTests/Sync/DocumentMergeCases.swift`; the first letter of an
+  id says what it is of (e an own exercise, a a machine, c a gym, 7 a
+  template, d a workout, f an entry or a set). The web app's `mergeDocuments`
+  has to make the same of every file. `everyMergeFileIsACase` fails when a
+  file is left behind whose case is gone.
+
 `exportIsCurrent` fails when the app counts or draws differently from these
 files. If the change is meant, write them anew, and bring the web app along
 in the same branch where its tests then fail:

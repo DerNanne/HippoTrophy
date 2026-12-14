@@ -39,9 +39,19 @@ struct WebExportTests {
         }
     }
 
+    /// A case that is gone must not stay behind as a file the web app goes
+    /// on merging.
+    @Test func everyMergeFileIsACase() throws {
+        let folder = Self.folder.appending(path: WebExport.mergeFolder, directoryHint: .isDirectory)
+        let written = try FileManager.default.contentsOfDirectory(atPath: folder.path).filter { $0.hasSuffix(".json") }
+        #expect(written.sorted() == DocumentMergeCases.all.map(\.fileName).sorted())
+    }
+
     @Test(.enabled(if: ProcessInfo.processInfo.environment["WRITE_WEB_EXPORT"] != nil))
     func writeTheExport() throws {
-        try FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
+        let merges = Self.folder.appending(path: WebExport.mergeFolder, directoryHint: .isDirectory)
+        try? FileManager.default.removeItem(at: merges)
+        try FileManager.default.createDirectory(at: merges, withIntermediateDirectories: true)
         for (name, data) in try WebExport.files() {
             try data.write(to: Self.folder.appending(path: name))
         }
@@ -110,7 +120,18 @@ enum WebExport {
             ("coverage-sync-exercises.json", try encoder.encode(InboxApplier.state(in: context).exercises.values.sorted { $0.name < $1.name }) + Data("\n".utf8)),
             ("coverage-sync-gyms.json", try encoder.encode(InboxApplier.state(in: context).gyms.values.sorted { $0.name < $1.name }) + Data("\n".utf8)),
             ("coverage-sync-merges.json", try encoder.encode(merges(on: InboxApplier.state(in: context))) + Data("\n".utf8)),
-        ]
+        ] + (try mergeCases(encoder))
+    }
+
+    /// Two versions of a document and the one both began with, and what the
+    /// app makes of them: a file a case, which the web app has to bring to
+    /// the same end.
+    static let mergeFolder = "merge"
+
+    static func mergeCases(_ encoder: JSONEncoder) throws -> [(String, Data)] {
+        try DocumentMergeCases.all.map { item in
+            ("\(mergeFolder)/\(item.fileName)", try encoder.encode(DocumentMergeCases.file(item)) + Data("\n".utf8))
+        }
     }
 
     // MARK: Merges
