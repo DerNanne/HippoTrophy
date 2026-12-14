@@ -29,14 +29,12 @@ struct ExerciseEditorContentTests {
     @Test func aRemovedFieldIsAChange() {
         let removed = ExerciseFieldDrafts(
             [FieldDraft(key: "weight", label: "Weight", type: .weight, storedID: nil, originalType: nil, isRemoved: true),
-             FieldDraft(standard: .reps)],
-            keysInUse: []
-        )
+             FieldDraft(standard: .reps)])
         #expect(content(drafts: removed) != content())
     }
 
     private func standardDrafts() -> ExerciseFieldDrafts {
-        ExerciseFieldDrafts(FieldType.standard.map(FieldDraft.init(standard:)), keysInUse: [])
+        ExerciseFieldDrafts(FieldType.standard.map(FieldDraft.init(standard:)))
     }
 
     private func content(

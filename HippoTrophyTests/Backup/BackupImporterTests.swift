@@ -118,6 +118,21 @@ struct BackupImporterTests {
         #expect(set.sortedValues.map(\.label) == ["Time", "Distance"])
     }
 
+    /// A key is only ever compared, never read: one drawn at random
+    /// (`FieldKey`) comes through an import and an export as it is, beside a
+    /// numbered one from before.
+    @Test func aDrawnFieldKeyComesThroughAsItIs() throws {
+        let context = try context()
+        var theirs = rowing
+        theirs.fields = [FieldRecord(key: "f_1a2b3c4d", label: "Time", type: "time"), FieldRecord(key: "f2", label: "Distance", type: "number")]
+        _ = try run(file(exercises: [theirs], workouts: [workout([rowingEntry(timeKey: "f_1a2b3c4d")])]), in: context)
+
+        let definition = try #require(try definitions(in: context).first)
+        #expect(BackupExporter.record(definition).fields.map(\.key) == ["f_1a2b3c4d", "f2"])
+        let set = try #require(try entries(in: context).first?.sets.first)
+        #expect(set.sortedValues.map(\.fieldKey) == ["f_1a2b3c4d", "f2"])
+    }
+
     /// Skipping a conflicting exercise leaves the file's values exactly as they
     /// were logged, even where a key happens to collide.
     @Test func aSkippedConflictKeepsTheFilesValuesUntouched() throws {

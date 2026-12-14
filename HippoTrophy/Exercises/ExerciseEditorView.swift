@@ -70,8 +70,7 @@ struct ExerciseEditorView: View {
         _offersAssistance = State(initialValue: definition?.offersAssistance ?? false)
         // A new exercise starts as the usual case, sets of weight and reps.
         _drafts = State(initialValue: ExerciseFieldDrafts(
-            definition == nil ? FieldType.standard.map(FieldDraft.init(standard:)) : stored.map(FieldDraft.init(stored:)),
-            keysInUse: stored.map(\.key)
+            definition == nil ? FieldType.standard.map(FieldDraft.init(standard:)) : stored.map(FieldDraft.init(stored:))
         ))
         _kind = State(initialValue: definition.map { definition in
             ExerciseLogKind.of(fieldTypes: stored.map(\.type), tracksSets: definition.tracksSets)
@@ -101,8 +100,7 @@ struct ExerciseEditorView: View {
                 draft.label = field.label
                 draft.type = field.type
                 return draft
-            },
-            keysInUse: fields.map(\.key)
+            }
         ))
         _kind = State(initialValue: ExerciseLogKind.of(fieldTypes: fields.map(\.type), tracksSets: template.tracksSets))
     }
