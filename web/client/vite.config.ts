@@ -1,0 +1,31 @@
+import { readFileSync } from 'node:fs'
+import { defineConfig } from 'vitest/config'
+import { svelte } from '@sveltejs/vite-plugin-svelte'
+
+/** The login from ../.env, for the dev server to pass on to the container. */
+function devLogin(): string | undefined {
+  try {
+    const env = Object.fromEntries(
+      readFileSync(new URL('../.env', import.meta.url), 'utf8')
+        .split('\n')
+        .filter((line) => line.includes('=') && !line.startsWith('#'))
+        .map((line) => [line.slice(0, line.indexOf('=')).trim(), line.slice(line.indexOf('=') + 1).trim()]),
+    )
+    if (!env.HIPPOTROPHY_USER || !env.HIPPOTROPHY_PASSWORD) return undefined
+    return 'Basic ' + Buffer.from(`${env.HIPPOTROPHY_USER}:${env.HIPPOTROPHY_PASSWORD}`).toString('base64')
+  } catch {
+    return undefined
+  }
+}
+
+const target = process.env.WEB_DEV_TARGET ?? 'http://127.0.0.1:8080'
+const login = devLogin()
+const proxy = { target, changeOrigin: true, headers: login ? { Authorization: login } : {} }
+
+export default defineConfig({
+  plugins: [svelte()],
+  // In development the page comes from Vite and the data from the running
+  // container, signed in with the login from ../.env.
+  server: { proxy: { '/dav': proxy, '/whoami': proxy } },
+  test: { include: ['test/**/*.test.ts'] },
+})
