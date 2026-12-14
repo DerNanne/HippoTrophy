@@ -23,22 +23,22 @@ extension TemplateShelf {
     }
 
     /// Clears away what has had its time: a planned workout not trained within its
-    /// week goes to Recently Deleted, and what lay there for `Trash.days`
-    /// goes for good. Runs when the shelf shows and right after an import,
-    /// which can bring either. Not saved: the caller saves. Whether anything
-    /// changed.
+    /// week goes to Recently Deleted, as of the day that week was over, and
+    /// what lay there for `Trash.days` goes for good. One whose week was over
+    /// that long ago goes for good in the same go: what is left does not
+    /// depend on the day the shelf was looked at. Runs when the shelf shows
+    /// and right after an import, which can bring either. Not saved: the
+    /// caller saves. Whether anything changed.
     @discardableResult
     static func tidyUp(in context: ModelContext, at date: Date = .now, calendar: Calendar = .current) -> Bool {
         let shelf = TemplateShelf((try? context.fetch(FetchDescriptor<WorkoutSession>(predicate: WorkoutSession.templates))) ?? [])
-        let over = shelf.deleted.filter { template in
+        let expired = PlannedWorkouts.expired(on: shelf, at: date, calendar: calendar)
+        shelf.expire(expired, calendar: calendar)
+        let over = (shelf.deleted + expired).filter { template in
             template.deletedAt.map { Trash.isOver(since: $0, at: date, calendar: calendar) } ?? false
         }
-        let expired = PlannedWorkouts.expired(on: shelf, at: date, calendar: calendar)
         guard !over.isEmpty || !expired.isEmpty else { return false }
         over.forEach(context.delete)
-        if !expired.isEmpty {
-            shelf.delete(expired, at: date)
-        }
         return true
     }
 }

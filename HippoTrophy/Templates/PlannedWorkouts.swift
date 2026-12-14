@@ -26,6 +26,24 @@ enum PlannedWorkouts {
         }
     }
 
+    /// When one planned for `day` and never trained went to Recently Deleted:
+    /// noon UTC on the first day its week is over. That is a fixed moment,
+    /// not the one the shelf happened to be tidied up at, so that two devices
+    /// clearing away the same planned workout write the same. Noon UTC,
+    /// because it is that same day in nearly every time zone.
+    static func expiry(of day: Date, calendar: Calendar = .current) -> Date {
+        // The day as the date it is called where the calendar is at home,
+        // whatever years and months that calendar counts in.
+        var home = Calendar(identifier: .gregorian)
+        home.timeZone = calendar.timeZone
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = .gmt
+        var parts = home.dateComponents([.year, .month, .day], from: day)
+        parts.hour = 12
+        guard let noon = utc.date(from: parts) else { return day }
+        return utc.date(byAdding: .day, value: daysOnShelf, to: noon) ?? noon
+    }
+
     /// What the badge says: Today, Tomorrow, Yesterday, a weekday within the
     /// coming week, or else the date. Not the weekday a week from today: that
     /// one reads as today's.
