@@ -1,0 +1,45 @@
+# HippoTrophy Web. In this folder, copy .env.example to .env, set a user and
+# password, then
+#
+#   docker compose up -d --build                    # behind your own reverse proxy
+#   docker compose --profile caddy up -d --build    # with HTTPS from Caddy
+#
+# The iPhone app connects to https://<your host>/dav/<user>/ under
+# Settings → Sync; the web app is at https://<your host>/.
+
+# Named here, not after the folder: "web" is what other projects are called too.
+name: hippotrophy-web
+
+services:
+  web:
+    # From the root of the repository: the web app takes export/ and the
+    # pictograms from the iPhone app beside it.
+    build:
+      context: ..
+      dockerfile: web/Dockerfile
+    env_file: .env
+    ports:
+      - "${HIPPOTROPHY_BIND:-127.0.0.1}:${HIPPOTROPHY_PORT:-8080}:8080"
+    volumes:
+      - data:/data
+    restart: unless-stopped
+
+  # HTTPS for those without a reverse proxy of their own: a certificate from
+  # Let's Encrypt for a public name, or from Caddy's own certificate
+  # authority for a name in your network (HIPPOTROPHY_TLS=internal).
+  caddy:
+    image: caddy:2-alpine
+    profiles: [caddy]
+    env_file: .env
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on: [web]
+    restart: unless-stopped
+
+volumes:
+  data:
+  caddy-data:

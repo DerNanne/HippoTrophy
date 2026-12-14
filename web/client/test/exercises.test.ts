@@ -1,0 +1,60 @@
+import { expect, test } from 'vitest'
+import { addField, addableTypes, newExercise, problem, removeField, toggleMuscle } from '../src/lib/exercises'
+import type { InboxState } from '../src/lib/inbox'
+
+const state = (names: string[]): InboxState => ({
+  templates: new Map(), order: [], workouts: new Map(), gyms: new Map(), machines: new Map(), catalog: new Map(),
+  exercises: new Map(names.map((n) => [n.toLocaleLowerCase(), { ...newExercise(n) }])),
+})
+
+const drawn = /^f_[0-9a-f]{8}$/
+
+test('a field of one\'s own gets a key no other device would give', () => {
+  let e = newExercise('Sled')
+  e = addField(e, 'number')
+  e = addField(e, 'time')
+  const keys = e.fields.map((f) => f.key)
+  expect(keys.slice(0, 2)).toEqual(['weight', 'reps'])
+  expect(keys[2]).toMatch(drawn)
+  expect(keys[3]).toMatch(drawn)
+  expect(keys[3]).not.toBe(keys[2])
+  expect(addField(e, 'weight')).toBe(e)
+  expect(addableTypes(e.fields)).toEqual(['number', 'time', 'heartRate', 'text'])
+})
+
+test('a key a field here has is drawn again, and a numbered one from before stays', () => {
+  const sled = { ...newExercise('Sled'), fields: [...newExercise().fields, { key: 'f1', label: 'Load', type: 'number' }] }
+  const keys = ['f1', 'f_0000002a'][Symbol.iterator]()
+  const added = addField(sled, 'time', () => keys.next().value ?? 'none left')
+  expect(added.fields.map((f) => f.key)).toEqual(['weight', 'reps', 'f1', 'f_0000002a'])
+})
+
+test('the key of a field taken out is not given to the next one', () => {
+  let e = addField(newExercise('Sled'), 'number')
+  const gone = e.fields[2]!.key
+  e = addField(removeField(e, 2), 'text')
+  expect(e.fields.at(-1)!.key).not.toBe(gone)
+})
+
+test('six fields at most, and help only with a weight', () => {
+  let e = newExercise('X')
+  for (const t of ['number', 'number', 'number', 'number', 'number']) e = addField(e, t)
+  expect(e.fields).toHaveLength(6)
+  const helped = { ...newExercise('Dip'), offersAssistance: true }
+  expect(removeField(helped, 0).offersAssistance).toBe(false)
+})
+
+test('a muscle is main or along the way, not both', () => {
+  let e = toggleMuscle(newExercise('X'), 'chest', 'main')
+  e = toggleMuscle(e, 'triceps', 'secondary')
+  e = toggleMuscle(e, 'triceps', 'main')
+  expect(e.muscleGroupNames).toEqual(['chest', 'triceps'])
+  expect(e.secondaryMuscleGroupNames).toEqual([])
+})
+
+test('a name free among the own ones, its own allowed', () => {
+  expect(problem(newExercise(' '), state([]), undefined)).toMatch(/name/)
+  expect(problem(newExercise('dip'), state(['Dip']), undefined)).toMatch(/already/)
+  expect(problem(newExercise('DIP'), state(['Dip']), newExercise('Dip'))).toBeUndefined()
+  expect(problem({ ...newExercise('Y'), fields: [] }, state([]), undefined)).toMatch(/field/)
+})

@@ -1,0 +1,6 @@
+{$HIPPOTROPHY_DOMAIN} {
+	# "internal" for Caddy's own certificate authority, an email address for
+	# Let's Encrypt.
+	tls {$HIPPOTROPHY_TLS}
+	reverse_proxy web:8080
+}

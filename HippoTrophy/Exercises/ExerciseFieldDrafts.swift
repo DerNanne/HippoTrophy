@@ -52,18 +52,9 @@ enum ExerciseLogKind: CaseIterable {
 /// stays on screen — and can be put back by tapping again.
 struct ExerciseFieldDrafts {
     private(set) var all: [FieldDraft]
-    private var nextKeyNumber: Int
 
-    /// - Parameter keysInUse: the keys the exercise holds. Reusing one a
-    ///   deleted field once had would hang old values under a different field,
-    ///   so the counter only ever moves forward.
-    init(_ drafts: [FieldDraft], keysInUse: [String]) {
+    init(_ drafts: [FieldDraft]) {
         all = drafts
-        let numbers = keysInUse.compactMap { key -> Int? in
-            guard key.hasPrefix("f") else { return nil }
-            return Int(key.dropFirst())
-        }
-        nextKeyNumber = (numbers.max() ?? 1) + 1
     }
 
     /// The fields as they would be saved: the ones not marked for deletion.
@@ -108,21 +99,21 @@ struct ExerciseFieldDrafts {
 
     /// Adds a field of `type`, unless the exercise has all it can hold; a
     /// standard one marked for deletion comes back instead.
+    /// - Parameter newKey: where the key of a field of the user's own comes
+    ///   from. A key is never one a field here has, kept or marked for
+    ///   deletion: its old values would hang under the new field.
     /// - Returns: the field, for the editor to put the cursor in.
     @discardableResult
-    mutating func add(_ type: FieldType) -> FieldDraft? {
+    mutating func add(_ type: FieldType, newKey: () -> String = FieldKey.fresh) -> FieldDraft? {
         guard !isFull else { return nil }
         if type.isStandard {
             return addStandard(type)
         }
-        // A definition out of a backup can carry any key at all, so the counter
-        // alone is not enough to be sure the new one is free.
-        var number = nextKeyNumber
-        while all.contains(where: { $0.key == "f\(number)" }) {
-            number += 1
+        var key = newKey()
+        while all.contains(where: { $0.key == key }) {
+            key = newKey()
         }
-        nextKeyNumber = number + 1
-        var draft = FieldDraft(key: "f\(number)")
+        var draft = FieldDraft(key: key)
         draft.type = type
         all.append(draft)
         return draft

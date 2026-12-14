@@ -1,9 +1,9 @@
 # export
 
-What HippoTrophy Web, the web app for the big screen, takes from this app
-instead of drawing or counting it a second time. Written by
-`HippoTrophyTests/Export/WebExportTests.swift`; the web app keeps a copy and
-tests its own code against it.
+What HippoTrophy Web, the web app for the big screen in `web/`, takes from
+this app instead of drawing or counting it a second time. Written by
+`HippoTrophyTests/Export/WebExportTests.swift`; the web app reads the files
+here and tests its own code against them (`npm test` in `web/client/`).
 
 - `outlines.json` — the body outlines of the muscle heat map, as SVG path
   data in a 200 × 440 box: each figure (male, female) from the front and the
@@ -11,6 +11,16 @@ tests its own code against it.
 - `coverage-backup.json` — `HippoTrophyTests/Backup/CoverageBackup.json`
   imported and exported again: the backup an iPhone holding it would upload,
   catalog exercises settled. The web app reads this one.
+- `coverage-document.json` — the same store as the document the devices of
+  one person share (sync format 3, `HippoTrophy/Sync/SyncDocument.swift`), as
+  `DocumentReader` reads it, with days counted in UTC: records in tables under
+  their ids, naming each other by id. The ids an import gives at random are
+  numbered here, so the file is the same on every run; the first group of an
+  id says what it is of (1 an own exercise, 2 a machine, 3 a gym, 4 an entry,
+  5 a set, 6 a superset). The web app's view of this file has to be
+  `coverage-backup.json`, but for what a document does not carry: the order
+  exercises were made in, the numbers of the photos, the hour a planned day
+  began.
 - `coverage-expected.json` — what the app makes of `coverage-backup.json`,
   counted at `now` in UTC with
   weeks from Monday: each workout's sets, the sets a day, the sets per muscle
@@ -33,9 +43,19 @@ tests its own code against it.
   catalog exercise, into an own one with a field more, and into one that
   takes a field over.
 
+- `merge/` — the merge of two versions of a document, a file a case: the
+  document both began with (`base`), this device's (`own`), the server's
+  (`server`), and what `DocumentMerge` makes of the three — the `result` and
+  the `report`, or the `problem` it ends with. Small documents made by hand
+  in `HippoTrophyTests/Sync/DocumentMergeCases.swift`; the first letter of an
+  id says what it is of (e an own exercise, a a machine, c a gym, 7 a
+  template, d a workout, f an entry or a set). The web app's `mergeDocuments`
+  has to make the same of every file. `everyMergeFileIsACase` fails when a
+  file is left behind whose case is gone.
+
 `exportIsCurrent` fails when the app counts or draws differently from these
-files. If the change is meant, write them anew and take them over into the
-web app:
+files. If the change is meant, write them anew, and bring the web app along
+in the same branch where its tests then fail:
 
 ```
 TEST_RUNNER_WRITE_WEB_EXPORT=1 xcodebuild test -project HippoTrophy.xcodeproj \

@@ -51,6 +51,12 @@
 - Backups are files you export and import yourself
 - Free, with no subscription, no in-app purchases and no ads
 
+## HippoTrophy Web
+
+The same data on the big screen, self-hosted: a container for your own
+server that keeps the iPhone app's backups and shows them in the browser.
+It lives in [`web/`](web/README.md).
+
 ## Links
 
 - [Support](https://dernanne.github.io/hippotrophy-web/support.html)

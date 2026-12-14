@@ -1,0 +1,1206 @@
+{
+  "base" : {
+    "catalog" : {
+      "exercises" : {
+        "back-squat" : {
+          "category" : "Strength",
+          "fields" : [
+            {
+              "key" : "weight",
+              "label" : "Weight",
+              "type" : "weight"
+            },
+            {
+              "key" : "reps",
+              "label" : "Reps",
+              "type" : "reps"
+            }
+          ],
+          "muscleGroupNames" : [
+
+          ],
+          "name" : "Back Squat",
+          "offersAssistance" : false,
+          "secondaryMuscleGroupNames" : [
+
+          ],
+          "sides" : "both",
+          "tracksSets" : true
+        },
+        "pull-up" : {
+          "category" : "Strength",
+          "fields" : [
+            {
+              "key" : "weight",
+              "label" : "Weight",
+              "type" : "weight"
+            },
+            {
+              "key" : "reps",
+              "label" : "Reps",
+              "type" : "reps"
+            }
+          ],
+          "muscleGroupNames" : [
+
+          ],
+          "name" : "Pull-Up",
+          "offersAssistance" : false,
+          "secondaryMuscleGroupNames" : [
+
+          ],
+          "sides" : "both",
+          "tracksSets" : true
+        }
+      },
+      "writtenByBuild" : 36
+    },
+    "catalogSettings" : {
+
+    },
+    "exercises" : {
+      "e0000001-0000-4000-8000-000000000000" : {
+        "category" : "Strength",
+        "fields" : [
+          {
+            "key" : "weight",
+            "label" : "Weight",
+            "type" : "weight"
+          },
+          {
+            "key" : "reps",
+            "label" : "Reps",
+            "type" : "reps"
+          }
+        ],
+        "muscleGroupNames" : [
+
+        ],
+        "name" : "Sled Push",
+        "offersAssistance" : false,
+        "secondaryMuscleGroupNames" : [
+
+        ],
+        "sides" : "both",
+        "tracksSets" : true
+      },
+      "e0000002-0000-4000-8000-000000000000" : {
+        "category" : "Strength",
+        "fields" : [
+          {
+            "key" : "weight",
+            "label" : "Weight",
+            "type" : "weight"
+          },
+          {
+            "key" : "reps",
+            "label" : "Reps",
+            "type" : "reps"
+          }
+        ],
+        "muscleGroupNames" : [
+
+        ],
+        "name" : "Sled Drive",
+        "offersAssistance" : false,
+        "secondaryMuscleGroupNames" : [
+
+        ],
+        "sides" : "both",
+        "tracksSets" : true
+      }
+    },
+    "gyms" : {
+
+    },
+    "machines" : {
+
+    },
+    "measurements" : {
+
+    },
+    "redirects" : {
+      "exercises" : {
+
+      },
+      "gyms" : {
+
+      },
+      "machines" : {
+
+      }
+    },
+    "stamps" : {
+      "catalogSettings" : {
+
+      },
+      "exercises" : {
+        "e0000001-0000-4000-8000-000000000000" : "2026-12-14T10:00:00Z",
+        "e0000002-0000-4000-8000-000000000000" : "2026-12-14T10:00:00Z"
+      },
+      "gyms" : {
+
+      },
+      "machines" : {
+
+      },
+      "measurements" : {
+
+      },
+      "templateOrder" : "2026-12-14T10:00:00Z",
+      "templates" : {
+        "70000001-0000-4000-8000-000000000000" : "2026-12-14T10:00:00Z"
+      },
+      "workouts" : {
+        "d0000001-0000-4000-8000-000000000000" : "2026-12-14T10:00:00Z",
+        "d0000002-0000-4000-8000-000000000000" : "2026-12-14T10:00:00Z"
+      }
+    },
+    "syncFormat" : 3,
+    "templateOrder" : [
+      "70000001-0000-4000-8000-000000000000"
+    ],
+    "templates" : {
+      "70000001-0000-4000-8000-000000000000" : {
+        "exercises" : [
+          {
+            "assistance" : "unassisted",
+            "effortScale" : "off",
+            "exercise" : {
+              "own" : "e0000002-0000-4000-8000-000000000000"
+            },
+            "id" : "f0000003-0000-4000-8000-000000000000",
+            "instructions" : "",
+            "mode" : "bilateral",
+            "notes" : "",
+            "sets" : [
+              {
+                "done" : true,
+                "doneAt" : "2026-12-14T09:00:00Z",
+                "id" : "f0000003-0000-4000-8000-000000000001",
+                "side" : "both",
+                "values" : [
+                  {
+                    "key" : "weight",
+                    "label" : "Weight",
+                    "number" : 60,
+                    "type" : "weight"
+                  },
+                  {
+                    "key" : "reps",
+                    "label" : "Reps",
+                    "number" : 8,
+                    "type" : "reps"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "name" : "Legs",
+        "notes" : ""
+      }
+    },
+    "workouts" : {
+      "d0000001-0000-4000-8000-000000000000" : {
+        "date" : "2026-12-14T08:30:00Z",
+        "durationSeconds" : 3600,
+        "exercises" : [
+          {
+            "assistance" : "unassisted",
+            "effortScale" : "off",
+            "exercise" : {
+              "own" : "e0000002-0000-4000-8000-000000000000"
+            },
+            "id" : "f0000001-0000-4000-8000-000000000000",
+            "instructions" : "",
+            "mode" : "bilateral",
+            "notes" : "",
+            "sets" : [
+              {
+                "done" : true,
+                "doneAt" : "2026-12-14T09:00:00Z",
+                "id" : "f0000001-0000-4000-8000-000000000001",
+                "side" : "both",
+                "values" : [
+                  {
+                    "key" : "weight",
+                    "label" : "Weight",
+                    "number" : 60,
+                    "type" : "weight"
+                  },
+                  {
+                    "key" : "reps",
+                    "label" : "Reps",
+                    "number" : 8,
+                    "type" : "reps"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "name" : "Legs",
+        "notes" : ""
+      },
+      "d0000002-0000-4000-8000-000000000000" : {
+        "date" : "2026-12-14T08:30:00Z",
+        "durationSeconds" : 3600,
+        "exercises" : [
+          {
+            "assistance" : "unassisted",
+            "effortScale" : "off",
+            "exercise" : {
+              "own" : "e0000002-0000-4000-8000-000000000000"
+            },
+            "id" : "f0000002-0000-4000-8000-000000000000",
+            "instructions" : "",
+            "mode" : "bilateral",
+            "notes" : "",
+            "sets" : [
+              {
+                "done" : true,
+                "doneAt" : "2026-12-14T09:00:00Z",
+                "id" : "f0000002-0000-4000-8000-000000000001",
+                "side" : "both",
+                "values" : [
+                  {
+                    "key" : "weight",
+                    "label" : "Weight",
+                    "number" : 60,
+                    "type" : "weight"
+                  },
+                  {
+                    "key" : "reps",
+                    "label" : "Reps",
+                    "number" : 8,
+                    "type" : "reps"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "name" : "Legs",
+        "notes" : ""
+      }
+    }
+  },
+  "name" : "an exercise that went into a catalog exercise",
+  "own" : {
+    "catalog" : {
+      "exercises" : {
+        "back-squat" : {
+          "category" : "Strength",
+          "fields" : [
+            {
+              "key" : "weight",
+              "label" : "Weight",
+              "type" : "weight"
+            },
+            {
+              "key" : "reps",
+              "label" : "Reps",
+              "type" : "reps"
+            }
+          ],
+          "muscleGroupNames" : [
+
+          ],
+          "name" : "Back Squat",
+          "offersAssistance" : false,
+          "secondaryMuscleGroupNames" : [
+
+          ],
+          "sides" : "both",
+          "tracksSets" : true
+        },
+        "pull-up" : {
+          "category" : "Strength",
+          "fields" : [
+            {
+              "key" : "weight",
+              "label" : "Weight",
+              "type" : "weight"
+            },
+            {
+              "key" : "reps",
+              "label" : "Reps",
+              "type" : "reps"
+            }
+          ],
+          "muscleGroupNames" : [
+
+          ],
+          "name" : "Pull-Up",
+          "offersAssistance" : false,
+          "secondaryMuscleGroupNames" : [
+
+          ],
+          "sides" : "both",
+          "tracksSets" : true
+        },
+        "sled-drive" : {
+          "category" : "Strength",
+          "fields" : [
+            {
+              "key" : "weight",
+              "label" : "Weight",
+              "type" : "weight"
+            },
+            {
+              "key" : "reps",
+              "label" : "Reps",
+              "type" : "reps"
+            }
+          ],
+          "muscleGroupNames" : [
+
+          ],
+          "name" : "Sled Drive",
+          "offersAssistance" : false,
+          "secondaryMuscleGroupNames" : [
+
+          ],
+          "sides" : "both",
+          "tracksSets" : true
+        }
+      },
+      "writtenByBuild" : 37
+    },
+    "catalogSettings" : {
+
+    },
+    "exercises" : {
+      "e0000001-0000-4000-8000-000000000000" : {
+        "category" : "Strength",
+        "fields" : [
+          {
+            "key" : "weight",
+            "label" : "Weight",
+            "type" : "weight"
+          },
+          {
+            "key" : "reps",
+            "label" : "Reps",
+            "type" : "reps"
+          }
+        ],
+        "muscleGroupNames" : [
+
+        ],
+        "name" : "Sled Push",
+        "offersAssistance" : false,
+        "secondaryMuscleGroupNames" : [
+
+        ],
+        "sides" : "both",
+        "tracksSets" : true
+      }
+    },
+    "gyms" : {
+
+    },
+    "machines" : {
+
+    },
+    "measurements" : {
+
+    },
+    "redirects" : {
+      "exercises" : {
+        "e0000002-0000-4000-8000-000000000000" : {
+          "fields" : [
+            {
+              "from" : "weight",
+              "to" : "weight"
+            },
+            {
+              "from" : "reps",
+              "to" : "reps"
+            }
+          ],
+          "into" : {
+            "catalog" : "sled-drive"
+          }
+        }
+      },
+      "gyms" : {
+
+      },
+      "machines" : {
+
+      }
+    },
+    "stamps" : {
+      "catalogSettings" : {
+
+      },
+      "exercises" : {
+        "e0000001-0000-4000-8000-000000000000" : "2026-12-14T10:00:00Z"
+      },
+      "gyms" : {
+
+      },
+      "machines" : {
+
+      },
+      "measurements" : {
+
+      },
+      "templateOrder" : "2026-12-14T10:00:00Z",
+      "templates" : {
+        "70000001-0000-4000-8000-000000000000" : "2026-12-14T10:10:00Z"
+      },
+      "workouts" : {
+        "d0000001-0000-4000-8000-000000000000" : "2026-12-14T10:10:00Z",
+        "d0000002-0000-4000-8000-000000000000" : "2026-12-14T10:10:00Z"
+      }
+    },
+    "syncFormat" : 3,
+    "templateOrder" : [
+      "70000001-0000-4000-8000-000000000000"
+    ],
+    "templates" : {
+      "70000001-0000-4000-8000-000000000000" : {
+        "exercises" : [
+          {
+            "assistance" : "unassisted",
+            "effortScale" : "off",
+            "exercise" : {
+              "catalog" : "sled-drive"
+            },
+            "id" : "f0000003-0000-4000-8000-000000000000",
+            "instructions" : "",
+            "mode" : "bilateral",
+            "name" : "Sled Drive",
+            "notes" : "",
+            "sets" : [
+              {
+                "done" : true,
+                "doneAt" : "2026-12-14T09:00:00Z",
+                "id" : "f0000003-0000-4000-8000-000000000001",
+                "side" : "both",
+                "values" : [
+                  {
+                    "key" : "weight",
+                    "label" : "Weight",
+                    "number" : 60,
+                    "type" : "weight"
+                  },
+                  {
+                    "key" : "reps",
+                    "label" : "Reps",
+                    "number" : 8,
+                    "type" : "reps"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "name" : "Legs",
+        "notes" : ""
+      }
+    },
+    "workouts" : {
+      "d0000001-0000-4000-8000-000000000000" : {
+        "date" : "2026-12-14T08:30:00Z",
+        "durationSeconds" : 3600,
+        "exercises" : [
+          {
+            "assistance" : "unassisted",
+            "effortScale" : "off",
+            "exercise" : {
+              "catalog" : "sled-drive"
+            },
+            "id" : "f0000001-0000-4000-8000-000000000000",
+            "instructions" : "",
+            "mode" : "bilateral",
+            "name" : "Sled Drive",
+            "notes" : "",
+            "sets" : [
+              {
+                "done" : true,
+                "doneAt" : "2026-12-14T09:00:00Z",
+                "id" : "f0000001-0000-4000-8000-000000000001",
+                "side" : "both",
+                "values" : [
+                  {
+                    "key" : "weight",
+                    "label" : "Weight",
+                    "number" : 60,
+                    "type" : "weight"
+                  },
+                  {
+                    "key" : "reps",
+                    "label" : "Reps",
+                    "number" : 8,
+                    "type" : "reps"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "name" : "Legs",
+        "notes" : ""
+      },
+      "d0000002-0000-4000-8000-000000000000" : {
+        "date" : "2026-12-14T08:30:00Z",
+        "durationSeconds" : 3600,
+        "exercises" : [
+          {
+            "assistance" : "unassisted",
+            "effortScale" : "off",
+            "exercise" : {
+              "catalog" : "sled-drive"
+            },
+            "id" : "f0000002-0000-4000-8000-000000000000",
+            "instructions" : "",
+            "mode" : "bilateral",
+            "name" : "Sled Drive",
+            "notes" : "",
+            "sets" : [
+              {
+                "done" : true,
+                "doneAt" : "2026-12-14T09:00:00Z",
+                "id" : "f0000002-0000-4000-8000-000000000001",
+                "side" : "both",
+                "values" : [
+                  {
+                    "key" : "weight",
+                    "label" : "Weight",
+                    "number" : 60,
+                    "type" : "weight"
+                  },
+                  {
+                    "key" : "reps",
+                    "label" : "Reps",
+                    "number" : 8,
+                    "type" : "reps"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "name" : "Legs",
+        "notes" : ""
+      }
+    }
+  },
+  "report" : {
+    "conflicts" : [
+
+    ],
+    "folded" : [
+
+    ],
+    "kept" : [
+
+    ],
+    "renamed" : [
+
+    ],
+    "serverChanged" : [
+      "workouts/d0000002-0000-4000-8000-000000000000"
+    ],
+    "serverCreated" : [
+
+    ],
+    "serverDeleted" : [
+
+    ]
+  },
+  "result" : {
+    "catalog" : {
+      "exercises" : {
+        "back-squat" : {
+          "category" : "Strength",
+          "fields" : [
+            {
+              "key" : "weight",
+              "label" : "Weight",
+              "type" : "weight"
+            },
+            {
+              "key" : "reps",
+              "label" : "Reps",
+              "type" : "reps"
+            }
+          ],
+          "muscleGroupNames" : [
+
+          ],
+          "name" : "Back Squat",
+          "offersAssistance" : false,
+          "secondaryMuscleGroupNames" : [
+
+          ],
+          "sides" : "both",
+          "tracksSets" : true
+        },
+        "pull-up" : {
+          "category" : "Strength",
+          "fields" : [
+            {
+              "key" : "weight",
+              "label" : "Weight",
+              "type" : "weight"
+            },
+            {
+              "key" : "reps",
+              "label" : "Reps",
+              "type" : "reps"
+            }
+          ],
+          "muscleGroupNames" : [
+
+          ],
+          "name" : "Pull-Up",
+          "offersAssistance" : false,
+          "secondaryMuscleGroupNames" : [
+
+          ],
+          "sides" : "both",
+          "tracksSets" : true
+        },
+        "sled-drive" : {
+          "category" : "Strength",
+          "fields" : [
+            {
+              "key" : "weight",
+              "label" : "Weight",
+              "type" : "weight"
+            },
+            {
+              "key" : "reps",
+              "label" : "Reps",
+              "type" : "reps"
+            }
+          ],
+          "muscleGroupNames" : [
+
+          ],
+          "name" : "Sled Drive",
+          "offersAssistance" : false,
+          "secondaryMuscleGroupNames" : [
+
+          ],
+          "sides" : "both",
+          "tracksSets" : true
+        }
+      },
+      "writtenByBuild" : 37
+    },
+    "catalogSettings" : {
+
+    },
+    "exercises" : {
+      "e0000001-0000-4000-8000-000000000000" : {
+        "category" : "Strength",
+        "fields" : [
+          {
+            "key" : "weight",
+            "label" : "Weight",
+            "type" : "weight"
+          },
+          {
+            "key" : "reps",
+            "label" : "Reps",
+            "type" : "reps"
+          }
+        ],
+        "muscleGroupNames" : [
+
+        ],
+        "name" : "Sled Push",
+        "offersAssistance" : false,
+        "secondaryMuscleGroupNames" : [
+
+        ],
+        "sides" : "both",
+        "tracksSets" : true
+      }
+    },
+    "gyms" : {
+
+    },
+    "machines" : {
+
+    },
+    "measurements" : {
+
+    },
+    "redirects" : {
+      "exercises" : {
+        "e0000002-0000-4000-8000-000000000000" : {
+          "fields" : [
+            {
+              "from" : "weight",
+              "to" : "weight"
+            },
+            {
+              "from" : "reps",
+              "to" : "reps"
+            }
+          ],
+          "into" : {
+            "catalog" : "sled-drive"
+          }
+        }
+      },
+      "gyms" : {
+
+      },
+      "machines" : {
+
+      }
+    },
+    "stamps" : {
+      "catalogSettings" : {
+
+      },
+      "exercises" : {
+        "e0000001-0000-4000-8000-000000000000" : "2026-12-14T10:00:00Z"
+      },
+      "gyms" : {
+
+      },
+      "machines" : {
+
+      },
+      "measurements" : {
+
+      },
+      "templateOrder" : "2026-12-14T10:00:00Z",
+      "templates" : {
+        "70000001-0000-4000-8000-000000000000" : "2026-12-14T10:00:00Z"
+      },
+      "workouts" : {
+        "d0000001-0000-4000-8000-000000000000" : "2026-12-14T10:00:00Z",
+        "d0000002-0000-4000-8000-000000000000" : "2026-12-14T10:05:00Z"
+      }
+    },
+    "syncFormat" : 3,
+    "templateOrder" : [
+      "70000001-0000-4000-8000-000000000000"
+    ],
+    "templates" : {
+      "70000001-0000-4000-8000-000000000000" : {
+        "exercises" : [
+          {
+            "assistance" : "unassisted",
+            "effortScale" : "off",
+            "exercise" : {
+              "catalog" : "sled-drive"
+            },
+            "id" : "f0000003-0000-4000-8000-000000000000",
+            "instructions" : "",
+            "mode" : "bilateral",
+            "name" : "Sled Drive",
+            "notes" : "",
+            "sets" : [
+              {
+                "done" : true,
+                "doneAt" : "2026-12-14T09:00:00Z",
+                "id" : "f0000003-0000-4000-8000-000000000001",
+                "side" : "both",
+                "values" : [
+                  {
+                    "key" : "weight",
+                    "label" : "Weight",
+                    "number" : 60,
+                    "type" : "weight"
+                  },
+                  {
+                    "key" : "reps",
+                    "label" : "Reps",
+                    "number" : 8,
+                    "type" : "reps"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "name" : "Legs",
+        "notes" : ""
+      }
+    },
+    "workouts" : {
+      "d0000001-0000-4000-8000-000000000000" : {
+        "date" : "2026-12-14T08:30:00Z",
+        "durationSeconds" : 3600,
+        "exercises" : [
+          {
+            "assistance" : "unassisted",
+            "effortScale" : "off",
+            "exercise" : {
+              "catalog" : "sled-drive"
+            },
+            "id" : "f0000001-0000-4000-8000-000000000000",
+            "instructions" : "",
+            "mode" : "bilateral",
+            "name" : "Sled Drive",
+            "notes" : "",
+            "sets" : [
+              {
+                "done" : true,
+                "doneAt" : "2026-12-14T09:00:00Z",
+                "id" : "f0000001-0000-4000-8000-000000000001",
+                "side" : "both",
+                "values" : [
+                  {
+                    "key" : "weight",
+                    "label" : "Weight",
+                    "number" : 60,
+                    "type" : "weight"
+                  },
+                  {
+                    "key" : "reps",
+                    "label" : "Reps",
+                    "number" : 8,
+                    "type" : "reps"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "name" : "Legs",
+        "notes" : ""
+      },
+      "d0000002-0000-4000-8000-000000000000" : {
+        "date" : "2026-12-14T08:30:00Z",
+        "durationSeconds" : 3600,
+        "exercises" : [
+          {
+            "assistance" : "unassisted",
+            "effortScale" : "off",
+            "exercise" : {
+              "catalog" : "sled-drive"
+            },
+            "id" : "f0000002-0000-4000-8000-000000000000",
+            "instructions" : "",
+            "mode" : "bilateral",
+            "name" : "Sled Drive",
+            "notes" : "",
+            "sets" : [
+              {
+                "done" : true,
+                "doneAt" : "2026-12-14T09:00:00Z",
+                "id" : "f0000002-0000-4000-8000-000000000001",
+                "side" : "both",
+                "values" : [
+                  {
+                    "key" : "weight",
+                    "label" : "Weight",
+                    "number" : 60,
+                    "type" : "weight"
+                  },
+                  {
+                    "key" : "reps",
+                    "label" : "Reps",
+                    "number" : 8,
+                    "type" : "reps"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "name" : "Legs",
+        "notes" : "Changed on the web."
+      }
+    }
+  },
+  "server" : {
+    "catalog" : {
+      "exercises" : {
+        "back-squat" : {
+          "category" : "Strength",
+          "fields" : [
+            {
+              "key" : "weight",
+              "label" : "Weight",
+              "type" : "weight"
+            },
+            {
+              "key" : "reps",
+              "label" : "Reps",
+              "type" : "reps"
+            }
+          ],
+          "muscleGroupNames" : [
+
+          ],
+          "name" : "Back Squat",
+          "offersAssistance" : false,
+          "secondaryMuscleGroupNames" : [
+
+          ],
+          "sides" : "both",
+          "tracksSets" : true
+        },
+        "pull-up" : {
+          "category" : "Strength",
+          "fields" : [
+            {
+              "key" : "weight",
+              "label" : "Weight",
+              "type" : "weight"
+            },
+            {
+              "key" : "reps",
+              "label" : "Reps",
+              "type" : "reps"
+            }
+          ],
+          "muscleGroupNames" : [
+
+          ],
+          "name" : "Pull-Up",
+          "offersAssistance" : false,
+          "secondaryMuscleGroupNames" : [
+
+          ],
+          "sides" : "both",
+          "tracksSets" : true
+        }
+      },
+      "writtenByBuild" : 36
+    },
+    "catalogSettings" : {
+
+    },
+    "exercises" : {
+      "e0000001-0000-4000-8000-000000000000" : {
+        "category" : "Strength",
+        "fields" : [
+          {
+            "key" : "weight",
+            "label" : "Weight",
+            "type" : "weight"
+          },
+          {
+            "key" : "reps",
+            "label" : "Reps",
+            "type" : "reps"
+          }
+        ],
+        "muscleGroupNames" : [
+
+        ],
+        "name" : "Sled Push",
+        "offersAssistance" : false,
+        "secondaryMuscleGroupNames" : [
+
+        ],
+        "sides" : "both",
+        "tracksSets" : true
+      },
+      "e0000002-0000-4000-8000-000000000000" : {
+        "category" : "Strength",
+        "fields" : [
+          {
+            "key" : "weight",
+            "label" : "Weight",
+            "type" : "weight"
+          },
+          {
+            "key" : "reps",
+            "label" : "Reps",
+            "type" : "reps"
+          }
+        ],
+        "muscleGroupNames" : [
+
+        ],
+        "name" : "Sled Drive",
+        "offersAssistance" : false,
+        "secondaryMuscleGroupNames" : [
+
+        ],
+        "sides" : "both",
+        "tracksSets" : true
+      }
+    },
+    "gyms" : {
+
+    },
+    "machines" : {
+
+    },
+    "measurements" : {
+
+    },
+    "redirects" : {
+      "exercises" : {
+
+      },
+      "gyms" : {
+
+      },
+      "machines" : {
+
+      }
+    },
+    "stamps" : {
+      "catalogSettings" : {
+
+      },
+      "exercises" : {
+        "e0000001-0000-4000-8000-000000000000" : "2026-12-14T10:00:00Z",
+        "e0000002-0000-4000-8000-000000000000" : "2026-12-14T10:00:00Z"
+      },
+      "gyms" : {
+
+      },
+      "machines" : {
+
+      },
+      "measurements" : {
+
+      },
+      "templateOrder" : "2026-12-14T10:00:00Z",
+      "templates" : {
+        "70000001-0000-4000-8000-000000000000" : "2026-12-14T10:00:00Z"
+      },
+      "workouts" : {
+        "d0000001-0000-4000-8000-000000000000" : "2026-12-14T10:00:00Z",
+        "d0000002-0000-4000-8000-000000000000" : "2026-12-14T10:05:00Z"
+      }
+    },
+    "syncFormat" : 3,
+    "templateOrder" : [
+      "70000001-0000-4000-8000-000000000000"
+    ],
+    "templates" : {
+      "70000001-0000-4000-8000-000000000000" : {
+        "exercises" : [
+          {
+            "assistance" : "unassisted",
+            "effortScale" : "off",
+            "exercise" : {
+              "own" : "e0000002-0000-4000-8000-000000000000"
+            },
+            "id" : "f0000003-0000-4000-8000-000000000000",
+            "instructions" : "",
+            "mode" : "bilateral",
+            "notes" : "",
+            "sets" : [
+              {
+                "done" : true,
+                "doneAt" : "2026-12-14T09:00:00Z",
+                "id" : "f0000003-0000-4000-8000-000000000001",
+                "side" : "both",
+                "values" : [
+                  {
+                    "key" : "weight",
+                    "label" : "Weight",
+                    "number" : 60,
+                    "type" : "weight"
+                  },
+                  {
+                    "key" : "reps",
+                    "label" : "Reps",
+                    "number" : 8,
+                    "type" : "reps"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "name" : "Legs",
+        "notes" : ""
+      }
+    },
+    "workouts" : {
+      "d0000001-0000-4000-8000-000000000000" : {
+        "date" : "2026-12-14T08:30:00Z",
+        "durationSeconds" : 3600,
+        "exercises" : [
+          {
+            "assistance" : "unassisted",
+            "effortScale" : "off",
+            "exercise" : {
+              "own" : "e0000002-0000-4000-8000-000000000000"
+            },
+            "id" : "f0000001-0000-4000-8000-000000000000",
+            "instructions" : "",
+            "mode" : "bilateral",
+            "notes" : "",
+            "sets" : [
+              {
+                "done" : true,
+                "doneAt" : "2026-12-14T09:00:00Z",
+                "id" : "f0000001-0000-4000-8000-000000000001",
+                "side" : "both",
+                "values" : [
+                  {
+                    "key" : "weight",
+                    "label" : "Weight",
+                    "number" : 60,
+                    "type" : "weight"
+                  },
+                  {
+                    "key" : "reps",
+                    "label" : "Reps",
+                    "number" : 8,
+                    "type" : "reps"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "name" : "Legs",
+        "notes" : ""
+      },
+      "d0000002-0000-4000-8000-000000000000" : {
+        "date" : "2026-12-14T08:30:00Z",
+        "durationSeconds" : 3600,
+        "exercises" : [
+          {
+            "assistance" : "unassisted",
+            "effortScale" : "off",
+            "exercise" : {
+              "own" : "e0000002-0000-4000-8000-000000000000"
+            },
+            "id" : "f0000002-0000-4000-8000-000000000000",
+            "instructions" : "",
+            "mode" : "bilateral",
+            "notes" : "",
+            "sets" : [
+              {
+                "done" : true,
+                "doneAt" : "2026-12-14T09:00:00Z",
+                "id" : "f0000002-0000-4000-8000-000000000001",
+                "side" : "both",
+                "values" : [
+                  {
+                    "key" : "weight",
+                    "label" : "Weight",
+                    "number" : 60,
+                    "type" : "weight"
+                  },
+                  {
+                    "key" : "reps",
+                    "label" : "Reps",
+                    "number" : 8,
+                    "type" : "reps"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "name" : "Legs",
+        "notes" : "Changed on the web."
+      }
+    }
+  }
+}

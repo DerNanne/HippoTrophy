@@ -17,6 +17,12 @@ struct PlannedWorkoutsTests {
         calendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour))!
     }
 
+    private nonisolated static func noonUTC(_ month: Int, _ day: Int, year: Int = 2026) -> Date {
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = .gmt
+        return utc.date(from: DateComponents(year: year, month: month, day: day, hour: 12))!
+    }
+
     private func template(_ name: String, order: Int, plannedFor: Date? = nil) -> WorkoutSession {
         let template = WorkoutSession(name: name)
         template.isTemplate = true
@@ -209,7 +215,62 @@ struct PlannedWorkoutsTests {
         #expect(TemplateShelf(left).templates.map(\.name) == ["Fresh", "Kept"])
         #expect(TemplateShelf(left).templates.map(\.templateOrder) == [0, 1])
         #expect(TemplateShelf(left).deleted.map(\.name) == ["Old"])
-        #expect(sessions[0].deletedAt == Self.day(11, 7))
+        // As of the day its week was over, not of the day it was cleared away.
+        #expect(sessions[0].deletedAt == Self.noonUTC(10, 10))
+    }
+
+    /// The seventh day after its own is the first a planned workout no longer
+    /// stands on the shelf; noon UTC of that day is when it went. Through a
+    /// month's end, and the same on a device that counts its years
+    /// differently.
+    @Test func itsWeekIsOverAtNoonUTCOfTheDayItLeavesTheShelf() {
+        #expect(PlannedWorkouts.expiry(of: Self.day(10, 3, hour: 0), calendar: Self.calendar) == Self.noonUTC(10, 10))
+        #expect(PlannedWorkouts.expiry(of: Self.day(10, 27, hour: 0), calendar: Self.calendar) == Self.noonUTC(11, 3))
+        #expect(PlannedWorkouts.expiry(of: Self.day(12, 28, hour: 0), calendar: Self.calendar) == Self.noonUTC(1, 4, year: 2027))
+
+        var buddhist = Calendar(identifier: .buddhist)
+        buddhist.timeZone = Self.calendar.timeZone
+        #expect(PlannedWorkouts.expiry(of: Self.day(10, 3, hour: 0), calendar: buddhist) == Self.noonUTC(10, 10))
+    }
+
+    /// The point of a fixed day: whenever each device gets to clearing it
+    /// away, both write the same about the same planned workout.
+    @Test func twoDevicesTidyingUpOnDifferentDaysWriteTheSame() throws {
+        let moments = try [Self.day(10, 10, hour: 1), Self.day(11, 20, hour: 23)].map { now in
+            let context = try container()
+            let planned = template("Planned", order: 0, plannedFor: Self.day(10, 3, hour: 0))
+            context.insert(planned)
+            try context.save()
+            #expect(TemplateShelf.tidyUp(in: context, at: now, calendar: Self.calendar))
+            return planned.deletedAt
+        }
+        #expect(moments == [Self.noonUTC(10, 10), Self.noonUTC(10, 10)])
+    }
+
+    /// The 90 days in the trash count from the day the week was over. One
+    /// not looked at for longer than that is gone for good in the same go,
+    /// without a day in Recently Deleted; one day less, and it lies there
+    /// for its last day.
+    @Test func aWeekOverLongerAgoThanTheTrashKeepsIsGoneAtOnce() throws {
+        let context = try container()
+        let sessions = [
+            template("Long over", order: 0, plannedFor: Self.day(6, 24, hour: 0)),
+            template("Last day", order: 1, plannedFor: Self.day(6, 25, hour: 0)),
+            template("Kept", order: 2)
+        ]
+        sessions.forEach(context.insert)
+        try context.save()
+
+        #expect(TemplateShelf.tidyUp(in: context, at: Self.day(9, 29), calendar: Self.calendar))
+        try context.save()
+
+        let left = TemplateShelf(try context.fetch(FetchDescriptor<WorkoutSession>(predicate: WorkoutSession.templates)))
+        #expect(left.templates.map(\.name) == ["Kept"])
+        #expect(left.templates.map(\.templateOrder) == [0])
+        #expect(left.deleted.map(\.name) == ["Last day"])
+        #expect(left.deleted.first?.deletedAt.map { Trash.daysLeft(since: $0, at: Self.day(9, 29), calendar: Self.calendar) } == 1)
+        // Nothing is left for a second look to do.
+        #expect(!TemplateShelf.tidyUp(in: context, at: Self.day(9, 29), calendar: Self.calendar))
     }
 
     /// 90 days in the trash, and it is gone for good — a template as well as
