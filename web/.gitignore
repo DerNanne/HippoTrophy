@@ -1,4 +1,6 @@
 .env
 node_modules/
 dist/
+# Where `npm run dev` in server/ keeps its data.
+server/data/
 .DS_Store

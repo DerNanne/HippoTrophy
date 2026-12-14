@@ -72,6 +72,10 @@ and password from `.env`. The app keeps its backup in
 - `server/httpd.conf` — Apache: the web app under `/`, WebDAV under
   `/dav/`, one login for both. Each user only reaches `/dav/<user>/`.
 - `server/entrypoint.sh` — writes the login from `.env` at every start.
+- `server/src` — the server the apps will sync with, in the making: sign-in,
+  and each account's document, photos and daily copies under `/api`. Nothing
+  released talks to it yet, and the image above does not run it; see
+  `server/README.md`.
 - `caddy/Caddyfile` — the optional HTTPS in front.
 - `client/` — the web app: Svelte 5, Vite and TypeScript, built into the image.
   `client/src/lib` reads the backup and counts like the app does, and foresees

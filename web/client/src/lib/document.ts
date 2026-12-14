@@ -14,6 +14,14 @@ import type { EnergyRecord, HeartRateRecord } from './backup'
  */
 export const documentFormat = 3
 
+/**
+ * The formats this build reads. The build writes them into `web-app.json`
+ * beside the page, and the server passes them on under `/api/version`, for an
+ * iPhone to see whether the web app here would still read what it is about
+ * to write. One format so far; the ones that follow go on reading 3.
+ */
+export const readableFormats = { min: 3, max: documentFormat }
+
 export interface SyncDocument {
   syncFormat: number
   /** The user's own exercises; catalog exercises are in `catalog`. */
