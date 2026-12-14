@@ -388,7 +388,8 @@ struct WatchLog: Codable, Equatable {
     }
 
     private mutating func startRest(_ planned: (seconds: Int, kind: RestKind)?, for set: WatchSet, of exercise: WatchExercise, at now: Date) {
-        rest = planned.map { RestTimer(seconds: $0.seconds, exerciseName: exercise.name, setID: set.id, kind: $0.kind, from: now) }
+        let next = workout?.nextSet(after: set).flatMap { workout?.exercise(of: $0)?.name }
+        rest = planned.map { RestTimer(seconds: $0.seconds, exerciseName: exercise.name, nextExerciseName: next, setID: set.id, kind: $0.kind, from: now) }
     }
 
     private mutating func moveOn(after setID: UUID) {
@@ -580,6 +581,8 @@ struct WatchLog: Codable, Equatable {
                     // Done on the iPhone. One gone back to on purpose was done
                     // before, and stays.
                     moveOn(after: currentSetID)
+                    // Counting up it would go on without end.
+                    if rest?.countsUp == true { rest = nil }
                 }
             } else if iPhoneKnowsWorkout || context.applied[workout.id] != nil {
                 // Without a word on how it ended it was finished, just now.

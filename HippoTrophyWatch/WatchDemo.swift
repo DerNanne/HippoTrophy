@@ -15,7 +15,8 @@ extension WatchLog {
         var bench = exercise("Bench Press", scale: .levels)
         // The longest a machine is likely to be called.
         bench.machineName = "Flat Bench by the Window"
-        let row = exercise("Single Arm Dumbbell Row", scale: .rir, mode: .oneSided)
+        var row = exercise("Single Arm Dumbbell Row", scale: .rir, mode: .oneSided)
+        row.machineName = "Dumbbells by the Mirror"
         let press = exercise("Machine Shoulder Press", scale: .off)
         func sets(_ exercise: WatchExercise, count: Int, weight: Double?, reps: Double?) -> [WatchSet] {
             (1...count).map { number in
@@ -49,9 +50,10 @@ extension WatchLog {
             log.select(set.id)
             if state == "siderest" { log.tick(set.id, at: .now) }
         }
-        // The rest before an exercise with a long name.
-        if state == "restlong" {
-            for set in log.workout?.sets.prefix(3) ?? [] where !set.isDone { log.tick(set.id, at: .now) }
+        // On the way to an exercise with a long name, before the goal and past it.
+        if state.hasPrefix("restlong") {
+            let doneAt = Date.now.addingTimeInterval(state == "restlongover" ? -140 : -93)
+            for set in log.workout?.sets.prefix(3) ?? [] where !set.isDone { log.tick(set.id, at: doneAt) }
         }
         // On the exercise that rates in reps in reserve.
         if state.hasPrefix("rir"), let set = log.workout?.sets.first(where: { log.workout?.exercise(of: $0)?.effortScale == .rir }) {

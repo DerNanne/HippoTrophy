@@ -12,6 +12,17 @@
             "During a rest it shows the exercise that comes next.",
             "It is there with your iPhone in the locker, too."
           ]
+        },
+        {
+          "symbol": "arrow.right",
+          "title": "Next Up",
+          "text": "After the last set of an exercise, the timer counts up while you move on to the next one.",
+          "points": [
+            "It shows how long your last set is ago, and fills a bar up to your usual rest.",
+            "Once you have rested that long, it taps you once, turns orange and goes on counting.",
+            "Tap Ready when you are there. Between the sets of an exercise the rest counts down as before.",
+            "On your iPhone, Apple Watch, the lock screen and in the Dynamic Island."
+          ]
         }
       ],
       "changes": [

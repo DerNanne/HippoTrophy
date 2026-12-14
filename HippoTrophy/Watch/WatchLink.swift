@@ -142,7 +142,13 @@ final class WatchLink: NSObject {
                 HealthKeeper.shared.measured(op.workoutID)
             case .energy:
                 bringsMeasurement = true
-            case .update, .addSet, .switchScale, .goOn, .measureHeartRate: break
+            case .update(let set):
+                // Training went on over there, and what counts up here would
+                // not end.
+                if set.isDone, let doneAt = set.doneAt, let rest = RestTimerCenter.shared.timer, doneAt > rest.startedAt {
+                    RestTimerCenter.shared.stopCountingUp()
+                }
+            case .addSet, .switchScale, .goOn, .measureHeartRate: break
             }
         }
         // The ones still open stay; of the rest, the newest.

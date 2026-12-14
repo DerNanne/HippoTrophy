@@ -344,8 +344,18 @@ final class WatchStore: NSObject {
         waitForTheEndOfRest()
         guard let rest = log.rest else { return }
         let content = UNMutableNotificationContent()
-        content.title = rest.kind == .betweenSides ? "Other Side" : "Rest Over"
-        content.body = rest.exerciseName
+        switch rest.kind {
+        case .afterSet:
+            content.title = "Rest Over"
+            content.body = rest.exerciseName
+        case .betweenSides:
+            content.title = "Other Side"
+            content.body = rest.exerciseName
+        case .nextExercise:
+            let message = RestEndMessage(for: rest)
+            content.title = message.title
+            content.body = message.body
+        }
         content.sound = .default
         let seconds = max(1, rest.remaining(at: .now))
         let request = UNNotificationRequest(
@@ -362,10 +372,13 @@ final class WatchStore: NSObject {
     private func waitForTheEndOfRest() {
         restTask?.cancel()
         guard let rest = log.rest else { return }
+        // Past its goal it has buzzed already, and goes on counting.
+        if rest.countsUp, rest.isOver(at: .now) { return }
         restTask = Task {
             try? await Task.sleep(for: .seconds(rest.remaining(at: .now)))
             guard !Task.isCancelled else { return }
             WKInterfaceDevice.current().play(.stop)
+            guard !rest.countsUp else { return }
             log.endRest()
             persist()
         }
@@ -373,7 +386,7 @@ final class WatchStore: NSObject {
 
     #if DEBUG
     /// A log to look at without an iPhone: `-watchDemo` with `set`, `rest`,
-    /// `list` or `templates`.
+    /// `restlong`, `restlongover`, `list` or `templates`.
     func loadDemo(_ state: String) {
         log = .demo(state)
         if state.hasPrefix("pulse") || state == "cardiorun" { meter.showDemo(118) }

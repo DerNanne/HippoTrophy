@@ -56,6 +56,10 @@ struct FAQView: View {
                     answer: "It highlights the set to do next. Next on the keyboard goes from weight to reps and then ticks the set off, and when the rest is over the next set is ready to type into. A set counts once it is ticked off. Turn it off in Settings → Workout Editor, or in Editor Settings for one workout."
                 ),
                 FAQEntry(
+                    question: "Why does the rest count up after the last set of an exercise?",
+                    answer: "Moving to the next machine takes its own time, so Next Up shows how long your last set is ago instead of what is left. The bar fills up to the rest of the exercise you finished; then you are told once, and it goes on until you tap Ready or tick off the next set. In a superset this comes after its last round."
+                ),
+                FAQEntry(
                     question: "Can I train without the rest timer?",
                     answer: "Yes. Turn off Rest Timer in Settings → Workout Editor, or in Editor Settings for one workout. Then no rest is timed and the editor shows nothing of them. The rests you set for single exercises are kept for when you turn it on again."
                 ),

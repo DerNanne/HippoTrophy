@@ -19,6 +19,9 @@ nonisolated struct RestActivityAttributes: ActivityAttributes {
         var totalSeconds: Int
         /// A rest between the two sides of a set, not after one.
         var isBetweenSides: Bool
+        /// On the way to another exercise, which `exerciseName` then is: it
+        /// says how long it has been, and goes on past `endsAt`.
+        var countsUp: Bool
 
         /// The span the countdown and the bar run over. Never empty: a range
         /// whose ends meet draws nothing.

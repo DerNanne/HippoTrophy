@@ -194,6 +194,83 @@ struct WatchLogTests {
         #expect(log.rest == nil)
     }
 
+    // MARK: - On the way to another exercise
+
+    private func twoExercises() -> WatchLog {
+        let curl = exercise()
+        var row = exercise()
+        row.name = "Row"
+        return started(template([curl, row], [set(1, of: curl), set(2, of: curl), set(1, of: row), set(2, of: row)]))
+    }
+
+    @Test func theLastSetOfAnExerciseCountsUpToTheNextOne() throws {
+        var log = twoExercises()
+        let sets = try #require(log.workout?.sets)
+        log.tick(sets[0].id, at: now)
+        #expect(log.rest?.kind == .afterSet)
+        log.tick(sets[1].id, at: now + 100)
+        #expect(log.rest?.kind == .nextExercise)
+        #expect(log.rest?.shownExerciseName == "Row")
+        #expect(log.rest?.totalSeconds == 120)
+        log.tick(sets[2].id, at: now + 400)
+        #expect(log.rest?.kind == .afterSet)
+    }
+
+    @Test func theLastSetOfTheWorkoutLeadsNowhere() throws {
+        var log = twoExercises()
+        for set in try #require(log.workout?.sets) { log.tick(set.id, at: now) }
+        #expect(log.rest?.kind == .afterSet)
+    }
+
+    /// A set passed over earlier is what comes after the last one.
+    @Test func goingBackToAnExerciseCountsUpToo() throws {
+        var log = twoExercises()
+        let sets = try #require(log.workout?.sets)
+        for index in [0, 2, 3] { log.tick(sets[index].id, at: now) }
+        #expect(log.rest?.kind == .nextExercise)
+        #expect(log.rest?.shownExerciseName == "Curl")
+    }
+
+    /// Its two exercises are one place: only after its last round is there
+    /// somewhere to go, and into a superset there is as well.
+    @Test func aSupersetIsOnePlace() throws {
+        let id = UUID()
+        let a = exercise(supersetID: id)
+        let b = exercise(supersetID: id)
+        let row = exercise()
+        var log = started(template([row, a, b], [set(1, of: row), set(1, of: a), set(1, of: b), set(2, of: a), set(2, of: b), set(2, of: row)]))
+        let sets = try #require(log.workout?.sets)
+        var kinds: [RestKind?] = []
+        for set in sets.prefix(5) {
+            log.tick(set.id, at: now)
+            kinds.append(log.rest?.kind)
+        }
+        #expect(kinds == [.nextExercise, nil, .afterSet, nil, .nextExercise])
+    }
+
+    @Test func noRestMeansNothingCountsUpEither() throws {
+        let curl = exercise(rest: 0)
+        let row = exercise()
+        var log = started(template([curl, row], [set(1, of: curl), set(1, of: row)]))
+        log.tick(try #require(log.currentSetID), at: now)
+        #expect(log.rest == nil)
+    }
+
+    /// Counting up it would never end by itself.
+    @Test func theNextSetDoneOnTheIPhoneEndsIt() throws {
+        var log = twoExercises()
+        let sets = try #require(log.workout?.sets)
+        log.tick(sets[0].id, at: now)
+        log.tick(sets[1].id, at: now)
+        var there = try #require(log.workout)
+        log.receive(context(running: there, applied: [there.id: log.pending.last?.seq ?? 0]), at: now + 10)
+        #expect(log.rest?.kind == .nextExercise, "nothing done since")
+        there.sets[2].isDone = true
+        log.receive(context(running: there), at: now + 200)
+        #expect(log.rest == nil)
+        #expect(log.currentSetID == there.sets[3].id)
+    }
+
     // MARK: - Changing a set
 
     @Test func theCrownMovesAWeightInHalvesAndTheButtonsInPlates() throws {

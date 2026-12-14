@@ -597,9 +597,12 @@ struct WorkoutEditorView: View {
                     )
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                 } else if isBeingTrained, let timer = restTimer.timer {
-                    RestTimerBar(timer: timer, onAdjust: restTimer.adjust(by:), onPause: restTimer.pause, onResume: restTimer.resume) {
-                        restTimer.stop()
-                        guideAfterRest(of: timer.setID)
+                    Group {
+                        if timer.countsUp {
+                            NextExerciseBar(timer: timer) { endRest(timer) }
+                        } else {
+                            RestTimerBar(timer: timer, onAdjust: restTimer.adjust(by:), onPause: restTimer.pause, onResume: restTimer.resume) { endRest(timer) }
+                        }
                     }
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
@@ -1000,17 +1003,24 @@ struct WorkoutEditorView: View {
         let index = ordered.firstIndex { $0.id == set.id } ?? 0
         guard RestAfterSet.rests(afterSetAt: index, in: pair.map { pair in ordered.map(pair.member(of:)) }),
               let seconds = settings.restAfterSet(exercise: definition(of: pair?.b ?? exercise)?.restSeconds)
-        else { return }
-        restTimer.start(seconds: seconds, exerciseName: exercise.name, nextExerciseName: WorkoutGuide.set(after: set, in: guideOrder)?.exercise?.name, setID: set.id)
+        else { return restTimer.stopCountingUp() }
+        let next = WorkoutGuide.set(after: set, in: guideOrder)?.exercise
+        let kind = RestKind.after(exercise.supersetID ?? exercise.id, next: next.map { $0.supersetID ?? $0.id })
+        restTimer.start(seconds: seconds, exerciseName: exercise.name, nextExerciseName: next?.name, setID: set.id, kind: kind)
+    }
+
+    /// Skip and Ready: on to the next set now.
+    private func endRest(_ timer: RestTimer) {
+        restTimer.stop()
+        guideAfterRest(of: timer.setID)
     }
 
     /// The rest before a set's other side: after the first tick of a Same
     /// Weight set, in a superset too, as the partner's set comes after both
     /// sides; and after one side of a set logged left and right.
     private func startRestBetweenSides(of set: SetEntry) {
-        guard isBeingTrained, let exercise = set.exercise,
-              let seconds = settings.restBetweenSides
-        else { return }
+        guard isBeingTrained, let exercise = set.exercise else { return }
+        guard let seconds = settings.restBetweenSides else { return restTimer.stopCountingUp() }
         restTimer.start(seconds: seconds, exerciseName: exercise.name, setID: set.id, kind: .betweenSides)
     }
 
