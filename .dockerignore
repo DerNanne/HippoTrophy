@@ -1,0 +1,10 @@
+# The one image built from this repository is HippoTrophy Web's
+# (web/Dockerfile), from the root. It takes only this: the web app and its
+# server, and from the iPhone app export/ and the pictograms.
+*
+!web
+!export
+!HippoTrophy/Resources/Assets.xcassets/Pictograms
+web/.env
+**/node_modules
+**/dist

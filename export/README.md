@@ -1,9 +1,9 @@
 # export
 
-What HippoTrophy Web, the web app for the big screen, takes from this app
-instead of drawing or counting it a second time. Written by
-`HippoTrophyTests/Export/WebExportTests.swift`; the web app keeps a copy and
-tests its own code against it.
+What HippoTrophy Web, the web app for the big screen in `web/`, takes from
+this app instead of drawing or counting it a second time. Written by
+`HippoTrophyTests/Export/WebExportTests.swift`; the web app reads the files
+here and tests its own code against them (`npm test` in `web/client/`).
 
 - `outlines.json` — the body outlines of the muscle heat map, as SVG path
   data in a 200 × 440 box: each figure (male, female) from the front and the
@@ -34,8 +34,8 @@ tests its own code against it.
   takes a field over.
 
 `exportIsCurrent` fails when the app counts or draws differently from these
-files. If the change is meant, write them anew and take them over into the
-web app:
+files. If the change is meant, write them anew, and bring the web app along
+in the same branch where its tests then fail:
 
 ```
 TEST_RUNNER_WRITE_WEB_EXPORT=1 xcodebuild test -project HippoTrophy.xcodeproj \
