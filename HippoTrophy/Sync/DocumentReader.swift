@@ -164,9 +164,13 @@ enum DocumentReader {
 
     static func photo(_ data: Data, framing: PhotoFraming) -> SyncDocument.Photo {
         SyncDocument.Photo(
-            hash: SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined(),
+            hash: hash(of: data),
             framing: framing.isCentered ? nil : SyncDocument.Framing(x: framing.x, y: framing.y, zoom: framing.zoom)
         )
+    }
+
+    nonisolated static func hash(of photo: Data) -> String {
+        SHA256.hash(data: photo).map { String(format: "%02x", $0) }.joined()
     }
 
     /// - Parameter ownNames: the user's own exercises by id. An entry whose

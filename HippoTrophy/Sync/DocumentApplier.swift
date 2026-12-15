@@ -15,7 +15,10 @@ import SwiftData
 /// What it leaves alone: the catalog (the app's own, by build), where an id
 /// went and the stamps (the sync's own).
 ///
-/// Not saved: the caller saves, or rolls back.
+/// Not saved: the caller saves. There is no way back from here: after a
+/// `rollback()`, SwiftData leaves what was inserted hanging on the objects it
+/// was added to, and ends the app when somebody reads it. So what can fail is
+/// looked at before — `photosNeeded`, and `check` in here.
 @MainActor
 struct DocumentApplier {
     enum Problem: Error, Equatable {
@@ -27,8 +30,9 @@ struct DocumentApplier {
     struct Report: Equatable {
         /// Photos the document names whose bytes were not at hand. Their
         /// records stand with the picture they had, or none: the store now
-        /// says something else than the document, and whoever applied
-        /// rolls back or applies again with the bytes — see `photosNeeded`.
+        /// says something else than the document, until it is applied again
+        /// with the bytes. Whoever gets them first has none — see
+        /// `photosNeeded`.
         var awaitedPhotos: Set<String> = []
         /// Settings for catalog exercises this app does not have: it is an
         /// older build than the one that wrote them.

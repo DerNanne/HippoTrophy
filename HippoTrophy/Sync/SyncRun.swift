@@ -1,0 +1,395 @@
+import Foundation
+import SwiftData
+
+/// Brings this device and the server to the same state: fetches, merges,
+/// writes into the store, writes to the server. What is decided on the way
+/// is decided in `SyncPlan` and `SyncAnchor`; here it is done, in an order
+/// that can be broken off anywhere.
+///
+/// What happens to the store happens in one go on the main actor — look at
+/// it, merge, write, look again — so nothing the user does falls in between.
+/// Only fetching, sending and loading photos take their time.
+@MainActor
+final class SyncRun {
+    enum Outcome: Equatable {
+        /// Both hold the same now.
+        case synced
+        /// A workout is being trained: nothing is looked at, fetched or sent.
+        case resting
+        /// Both this device and the server have data, and neither began with
+        /// the other's: whose stand is the user's to say.
+        case needsChoice
+        /// More would go than goes by accident: the user says yes first.
+        case needsConfirmation(DeletionBrake.Deletions)
+        /// Another device wrote a newer format: an update first.
+        case needsUpdate
+        /// The server has too much to do, or others keep writing: again in a
+        /// while.
+        case later
+        case alreadyRunning
+    }
+
+    enum Problem: Error, Equatable {
+        /// What came as a photo is not the photo asked for.
+        case wrongPhoto(String)
+        /// The server asks for photos this device does not have either.
+        case photosMissing(Set<String>)
+        /// The server says the document is the one known here, and none is.
+        case unaskedAnswer
+    }
+
+    /// The end of the app, as the tests have it come: nothing is put in order
+    /// after it.
+    protocol Interruption: Error {}
+
+    /// What a run has just done, each a place where it may end: the app is
+    /// quit, the network goes. For the tests, which end it at every one.
+    enum Step: CaseIterable {
+        case fetched, stamped, gotPhoto, keptIncoming, wroteStore, savedStore, keptAnchor, droppedIncoming, sentPhoto, sentDocument, confirmed
+    }
+
+    private let context: ModelContext
+    private let server: any SyncServer
+    private let files: SyncFiles
+    private let build: Int
+    private let calendar: () -> Calendar
+    private let isTraining: @MainActor () -> Bool
+    private let withHealthData: @MainActor () -> Bool
+    private let now: () -> Date
+    private let pause: (Duration) async throws -> Void
+    private let tell: (DocumentMerge.Report) -> Void
+    private let after: (Step) throws -> Void
+    private let save: () throws -> Void
+
+    private var isRunning = false
+    /// As it is in the file, once it was read.
+    private var anchor: SyncAnchor?
+    private var isLoaded = false
+    /// Whether the file says what `anchor` does: not where it could not be
+    /// written.
+    private var isKept = true
+
+    /// How often a run starts over because somebody else wrote: at once, and
+    /// then with a pause before each.
+    private static let quickRounds = 3
+    private static let rounds = 6
+
+    /// - Parameters:
+    ///   - files: the sync's own folder, for this store alone.
+    ///   - tell: what a merge did to the store, once that is saved.
+    ///   - after: for the tests — see `Step` and `Interruption`.
+    ///   - save: for the tests, where a save fails.
+    init(
+        context: ModelContext,
+        server: any SyncServer,
+        files: SyncFiles,
+        build: Int,
+        calendar: @escaping () -> Calendar = { .current },
+        isTraining: @escaping @MainActor () -> Bool = { RunningWorkoutCenter.shared.running != nil },
+        withHealthData: @escaping @MainActor () -> Bool,
+        now: @escaping () -> Date = { .now },
+        pause: @escaping (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
+        tell: @escaping (DocumentMerge.Report) -> Void = { _ in },
+        after: @escaping (Step) throws -> Void = { _ in },
+        save: (() throws -> Void)? = nil
+    ) {
+        self.context = context
+        self.server = server
+        self.files = files
+        self.build = build
+        self.calendar = calendar
+        self.isTraining = isTraining
+        self.withHealthData = withHealthData
+        self.now = now
+        self.pause = pause
+        self.tell = tell
+        self.after = after
+        self.save = save ?? { try context.save() }
+    }
+
+    // MARK: - From outside
+
+    /// Finishes what a run began and did not get to the end of. The first
+    /// thing after the store is open, before anything else changes it: a
+    /// change made in between could not be told from the run's own.
+    func recover() throws {
+        try load()
+    }
+
+    /// Notes what changed here, without the server: at the end of a workout
+    /// and when the app goes away, so that a change carries about the time it
+    /// was made.
+    func stamp() throws {
+        guard !isTraining() else { return }
+        try load()
+        guard var anchor else { return }
+        anchor.stamp(try read(), withHealthData: withHealthData(), at: now())
+        try keep(anchor)
+    }
+
+    /// The user's yes to what a run stopped for. The next one goes on.
+    func confirm(_ deletions: DeletionBrake.Deletions) throws {
+        try load()
+        guard var anchor else { return }
+        anchor.confirmed = deletions
+        try keep(anchor)
+    }
+
+    /// - Parameter choice: the user's answer to `needsChoice`; looked at only
+    ///   where the question still stands.
+    func run(choosing choice: SyncAnchor.Choice? = nil) async throws -> Outcome {
+        guard !isRunning else { return .alreadyRunning }
+        isRunning = true
+        defer { isRunning = false }
+        do {
+            return try await rounds(choice)
+        } catch SyncServerError.busy {
+            return .later
+        } catch SyncDocument.ReadError.tooNew {
+            return .needsUpdate
+        }
+    }
+
+    // MARK: - One run
+
+    private func rounds(_ choice: SyncAnchor.Choice?) async throws -> Outcome {
+        for round in 0..<Self.rounds {
+            if round >= Self.quickRounds { try await pause(.seconds(2)) }
+            guard !isTraining() else { return .resting }
+            try load()
+            let state = try await fetch()
+            try after(.fetched)
+            switch try await bringIn(state, choice) {
+            case .ended(let outcome):
+                return outcome
+            case .toSend(let document, let datasetId, let etag, let known):
+                if let outcome = try await send(document, in: datasetId, over: etag, known: known) { return outcome }
+            }
+        }
+        return .later
+    }
+
+    private struct Fetched {
+        var datasetId: SyncID
+        var etag: String?
+        /// Nil where the server has none.
+        var document: SyncDocument?
+        var isUnchanged = false
+    }
+
+    private func fetch() async throws -> Fetched {
+        let state = try await server.fetch(unless: anchor?.etag)
+        switch state.content {
+        case .empty:
+            return Fetched(datasetId: state.datasetId)
+        case .document(let data, let etag):
+            let document = try await Task.detached(priority: .userInitiated) { try SyncDocument.read(from: data) }.value
+            return Fetched(datasetId: state.datasetId, etag: etag, document: document)
+        case .unchanged:
+            guard let anchor, let etag = anchor.etag else { throw Problem.unaskedAnswer }
+            return Fetched(datasetId: state.datasetId, etag: etag, document: anchor.base, isUnchanged: true)
+        }
+    }
+
+    private enum Next {
+        case ended(Outcome)
+        /// - known: the photos the server has for certain.
+        case toSend(SyncDocument, datasetId: SyncID, etag: String?, known: Set<String>)
+    }
+
+    /// Merges and writes into the store, getting the photos that takes
+    /// first. With each that had to be fetched time has passed, so it begins
+    /// anew.
+    private func bringIn(_ state: Fetched, _ choice: SyncAnchor.Choice?) async throws -> Next {
+        while true {
+            guard !isTraining() else { return .ended(.resting) }
+            guard var anchor = begin(with: state, store: try read(), choice) else { return .ended(.needsChoice) }
+            try keep(anchor)
+            try after(.stamped)
+
+            let server = state.document ?? SyncDocument()
+            if !state.isUnchanged || anchor.hasNews || !anchor.withheld.isEmpty {
+                let plan = try SyncPlan(anchor, server: server, etag: state.etag, withHealthData: withHealthData())
+                if plan.needsConfirmation { return .ended(.needsConfirmation(plan.deletions)) }
+                let photos = try photosToFetch(for: plan)
+                guard photos.isEmpty else {
+                    try await fetchPhotos(photos)
+                    continue
+                }
+                let incoming = SyncIncoming(datasetId: state.datasetId, knownEtag: anchor.etag, etag: state.etag, document: server)
+                anchor = try carryOut(plan, incoming: incoming)
+            }
+            guard anchor.hasNews else { return .ended(.synced) }
+            return .toSend(anchor.own, datasetId: state.datasetId, etag: state.etag, known: server.photoHashes)
+        }
+    }
+
+    /// What this run goes on from: the anchor with what changed here since,
+    /// or the first one; nil where that takes the user's word.
+    private func begin(with state: Fetched, store: SyncDocument, _ choice: SyncAnchor.Choice?) -> SyncAnchor? {
+        SyncAnchor.begin(
+            from: anchor, datasetId: state.datasetId, etag: state.etag, document: state.document, isKnown: state.isUnchanged,
+            store: store, withHealthData: withHealthData(), choice: choice, at: now()
+        )
+    }
+
+    // MARK: The store
+
+    /// Saved first: what is looked at is what is there after the app was
+    /// quit, too.
+    private func read() throws -> SyncDocument {
+        if context.hasChanges { try save() }
+        return try DocumentReader.read(context, build: build, calendar: calendar())
+    }
+
+    /// Writes the plan into the store and the anchor that goes with it.
+    /// Between the two lies `incoming`, so that one never stays without the
+    /// other.
+    ///
+    /// The photos have to be there. Nothing is rolled back — see
+    /// `DocumentApplier`. Should the save fail all the same, what came stays
+    /// in the context and is saved with what the user does next; the next run
+    /// takes it for a change made here, and finds the server saying the same.
+    private func carryOut(_ plan: SyncPlan, incoming: SyncIncoming) throws -> SyncAnchor {
+        let changesStore = plan.changesStore
+        var store: SyncDocument?
+        if changesStore {
+            try files.keep(incoming)
+            try after(.keptIncoming)
+            do {
+                _ = try DocumentApplier.apply(plan.target, from: plan.held, in: context, calendar: calendar()) { files.photo($0) }
+                try after(.wroteStore)
+                if context.hasChanges { try save() }
+                try after(.savedStore)
+                store = try read()
+            } catch let error where !(error is Interruption) {
+                try? files.dropIncoming()
+                throw error
+            }
+        }
+        let anchor = plan.anchor(reading: store, withHealthData: withHealthData())
+        try keep(anchor)
+        try after(.keptAnchor)
+        if changesStore {
+            try files.dropIncoming()
+            try files.dropPhotos()
+            try after(.droppedIncoming)
+        }
+        if plan.report != DocumentMerge.Report() { tell(plan.report) }
+        return anchor
+    }
+
+    // MARK: The files
+
+    private func load() throws {
+        guard !isLoaded else { return }
+        anchor = try files.anchor()
+        if let incoming = try files.incoming() {
+            if let anchor, incoming.belongs(to: anchor) {
+                try finish(incoming, on: anchor)
+            } else {
+                try files.dropIncoming()
+            }
+        }
+        isLoaded = true
+    }
+
+    /// The run that kept `incoming` wrote the store, or did not get to it.
+    /// Writing what is there already changes nothing, so it is done again
+    /// without asking which.
+    private func finish(_ incoming: SyncIncoming, on anchor: SyncAnchor) throws {
+        let plan = try SyncPlan(anchor, server: incoming.document, etag: incoming.etag, withHealthData: withHealthData())
+        // Where a photo is missing it did not get to it, or the photo would
+        // be in the store.
+        if try photosToFetch(for: plan).isEmpty {
+            _ = try carryOut(plan, incoming: incoming)
+        }
+        // Also where there was nothing left to do: found again later, it
+        // would pass for the server's latest.
+        try files.dropIncoming()
+    }
+
+    private func keep(_ anchor: SyncAnchor) throws {
+        guard anchor != self.anchor || !isKept else { return }
+        // Remembered even if the file cannot be written: what the store says
+        // by now is known, and the file is written with the next look at it.
+        self.anchor = anchor
+        isKept = false
+        try files.keep(anchor)
+        isKept = true
+    }
+
+    // MARK: Photos
+
+    private func photosToFetch(for plan: SyncPlan) throws -> Set<String> {
+        try DocumentApplier.photosNeeded(for: plan.target, from: plan.held, in: context).filter { files.photo($0) == nil }
+    }
+
+    private func fetchPhotos(_ hashes: Set<String>) async throws {
+        for hash in hashes.sorted() {
+            let data = try await server.photo(hash)
+            guard DocumentReader.hash(of: data) == hash else { throw Problem.wrongPhoto(hash) }
+            try files.keepPhoto(data, hash: hash)
+            try after(.gotPhoto)
+        }
+    }
+
+    private func sendPhotos(_ hashes: Set<String>) async throws {
+        guard !hashes.isEmpty else { return }
+        let photos = try storedPhotos(hashes)
+        guard photos.count == hashes.count else { throw Problem.photosMissing(hashes.subtracting(photos.keys)) }
+        for (hash, data) in photos.sorted(by: { $0.key < $1.key }) {
+            try await server.putPhoto(data, hash: hash)
+            try after(.sentPhoto)
+        }
+    }
+
+    private func storedPhotos(_ hashes: Set<String>) throws -> [String: Data] {
+        let holders: [any PhotoHolder] = try context.fetch(FetchDescriptor<ExerciseDefinition>()) + context.fetch(FetchDescriptor<Machine>())
+        var photos: [String: Data] = [:]
+        for data in holders.compactMap({ $0.storedPhoto?.data }) {
+            let hash = DocumentReader.hash(of: data)
+            if hashes.contains(hash) { photos[hash] = data }
+        }
+        return photos
+    }
+
+    // MARK: The server
+
+    /// Nil where somebody else wrote since, and the run starts over.
+    private func send(_ document: SyncDocument, in datasetId: SyncID, over etag: String?, known: Set<String>) async throws -> Outcome? {
+        let new = document.photoHashes.subtracting(known)
+        if !new.isEmpty {
+            try await sendPhotos(new.subtracting(try await server.photos()))
+        }
+        let data = try await Task.detached(priority: .userInitiated) { try document.encoded() }.value
+        let write = SyncWrite(
+            datasetId: datasetId, syncFormat: document.syncFormat, etag: etag, photos: document.photoHashes.sorted(), document: data
+        )
+        var asked: Set<String> = []
+        while true {
+            guard !isTraining() else { return .resting }
+            let answer = try await server.write(write)
+            try after(.sentDocument)
+            switch answer {
+            case .stored(let etag):
+                // What changed here meanwhile was stamped, or will be: it
+                // differs from what is the base now.
+                guard var anchor, anchor.datasetId == datasetId else { return .synced }
+                anchor.confirm(document, etag: etag)
+                try keep(anchor)
+                try after(.confirmed)
+                return .synced
+            case .outdated, .datasetChanged:
+                return nil
+            case .formatTooOld:
+                return .needsUpdate
+            case .photosMissing(let hashes):
+                // One it had before: the server lost it.
+                guard asked.isDisjoint(with: hashes) else { throw Problem.photosMissing(hashes) }
+                asked.formUnion(hashes)
+                try await sendPhotos(hashes)
+            }
+        }
+    }
+}
