@@ -233,6 +233,9 @@
         "name" : "Pull",
         "notes" : ""
       }
+    },
+    "writes" : {
+
     }
   },
   "name" : "two gyms of one name",
@@ -486,6 +489,9 @@
         "name" : "Core",
         "notes" : ""
       }
+    },
+    "writes" : {
+
     }
   },
   "report" : {
@@ -777,6 +783,9 @@
         "name" : "Push",
         "notes" : ""
       }
+    },
+    "writes" : {
+
     }
   },
   "server" : {
@@ -1029,6 +1038,9 @@
         "name" : "Push",
         "notes" : ""
       }
+    },
+    "writes" : {
+
     }
   }
 }

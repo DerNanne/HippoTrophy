@@ -227,6 +227,9 @@
         "name" : "Pull",
         "notes" : ""
       }
+    },
+    "writes" : {
+
     }
   },
   "name" : "only this device changed",
@@ -462,6 +465,9 @@
         "name" : "Core",
         "notes" : ""
       }
+    },
+    "writes" : {
+
     }
   },
   "report" : {
@@ -719,6 +725,9 @@
         "name" : "Core",
         "notes" : ""
       }
+    },
+    "writes" : {
+
     }
   },
   "server" : {
@@ -949,6 +958,9 @@
         "name" : "Pull",
         "notes" : ""
       }
+    },
+    "writes" : {
+
     }
   }
 }

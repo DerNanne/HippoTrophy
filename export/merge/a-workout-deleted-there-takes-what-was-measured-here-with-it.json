@@ -232,6 +232,9 @@
         "name" : "Pull",
         "notes" : ""
       }
+    },
+    "writes" : {
+
     }
   },
   "name" : "a workout deleted there takes what was measured here with it",
@@ -468,6 +471,9 @@
         "name" : "Pull",
         "notes" : ""
       }
+    },
+    "writes" : {
+
     }
   },
   "report" : {
@@ -679,6 +685,9 @@
         "name" : "Pull",
         "notes" : ""
       }
+    },
+    "writes" : {
+
     }
   },
   "server" : {
@@ -867,6 +876,9 @@
         "name" : "Pull",
         "notes" : ""
       }
+    },
+    "writes" : {
+
     }
   }
 }

@@ -137,6 +137,9 @@
     },
     "workouts" : {
 
+    },
+    "writes" : {
+
     }
   },
   "name" : "an entry of an exercise deleted elsewhere keeps its name",
@@ -318,6 +321,9 @@
         "name" : "Legs",
         "notes" : ""
       }
+    },
+    "writes" : {
+
     }
   },
   "report" : {
@@ -498,6 +504,9 @@
         "name" : "Legs",
         "notes" : ""
       }
+    },
+    "writes" : {
+
     }
   },
   "server" : {
@@ -613,6 +622,9 @@
 
     },
     "workouts" : {
+
+    },
+    "writes" : {
 
     }
   }

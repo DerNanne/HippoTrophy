@@ -486,6 +486,17 @@ extension DocumentMergeCases {
             server.workouts[d(1)]?.notes = "Changed on the web."
             server.stamps.workouts[d(1)] = at(5)
         }),
+        // This device has marked the write it is about to send; the server
+        // knows of an earlier one, and of another device's.
+        make("who wrote is the servers to say", swaps: false, base: { document in
+            small(&document)
+            document.writes = [id("1", 1): id("2", 1)]
+        }, own: { own in
+            own.writes = [id("1", 1): id("2", 3)]
+            own.put(a(1), machine("Cable Tower"), at: 12)
+        }, server: { server in
+            server.writes = [id("1", 1): id("2", 1), id("1", 2): id("2", 2)]
+        }),
     ]
 }
 

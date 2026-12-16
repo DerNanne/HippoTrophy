@@ -227,6 +227,9 @@
         "name" : "Pull",
         "notes" : ""
       }
+    },
+    "writes" : {
+
     }
   },
   "name" : "different records changed on both sides",
@@ -458,6 +461,9 @@
         "name" : "Pull",
         "notes" : ""
       }
+    },
+    "writes" : {
+
     }
   },
   "report" : {
@@ -712,6 +718,9 @@
         "name" : "Pull",
         "notes" : "Changed on the web."
       }
+    },
+    "writes" : {
+
     }
   },
   "server" : {
@@ -942,6 +951,9 @@
         "name" : "Pull",
         "notes" : "Changed on the web."
       }
+    },
+    "writes" : {
+
     }
   }
 }

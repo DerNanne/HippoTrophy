@@ -9,7 +9,8 @@ import Foundation
 nonisolated enum DeletionBrake {
     /// More than this many at once, of whatever kind …
     static let most = 20
-    /// … or more than half of a kind, where there are at least this many.
+    /// … or more than half of a kind, where there are at least this many, or
+    /// this many, of whatever kind, and nothing is left.
     static let smallestKind = 5
 
     /// What a run would delete.
@@ -45,6 +46,9 @@ nonisolated enum DeletionBrake {
 
     static func isTooMuch(_ deletions: Set<SyncRecord>, of document: SyncDocument) -> Bool {
         if deletions.count > most { return true }
+        let kinds = SyncRecord.Kind.allCases.filter { $0 != .measurements && $0 != .templateOrder }
+        let gone = deletions.count { kinds.contains($0.kind) }
+        if gone >= smallestKind, gone == kinds.map(document.count).reduce(0, +) { return true }
         return Dictionary(grouping: deletions, by: \.kind).contains { kind, deleted in
             let count = document.count(of: kind)
             return count >= smallestKind && deleted.count * 2 > count

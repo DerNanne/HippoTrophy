@@ -284,6 +284,9 @@
         "name" : "Legs",
         "notes" : ""
       }
+    },
+    "writes" : {
+
     }
   },
   "name" : "an exercise merged here while the web changed a workout with it",
@@ -560,6 +563,9 @@
         "name" : "Legs",
         "notes" : ""
       }
+    },
+    "writes" : {
+
     }
   },
   "report" : {
@@ -859,6 +865,9 @@
         "name" : "Legs",
         "notes" : ""
       }
+    },
+    "writes" : {
+
     }
   },
   "server" : {
@@ -1146,6 +1155,9 @@
         "name" : "Legs",
         "notes" : ""
       }
+    },
+    "writes" : {
+
     }
   }
 }

@@ -55,7 +55,8 @@ nonisolated extension SyncRecord: Codable {
 /// documents, and to take one over from another.
 nonisolated extension SyncDocument {
     /// The records that are not the same in both, those only one of them has
-    /// included. Stamps, the catalog and where ids went are no records.
+    /// included. Stamps, the catalog, where ids went and who wrote are no
+    /// records.
     func records(differingFrom other: SyncDocument) -> Set<SyncRecord> {
         var differing: Set<SyncRecord> = []
         for kind in SyncRecord.Kind.allCases {
@@ -163,6 +164,39 @@ nonisolated extension SyncDocument {
         case .measurements: Table(\.measurements, \.measurements)
         case .catalogSettings: Table(\.catalogSettings, \.catalogSettings)
         case .templateOrder: .templateOrder
+        }
+    }
+}
+
+nonisolated extension SyncDocument.Redirects {
+    /// Which record went into which: nil for a catalog exercise. Always in
+    /// the same order.
+    var records: [(from: SyncRecord, into: SyncRecord?)] {
+        machines.sorted { $0.key < $1.key }.map { (SyncRecord(.machines, $0.key), SyncRecord(.machines, $0.value)) }
+            + gyms.sorted { $0.key < $1.key }.map { (SyncRecord(.gyms, $0.key), SyncRecord(.gyms, $0.value)) }
+            + exercises.sorted { $0.key < $1.key }.map { id, redirect in
+                guard case .own(let target) = redirect.into else { return (SyncRecord(.exercises, id), nil) }
+                return (SyncRecord(.exercises, id), SyncRecord(.exercises, target))
+            }
+    }
+}
+
+nonisolated extension SyncDocument {
+    /// Puts what `store` has as `record` under the id it went to, the fields
+    /// of an exercise under the keys they went to.
+    mutating func move(_ record: SyncRecord, to target: SyncRecord, as store: SyncDocument, redirects: Redirects) {
+        guard let from = SyncID(record.id), let into = SyncID(target.id) else { return }
+        switch record.kind {
+        case .machines: machines[into] = store.machines[from]
+        case .gyms: gyms[into] = store.gyms[from]
+        case .exercises:
+            var exercise = store.exercises[from]
+            for move in redirects.exercises[from]?.fields ?? [] {
+                guard let key = move.to, let index = store.exercises[from]?.fields.firstIndex(where: { $0.key == move.from }) else { continue }
+                exercise?.fields[index].key = key
+            }
+            exercises[into] = exercise
+        case .templates, .workouts, .measurements, .catalogSettings, .templateOrder: break
         }
     }
 }

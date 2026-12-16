@@ -270,6 +270,9 @@
         "name" : "Pull",
         "notes" : ""
       }
+    },
+    "writes" : {
+
     }
   },
   "name" : "the catalog of the newer app stands",
@@ -544,6 +547,9 @@
         "name" : "Pull",
         "notes" : ""
       }
+    },
+    "writes" : {
+
     }
   },
   "report" : {
@@ -840,6 +846,9 @@
         "name" : "Pull",
         "notes" : "Changed on the web."
       }
+    },
+    "writes" : {
+
     }
   },
   "server" : {
@@ -1113,6 +1122,9 @@
         "name" : "Pull",
         "notes" : "Changed on the web."
       }
+    },
+    "writes" : {
+
     }
   }
 }

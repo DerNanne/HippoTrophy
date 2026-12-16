@@ -166,6 +166,9 @@
         "name" : "Core",
         "notes" : ""
       }
+    },
+    "writes" : {
+
     }
   },
   "name" : "a field retitled here rewrites its workouts",
@@ -336,6 +339,9 @@
         "name" : "Core",
         "notes" : ""
       }
+    },
+    "writes" : {
+
     }
   },
   "report" : {
@@ -531,6 +537,9 @@
         "name" : "Core",
         "notes" : ""
       }
+    },
+    "writes" : {
+
     }
   },
   "server" : {
@@ -700,6 +709,9 @@
         "name" : "Core",
         "notes" : "Changed on the web."
       }
+    },
+    "writes" : {
+
     }
   }
 }

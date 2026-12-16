@@ -47,8 +47,8 @@ struct SyncRunRandomTests {
             devices[1].withHealthData = true
         }
 
-        /// A run that may be broken off, by the network or by the end of the
-        /// app, and in which the user may go on.
+        /// A run that may be broken off, by the network, by the end of the
+        /// app or by a save that fails, and in which the user may go on.
         func run(_ index: Int, breaks: Bool, actsDuring: Bool) async throws {
             let device = devices[index]
             let revision = server.revision
@@ -56,6 +56,7 @@ struct SyncRunRandomTests {
             let quitAfter = breaks && random.chance(50) ? Int.random(in: 1...12, using: &random) : 0
             let failAt = breaks && random.chance(30) ? Int.random(in: 1...5, using: &random) : 0
             let losesAnswer = random.chance(50)
+            let isFull = breaks && quitAfter == 0 && random.chance(30)
             let actsAt = actsDuring && random.chance(40) ? Int.random(in: 1...3, using: &random) : 0
             var (steps, asked, answered) = (0, 0, 0)
             device.after = { [unowned self] step in
@@ -64,6 +65,7 @@ struct SyncRunRandomTests {
                     brokenOff["\(step)", default: 0] += 1
                     throw Device.Quit()
                 }
+                if step == .wroteStore, isFull { device.isFull = true }
             }
             device.line.before = { [unowned self] _ in
                 asked += 1
@@ -97,9 +99,34 @@ struct SyncRunRandomTests {
             } catch is Device.Quit {
                 diary.append("\(index): quit")
                 try restart(index)
+            } catch is Device.Full {
+                device.isFull = false
+                // The next save of the app's own takes it along, or it is
+                // gone: with the app, or rolled back, which SwiftData does
+                // not survive often enough to have it here.
+                let isGone = random.chance(50)
+                brokenOff[isGone ? "a save, and gone" : "a save", default: 0] += 1
+                diary.append("\(index): not saved\(isGone ? ", and gone" : "")")
+                if isGone { try restart(index) }
             } catch is URLError {
                 diary.append("\(index): network gone")
                 if random.chance(30) { try restart(index) }
+            }
+        }
+
+        /// A run of which nothing gets lost but the answer to its write.
+        /// - Returns: whether it was.
+        func run(_ index: Int, losingTheAnswer losesAnswer: Bool) async throws -> Bool {
+            let device = devices[index]
+            if losesAnswer { device.line.after = { if $0 == .write { throw URLError(.networkConnectionLost) } } }
+            defer { device.line.after = { _ in } }
+            do {
+                while case .needsConfirmation(let deletions) = try await device.run.run() { try device.run.confirm(deletions) }
+                diary.append("\(index): synced, revision \(server.revision)")
+                return false
+            } catch is URLError {
+                diary.append("\(index): synced, revision \(server.revision), unheard")
+                return true
             }
         }
 
@@ -129,6 +156,7 @@ struct SyncRunRandomTests {
             var content = try #require(try server.content())
             content.stamps = SyncDocument.Stamps()
             content.redirects = SyncDocument.Redirects()
+            content.writes = [:]
             let there = try DocumentApplierTests.differences(devices[0].read(), content)
             #expect(there.isEmpty, "the server differs\n\(there.joined(separator: "\n"))\n\(trace)")
 
@@ -138,7 +166,7 @@ struct SyncRunRandomTests {
                 #expect(try await devices[index].run.run() == .synced)
             }
             #expect(server.revision == revision, "a revision without a change\n\(trace)")
-            for device in devices { #expect(try device.files.incoming() == nil) }
+            for device in devices { #expect(try device.files.next() == nil) }
         }
     }
 
@@ -196,6 +224,38 @@ struct SyncRunRandomTests {
             let lost = reading.records(differingFrom: expected)
             #expect(lost.isEmpty, "seed \(seed): \(lost.map(\.description).sorted())\n\(world.diary.joined(separator: "\n"))")
         }
+    }
+
+    /// A lost answer changes nothing: the same two people do the same, once
+    /// with every answer and once without some, and both end up with the
+    /// same, down to the stamps and the number of revisions — also where the
+    /// other one went on with what had got there unheard.
+    @Test(arguments: SyncTestRandom.seeds) func aLostAnswerChangesNothing(seed: Int) async throws {
+        var ends: [(document: SyncDocument, revision: Int, devices: [SyncDocument], diary: String)] = []
+        for losesAnswers in [false, true] {
+            let world = try World(seed: seed, shares: false)
+            var luck = SyncTestRandom(seed: seed * 10 + 9)
+            var lost = 0
+            for index in [0, 1] { #expect(try await world.devices[index].run.run() == .synced) }
+            for _ in 0..<60 {
+                let index = Int.random(in: 0...1, using: &world.random)
+                if world.random.chance(65) {
+                    try world.act(index)
+                } else {
+                    let isUnlucky = luck.chance(60)
+                    if try await world.run(index, losingTheAnswer: losesAnswers && isUnlucky) { lost += 1 }
+                }
+            }
+            #expect(!losesAnswers || lost > 0)
+            try await world.settle(seed)
+            var document = try #require(try world.server.content())
+            document.writes = [:]
+            ends.append((document, world.server.revision, try world.devices.map { try $0.read() }, world.diary.joined(separator: "\n")))
+        }
+        let found = try DocumentApplierTests.differences(ends[1].document, ends[0].document)
+        #expect(found.isEmpty, "seed \(seed)\n\(found.joined(separator: "\n"))\n\(ends[1].diary)")
+        #expect(ends[1].document == ends[0].document && ends[1].devices == ends[0].devices, "seed \(seed)")
+        #expect(ends[1].revision == ends[0].revision, "seed \(seed)\n\(ends[1].diary)")
     }
 
     // MARK: Broken off after every step
@@ -257,10 +317,20 @@ struct SyncRunRandomTests {
     private func finish(_ server: MemorySyncServer, _ one: Device, _ other: Device) async throws -> End {
         #expect(try await other.run.run() == .synced)
         #expect(try await one.run.run() == .synced)
+        for device in [one, other] { #expect(try device.files.next() == nil) }
+        // Without what is somebody else's name every time.
+        var document = try server.content()
+        document?.writes = [:]
         var anchor = try other.files.anchor()
+        #expect(anchor?.sent.isEmpty == true)
         anchor?.datasetId = SyncID(UUID(uuidString: "00000000-0000-4000-8000-000000000001")!)
-        for device in [one, other] { #expect(try device.files.incoming() == nil) }
-        return End(document: try server.content(), revision: server.revision, one: try one.read(), other: try other.read(), anchor: anchor)
+        anchor?.device = SyncID(UUID(uuidString: "00000000-0000-4000-8000-000000000002")!)
+        anchor?.turn = SyncID(UUID(uuidString: "00000000-0000-4000-8000-000000000003")!)
+        anchor?.base.writes = [:]
+        anchor?.own.writes = [:]
+        let revision = anchor?.etag?.split(separator: "-").first
+        anchor?.etag = revision.map(String.init)
+        return End(document: document, revision: server.revision, one: try one.read(), other: try other.read(), anchor: anchor)
     }
 
     private func expect(_ end: End, is reference: End, _ what: String) throws {
@@ -317,6 +387,77 @@ struct SyncRunRandomTests {
                     try await finish(server, one, other), is: reference, "\(losesAnswer ? "answer to" : "question") \(stop + 1), \(requests[stop]), lost"
                 )
             }
+        }
+    }
+
+    // MARK: The first connection
+
+    enum First: CaseIterable {
+        case empty, takesTheServers, takesTheDevices
+    }
+
+    /// A device that meets a server with data for the first time.
+    private func first(_ kind: First) async throws -> (server: MemorySyncServer, one: Device, new: Device) {
+        let (server, clock) = (MemorySyncServer(), SyncTestClock())
+        let one = try Device(on: server, clock: clock)
+        var random = SyncTestRandom(seed: 43)
+        one.measure(try one.addWorkout("Morning", id: random.uuid()), average: 120)
+        one.addMachine("Leg Press", id: random.uuid(), photo: 1)
+        try one.addExercise("Cable Curl", id: random.uuid())
+        #expect(try await one.run.run() == .synced)
+        clock.advance()
+        let new = try Device(on: server, clock: clock)
+        if kind != .empty {
+            for number in 1...7 { try new.addWorkout("Evening \(number)", id: random.uuid()) }
+            new.addMachine("Row", id: random.uuid(), photo: 2)
+            try new.save()
+        }
+        return (server, one, new)
+    }
+
+    /// Asked again wherever the question still stands.
+    private func connect(_ new: Device, _ kind: First) async throws -> SyncRun.Outcome {
+        let outcome = try await new.run.run()
+        guard outcome == .needsChoice else { return outcome }
+        return try await new.run.run(choosing: kind == .takesTheDevices ? .device : .server)
+    }
+
+    @Test(arguments: First.allCases, [false, true])
+    func aFirstConnectionBrokenOffAnywhereEndsAsOneThatWasNot(kind: First, losesAnswers: Bool) async throws {
+        let (server, one, new) = try await first(kind)
+        var steps: [SyncRun.Step] = []
+        new.after = { steps.append($0) }
+        #expect(try await connect(new, kind) == .synced)
+        #expect(try await one.run.run() == .synced)
+        let reference = (try new.read(), try one.read(), server.revision)
+        #expect(reference.0 == reference.1)
+
+        for stop in 1...(losesAnswers ? new.line.requests.count : steps.count) {
+            let (server, one, new) = try await first(kind)
+            var passed = 0
+            if losesAnswers {
+                new.line.after = { _ in
+                    passed += 1
+                    if passed == stop { throw URLError(.networkConnectionLost) }
+                }
+            } else {
+                new.after = { _ in
+                    passed += 1
+                    if passed == stop { throw Device.Quit() }
+                }
+            }
+            await #expect(throws: (any Error).self) { try await connect(new, kind) }
+            new.line.after = { _ in }
+            try new.restart()
+            #expect(try await connect(new, kind) == .synced)
+            #expect(try await one.run.run() == .synced)
+            let what = losesAnswers ? "answer \(stop) lost" : "quit after \(steps[stop - 1]), step \(stop)"
+            for (device, reference) in [(new, reference.0), (one, reference.1)] {
+                let found = try DocumentApplierTests.differences(device.read(), reference)
+                #expect(found.isEmpty, "\(what)\n\(found.joined(separator: "\n"))")
+            }
+            #expect(server.revision == reference.2, "\(what)")
+            #expect(try new.files.next() == nil, "\(what)")
         }
     }
 }

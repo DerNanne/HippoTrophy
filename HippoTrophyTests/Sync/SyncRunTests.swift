@@ -5,7 +5,9 @@ import Testing
 
 /// One run after another, against the server in memory: what each of them
 /// brings here and there, and what it does when something is in the way.
-/// What holds whatever happens is in `SyncRunRandomTests`.
+/// The first of all is in `SyncRunFirstTimeTests`, what becomes of one that
+/// does not get to its end in `SyncRunBrokenOffTests`, and what holds
+/// whatever happens in `SyncRunRandomTests`.
 @MainActor
 struct SyncRunTests {
     typealias Device = SyncTestDevice
@@ -13,154 +15,12 @@ struct SyncRunTests {
     let server = MemorySyncServer()
     let clock = SyncTestClock()
 
-    /// Two devices that hold the same: what the first one had.
     private func pair(_ prepare: (Device) throws -> Void = { _ in }) async throws -> (Device, Device) {
-        let (one, other) = (try Device(on: server, clock: clock), try Device(on: server, clock: clock))
-        try prepare(one)
-        #expect(try await one.run.run() == .synced)
-        #expect(try await other.run.run() == .synced)
-        one.line.forgetRequests()
-        other.line.forgetRequests()
-        one.forgetReports()
-        other.forgetReports()
-        clock.advance()
-        return (one, other)
+        try await Device.pair(on: server, clock: clock, prepare)
     }
 
     private func expectSame(_ one: Device, _ other: Device, sourceLocation: SourceLocation = #_sourceLocation) throws {
-        let found = try DocumentApplierTests.differences(one.read(), other.read())
-        #expect(found.isEmpty, "\(found.joined(separator: "\n"))", sourceLocation: sourceLocation)
-    }
-
-    // MARK: The first time
-
-    @Test func theFirstDeviceGivesTheServerWhatItHas() async throws {
-        let device = try Device(on: server, clock: clock)
-        try device.addWorkout("Morning")
-        device.addMachine("Leg Press", photo: 1)
-
-        #expect(try await device.run.run() == .synced)
-
-        #expect(server.revision == 1)
-        let content = try #require(try server.content())
-        #expect(try content.records(differingFrom: device.read()).isEmpty)
-        #expect(content.stamps.workouts.values.allSatisfy { $0 == clock.now })
-        #expect(content.stamps.workouts.count == 1)
-        #expect(server.storedPhotos == [Device.hash(ofPhoto: 1): Device.photo(1)])
-    }
-
-    @Test func anEmptyDeviceTakesWhatTheServerHas() async throws {
-        let (one, other) = try await pair {
-            try $0.addWorkout("Morning")
-            $0.addMachine("Leg Press", photo: 1)
-        }
-        try expectSame(one, other)
-        #expect(try other.machines.first?.photo?.data == Device.photo(1))
-        #expect(server.revision == 1, "taking it gives the server nothing new")
-    }
-
-    @Test func aServerWithNothingOfTheUsersGetsWhatTheDeviceHas() async throws {
-        let (one, _) = try await pair()
-        #expect(server.revision == 1)
-        let third = try Device(on: server, clock: clock)
-        try third.addWorkout("Morning")
-
-        #expect(try await third.run.run() == .synced)
-        #expect(try await one.run.run() == .synced)
-        try expectSame(one, third)
-        #expect(try one.workouts.count == 1)
-    }
-
-    private func twoWithData() async throws -> (Device, Device) {
-        let (one, other) = (try Device(on: server, clock: clock), try Device(on: server, clock: clock))
-        try one.addWorkout("Morning")
-        one.addGym("North")
-        #expect(try await one.run.run() == .synced)
-        clock.advance()
-        for number in 1...7 { try other.addWorkout("Evening \(number)") }
-        return (one, other)
-    }
-
-    @Test func whereBothHaveDataNothingHappensUntilTheUserChooses() async throws {
-        let (_, other) = try await twoWithData()
-        let (before, kept) = (try other.read(), server.document)
-
-        #expect(try await other.run.run() == .needsChoice)
-        #expect(try await other.run.run() == .needsChoice)
-        #expect(try other.read() == before)
-        #expect(server.document == kept)
-        #expect(try other.files.anchor() == nil)
-    }
-
-    /// The choice is the confirmation: the brake does not ask again.
-    @Test func theServersDataTakeThePlaceOfTheDevices() async throws {
-        let (one, other) = try await twoWithData()
-
-        #expect(try await other.run.run(choosing: .server) == .synced)
-
-        try expectSame(one, other)
-        #expect(try other.workouts.map(\.name) == ["Morning"])
-        #expect(server.revision == 1)
-    }
-
-    @Test func theDevicesDataTakeThePlaceOfTheServers() async throws {
-        let (one, other) = try await twoWithData()
-        let before = try other.read()
-
-        #expect(try await other.run.run(choosing: .device) == .synced)
-
-        #expect(try other.read() == before)
-        #expect(server.revision == 2)
-        #expect(try await one.run.run() == .synced)
-        try expectSame(one, other)
-        #expect(try server.content()?.records(differingFrom: before).isEmpty == true)
-    }
-
-    /// The choice stands, whatever happens to the run it was made for.
-    @Test func aChoiceIsNotAskedForAgainWhenTheRunIsBrokenOff() async throws {
-        let (one, other) = try await twoWithData()
-        one.addMachine("Leg Press", photo: 1)
-        #expect(try await one.run.run() == .synced)
-        other.line.before = { if case .photo = $0 { throw URLError(.timedOut) } }
-
-        await #expect(throws: URLError.self) { try await other.run.run(choosing: .server) }
-        #expect(try other.workouts.count == 7, "not touched before all photos are there")
-
-        other.line.before = { _ in }
-        try other.restart()
-        #expect(try await other.run.run() == .synced)
-        try expectSame(one, other)
-    }
-
-    /// The first document got lost on the way, and another device was
-    /// quicker.
-    @Test func whoComesSecondToAnEmptyServerIsAsked() async throws {
-        let (one, other) = (try Device(on: server, clock: clock), try Device(on: server, clock: clock))
-        try one.addWorkout("Morning")
-        try other.addWorkout("Evening")
-        one.line.before = { if $0 == .write { throw URLError(.timedOut) } }
-        await #expect(throws: URLError.self) { try await one.run.run() }
-        one.line.before = { _ in }
-        #expect(try await other.run.run() == .synced)
-
-        #expect(try await one.run.run() == .needsChoice)
-        #expect(try one.workouts.map(\.name) == ["Morning"])
-    }
-
-    /// The same, but it was the answer that got lost.
-    @Test func aFirstDocumentWithoutAnAnswerIsStillOnesOwn() async throws {
-        let (one, other) = (try Device(on: server, clock: clock), try Device(on: server, clock: clock))
-        try one.addWorkout("Morning")
-        one.line.after = { if $0 == .write { throw URLError(.timedOut) } }
-        await #expect(throws: URLError.self) { try await one.run.run() }
-        one.line.after = { _ in }
-        #expect(try await other.run.run() == .synced)
-        other.addGym("North")
-        #expect(try await other.run.run() == .synced)
-
-        #expect(try await one.run.run() == .synced)
-        try expectSame(one, other)
-        #expect(server.revision == 2)
+        try Device.expectSame(one, other, sourceLocation: sourceLocation)
     }
 
     // MARK: One run after another
@@ -581,117 +441,5 @@ struct SyncRunTests {
         #expect(try await one.run.run() == .synced)
         #expect(exercise.restSeconds == 75)
         #expect(server.revision == 3)
-    }
-
-    // MARK: Broken off
-
-    /// The answer to a write got lost: the next run finds its own document
-    /// there, and writes none.
-    @Test func aLostAnswerMakesNoSecondRevision() async throws {
-        let (one, other) = try await pair { try $0.addWorkout("Morning") }
-        try one.workouts[0].notes = "Slept badly"
-        one.line.after = { if $0 == .write { throw URLError(.networkConnectionLost) } }
-        await #expect(throws: URLError.self) { try await one.run.run() }
-        #expect(server.revision == 2)
-
-        one.line.after = { _ in }
-        #expect(try await one.run.run() == .synced)
-        #expect(server.revision == 2)
-        #expect(try await other.run.run() == .synced)
-        try expectSame(one, other)
-        #expect(one.told.isEmpty)
-    }
-
-    /// What was sent and then undone before anybody heard whether it got
-    /// there: the server has it, and it is this device's to take back.
-    @Test(arguments: [true, false]) func whatIsTakenBackAfterALostAnswerStaysTakenBack(othersWrite: Bool) async throws {
-        let (one, other) = try await pair { try $0.addWorkout("Morning"); $0.addGym("North") }
-        let evening = try one.addWorkout("Evening")
-        try one.workouts.first { $0.name == "Morning" }?.notes = "Slept badly"
-        let north = try #require(one.gyms.first)
-        let id = north.id
-        one.context.delete(north)
-        one.line.after = { if $0 == .write { throw URLError(.networkConnectionLost) } }
-        await #expect(throws: URLError.self) { try await one.run.run() }
-        one.line.after = { _ in }
-        clock.advance()
-
-        one.context.delete(evening)
-        try one.workouts[0].notes = ""
-        one.addGym("North", id: id)
-        try one.run.stamp()
-        #expect(try one.files.anchor()?.pending.isEmpty == true, "as the server last said it")
-        if othersWrite {
-            #expect(try await other.run.run() == .synced)
-            other.addMachine("Leg Press")
-            #expect(try await other.run.run() == .synced)
-        }
-
-        for device in [one, other, one] { #expect(try await device.run.run() == .synced) }
-        try expectSame(one, other)
-        #expect(try one.workouts.map(\.name) == ["Morning"])
-        #expect(try one.workouts.map(\.notes) == [""])
-        #expect(try one.gyms.map(\.name) == ["North"])
-        #expect(try one.machines.count == (othersWrite ? 1 : 0))
-    }
-
-    /// Half a photo, left by whatever: it comes again.
-    @Test func aPhotoSpoiltOnTheDeviceIsFetchedAgain() async throws {
-        let (one, other) = try await pair()
-        one.addMachine("Leg Press", photo: 1)
-        #expect(try await one.run.run() == .synced)
-        try other.files.keepPhoto(Data("spoilt".utf8), hash: Device.hash(ofPhoto: 1))
-        #expect(try await other.run.run() == .synced)
-        try expectSame(one, other)
-        #expect(other.files.photo(Device.hash(ofPhoto: 1)) == nil, "it is in the store now")
-    }
-
-    /// No room to save what came. It stays in the context, and goes in with
-    /// the next thing the user does; nobody loses anything, whether the app
-    /// goes on or is quit.
-    @Test(arguments: [true, false]) func aSaveThatFailsLosesNothing(goesOn: Bool) async throws {
-        let (one, other) = try await pair { try $0.addWorkout("Morning"); try $0.addWorkout("Evening"); $0.addGym("North") }
-        for workout in try one.workouts { workout.notes = "From one" }
-        one.context.delete(try #require(one.gyms.first))
-        one.addMachine("Leg Press", photo: 1)
-        #expect(try await one.run.run() == .synced)
-
-        other.after = { [unowned other] in if $0 == .wroteStore { other.isFull = true } }
-        await #expect(throws: Device.Full.self) { try await other.run.run() }
-        await #expect(throws: Device.Full.self) { try await other.run.run() }
-        #expect(try other.files.incoming() == nil)
-        other.after = { _ in }
-        clock.advance()
-        if goesOn {
-            other.isFull = false
-            try other.workouts[0].notes += ", and the other"
-        } else {
-            try other.restart()
-            #expect(try other.gyms.count == 1, "never saved")
-        }
-
-        for device in [other, one, other] { #expect(try await device.run.run() == .synced) }
-        try expectSame(one, other)
-        #expect(try one.gyms.isEmpty && one.machines.count == 1)
-        #expect(try Set(one.workouts.map(\.notes)) == (goesOn ? ["From one", "From one, and the other"] : ["From one"]))
-        #expect(server.revision == (goesOn ? 3 : 2))
-    }
-
-    /// An update in between reads the catalog under another build. That says
-    /// nothing about whether the run got to the store.
-    @Test(arguments: [SyncRun.Step.keptIncoming, .savedStore]) func anUpdateAfterABrokenRunDoesNotConfuseIt(at step: SyncRun.Step) async throws {
-        let (one, other) = try await pair { try $0.addWorkout("Morning") }
-        try other.workouts[0].notes = "Slept badly"
-        #expect(try await other.run.run() == .synced)
-        one.after = { if $0 == step { throw Device.Quit() } }
-        await #expect(throws: Device.Quit.self) { try await one.run.run() }
-
-        one.build += 1
-        try one.restart()
-        #expect(try one.workouts[0].notes == "Slept badly", "finished before anything else")
-        #expect(try one.files.incoming() == nil)
-        #expect(one.told.map(\.serverChanged.count) == [1])
-        #expect(try await one.run.run() == .synced)
-        #expect(try server.content()?.workouts.values.map(\.notes) == ["Slept badly"])
     }
 }

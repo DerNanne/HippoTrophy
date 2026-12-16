@@ -20,6 +20,8 @@ nonisolated struct SyncAnchor: Codable, Equatable {
     static let currentVersion = 1
 
     var version = SyncAnchor.currentVersion
+    /// What this device goes by in `SyncDocument.writes`.
+    var device = SyncID(UUID())
     /// The server's set of data. Under another id it is another set, and
     /// nothing here says anything about it.
     var datasetId: SyncID
@@ -33,16 +35,46 @@ nonisolated struct SyncAnchor: Codable, Equatable {
     /// have no health data, and what was set on a catalog exercise this app
     /// is too old to know. They go in once they may.
     var withheld: Set<SyncRecord> = []
-    /// The changes sent last, until the server says that it has them.
-    var sent: Sent?
+    /// Withheld records that were changed here all the same, as they were
+    /// before: that is what both sides' versions come from, so the merge sees
+    /// two changes and says so.
+    var origins = Versions()
+    /// What was sent over `etag` and not answered, each under the name it has
+    /// in `SyncDocument.writes`. At most one of them got there, or will.
+    var sent: [Write] = []
+    /// Whether this is all a device has, offered to a server that had none.
+    var isOffer = false
     /// The deletions the user said yes to — see `DeletionBrake`.
     var confirmed = DeletionBrake.Deletions()
+    /// Another one with every run that did something: whose report is whose.
+    var turn = SyncID(UUID())
 
-    /// Records as they were sent; one that is not in `versions` was deleted.
-    struct Sent: Codable, Equatable {
-        var records: Set<SyncRecord>
-        var versions: SyncDocument
+    /// Some records as they were at some time; one `document` does not have
+    /// was not there.
+    struct Versions: Codable, Equatable {
+        private(set) var records: Set<SyncRecord> = []
+        private(set) var document = SyncDocument()
+
+        init() {}
+
+        init(of records: Set<SyncRecord>, in document: SyncDocument) {
+            for record in records { note(record, from: document) }
+        }
+
+        mutating func note(_ record: SyncRecord, from document: SyncDocument) {
+            records.insert(record)
+            self.document.take(record, from: document)
+        }
     }
+
+    struct Write: Codable, Equatable {
+        var id: SyncID
+        var changes: Versions
+    }
+
+    /// Of writes that all went unanswered, as many as are remembered: a
+    /// server that can be read and not written to would fill the device.
+    static let mostSent = 10
 
     // MARK: What changed here
 
@@ -50,11 +82,15 @@ nonisolated struct SyncAnchor: Codable, Equatable {
     /// that did is this device's from now on, stamped with `now` — unless it
     /// is back to what the server has: then there is nothing to tell it.
     mutating func stamp(_ store: SyncDocument, withHealthData: Bool, at now: Date) {
+        let sent = sent.reduce(into: Set<SyncRecord>()) { $0.formUnion($1.changes.records) }
         let new = visible(store, withHealthData: withHealthData)
         // The document carries moments to the second.
         let moment = Date(timeIntervalSinceReferenceDate: now.timeIntervalSinceReferenceDate.rounded(.down))
         for record in new.records(differingFrom: reading) {
-            if new.isSame(record, in: base), sent?.records.contains(record) != true {
+            if withheld.contains(record), !new.isSame(record, in: own) {
+                origins.note(record, from: reading)
+            }
+            if new.isSame(record, in: base), !sent.contains(record) {
                 own.take(record, from: base)
             } else {
                 own.take(record, from: new)
@@ -93,23 +129,39 @@ nonisolated struct SyncAnchor: Codable, Equatable {
         own.records(differingFrom: base)
     }
 
-    /// Notes what is pending as about to be sent. The answer may get lost,
-    /// and what is done here until the next run is done to this: a workout
-    /// made, sent and deleted would otherwise look like one that never was,
-    /// and come back from the server as somebody else's.
+    /// Marks `own` as the next write of this device and remembers what is in
+    /// it. The answer may get lost, and what is done here until the next run
+    /// is done to this: a workout made, sent and deleted would otherwise look
+    /// like one that never was, and come back as somebody else's.
     mutating func send() {
-        var versions = SyncDocument()
-        let records = pending
-        for record in records { versions.take(record, from: own) }
-        sent = records.isEmpty ? nil : Sent(records: records, versions: versions)
+        let changes = Versions(of: pending, in: own)
+        // The same once more is the same write: whichever gets there.
+        let write = sent.first { $0.changes == changes } ?? Write(id: SyncID(UUID()), changes: changes)
+        sent = (sent.filter { $0 != write } + [write]).suffix(Self.mostSent)
+        own.writes[device] = write.id
     }
 
-    /// Takes into the base what the server has as it was sent from here: it
-    /// got that, whether or not this device heard of it.
+    /// Whether something of what was sent went into `server`, whoever wrote
+    /// since.
+    private func arrived(in server: SyncDocument) -> Write? {
+        sent.first { $0.id == server.writes[device] }
+    }
+
+    /// Where a write got to the server without this device hearing of it, the
+    /// base is what that write made of it: what others did there since, they
+    /// did to this.
     mutating func recognize(in server: SyncDocument) {
-        guard let sent else { return }
-        for record in sent.records where server.isSame(record, in: sent.versions) {
-            base.take(record, from: sent.versions)
+        guard let write = arrived(in: server) else { return }
+        base.take(write.changes)
+    }
+
+    /// On a device that is no longer to have health data: what was measured
+    /// before, and did not get to the server by then, does not go up. Once it
+    /// may again it is news again.
+    mutating func takeBackWhatWasMeasured() {
+        for record in pending where record.kind == .measurements && own.holds(SyncRecord(.workouts, record.id)) {
+            own.take(record, from: base)
+            reading.take(record, from: base)
         }
     }
 
@@ -124,8 +176,33 @@ nonisolated struct SyncAnchor: Codable, Equatable {
     mutating func confirm(_ document: SyncDocument, etag: String) {
         base = document
         self.etag = etag
-        sent = nil
+        sent = []
         confirmed = DeletionBrake.Deletions()
+    }
+
+    // MARK: A run broken off
+
+    /// What to go on from where this is the anchor a run was to end with, and
+    /// nobody knows how far it got: what of it `store` says is done. What it
+    /// still says as `known` read it is withheld, for the next run to bring;
+    /// anything else the user did since, and the next look finds it.
+    ///
+    /// Nil where nothing is done. Then the run never was, and `known` stands.
+    ///
+    /// A record that only just came and was deleted at once looks like one
+    /// that did not come, and comes again. The other way round, what others
+    /// did would count as undone here, and be undone everywhere.
+    func reached(from known: SyncAnchor, in store: SyncDocument, withHealthData: Bool) -> SyncAnchor? {
+        let store = known.visible(store, withHealthData: withHealthData)
+        let planned = reading.records(differingFrom: known.reading)
+        guard planned.contains(where: { store.isSame($0, in: reading) }) else { return nil }
+        var anchor = self
+        for record in planned where store.isSame(record, in: known.reading) {
+            anchor.reading.take(record, from: known.reading)
+            anchor.withheld.insert(record)
+            anchor.confirmed.here = known.confirmed.here
+        }
+        return anchor
     }
 
     // MARK: Which state of the server
@@ -142,17 +219,22 @@ nonisolated struct SyncAnchor: Codable, Equatable {
     }
 
     /// Whether the server was empty when this device offered it everything,
-    /// and what is there now is not from here: another device came first.
-    /// What was sent may have got there without an answer; then some record
-    /// is there as it was sent. What has no id of its own proves nothing.
+    /// and what is there now did not begin with that: another device came
+    /// first.
     func isStranger(to document: SyncDocument?) -> Bool {
-        guard etag == nil, base.holdsNothing, let document, !document.holdsNothing else { return false }
-        return sent?.records.contains { SyncID($0.id) != nil && document.isSame($0, in: sent?.versions ?? SyncDocument()) } != true
+        guard isOffer, etag == nil, let document, !document.holdsNothing else { return false }
+        return arrived(in: document) == nil
     }
 
     /// The server's tags begin with the revision: `8-d40e81b0`.
     private static func revision(of etag: String) -> Int? {
         etag.split(separator: "-").first.flatMap { Int($0) }
+    }
+}
+
+nonisolated extension SyncDocument {
+    mutating func take(_ versions: SyncAnchor.Versions) {
+        for record in versions.records { take(record, from: versions.document) }
     }
 }
 
@@ -198,6 +280,7 @@ nonisolated extension SyncAnchor {
     /// With a server that has nothing: all there is here is new to it.
     static func offering(_ store: SyncDocument, to datasetId: SyncID, withHealthData: Bool, at now: Date) -> SyncAnchor {
         var anchor = SyncAnchor(datasetId: datasetId, etag: nil, base: SyncDocument(), own: SyncDocument(), reading: SyncDocument())
+        anchor.isOffer = true
         anchor.stamp(store, withHealthData: withHealthData, at: now)
         return anchor
     }
@@ -229,25 +312,28 @@ nonisolated extension SyncAnchor {
             anchor.own.take(record, from: server)
             anchor.withheld.insert(record)
         }
+        // What went into another record there goes into it here, too, and as
+        // this device has it: under the new id, which may be gone there.
+        let moment = Date(timeIntervalSinceReferenceDate: now.timeIntervalSinceReferenceDate.rounded(.down))
+        var taken: Set<SyncRecord> = []
+        for (record, target) in server.redirects.records where store.holds(record) {
+            anchor.own.take(record, from: server)
+            anchor.withheld.insert(record)
+            guard let target, !store.holds(target), taken.insert(target).inserted else { continue }
+            anchor.own.move(record, to: target, as: store, redirects: server.redirects)
+            anchor.own.stamp(target, at: moment)
+            anchor.withheld.insert(target)
+        }
         anchor.confirmed.onServer = server.records(differingFrom: SyncDocument())
         return anchor
     }
 }
 
-/// The server's document while it is being written into the store. It is
-/// kept in a file from before the first object is touched until the anchor
-/// is written: whoever starts and finds it finishes what was begun.
-nonisolated struct SyncIncoming: Codable, Equatable {
+/// What a run did to the store, for the user: kept in a file until it was
+/// told, or the end of the app would keep it from them.
+nonisolated struct SyncNews: Codable, Equatable {
     var version = SyncAnchor.currentVersion
-    var datasetId: SyncID
-    /// The tag the anchor had before.
-    var knownEtag: String?
-    var etag: String?
-    var document: SyncDocument
-
-    /// Whether `anchor` is the one this came to, or the one it became. Any
-    /// other has gone on since, and would take it for the server's latest.
-    func belongs(to anchor: SyncAnchor) -> Bool {
-        anchor.datasetId == datasetId && (anchor.etag == knownEtag || anchor.etag == etag)
-    }
+    /// The anchor's `turn` once it is done.
+    var turn: SyncID
+    var report: DocumentMerge.Report
 }

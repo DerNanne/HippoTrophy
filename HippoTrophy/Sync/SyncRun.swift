@@ -45,7 +45,7 @@ final class SyncRun {
     /// What a run has just done, each a place where it may end: the app is
     /// quit, the network goes. For the tests, which end it at every one.
     enum Step: CaseIterable {
-        case fetched, stamped, gotPhoto, keptIncoming, wroteStore, savedStore, keptAnchor, droppedIncoming, sentPhoto, sentDocument, confirmed
+        case fetched, stamped, gotPhoto, keptNext, wroteStore, savedStore, keptAnchor, told, sentPhoto, sentDocument, confirmed
     }
 
     private let context: ModelContext
@@ -65,6 +65,12 @@ final class SyncRun {
     /// As it is in the file, once it was read.
     private var anchor: SyncAnchor?
     private var isLoaded = false
+    /// Whether nothing is left of a run that did not get to its end, in this
+    /// life of the app or the one before: no next anchor, nothing untold.
+    private var isSettled = false
+    /// Whether the store was saved and `anchor` is the next one already, for
+    /// certain, whatever its file says.
+    private var isSaved = false
     /// Whether the file says what `anchor` does: not where it could not be
     /// written.
     private var isKept = true
@@ -109,9 +115,10 @@ final class SyncRun {
 
     // MARK: - From outside
 
-    /// Finishes what a run began and did not get to the end of. The first
-    /// thing after the store is open, before anything else changes it: a
-    /// change made in between could not be told from the run's own.
+    /// Finds out how far a run got that did not get to its end, and goes on
+    /// from there. The first thing after the store is open. It changes
+    /// nothing in the store: what did not get there, the next run brings.
+    /// Where this fails it is done with the next run or stamp.
     func recover() throws {
         try load()
     }
@@ -204,20 +211,22 @@ final class SyncRun {
         while true {
             guard !isTraining() else { return .ended(.resting) }
             guard var anchor = begin(with: state, store: try read(), choice) else { return .ended(.needsChoice) }
+            let server = state.document ?? SyncDocument()
+            // Before anything is kept: where the two cannot be merged, the
+            // user's choice was none.
+            let isSame = state.isUnchanged && !anchor.hasNews && anchor.withheld.isEmpty
+            let plan = isSame ? nil : try SyncPlan(anchor, server: server, etag: state.etag, withHealthData: withHealthData())
             try keep(anchor)
             try after(.stamped)
 
-            let server = state.document ?? SyncDocument()
-            if !state.isUnchanged || anchor.hasNews || !anchor.withheld.isEmpty {
-                let plan = try SyncPlan(anchor, server: server, etag: state.etag, withHealthData: withHealthData())
+            if let plan {
                 if plan.needsConfirmation { return .ended(.needsConfirmation(plan.deletions)) }
                 let photos = try photosToFetch(for: plan)
                 guard photos.isEmpty else {
                     try await fetchPhotos(photos)
                     continue
                 }
-                let incoming = SyncIncoming(datasetId: state.datasetId, knownEtag: anchor.etag, etag: state.etag, document: server)
-                anchor = try carryOut(plan, incoming: incoming)
+                anchor = try carryOut(plan)
             }
             guard anchor.hasNews else { return .ended(.synced) }
             return .toSend(anchor.own, datasetId: state.datasetId, etag: state.etag, known: server.photoHashes)
@@ -242,71 +251,78 @@ final class SyncRun {
         return try DocumentReader.read(context, build: build, calendar: calendar())
     }
 
-    /// Writes the plan into the store and the anchor that goes with it.
-    /// Between the two lies `incoming`, so that one never stays without the
-    /// other.
+    /// Writes the plan into the store and the anchor that goes with it. The
+    /// next anchor is in its file before the store is saved, and only takes
+    /// the place of the other after that: so whoever finds both knows that a
+    /// run was broken off, and sees in the store how far it got.
     ///
     /// The photos have to be there. Nothing is rolled back — see
-    /// `DocumentApplier`. Should the save fail all the same, what came stays
-    /// in the context and is saved with what the user does next; the next run
-    /// takes it for a change made here, and finds the server saying the same.
-    private func carryOut(_ plan: SyncPlan, incoming: SyncIncoming) throws -> SyncAnchor {
-        let changesStore = plan.changesStore
-        var store: SyncDocument?
-        if changesStore {
-            try files.keep(incoming)
-            try after(.keptIncoming)
-            do {
-                _ = try DocumentApplier.apply(plan.target, from: plan.held, in: context, calendar: calendar()) { files.photo($0) }
-                try after(.wroteStore)
-                if context.hasChanges { try save() }
-                try after(.savedStore)
-                store = try read()
-            } catch let error where !(error is Interruption) {
-                try? files.dropIncoming()
-                throw error
-            }
+    /// `DocumentApplier`. Should the save fail, what came stays in the context
+    /// and is saved with what the user does next.
+    private func carryOut(_ plan: SyncPlan) throws -> SyncAnchor {
+        var next = plan.anchor(withHealthData: withHealthData())
+        (isSettled, isSaved) = (false, false)
+        if plan.report != DocumentMerge.Report() { try files.keep(SyncNews(turn: next.turn, report: plan.report)) }
+        if plan.changesStore {
+            // Before the first object is touched: what can fail fails here.
+            try files.keepNext(next)
+            try after(.keptNext)
+            _ = try DocumentApplier.apply(plan.target, from: plan.held, in: context, calendar: calendar()) { files.photo($0) }
+            try after(.wroteStore)
+            // What the store spells its own way is no change of the user's.
+            let reads = plan.anchor(reading: try DocumentReader.read(context, build: build, calendar: calendar()), withHealthData: withHealthData())
+            if reads != next { try files.keepNext(reads) }
+            next = reads
+            if context.hasChanges { try save() }
+            anchor = next
+            isSaved = true
+            try after(.savedStore)
+        } else {
+            try keep(next)
+            try after(.keptAnchor)
         }
-        let anchor = plan.anchor(reading: store, withHealthData: withHealthData())
-        try keep(anchor)
-        try after(.keptAnchor)
-        if changesStore {
-            try files.dropIncoming()
-            try files.dropPhotos()
-            try after(.droppedIncoming)
-        }
-        if plan.report != DocumentMerge.Report() { tell(plan.report) }
-        return anchor
+        try settle()
+        return next
     }
 
     // MARK: The files
 
     private func load() throws {
-        guard !isLoaded else { return }
-        anchor = try files.anchor()
-        if let incoming = try files.incoming() {
-            if let anchor, incoming.belongs(to: anchor) {
-                try finish(incoming, on: anchor)
-            } else {
-                try files.dropIncoming()
-            }
+        if !isLoaded {
+            anchor = try files.anchor()
+            isLoaded = true
         }
-        isLoaded = true
+        try settle()
     }
 
-    /// The run that kept `incoming` wrote the store, or did not get to it.
-    /// Writing what is there already changes nothing, so it is done again
-    /// without asking which.
-    private func finish(_ incoming: SyncIncoming, on anchor: SyncAnchor) throws {
-        let plan = try SyncPlan(anchor, server: incoming.document, etag: incoming.etag, withHealthData: withHealthData())
-        // Where a photo is missing it did not get to it, or the photo would
-        // be in the store.
-        if try photosToFetch(for: plan).isEmpty {
-            _ = try carryOut(plan, incoming: incoming)
+    /// Brings to its end what a run left open, however far it got.
+    private func settle() throws {
+        guard !isSettled else { return }
+        if let next = try files.next() {
+            if isSaved {
+                try files.takeNext()
+                try after(.keptAnchor)
+            } else if let known = anchor, let reached = next.reached(from: known, in: try read(), withHealthData: withHealthData()) {
+                if reached != next { try files.keepNext(reached) }
+                try files.takeNext()
+                anchor = reached
+                try after(.keptAnchor)
+            } else {
+                try files.dropNext()
+            }
         }
-        // Also where there was nothing left to do: found again later, it
-        // would pass for the server's latest.
-        try files.dropIncoming()
+        if isSaved { try files.dropPhotos() }
+        try tellNews()
+        isSettled = true
+    }
+
+    /// Once the anchor says so. What was not told by the end of the app is
+    /// told at the next start, and at worst twice.
+    private func tellNews() throws {
+        guard let news = try files.news() else { return }
+        if news.turn == anchor?.turn { tell(news.report) }
+        try files.dropNews()
+        try after(.told)
     }
 
     private func keep(_ anchor: SyncAnchor) throws {
@@ -321,12 +337,19 @@ final class SyncRun {
 
     // MARK: Photos
 
+    /// One the store has is kept beside it first. It may go from one record
+    /// to another, and the one it was on be deleted; and where nobody sent it
+    /// yet, the server does not have it.
     private func photosToFetch(for plan: SyncPlan) throws -> Set<String> {
-        try DocumentApplier.photosNeeded(for: plan.target, from: plan.held, in: context).filter { files.photo($0) == nil }
+        let missing = try DocumentApplier.photosNeeded(for: plan.target, from: plan.held, in: context).filter { files.photo($0) == nil }
+        guard !missing.isEmpty else { return [] }
+        let here = try storedPhotos(missing)
+        for (hash, data) in here { try files.keepPhoto(data, hash: hash) }
+        return missing.subtracting(here.keys)
     }
 
     private func fetchPhotos(_ hashes: Set<String>) async throws {
-        for hash in hashes.sorted() {
+        for hash in hashes.sorted() where !isTraining() {
             let data = try await server.photo(hash)
             guard DocumentReader.hash(of: data) == hash else { throw Problem.wrongPhoto(hash) }
             try files.keepPhoto(data, hash: hash)
@@ -338,7 +361,7 @@ final class SyncRun {
         guard !hashes.isEmpty else { return }
         let photos = try storedPhotos(hashes)
         guard photos.count == hashes.count else { throw Problem.photosMissing(hashes.subtracting(photos.keys)) }
-        for (hash, data) in photos.sorted(by: { $0.key < $1.key }) {
+        for (hash, data) in photos.sorted(by: { $0.key < $1.key }) where !isTraining() {
             try await server.putPhoto(data, hash: hash)
             try after(.sentPhoto)
         }

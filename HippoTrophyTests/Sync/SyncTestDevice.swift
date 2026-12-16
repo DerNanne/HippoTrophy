@@ -1,5 +1,6 @@
 import Foundation
 import SwiftData
+import Testing
 @testable import HippoTrophy
 
 /// An iPhone as far as the sync sees one: a store and the sync's files, both
@@ -96,12 +97,49 @@ final class SyncTestDevice {
         self.after = { _ in }
     }
 
+    /// Whether the sync's files can be written: a device that is full.
+    func lockFiles(_ isLocked: Bool) throws {
+        try FileManager.default.setAttributes([.posixPermissions: isLocked ? 0o500 : 0o700], ofItemAtPath: files.folder.path)
+    }
+
     func read() throws -> SyncDocument {
         try DocumentReader.read(context, build: build, calendar: WebExport.calendar)
     }
 
     func forgetReports() {
         told = []
+    }
+}
+
+@MainActor
+extension SyncTestDevice {
+    /// Two devices that hold the same: what the first one had.
+    static func pair(
+        on server: MemorySyncServer, clock: SyncTestClock, _ prepare: (SyncTestDevice) throws -> Void = { _ in }
+    ) async throws -> (SyncTestDevice, SyncTestDevice) {
+        let (one, other) = (try SyncTestDevice(on: server, clock: clock), try SyncTestDevice(on: server, clock: clock))
+        try prepare(one)
+        for device in [one, other] {
+            #expect(try await device.run.run() == .synced)
+        }
+        for device in [one, other] {
+            device.line.forgetRequests()
+            device.forgetReports()
+        }
+        clock.advance()
+        return (one, other)
+    }
+
+    static func expectSame(_ one: SyncTestDevice, _ other: SyncTestDevice, sourceLocation: SourceLocation = #_sourceLocation) throws {
+        let found = try DocumentApplierTests.differences(one.read(), other.read())
+        #expect(found.isEmpty, "\(found.joined(separator: "\n"))", sourceLocation: sourceLocation)
+    }
+
+    /// A run whose write gets to the server, and whose answer gets lost.
+    func runLosingTheAnswer() async throws {
+        line.after = { if $0 == .write { throw URLError(.networkConnectionLost) } }
+        defer { line.after = { _ in } }
+        await #expect(throws: URLError.self) { try await run.run() }
     }
 }
 

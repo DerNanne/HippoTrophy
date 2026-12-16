@@ -10,6 +10,10 @@ struct SyncAnchorTests {
 
     private let datasetId = SyncID(UUID(uuidString: "00000000-0000-4000-8000-000000000001")!)
 
+    private let device = SyncID(UUID(uuidString: "00000000-0000-4000-8000-000000000002")!)
+
+    private let turn = SyncID(UUID(uuidString: "00000000-0000-4000-8000-000000000003")!)
+
     private func gym(_ name: String) -> SyncDocument.Gym {
         SyncDocument.Gym(name: name, machines: [])
     }
@@ -31,7 +35,7 @@ struct SyncAnchorTests {
         var reading = base
         reading.stamps = SyncDocument.Stamps()
         reading.gyms[Cases.c(2)] = gym("SOUTH")
-        return SyncAnchor(datasetId: datasetId, etag: "5-aaaaaaaa", base: base, own: base, reading: reading)
+        return SyncAnchor(device: device, datasetId: datasetId, etag: "5-aaaaaaaa", base: base, own: base, reading: reading, turn: turn)
     }
 
     // MARK: Stamping
@@ -187,35 +191,30 @@ struct SyncAnchorTests {
         var theirs = SyncDocument()
         theirs.gyms[Cases.c(9)] = gym("Elsewhere")
         theirs.catalogSettings["row"] = SyncDocument.CatalogSetting(restSeconds: 60, photo: nil)
-        offered.own.catalogSettings = theirs.catalogSettings
         offered.send()
         #expect(begin(offered, document: theirs) == nil)
         #expect(begin(offered, document: theirs, choice: .server)?.own.gyms == settled.reading.gyms)
 
         // It did get there, and somebody has gone on with it.
-        theirs.gyms[Cases.c(1)] = gym("North")
+        theirs.writes = offered.own.writes
         #expect(begin(offered, document: theirs) == offered)
         // Nothing to lose there.
         #expect(begin(offered, document: SyncDocument()) == offered)
     }
 
-    @Test func whatWasComingInBelongsToOneAnchor() {
-        let incoming = SyncIncoming(datasetId: datasetId, knownEtag: "5-aaaaaaaa", etag: "6-b", document: SyncDocument())
-        var anchor = settled
-        #expect(incoming.belongs(to: anchor))
-        anchor.etag = "6-b"
-        #expect(incoming.belongs(to: anchor))
-        anchor.etag = "7-c"
-        #expect(!incoming.belongs(to: anchor))
-        anchor = settled
-        anchor.datasetId = SyncID(UUID())
-        #expect(!incoming.belongs(to: anchor))
+    /// What a device gets while it is still empty is no offer of its own.
+    @Test func whoGaveWayIsNoStrangerLater() throws {
+        var new = try #require(begin(nil, document: settled.base, store: SyncDocument()))
+        var store = SyncDocument()
+        store.gyms[Cases.c(4)] = gym("East")
+        new.stamp(store, withHealthData: true, at: Cases.at(60))
+        #expect(begin(new, document: settled.base, store: store) == new)
     }
 
     // MARK: What was sent
 
-    /// Sent, and changed again before the answer: where the server has it as
-    /// it was sent, that is what the later change was made to.
+    /// Sent, and changed again before the answer: where that write got to the
+    /// server, it is what the later change was made to.
     @Test func whatTheServerHasFromHereIsTheBaseOfWhatCameAfter() {
         var anchor = settled
         var store = anchor.reading
@@ -224,7 +223,9 @@ struct SyncAnchorTests {
         store.gyms[Cases.c(4)] = gym("East")
         anchor.stamp(store, withHealthData: true, at: Cases.at(60))
         anchor.send()
-        let sent = anchor.own
+        // Somebody has gone on since, with one of the three.
+        var sent = anchor.own
+        sent.gyms[Cases.c(4)] = nil
         anchor.stamp(settled.reading, withHealthData: true, at: Cases.at(90))
         #expect(anchor.pending.isEmpty)
         #expect(anchor.own.stamps.gyms[Cases.c(1)] == Cases.at(90), "later than what was sent")
@@ -238,6 +239,184 @@ struct SyncAnchorTests {
         #expect(didNot == anchor)
     }
 
+    /// Any of those that went unanswered may be the one that got there.
+    @Test func everyUnansweredWriteIsRemembered() {
+        var anchor = settled
+        var store = anchor.reading
+        var writes: [SyncDocument] = []
+        for minute in 1...3 {
+            store.gyms[Cases.c(1)] = gym("North \(minute)")
+            anchor.stamp(store, withHealthData: true, at: Cases.at(minute))
+            anchor.send()
+            writes.append(anchor.own)
+            anchor.send()
+            #expect(anchor.own == writes.last, "the same is sent under the same name")
+        }
+        #expect(anchor.sent.count == 3)
+        for (number, write) in writes.enumerated() {
+            var known = anchor
+            known.recognize(in: write)
+            #expect(known.base.gyms[Cases.c(1)] == gym("North \(number + 1)"))
+        }
+        for minute in 4...20 {
+            store.gyms[Cases.c(1)] = gym("North \(minute)")
+            anchor.stamp(store, withHealthData: true, at: Cases.at(minute))
+            anchor.send()
+        }
+        #expect(anchor.sent.count == SyncAnchor.mostSent)
+        anchor.confirm(anchor.own, etag: "6-b")
+        #expect(anchor.sent.isEmpty && !anchor.hasNews)
+    }
+
+    /// Under another tag none of them can get there any more.
+    @Test func aWriteOverAnOldTagIsForgotten() throws {
+        var anchor = settled
+        var store = anchor.reading
+        store.gyms[Cases.c(4)] = gym("East")
+        anchor.stamp(store, withHealthData: true, at: Cases.at(60))
+        anchor.send()
+        let same = try SyncPlan(anchor, server: settled.base, etag: settled.etag, withHealthData: true)
+        #expect(same.anchor(withHealthData: true).sent == anchor.sent)
+        let next = try SyncPlan(anchor, server: anchor.own, etag: "6-b", withHealthData: true)
+        #expect(next.anchor(withHealthData: true).sent.isEmpty)
+    }
+
+    // MARK: Withheld and changed here
+
+    /// Measured here while the device was to have no health data, and by
+    /// another one, too: two changes to one record, which the merge tells.
+    @Test func aChangeToWhatWasWithheldIsAConflict() throws {
+        let record = SyncRecord(.measurements, Cases.d(1))
+        var base = SyncDocument()
+        base.workouts = [Cases.d(1): workout("A")]
+        base.measurements = [Cases.d(1): measured(100)]
+        base.stamps.measurements = [Cases.d(1): Cases.at(1)]
+        let known = SyncAnchor(datasetId: datasetId, etag: "1-a", base: base, own: base, reading: base)
+        var server = base
+        server.measurements = [Cases.d(1): measured(130)]
+        server.stamps.measurements = [Cases.d(1): Cases.at(10)]
+        var anchor = try SyncPlan(known, server: server, etag: "2-b", withHealthData: false).anchor(withHealthData: false)
+        #expect(anchor.withheld == [record])
+
+        var store = base
+        store.measurements = [Cases.d(1): measured(90)]
+        anchor.stamp(store, withHealthData: true, at: Cases.at(20))
+        let plan = try SyncPlan(anchor, server: server, etag: "2-b", withHealthData: true)
+        #expect(plan.report.conflicts == [DocumentMerge.Report.Conflict(record: record.description, winner: .own)])
+        #expect(plan.target.measurements == store.measurements)
+        let next = plan.anchor(withHealthData: true)
+        #expect(next.origins == SyncAnchor.Versions() && next.withheld.isEmpty)
+
+        // The same as there is no conflict, and nothing to tell the server.
+        anchor = try SyncPlan(known, server: server, etag: "2-b", withHealthData: false).anchor(withHealthData: false)
+        anchor.stamp(server, withHealthData: true, at: Cases.at(20))
+        #expect(!anchor.hasNews && anchor.origins == SyncAnchor.Versions() && anchor.withheld.isEmpty)
+    }
+
+    /// Measured and looked at, and switched off before it got there: it does
+    /// not go up, whether or not it was sent. Switched on again, it does.
+    @Test(arguments: [false, true], [false, true]) func whatWasMeasuredIsNotSentOnceThatIsSwitchedOff(isSent: Bool, getsThere: Bool) throws {
+        let record = SyncRecord(.measurements, Cases.d(1))
+        var anchor = SyncAnchor(datasetId: datasetId, etag: "1-a", base: SyncDocument(), own: SyncDocument(), reading: SyncDocument())
+        var store = SyncDocument()
+        store.workouts = [Cases.d(1): workout("A")]
+        store.measurements = [Cases.d(1): measured(100)]
+        anchor.stamp(store, withHealthData: true, at: Cases.at(1))
+        if isSent { anchor.send() }
+        let isThere = isSent && getsThere
+        let server = isThere ? anchor.own : anchor.base
+        anchor.stamp(store, withHealthData: false, at: Cases.at(2))
+        let plan = try SyncPlan(anchor, server: server, etag: isThere ? "2-b" : "1-a", withHealthData: false)
+        var next = plan.anchor(withHealthData: false)
+        #expect(next.pending == (isThere ? [] : [SyncRecord(.workouts, Cases.d(1))]))
+        #expect(next.own.holds(record) == isThere, "what is there is not taken from anybody")
+        next.stamp(store, withHealthData: true, at: Cases.at(3))
+        #expect(next.own.measurements == store.measurements)
+    }
+
+    // MARK: A run broken off
+
+    /// A plan for two changed gyms and a new one, and the anchor it ends with.
+    private func planned() throws -> SyncAnchor {
+        var server = settled.base
+        for number in 1...2 {
+            server.gyms[Cases.c(number)] = gym("Server \(number)")
+            server.stamps.gyms[Cases.c(number)] = Cases.at(30)
+        }
+        server.gyms[Cases.c(5)] = gym("Server 5")
+        return try SyncPlan(settled, server: server, etag: "6-b", withHealthData: true).anchor(withHealthData: true)
+    }
+
+    @Test func aRunThatDidNotGetToTheStoreNeverWas() throws {
+        #expect(try planned().reached(from: settled, in: settled.reading, withHealthData: true) == nil)
+        var store = settled.reading
+        store.gyms[Cases.c(1)] = gym("Mine 1")
+        #expect(try planned().reached(from: settled, in: store, withHealthData: true) == nil, "nor where only the user changed something")
+    }
+
+    @Test func aRunThatGotThereIsDone() throws {
+        let next = try planned()
+        #expect(next.reading.gyms == [Cases.c(1): gym("Server 1"), Cases.c(2): gym("Server 2"), Cases.c(3): gym("West"), Cases.c(5): gym("Server 5")])
+        #expect(next.reached(from: settled, in: next.reading, withHealthData: true) == next)
+    }
+
+    /// The user changed one that had come, deleted one nobody else touched,
+    /// and made a new one.
+    @Test func whatTheUserDidMeanwhileIsFoundByTheNextLook() throws {
+        let next = try planned()
+        var store = next.reading
+        store.gyms[Cases.c(1)] = gym("Mine 1")
+        store.gyms[Cases.c(3)] = nil
+        store.gyms[Cases.c(4)] = gym("Mine 4")
+        var anchor = try #require(next.reached(from: settled, in: store, withHealthData: true))
+        #expect(anchor == next)
+        anchor.stamp(store, withHealthData: true, at: Cases.at(60))
+        #expect(anchor.pending == [SyncRecord(.gyms, Cases.c(1)), SyncRecord(.gyms, Cases.c(3)), SyncRecord(.gyms, Cases.c(4))])
+        #expect(anchor.own.gyms == store.gyms)
+        #expect(anchor.own.stamps.gyms[Cases.c(1)] == Cases.at(60) && anchor.own.stamps.gyms[Cases.c(2)] == Cases.at(30))
+    }
+
+    /// Half of it is there, or the user happened to do the same as others.
+    /// What is as before counts as not come yet, never as undone here.
+    @Test func whatIsAsItWasBeforeComesWithTheNextRun() throws {
+        let next = try planned()
+        var known = settled
+        known.confirmed.here = [SyncRecord(.gyms, Cases.c(9))]
+        var store = settled.reading
+        store.gyms[Cases.c(1)] = gym("Server 1")
+        var anchor = try #require(next.reached(from: known, in: store, withHealthData: true))
+        #expect(anchor.withheld == [SyncRecord(.gyms, Cases.c(2)), SyncRecord(.gyms, Cases.c(5))])
+        #expect(anchor.confirmed.here == known.confirmed.here, "the user's yes is still to be used")
+        anchor.stamp(store, withHealthData: true, at: Cases.at(60))
+        #expect(!anchor.hasNews)
+        let plan = try SyncPlan(anchor, server: anchor.base, etag: "6-b", withHealthData: true)
+        #expect(plan.target.records(differingFrom: plan.held) == anchor.withheld)
+        #expect(plan.target.gyms == next.own.gyms)
+    }
+
+    /// What is there under its old id takes the new one, as it is here.
+    @Test func replacingTheServerMovesWhatWentElsewhereThere() throws {
+        var server = SyncDocument()
+        server.gyms = [Cases.c(1): gym("Theirs")]
+        server.redirects.gyms = [Cases.c(2): Cases.c(1), Cases.c(3): Cases.c(1)]
+        server.redirects.machines = [Cases.a(2): Cases.a(1)]
+        server.redirects.exercises = [Cases.e(2): SyncDocument.ExerciseRedirect(into: .own(Cases.e(1)), fields: [SyncDocument.FieldMove(from: "reps", to: "f1")])]
+        var store = SyncDocument()
+        store.gyms = [Cases.c(2): gym("Mine"), Cases.c(3): gym("Mine, too")]
+        store.machines = [Cases.a(2): Cases.machine("Row")]
+        store.exercises = [Cases.e(2): Cases.exercise("Curl")]
+        let anchor = SyncAnchor.replacing(server, etag: "9-b", with: store, in: datasetId, withHealthData: true, at: Cases.at(60))
+        let plan = try SyncPlan(anchor, server: server, etag: "9-b", withHealthData: true)
+        #expect(plan.target.gyms == [Cases.c(1): gym("Mine")])
+        #expect(plan.target.machines == [Cases.a(1): Cases.machine("Row")])
+        #expect(plan.target.exercises.keys.sorted() == [Cases.e(1)])
+        let keys = store.exercises[Cases.e(2)]?.fields.map { $0.key == "reps" ? "f1" : $0.key }
+        #expect(plan.target.exercises[Cases.e(1)]?.fields.map(\.key) == keys)
+        #expect(plan.anchor(withHealthData: true).own.stamps.gyms == [Cases.c(1): Cases.at(60)])
+    }
+
+    // MARK: The device's data for the server's
+
     @Test func replacingTheServerKeepsWhatThisDeviceCannotSpeakOf() throws {
         var server = settled.base
         server.workouts = [Cases.d(1): workout("A"), Cases.d(2): workout("B")]
@@ -250,7 +429,7 @@ struct SyncAnchorTests {
 
         let anchor = SyncAnchor.replacing(server, etag: "9-b", with: store, in: datasetId, withHealthData: false, at: Cases.at(60))
         let plan = try SyncPlan(anchor, server: server, etag: "9-b", withHealthData: false)
-        let result = plan.anchor(reading: nil, withHealthData: false).own
+        let result = plan.anchor(withHealthData: false).own
 
         #expect(result.gyms.isEmpty && result.workouts == store.workouts)
         #expect(result.measurements == [Cases.d(1): measured(100)])
@@ -283,6 +462,19 @@ struct SyncAnchorTests {
         #expect(isTooMuch(3, of: 5))
         #expect(!isTooMuch(3, of: 6), "half is not more than half")
         #expect(!isTooMuch(0, of: 0))
+    }
+
+    /// A store that comes up empty, of somebody who has little yet.
+    @Test func nothingLeftOfALittleIsTooMuch() {
+        var before = gyms(3)
+        for number in 0..<3 { before.machines[Cases.a(number)] = Cases.machine("Machine \(number)") }
+        before.workouts = [Cases.d(1): workout("A")]
+        before.measurements = [Cases.d(1): measured(1)]
+        before.templateOrder = [Cases.t(1)]
+        #expect(DeletionBrake.isTooMuch(DeletionBrake.deletions(from: before, to: SyncDocument()), of: before))
+        var after = SyncDocument()
+        after.machines[Cases.a(0)] = before.machines[Cases.a(0)]
+        #expect(!DeletionBrake.isTooMuch(DeletionBrake.deletions(from: before, to: after), of: before))
     }
 
     /// Twenty-one of different kinds are twenty-one.
@@ -324,7 +516,7 @@ struct SyncAnchorTests {
     @Test func theAnchorComesBackFromItsFileAsItWas() throws {
         let files = SyncFiles(folder: folder())
         defer { try? FileManager.default.removeItem(at: files.folder) }
-        #expect(try files.anchor() == nil && files.incoming() == nil)
+        #expect(try files.anchor() == nil && files.next() == nil)
         var anchor = settled
         anchor.own.catalog.exercises = ["row": Cases.catalogExercise("Row")]
         anchor.withheld = [.templateOrder, SyncRecord(.catalogSettings, "hover-press"), SyncRecord(.measurements, Cases.d(1))]
@@ -335,16 +527,31 @@ struct SyncAnchorTests {
         anchor.own.gyms[Cases.c(1)] = nil
         anchor.own.gyms[Cases.c(2)] = gym("Southeast")
         anchor.send()
+        anchor.origins.note(SyncRecord(.gyms, Cases.c(1)), from: settled.base)
+        anchor.isOffer = true
         try files.keep(anchor)
-        #expect(anchor.sent?.records.count == 2)
+        #expect(anchor.sent.first?.changes.records.count == 2)
         #expect(try files.anchor() == anchor)
 
-        let incoming = SyncIncoming(datasetId: datasetId, knownEtag: "4-a", etag: nil, document: anchor.own)
-        try files.keep(incoming)
-        #expect(try files.incoming() == incoming)
-        try files.dropIncoming()
-        try files.dropIncoming()
-        #expect(try files.incoming() == nil)
+        // The next one takes its place in one move.
+        var next = anchor
+        next.etag = "6-b"
+        try files.keepNext(next)
+        #expect(try files.next() == next && files.anchor() == anchor)
+        try files.takeNext()
+        #expect(try files.next() == nil && files.anchor() == next)
+        #expect(throws: POSIXError.self) { try files.takeNext() }
+        #expect(try files.anchor() == next)
+        try files.dropNext()
+
+        var report = DocumentMerge.Report()
+        report.serverCreated = ["workouts/1"]
+        let news = SyncNews(turn: next.turn, report: report)
+        try files.keep(news)
+        #expect(try files.news() == news)
+        try files.dropNews()
+        try files.dropNews()
+        #expect(try files.news() == nil)
     }
 
     /// Taken for none, it would begin a sync anew over data both sides have.

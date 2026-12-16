@@ -138,6 +138,9 @@
     },
     "workouts" : {
 
+    },
+    "writes" : {
+
     }
   },
   "name" : "the shelf sorted on both sides",
@@ -279,6 +282,9 @@
       }
     },
     "workouts" : {
+
+    },
+    "writes" : {
 
     }
   },
@@ -447,6 +453,9 @@
     },
     "workouts" : {
 
+    },
+    "writes" : {
+
     }
   },
   "server" : {
@@ -587,6 +596,9 @@
       }
     },
     "workouts" : {
+
+    },
+    "writes" : {
 
     }
   }

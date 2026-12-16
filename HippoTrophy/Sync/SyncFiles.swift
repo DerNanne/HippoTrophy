@@ -1,8 +1,8 @@
 import Foundation
 
-/// The files the sync keeps beside the store: the anchor, the server's
-/// document while it is being written into the store, and photos fetched for
-/// that and not in the store yet.
+/// The files the sync keeps beside the store: the anchor, the one it is to
+/// become while the store is being written, what is yet to be told about
+/// that, and photos fetched for it and not in the store yet.
 nonisolated struct SyncFiles {
     enum Problem: Error, Equatable {
         /// There is a file, and this app cannot make sense of it. Never taken
@@ -13,10 +13,11 @@ nonisolated struct SyncFiles {
     let folder: URL
 
     private var anchorFile: URL { folder.appending(path: "anchor.json", directoryHint: .notDirectory) }
-    private var incomingFile: URL { folder.appending(path: "incoming.json", directoryHint: .notDirectory) }
+    private var nextFile: URL { folder.appending(path: "next.json", directoryHint: .notDirectory) }
+    private var newsFile: URL { folder.appending(path: "news.json", directoryHint: .notDirectory) }
     private var photoFolder: URL { folder.appending(path: "photos", directoryHint: .isDirectory) }
 
-    // MARK: Anchor and incoming
+    // MARK: The anchor and the next one
 
     func anchor() throws -> SyncAnchor? {
         try read(SyncAnchor.self, from: anchorFile)
@@ -26,16 +27,39 @@ nonisolated struct SyncFiles {
         try write(anchor, to: anchorFile)
     }
 
-    func incoming() throws -> SyncIncoming? {
-        try read(SyncIncoming.self, from: incomingFile)
+    /// What the anchor is to be once the store is saved. Found at launch, a
+    /// run was broken off in between.
+    func next() throws -> SyncAnchor? {
+        try read(SyncAnchor.self, from: nextFile)
     }
 
-    func keep(_ incoming: SyncIncoming) throws {
-        try write(incoming, to: incomingFile)
+    func keepNext(_ anchor: SyncAnchor) throws {
+        try write(anchor, to: nextFile)
     }
 
-    func dropIncoming() throws {
-        try remove(incomingFile)
+    /// Makes it the anchor, in one move: there is never both, nor neither.
+    func takeNext() throws {
+        guard rename(nextFile.path(percentEncoded: false), anchorFile.path(percentEncoded: false)) == 0 else {
+            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+        }
+    }
+
+    func dropNext() throws {
+        try remove(nextFile)
+    }
+
+    // MARK: News
+
+    func news() throws -> SyncNews? {
+        try read(SyncNews.self, from: newsFile)
+    }
+
+    func keep(_ news: SyncNews) throws {
+        try write(news, to: newsFile)
+    }
+
+    func dropNews() throws {
+        try remove(newsFile)
     }
 
     // MARK: Photos
