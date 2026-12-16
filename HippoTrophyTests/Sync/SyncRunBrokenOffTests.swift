@@ -426,6 +426,31 @@ struct SyncRunBrokenOffTests {
         #expect(try one.workouts.map { $0.gym?.name } == ["Home", "Home"])
     }
 
+    /// The run did not get to the store, and before anybody looked the user
+    /// deleted the very gym the other one had. So part of what was to come
+    /// is there; the rest still has to, also after another restart.
+    @Test func whatHasNotComeYetIsRememberedAcrossARestart() async throws {
+        let (one, other) = try await pair { try $0.addWorkout("Morning"); $0.addGym("North") }
+        try one.workouts[0].notes = "From one"
+        one.context.delete(try #require(one.gyms.first))
+        try await sync(one)
+        try await run(other, .quitsBeforeTheStore)
+        try other.lockFiles(true)
+        #expect(throws: (any Error).self) { try other.restart() }
+        try other.lockFiles(false)
+        clock.advance()
+        other.context.delete(try #require(other.gyms.first))
+        try other.run.stamp()
+        #expect(try other.files.anchor()?.withheld.map(\.kind) == [.workouts])
+
+        try other.restart()
+        try await sync(other, one)
+        try Device.expectSame(one, other)
+        #expect(try one.workouts.map(\.notes) == ["From one"])
+        #expect(try one.gyms.isEmpty)
+        #expect(server.revision == 2)
+    }
+
     /// The server has it, and the anchor that says so could not be written.
     /// The next run writes it, though nothing else has changed.
     @Test func anAnchorThatCouldNotBeWrittenIsWrittenLater() async throws {
