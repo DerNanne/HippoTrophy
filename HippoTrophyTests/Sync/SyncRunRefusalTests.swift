@@ -166,6 +166,7 @@ struct SyncRunRefusalTests {
         #expect(try one.files.anchor()?.sent.count == 1)
 
         let new = try Device(fromBackupOf: one)
+        try new.run.stamp()
         let anchor = try #require(try new.files.anchor())
         #expect(try anchor.sent.isEmpty && anchor.device != one.files.anchor()?.device)
         #expect(try await new.run.run() == .synced)

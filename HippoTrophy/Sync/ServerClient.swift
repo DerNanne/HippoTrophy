@@ -75,7 +75,7 @@ extension ServerClient: SyncServer {
     /// The first line is for the server, which reads no further: the photos
     /// the document names.
     func write(_ write: SyncWrite) async throws -> SyncWriteAnswer {
-        struct Envelope: Encodable { var photos: [String] }
+        nonisolated struct Envelope: Encodable { var photos: [String] }
         var request = request("PUT", "data")
         request.setValue(write.datasetId.description, forHTTPHeaderField: "X-Dataset-Id")
         request.setValue(String(write.syncFormat), forHTTPHeaderField: "X-Sync-Format")

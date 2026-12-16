@@ -86,6 +86,8 @@ nonisolated struct SyncPlan {
         }
         // Only what the sync says is stamped, never what the store does.
         next.reading.stamps = SyncDocument.Stamps()
+        // The store is not there yet: it has to be saved first.
+        if changesStore { next.mark = nil }
         return next
     }
 }

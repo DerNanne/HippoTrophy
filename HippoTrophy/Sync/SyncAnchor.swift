@@ -30,6 +30,9 @@ nonisolated struct SyncAnchor: Codable, Equatable {
     var base: SyncDocument
     var own: SyncDocument
     var reading: SyncDocument
+    /// Where the store was in its history when it read as `reading`; nil
+    /// where nobody knows, and it has to be read to find out.
+    var mark: StoreMark?
     /// Records of `own` that did not go into the store, which holds what
     /// `reading` says instead: what was measured, on a device that is to
     /// have no health data, and what was set on a catalog exercise this app

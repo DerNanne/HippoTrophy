@@ -30,9 +30,17 @@ enum DocumentReader {
         let sessions = try context.fetch(FetchDescriptor<WorkoutSession>())
         let gyms = try context.fetch(FetchDescriptor<Gym>())
         let machines = try context.fetch(FetchDescriptor<Machine>())
-        return try document(
-            definitions: definitions, sessions: sessions, gyms: gyms, machines: machines, build: build, calendar: calendar
-        ).canonical()
+        // All at once, and held until the document is done: one at a time,
+        // as their workouts ask for them, they take several times as long.
+        let parts: [[any PersistentModel]] = try [
+            context.fetch(FetchDescriptor<ExerciseEntry>()), context.fetch(FetchDescriptor<SetEntry>()),
+            context.fetch(FetchDescriptor<FieldValue>()), context.fetch(FetchDescriptor<FieldDefinition>()),
+        ]
+        return try withExtendedLifetime(parts) {
+            try document(
+                definitions: definitions, sessions: sessions, gyms: gyms, machines: machines, build: build, calendar: calendar
+            ).canonical()
+        }
     }
 
     /// The same from the objects, as they are: not yet through the format.

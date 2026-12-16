@@ -124,7 +124,11 @@ final class SyncRun {
     /// from there. The first thing after the store is open. It changes
     /// nothing in the store: what did not get there, the next run brings.
     /// Where this fails it is done with the next run or stamp.
+    ///
+    /// Where every run got to its end, nothing is even read: this is part of
+    /// every launch.
     func recover() throws {
+        guard files.hasOpenEnds else { return }
         try load()
     }
 
@@ -135,7 +139,9 @@ final class SyncRun {
         guard !isTraining() else { return }
         try load()
         guard var anchor else { return }
-        anchor.stamp(try read(), withHealthData: withHealthData(), at: now())
+        let look = try look()
+        anchor.stamp(look.document, withHealthData: withHealthData(), at: now())
+        anchor.mark = look.mark
         try keep(anchor)
     }
 
@@ -176,6 +182,7 @@ final class SyncRun {
         for round in 0..<Self.rounds {
             if round >= Self.quickRounds { try await pause(.seconds(2)) }
             guard !isTraining() else { return .resting }
+            try await loadAside()
             try load()
             let state = try await fetch()
             try after(.fetched)
@@ -223,7 +230,7 @@ final class SyncRun {
     private func bringIn(_ state: Fetched, _ choice: SyncAnchor.Choice?) async throws -> Next {
         while true {
             guard !isTraining() else { return .ended(.resting) }
-            guard var anchor = begin(with: state, store: try read(), choice) else { return .ended(.needsChoice) }
+            guard var anchor = begin(with: state, store: try look(), choice) else { return .ended(.needsChoice) }
             let server = state.document ?? SyncDocument()
             // Before anything is kept: where the two cannot be merged, the
             // user's choice was none.
@@ -248,22 +255,39 @@ final class SyncRun {
 
     /// What this run goes on from: the anchor with what changed here since,
     /// or the first one; nil where that takes the user's word.
-    private func begin(with state: Fetched, store: SyncDocument, _ choice: SyncAnchor.Choice?) -> SyncAnchor? {
+    private func begin(with state: Fetched, store: Look, _ choice: SyncAnchor.Choice?) -> SyncAnchor? {
         var next = SyncAnchor.begin(
             from: anchor, datasetId: state.datasetId, etag: state.etag, document: state.document, isKnown: state.isUnchanged,
-            store: store, withHealthData: withHealthData(), choice: choice, at: now()
+            store: store.document, withHealthData: withHealthData(), choice: choice, at: now()
         )
+        next?.mark = store.mark
         next?.become(device)
         return next
     }
 
     // MARK: The store
 
+    private struct Look {
+        var document: SyncDocument
+        var mark: StoreMark?
+    }
+
     /// Saved first: what is looked at is what is there after the app was
-    /// quit, too.
-    private func read() throws -> SyncDocument {
+    /// quit, too. Read only where something was saved since the last time;
+    /// otherwise it says what it said.
+    private func look() throws -> Look {
         if context.hasChanges { try save() }
-        return try DocumentReader.read(context, build: build, calendar: calendar())
+        let mark = try mark()
+        if let anchor, let mark, anchor.mark == mark { return Look(document: anchor.reading, mark: mark) }
+        return Look(document: try read(), mark: mark)
+    }
+
+    private func read() throws -> SyncDocument {
+        try DocumentReader.read(context, build: build, calendar: calendar())
+    }
+
+    private func mark() throws -> StoreMark? {
+        try StoreMark(context, build: build, calendar: calendar(), withHealthData: withHealthData())
     }
 
     /// Writes the plan into the store and the anchor that goes with it. The
@@ -285,7 +309,7 @@ final class SyncRun {
             _ = try DocumentApplier.apply(plan.target, from: plan.held, in: context, calendar: calendar()) { files.photo($0) }
             try after(.wroteStore)
             // What the store spells its own way is no change of the user's.
-            let reads = plan.anchor(reading: try DocumentReader.read(context, build: build, calendar: calendar()), withHealthData: withHealthData())
+            let reads = plan.anchor(reading: try read(), withHealthData: withHealthData())
             if reads != next { try files.keepNext(reads) }
             next = reads
             if context.hasChanges { try save() }
@@ -297,10 +321,27 @@ final class SyncRun {
             try after(.keptAnchor)
         }
         try settle()
+        if plan.changesStore {
+            // Only known now, and not worth writing the file for once more:
+            // it goes along with the next time.
+            next.mark = try mark()
+            (anchor, isKept) = (next, false)
+        }
         return next
     }
 
     // MARK: The files
+
+    /// The file is three times everything the user has: read and taken apart
+    /// beside the main actor, where there is time for it.
+    private func loadAside() async throws {
+        guard !isLoaded else { return }
+        let files = files
+        let anchor = try await Task.detached(priority: .userInitiated) { try files.anchor() }.value
+        // Somebody may have needed it meanwhile, and gone on with it.
+        guard !isLoaded else { return }
+        (self.anchor, isLoaded) = (anchor, true)
+    }
 
     private func load() throws {
         if !isLoaded {
@@ -321,7 +362,7 @@ final class SyncRun {
             if isSaved {
                 try files.takeNext()
                 try after(.keptAnchor)
-            } else if let known = anchor, let reached = next.reached(from: known, in: try read(), withHealthData: withHealthData()) {
+            } else if let known = anchor, let reached = next.reached(from: known, in: try look().document, withHealthData: withHealthData()) {
                 if reached != next { try files.keepNext(reached) }
                 try files.takeNext()
                 anchor = reached
