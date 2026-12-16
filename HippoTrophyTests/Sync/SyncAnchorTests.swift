@@ -477,6 +477,23 @@ struct SyncAnchorTests {
         #expect(!DeletionBrake.isTooMuch(DeletionBrake.deletions(from: before, to: after), of: before))
     }
 
+    /// The few that go on the other side are nobody's question, whichever
+    /// side that is.
+    @Test func onlyTheSideOnWhichItIsTooMuchIsAskedAbout() {
+        let all = gyms(10)
+        let many = Set((0..<6).map { SyncRecord(.gyms, Cases.c($0)) })
+        let few: Set = [SyncRecord(.gyms, Cases.c(9))]
+        func question(here: Set<SyncRecord>, onServer: Set<SyncRecord>) -> DeletionBrake.Deletions? {
+            DeletionBrake.question(
+                about: DeletionBrake.Deletions(here: here, onServer: onServer), confirmed: DeletionBrake.Deletions(), here: all, onServer: all
+            )
+        }
+        #expect(question(here: many, onServer: few) == DeletionBrake.Deletions(here: many))
+        #expect(question(here: few, onServer: many) == DeletionBrake.Deletions(onServer: many))
+        #expect(question(here: many, onServer: many) == DeletionBrake.Deletions(here: many, onServer: many))
+        #expect(question(here: few, onServer: few) == nil)
+    }
+
     /// Twenty-one of different kinds are twenty-one.
     @Test func allKindsCountTogether() {
         var before = gyms(100)

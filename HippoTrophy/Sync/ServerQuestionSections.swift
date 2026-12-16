@@ -80,6 +80,8 @@ struct ServerDeletionsSection: View {
 
     @State private var confirms = false
 
+    private var isOnlyHere: Bool { deletions.onServer.isEmpty }
+
     var body: some View {
         Section {
             if here.count > 0 {
@@ -98,12 +100,16 @@ struct ServerDeletionsSection: View {
                 Task { await center.answer(deletions, deletes: false) }
             }
             Button("Delete Them", role: .destructive) { confirms = true }
-                .confirmationDialog("Delete them everywhere?", isPresented: $confirms, titleVisibility: .visible) {
+                .confirmationDialog(
+                    isOnlyHere ? "Delete them from this iPhone too?" : "Delete them everywhere?", isPresented: $confirms, titleVisibility: .visible
+                ) {
                     Button("Delete", role: .destructive) {
                         Task { await center.answer(deletions, deletes: true) }
                     }
                 } message: {
-                    Text("They are deleted on the server and on every device connected to it.")
+                    Text(isOnlyHere
+                         ? "On the server they are deleted already."
+                         : "They are deleted on the server and on every device connected to it.")
                 }
         } header: {
             Text("A Lot Would Be Deleted")

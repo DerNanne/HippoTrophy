@@ -165,6 +165,22 @@ struct ServerCenterTests {
         #expect(phone.center.waitsForUser)
     }
 
+    /// What is left of an earlier connection says nothing about the new one:
+    /// gone on from there, what was deleted here since would go there too.
+    @Test func connectingBeginsAnew() async throws {
+        let phone = try Phone()
+        try phone.addWorkout("Morning")
+        try phone.addWorkout("Evening")
+        try await phone.connect(to: server)
+        phone.defaults.removeObject(forKey: SettingsKey.server)
+        phone.launch()
+        #expect(!phone.center.isOn && FileManager.default.fileExists(atPath: phone.folder.path))
+        phone.context.delete(try #require(try phone.context.fetch(FetchDescriptor<WorkoutSession>()).first))
+        try await phone.connect(to: server)
+        #expect(phone.center.question != nil)
+        #expect(try content().workouts.count == 2)
+    }
+
     @Test func disconnectingEndsARunThatIsGoingOn() async throws {
         let phone = try Phone()
         try phone.addWorkout("Morning")
@@ -228,9 +244,11 @@ struct ServerCenterTests {
         try await phone.connect(to: server)
         let device = phone.device.value
         phone.isLocked.value = true
-        phone.launch()
-        await phone.center.sync()
-        #expect(!phone.center.state.isSignedOut && phone.center.state.lastError != nil)
+        for isNewLife in [false, true] {
+            if isNewLife { phone.launch() }
+            await phone.center.sync()
+            #expect(!phone.center.state.isSignedOut && phone.center.state.lastError != nil)
+        }
         phone.isLocked.value = false
         await phone.center.sync()
         #expect(phone.center.state.lastError == nil)
