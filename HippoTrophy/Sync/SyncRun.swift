@@ -30,6 +30,14 @@ final class SyncRun {
         case alreadyRunning
     }
 
+    /// What the user is asked, with what they have to know for the answer.
+    enum Question: Equatable {
+        /// Both have data, and one of the two has to give way.
+        case whoseData(here: SyncStand, onServer: SyncStand)
+        /// A lot would be deleted.
+        case deletions(DeletionBrake.Deletions, here: DeletionList, onServer: DeletionList)
+    }
+
     enum Problem: Error, Equatable {
         /// What came as a photo is not the photo asked for.
         case wrongPhoto(String)
@@ -64,8 +72,11 @@ final class SyncRun {
     private let save: () throws -> Void
 
     private var isRunning = false
-    /// What each side has, where the last run stopped for the user to choose.
-    private(set) var stands: (here: SyncStand, onServer: SyncStand)?
+    /// What a run stopped for, until it is answered or a later one gets past
+    /// it. One that does not even get there leaves it open.
+    private(set) var question: Question?
+    /// The server's document that was asked about.
+    private var asked: SyncDocument?
     /// As it is in the file, once it was read.
     private var anchor: SyncAnchor?
     private var isLoaded = false
@@ -154,20 +165,17 @@ final class SyncRun {
         guard var anchor else { return }
         anchor.confirmed = deletions
         try keep(anchor)
+        (question, asked) = (nil, nil)
     }
 
     /// The user's no: the next run brings back what would have gone.
     func refuse(_ deletions: DeletionBrake.Deletions) throws {
         try load()
-        guard var anchor else { return }
-        anchor.refuse(deletions)
+        // Nothing was asked, or it has settled itself since.
+        guard var anchor, let asked else { return }
+        anchor.refuse(deletions, server: asked)
         try keep(anchor)
-    }
-
-    /// Deletions a run stopped for, by name: each as the side that still has
-    /// it knows it.
-    func lists(of deletions: DeletionBrake.Deletions) -> (here: DeletionList, onServer: DeletionList) {
-        (DeletionList(deletions.here, in: anchor?.held ?? SyncDocument()), DeletionList(deletions.onServer, in: anchor?.base ?? SyncDocument()))
+        (question, self.asked) = (nil, nil)
     }
 
     /// - Parameter choice: the user's answer to `needsChoice`; looked at only
@@ -242,18 +250,27 @@ final class SyncRun {
             let store = try look()
             let server = state.document ?? SyncDocument()
             guard var anchor = begin(with: state, store: store, choice) else {
-                stands = (SyncStand(of: store.document), SyncStand(of: server))
+                ask(.whoseData(here: SyncStand(of: store.document), onServer: SyncStand(of: server)), over: server)
                 return .ended(.needsChoice)
             }
             // Before anything is kept: where the two cannot be merged, the
             // user's choice was none.
             let isSame = state.isUnchanged && !anchor.hasNews && anchor.withheld.isEmpty
             let plan = isSame ? nil : try SyncPlan(anchor, server: server, etag: state.etag, withHealthData: withHealthData())
+            // From here on it is as the user chose, or nobody asks any more,
+            // wherever the run ends.
+            if let plan, let deletions = plan.question {
+                ask(.deletions(
+                    deletions, here: DeletionList(deletions.here, in: plan.held), onServer: DeletionList(deletions.onServer, in: server)
+                ), over: server)
+            } else {
+                (question, asked) = (nil, nil)
+            }
             try keep(anchor)
             try after(.stamped)
 
             if let plan {
-                if let question = plan.question { return .ended(.needsConfirmation(question)) }
+                if let deletions = plan.question { return .ended(.needsConfirmation(deletions)) }
                 let photos = try photosToFetch(for: plan)
                 guard photos.isEmpty else {
                     try await fetchPhotos(photos)
@@ -264,6 +281,10 @@ final class SyncRun {
             guard anchor.hasNews else { return .ended(.synced) }
             return .toSend(anchor.own, datasetId: state.datasetId, etag: state.etag, known: server.photoHashes)
         }
+    }
+
+    private func ask(_ question: Question, over server: SyncDocument) {
+        (self.question, asked) = (question, server)
     }
 
     /// What this run goes on from: the anchor with what changed here since,

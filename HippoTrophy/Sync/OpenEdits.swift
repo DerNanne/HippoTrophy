@@ -37,8 +37,9 @@ final class OpenEdits {
     func serverPageAppeared(_ id: UUID) { serverPages.insert(id) }
     func serverPageDisappeared(_ id: UUID) { serverPages.remove(id) }
 
-    /// Sheets, covers, alerts and dialogs. A search that is open is one to
-    /// UIKit as well, and holds nothing.
+    /// Sheets, covers, alerts and dialogs, up to the end of their way out:
+    /// what was chosen in one is often done only then. A search that is open
+    /// is one to UIKit as well, and holds nothing.
     static func isSomethingPresented() -> Bool {
         UIApplication.shared.connectedScenes
             .compactMap { $0 as? UIWindowScene }
@@ -48,7 +49,7 @@ final class OpenEdits {
     }
 
     private static func presents(_ controller: UIViewController) -> Bool {
-        if let shown = controller.presentedViewController, !(shown is UISearchController), !shown.isBeingDismissed { return true }
+        if let shown = controller.presentedViewController, !(shown is UISearchController) { return true }
         return controller.children.contains(where: presents)
     }
 }

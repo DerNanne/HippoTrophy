@@ -40,7 +40,8 @@ nonisolated enum ServerProblem: Error, Equatable {
         case SyncDocument.ReadError.tooNew: .appTooOld
         case is SyncFiles.Problem: .forgotten
         case is KeychainEntry.Failure: .keychain
-        case SyncRun.Problem.photosMissing: .photoGone
+        case SyncRun.Problem.photosMissing, SyncServerError.noSuchPhoto: .photoGone
+        case SyncServerError.busy: .busy
         default: .other(error.localizedDescription)
         }
     }
@@ -74,16 +75,37 @@ extension ServerProblem: LocalizedError {
         case .busy:
             "The server has a lot to do right now. The app tries again the next time it opens."
         case .forgotten:
-            "What this iPhone remembers of the server could not be read. Disconnect and connect again. Nothing is lost."
+            "What this iPhone remembers of the server could not be read. Disconnect and connect again. You are then asked whose data stand, so export a backup first."
         case .keychain:
             "The keychain of this iPhone did not answer. The app tries again the next time it opens."
         case .photoGone:
             "A photo is neither on this iPhone nor on the server any more. Choose it again for its exercise or machine to go on syncing."
         case .refused(let status, let reason):
-            "The server answered with error \(status)\(reason.map { " (\($0))" } ?? ""). The app tries again the next time it opens."
+            "The server answered with error \(status)\(Self.inBrackets(reason)). The app tries again the next time it opens."
         case .other(let text):
             text
         }
+    }
+
+    /// The same where the user is signing in: nothing is tried again by
+    /// itself then.
+    var whileSigningIn: String {
+        switch self {
+        case .connection(.unreachable):
+            "The server could not be reached. Check the address, and whether this iPhone is in a network that leads there."
+        case .busy:
+            "The server has a lot to do right now. Try again in a moment."
+        case .keychain:
+            "The keychain of this iPhone did not answer. Try again in a moment."
+        case .refused(let status, let reason):
+            "The server answered with error \(status)\(Self.inBrackets(reason))."
+        default:
+            localizedDescription
+        }
+    }
+
+    private static func inBrackets(_ reason: String?) -> String {
+        reason.map { " (\($0))" } ?? ""
     }
 
     private static func wait(_ seconds: Double) -> String {

@@ -99,7 +99,7 @@ private struct ServerSetupSections: View {
             .disabled(address.isEmpty || user.isEmpty || password.isEmpty)
         } footer: {
             if let problem {
-                ServerWarning(problem.localizedDescription)
+                ServerWarning(problem.whileSigningIn)
             }
         }
     }
@@ -165,7 +165,7 @@ private struct ServerConnectedSections: View {
         Section {
             Toggle("Include Health Data", isOn: $syncsHealthData)
         } footer: {
-            Text("The heart rate and calories measured in a workout. Off, this iPhone neither sends them nor takes those of your other devices. What is on the server already stays there.")
+            Text("The heart rate and calories measured in a workout. Off, this iPhone neither sends them nor takes those of your other devices. What is on the server already stays there. WebDAV Backup goes by the same switch.")
         }
 
         Section {
@@ -201,7 +201,7 @@ private struct ServerSignInSection: View {
                 .textContentType(.password)
                 .onChange(of: password) { problem = nil }
             if let problem {
-                ServerWarning(problem.localizedDescription)
+                ServerWarning(problem.whileSigningIn)
             }
             WorkingButton(title: "Sign In", isWorking: isSigningIn) {
                 Task { await signIn() }

@@ -38,9 +38,9 @@ struct ServerCenterTests {
         }
 
         /// The app is opened, or opened again.
-        func launch() {
+        func launch(isOffered: Bool = true) {
             center = ServerCenter(
-                defaults: defaults, token: entry(token), device: entry(device), folder: folder, session: FakeSyncHTTP.session,
+                isOffered: isOffered, defaults: defaults, token: entry(token), device: entry(device), folder: folder, session: FakeSyncHTTP.session,
                 isTraining: { [unowned self] in isTraining }, isEditing: { [unowned self] in isEditing }, build: 40,
                 now: { Date(timeIntervalSinceReferenceDate: 815_000_000) },
                 pause: { [unowned self] _ in
@@ -68,6 +68,13 @@ struct ServerCenterTests {
 
         func addWorkout(_ name: String) throws {
             context.insert(WorkoutSession(name: name, date: Date(timeIntervalSinceReferenceDate: 800_000_000)))
+            try context.save()
+        }
+
+        func addMachineWithPhoto() throws {
+            let machine = Machine(name: "Leg Press")
+            context.insert(machine)
+            machine.setPhoto(SyncTestDevice.photo(1), in: context)
             try context.save()
         }
 
@@ -264,6 +271,43 @@ struct ServerCenterTests {
         #expect(try one.workouts == kept)
     }
 
+    /// The first answer stands although the run did not get to its end. Asked
+    /// again, the user would believe that another one still counts.
+    @Test(arguments: [SyncAnchor.Choice.server, .device]) func aChoiceOnceTakenIsNotOfferedAgain(choice: SyncAnchor.Choice) async throws {
+        let (one, other) = (try Phone(), try Phone())
+        try one.addWorkout("Morning")
+        try one.addMachineWithPhoto()
+        try await one.connect(to: server)
+        try other.addWorkout("Evening")
+        try await other.connect(to: server)
+        #expect(other.center.question != nil)
+        server.instead = { request in
+            let path = request.url?.path ?? ""
+            if path.hasPrefix("/api/photos/") || request.httpMethod == "PUT" { throw URLError(.networkConnectionLost) }
+            return nil
+        }
+        await other.center.sync(choosing: choice)
+        #expect(other.center.state.lastError != nil)
+        #expect(try other.workouts == ["Evening"] && content().workouts.values.map(\.name) == ["Morning"], "nothing is done yet")
+        #expect(other.center.question == nil)
+
+        server.instead = { _ in nil }
+        await other.center.sync()
+        let kept = choice == .server ? ["Morning"] : ["Evening"]
+        #expect(try other.workouts == kept && content().workouts.values.map(\.name) == kept)
+    }
+
+    /// Where the run did not even get to the question, it is still open.
+    @Test func aQuestionStaysWhereTheNextRunDoesNotGetToIt() async throws {
+        let (_, other) = try await twoWithData()
+        server.instead = { _ in throw URLError(.notConnectedToInternet) }
+        await other.center.sync()
+        #expect(other.center.waitsForUser && other.center.state.lastError != nil)
+        server.instead = { _ in nil }
+        await other.center.sync(choosing: .device)
+        #expect(!other.center.waitsForUser)
+    }
+
     @Test(arguments: [true, false]) func aLotOfDeletionsWaitForTheAnswer(deletes: Bool) async throws {
         let phone = try Phone()
         for number in 1...6 { try phone.addWorkout("Workout \(number)") }
@@ -330,6 +374,34 @@ struct ServerCenterTests {
         await phone.center.sync()
         #expect(try content().workouts.count == 2)
         #expect(!phone.center.isSyncing)
+    }
+
+    /// The app goes away while a run is going on: it has the system's time
+    /// for as long as that takes, not for a moment.
+    @Test func whoeverAsksDuringARunWaitsForItsEnd() async throws {
+        let phone = try Phone()
+        try phone.addWorkout("Morning")
+        #expect(await phone.center.connect(address: server.address, user: "alex", password: server.password) == nil)
+        let first = Task { await phone.center.sync() }
+        while !phone.center.isSyncing { await Task.yield() }
+        await phone.center.sync()
+        #expect(!phone.center.isSyncing && phone.center.state.lastSync != nil)
+        await first.value
+    }
+
+    /// Connected with a build that offers it, and then another one installed
+    /// over it: nobody could answer it, or turn it off.
+    @Test func whereItIsNotOfferedItRests() async throws {
+        let phone = try Phone()
+        try await phone.connect(to: server)
+        phone.launch(isOffered: false)
+        #expect(!phone.center.isOn)
+        server.forgetRequests()
+        phone.center.syncAfterChanges()
+        await phone.center.sync()
+        #expect(server.asked.isEmpty)
+        phone.launch()
+        #expect(phone.center.isOn)
     }
 
     @Test func offlineItSaysSoAndTriesAgain() async throws {

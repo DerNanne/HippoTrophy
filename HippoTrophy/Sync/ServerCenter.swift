@@ -31,15 +31,6 @@ final class ServerCenter {
         let user: String
     }
 
-    /// What a run stopped for.
-    enum Question: Equatable {
-        /// This device and the server both have data, and one of them has to
-        /// give way.
-        case whoseData(here: SyncStand, onServer: SyncStand)
-        /// A lot would be deleted.
-        case deletions(DeletionBrake.Deletions, here: DeletionList, onServer: DeletionList)
-    }
-
     struct State: Codable, Equatable {
         /// When both last held the same.
         var lastSync: Date?
@@ -52,7 +43,8 @@ final class ServerCenter {
     private(set) var state: State {
         didSet { defaults.set(try? JSONEncoder().encode(state), forKey: Self.stateKey) }
     }
-    private(set) var question: Question?
+    /// What the last run stopped for.
+    private(set) var question: SyncRun.Question?
     private var running: Task<Void, Never>?
 
     var isOn: Bool { connection != nil }
@@ -79,7 +71,10 @@ final class ServerCenter {
     /// Not a `SettingsKey`: this is state, not a setting.
     static let stateKey = "serverState"
 
+    /// - Parameter isOffered: where it is not, it rests, whatever an earlier
+    ///   build left: its page is not there to answer it or turn it off.
     init(
+        isOffered: Bool = ServerCenter.isOffered,
         defaults: UserDefaults,
         token: KeychainEntry,
         device: KeychainEntry,
@@ -102,7 +97,7 @@ final class ServerCenter {
         self.now = now
         self.pause = pause
         state = defaults.data(forKey: Self.stateKey).flatMap { try? JSONDecoder().decode(State.self, from: $0) } ?? State()
-        if let text = defaults.string(forKey: SettingsKey.server), let user = defaults.string(forKey: SettingsKey.serverUser),
+        if isOffered, let text = defaults.string(forKey: SettingsKey.server), let user = defaults.string(forKey: SettingsKey.serverUser),
            case .success(let address) = ServerAddress.parse(text, allowsLoopback: true) {
             connection = Connection(address: address, user: user)
         }
@@ -144,7 +139,8 @@ final class ServerCenter {
         do {
             let login = try await signIn(at: connection.address, user: connection.user, password: password)
             try token.write(login.token)
-            engine = nil
+            // What was asked is asked again, over what is there by then.
+            (question, engine) = (nil, nil)
             state.isSignedOut = false
             state.lastError = nil
             return nil
@@ -204,16 +200,15 @@ final class ServerCenter {
         Task { await sync() }
     }
 
-    /// One run, or the next one where one is going on already.
+    /// One run, or the next one where one is going on already. Back once
+    /// that is over, whoever asked for it.
     /// - Parameter choice: the answer to `whoseData`.
     func sync(choosing choice: SyncAnchor.Choice? = nil) async {
         while let running {
             // An answer is for a run of its own; anything else goes along.
-            guard choice != nil else {
-                isDue = true
-                return
-            }
+            if choice == nil { isDue = true }
             await running.value
+            if choice == nil { return }
         }
         guard isOn, context != nil, !state.isSignedOut else { return }
         let task = Task {
@@ -250,31 +245,27 @@ final class ServerCenter {
         do {
             guard let engine = try currentEngine() else { return }
             guard try token.read() != nil else { throw ServerProblem.signedOut }
+            // Wherever it ends, it knows what is still to be answered.
+            defer { if !Task.isCancelled { question = engine.question } }
             let outcome = try await engine.run(choosing: choice)
             // Disconnected meanwhile: nobody is asking any more.
             guard !Task.isCancelled else { return }
-            took(outcome, engine)
+            took(outcome)
         } catch {
             guard !Task.isCancelled else { return }
             failed(.from(error))
         }
     }
 
-    private func took(_ outcome: SyncRun.Outcome, _ engine: SyncRun) {
+    private func took(_ outcome: SyncRun.Outcome) {
         switch outcome {
         case .synced:
-            question = nil
             state.lastSync = now()
             state.lastError = nil
         case .resting:
             // After a workout the app asks for a run by itself.
             if !isTraining() { goOnOnceFree() }
-        case .needsChoice:
-            question = engine.stands.map { .whoseData(here: $0.here, onServer: $0.onServer) }
-            state.lastError = nil
-        case .needsConfirmation(let deletions):
-            let lists = engine.lists(of: deletions)
-            question = .deletions(deletions, here: lists.here, onServer: lists.onServer)
+        case .needsChoice, .needsConfirmation:
             state.lastError = nil
         case .needsUpdate:
             failed(.appTooOld)

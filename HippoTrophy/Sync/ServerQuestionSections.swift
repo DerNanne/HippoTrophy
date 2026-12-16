@@ -17,7 +17,7 @@ struct ServerChoiceSection: View {
 
     var body: some View {
         Section {
-            ServerWarning("This iPhone and the server both have data, and they do not come from each other. One of the two has to give way.")
+            ServerWarning("This iPhone and the server both have data, and the app cannot tell which of it is newer. One of the two has to give way.")
             StandRow(title: "This iPhone", stand: here)
             StandRow(title: "Server", stand: onServer)
             ExportEverythingButton()
@@ -27,7 +27,7 @@ struct ServerChoiceSection: View {
                         Task { await center.sync(choosing: .server) }
                     }
                 } message: {
-                    Text("What only this iPhone has is deleted: workouts, templates, your own exercises, gyms and machines. Export a backup first if you may want it back.")
+                    Text("Everything here becomes as it is on the server. Workouts, templates, exercises, gyms and machines only this iPhone has are deleted, and what you changed only here is lost. Export a backup first if you may want it back.")
                 }
             Button("Use This iPhone's Data", role: .destructive) { confirmsDevice = true }
                 .confirmationDialog("Replace what is on the server?", isPresented: $confirmsDevice, titleVisibility: .visible) {
@@ -35,7 +35,7 @@ struct ServerChoiceSection: View {
                         Task { await center.sync(choosing: .device) }
                     }
                 } message: {
-                    Text("What only the server has is deleted there, and then on every other device connected to it. The server keeps copies of the last 14 days with changes.")
+                    Text("Everything there becomes as it is on this iPhone, and then on every other device connected to it. What only the server has is deleted, and what was changed only there is lost. The server keeps copies of the last 14 days with changes.")
                 }
         } header: {
             Text("Whose Data?")

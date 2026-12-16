@@ -116,6 +116,38 @@ struct SyncRunRefusalTests {
         try Device.expectSame(one, other)
     }
 
+    /// What was sent and never answered is on the server all the same, and
+    /// deleted there like the rest.
+    @Test(arguments: [false, true]) func aNoAlsoHoldsForWhatThisDeviceNeverHeardArrived(isFirst: Bool) async throws {
+        let one: Device
+        if isFirst {
+            one = try Device(on: server, clock: clock)
+            for number in 1...6 { try one.addWorkout("Workout \(number)") }
+        } else {
+            (one, _) = try await pair()
+            try one.addWorkout("Evening")
+        }
+        try one.workouts[0].notes = "Slept badly"
+        try await one.runLosingTheAnswer()
+        clock.advance()
+        let before = try one.read()
+        for workout in try one.workouts { one.context.delete(workout) }
+
+        let question = try await question(one)
+        #expect(question.onServer.count == before.workouts.count)
+        guard case .deletions(_, _, let list) = one.run.question else {
+            Issue.record("asks nothing")
+            return
+        }
+        #expect(list.count == before.workouts.count, "each of them by name")
+        try one.run.refuse(question)
+        #expect(one.run.question == nil)
+        #expect(try await one.run.run() == .synced)
+        let kept = try one.read()
+        #expect(kept.workouts == before.workouts && kept.measurements == before.measurements)
+        #expect(try server.content()?.workouts == before.workouts)
+    }
+
     /// The gym is a record, and which gym a workout was at is in the workout:
     /// that was changed, and not deleted.
     @Test func aGymThatComesBackIsNoLongerTheOneOfItsWorkouts() async throws {

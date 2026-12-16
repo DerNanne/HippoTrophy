@@ -53,7 +53,7 @@ struct SyncRunRandomTests {
         /// app or by a save that fails, and in which the user may go on.
         func run(_ index: Int, breaks: Bool, actsDuring: Bool) async throws {
             let device = devices[index]
-            var refused = false
+            var refused: Set<SyncRecord> = []
             let revision = server.revision
             let wasDirty = isDirty[index]
             let quitAfter = breaks && random.chance(50) ? Int.random(in: 1...12, using: &random) : 0
@@ -93,7 +93,7 @@ struct SyncRunRandomTests {
                     // Where each has records of their own, what they did to
                     // them has to stand.
                     if refuses, random.chance(50) {
-                        refused = true
+                        refused.formUnion(deletions.here.union(deletions.onServer))
                         try device.run.refuse(deletions)
                         brokenOff["a no", default: 0] += 1
                         diary.append("\(index): no to \(deletions.here.count) here, \(deletions.onServer.count) there")
@@ -104,7 +104,11 @@ struct SyncRunRandomTests {
                 }
                 #expect(outcome == .synced, "\(diary.joined(separator: "\n"))")
                 diary.append("\(index): synced, revision \(server.revision)")
-                if !wasDirty && !refused && asked > 0 && actsAt == 0 {
+                if actsAt == 0, let content = try server.content() {
+                    let gone = refused.filter { !content.holds($0) }
+                    #expect(gone.isEmpty, "deleted all the same: \(gone)\n\(diary.joined(separator: "\n"))")
+                }
+                if !wasDirty && refused.isEmpty && asked > 0 && actsAt == 0 {
                     #expect(server.revision == revision, "wrote without a change\n\(diary.joined(separator: "\n"))")
                 }
                 isDirty[index] = actsAt > 0 && actsAt <= asked

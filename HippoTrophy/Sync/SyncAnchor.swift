@@ -201,9 +201,11 @@ nonisolated struct SyncAnchor: Codable, Equatable {
     /// so it goes up again. What was measured goes with its workout. Only the
     /// records themselves come back: a workout that lost its gym on the way
     /// does not get it back with the gym.
-    mutating func refuse(_ deletions: DeletionBrake.Deletions) {
-        for record in Self.withMeasurements(deletions.onServer) where base.holds(record) && !own.holds(record) {
-            own.take(record, from: base)
+    /// - Parameter server: the document the question was about. The base is
+    ///   not enough: what was sent and never answered is not in it.
+    mutating func refuse(_ deletions: DeletionBrake.Deletions, server: SyncDocument) {
+        for record in Self.withMeasurements(deletions.onServer) where server.holds(record) && !own.holds(record) {
+            own.take(record, from: server)
             withheld.insert(record)
         }
         let held = held
