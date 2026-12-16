@@ -36,6 +36,26 @@ nonisolated struct DeletionList: Equatable {
 
     var count: Int { groups.map(\.items.count).reduce(0, +) }
 
+    /// "10 workouts", "10 workouts, 2 templates and 1 gym".
+    var summary: String {
+        let parts = groups.map { Self.text($0.items.count, of: $0.kind) }
+        guard let last = parts.last, parts.count > 1 else { return parts.first ?? "" }
+        return parts.dropLast().joined(separator: ", ") + " and " + last
+    }
+
+    private static func text(_ count: Int, of kind: SyncRecord.Kind) -> String {
+        switch kind {
+        case .workouts: CountFormat.text(count, "workout", "workouts")
+        case .templates: CountFormat.text(count, "template", "templates")
+        case .exercises: CountFormat.text(count, "exercise of your own", "exercises of your own")
+        case .machines: CountFormat.text(count, "machine", "machines")
+        case .gyms: CountFormat.text(count, "gym", "gyms")
+        case .catalogSettings: CountFormat.text(count, "catalog exercise's settings", "catalog exercises' settings")
+        case .measurements: CountFormat.text(count, "workout's measurements", "workouts' measurements")
+        case .templateOrder: "the order of the templates"
+        }
+    }
+
     /// - Parameter document: one that still has them.
     init(_ records: Set<SyncRecord>, in document: SyncDocument) {
         let items = records.compactMap { Self.item($0, in: document) }
@@ -61,7 +81,8 @@ nonisolated struct DeletionList: Equatable {
         let id = SyncID(record.id)
         switch record.kind {
         case .workouts, .measurements:
-            return id.flatMap { document.workouts[$0] }.map { Item(id: record, name: $0.name, date: $0.date) }
+            return id.flatMap { document.workouts[$0] }
+                .map { Item(id: record, name: $0.name.isEmpty ? "Workout" : $0.name, date: $0.date) }
         case .templates: return id.flatMap { document.templates[$0] }.map { Item(id: record, name: $0.name) }
         case .exercises: return id.flatMap { document.exercises[$0] }.map { Item(id: record, name: $0.name) }
         case .machines: return id.flatMap { document.machines[$0] }.map { Item(id: record, name: $0.name) }

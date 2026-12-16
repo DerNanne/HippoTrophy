@@ -83,13 +83,13 @@ struct ServerDeletionsSection: View {
     var body: some View {
         Section {
             if here.count > 0 {
-                ServerWarning("\(CountFormat.text(here.count, "item", "items")) would be deleted from this iPhone, because another device deleted them.")
+                ServerWarning("\(here.summary) would be deleted from this iPhone, because another device deleted them.")
                 NavigationLink("Show What Would Go Here") {
                     DeletionListView(list: here)
                 }
             }
             if onServer.count > 0 {
-                ServerWarning("\(CountFormat.text(onServer.count, "item", "items")) would be deleted from the server and your other devices, because they are gone from this iPhone.")
+                ServerWarning("\(onServer.summary) would be deleted from the server and your other devices, because they are gone from this iPhone.")
                 NavigationLink("Show What Would Go There") {
                     DeletionListView(list: onServer)
                 }
