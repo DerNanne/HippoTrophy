@@ -679,7 +679,7 @@ struct DocumentApplierTests {
     }
 
     /// Where two documents differ, as paths into their files.
-    private static func differences(_ read: SyncDocument, _ expected: SyncDocument) throws -> [String] {
+    static func differences(_ read: SyncDocument, _ expected: SyncDocument) throws -> [String] {
         guard read != expected else { return [] }
         let left = try JSONSerialization.jsonObject(with: read.encoded())
         let right = try JSONSerialization.jsonObject(with: expected.encoded())

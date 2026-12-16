@@ -1,0 +1,93 @@
+import Foundation
+
+/// What a run does with the server's document, worked out before any of it
+/// is done: what the store is to say, what it would cost, and what the
+/// anchor says once it is through.
+nonisolated struct SyncPlan {
+    /// What of the sync's data is in the store, and what is to be.
+    let held: SyncDocument
+    let target: SyncDocument
+    let report: DocumentMerge.Report
+    let deletions: DeletionBrake.Deletions
+    /// Whether the user has to say yes first.
+    let needsConfirmation: Bool
+    /// The anchor once the store says `target`, all but its reading.
+    private let anchor: SyncAnchor
+
+    /// - Parameters:
+    ///   - known: the anchor, with what changed here up to now stamped.
+    ///   - server: the document there, or the base where it is still that.
+    init(_ known: SyncAnchor, server: SyncDocument, etag: String?, withHealthData: Bool) throws {
+        var anchor = known
+        anchor.recognize(in: server)
+        // Only now: what did get there is the server's.
+        if !withHealthData { anchor.takeBackWhatWasMeasured() }
+        var base = anchor.base
+        base.take(anchor.origins)
+        let outcome = try DocumentMerge.merge(base: base, own: anchor.own, server: server)
+        let result = outcome.result
+        let held = anchor.held
+
+        var target = result
+        var withheld: Set<SyncRecord> = []
+        for record in result.records(differingFrom: held) where !Self.isStorable(record, of: result, on: anchor.reading, withHealthData: withHealthData) {
+            target.take(record, from: held)
+            withheld.insert(record)
+        }
+        let deletions = DeletionBrake.Deletions(
+            here: DeletionBrake.deletions(from: held, to: target), onServer: DeletionBrake.deletions(from: server, to: result)
+        )
+
+        var next = anchor
+        next.base = server
+        next.etag = etag
+        next.own = result
+        next.withheld = withheld
+        next.origins = SyncAnchor.Versions()
+        // Under another tag, none of what was sent over the old one can get
+        // there any more.
+        if etag != known.etag { next.sent = [] }
+        if next.hasNews { next.send() }
+        // A yes is to what is being deleted, not to whatever comes later.
+        next.confirmed.here = []
+        next.confirmed.onServer.formIntersection(deletions.onServer)
+        if target != held || outcome.report != DocumentMerge.Report() { next.turn = SyncID(UUID()) }
+
+        self.held = held
+        self.target = target
+        self.anchor = next
+        self.deletions = deletions
+        report = outcome.report
+        needsConfirmation = !DeletionBrake.lets(deletions, confirmed: anchor.confirmed, here: held, onServer: server)
+    }
+
+    /// Whether this device may and can put the record into its store.
+    private static func isStorable(_ record: SyncRecord, of result: SyncDocument, on device: SyncDocument, withHealthData: Bool) -> Bool {
+        switch record.kind {
+        // What was measured goes with its workout.
+        case .measurements: withHealthData || !result.holds(SyncRecord(.workouts, record.id))
+        case .catalogSettings: device.catalog.exercises[record.id] != nil
+        default: true
+        }
+    }
+
+    var changesStore: Bool {
+        !target.records(differingFrom: held).isEmpty
+    }
+
+    /// The anchor from now on.
+    /// - Parameter store: what the store reads as with `target` in it. Nil
+    ///   before that: then it is what it should read as, if it spelled
+    ///   everything as it is told.
+    func anchor(reading store: SyncDocument? = nil, withHealthData: Bool) -> SyncAnchor {
+        var next = anchor
+        if let store {
+            next.reading = anchor.visible(store, withHealthData: withHealthData)
+        } else {
+            for record in target.records(differingFrom: held) { next.reading.take(record, from: target) }
+        }
+        // Only what the sync says is stamped, never what the store does.
+        next.reading.stamps = SyncDocument.Stamps()
+        return next
+    }
+}

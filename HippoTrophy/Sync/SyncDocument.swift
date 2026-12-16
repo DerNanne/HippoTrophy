@@ -38,6 +38,10 @@ nonisolated struct SyncDocument: Codable, Equatable {
     var redirects: Redirects = Redirects()
     /// When each record was last changed. Not read from the store either.
     var stamps: Stamps = Stamps()
+    /// The last write of each device that got here, as the device named it,
+    /// by the device's id. A device whose answer was lost sees by this that
+    /// its write is in here, whoever wrote since. From the sync, too.
+    var writes: [SyncID: SyncID] = [:]
 
     // MARK: Master data
 

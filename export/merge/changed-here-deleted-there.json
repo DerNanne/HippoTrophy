@@ -227,6 +227,9 @@
         "name" : "Pull",
         "notes" : ""
       }
+    },
+    "writes" : {
+
     }
   },
   "name" : "changed here, deleted there",
@@ -458,6 +461,9 @@
         "name" : "Pull",
         "notes" : ""
       }
+    },
+    "writes" : {
+
     }
   },
   "report" : {
@@ -714,6 +720,9 @@
         "name" : "Pull",
         "notes" : ""
       }
+    },
+    "writes" : {
+
     }
   },
   "server" : {
@@ -902,6 +911,9 @@
         "name" : "Pull",
         "notes" : ""
       }
+    },
+    "writes" : {
+
     }
   }
 }

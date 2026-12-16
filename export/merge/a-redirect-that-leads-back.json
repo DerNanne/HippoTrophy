@@ -284,6 +284,9 @@
         "name" : "Legs",
         "notes" : ""
       }
+    },
+    "writes" : {
+
     }
   },
   "name" : "a redirect that leads back",
@@ -586,6 +589,9 @@
         "name" : "Legs",
         "notes" : ""
       }
+    },
+    "writes" : {
+
     }
   },
   "problem" : {
@@ -891,6 +897,9 @@
         "name" : "Legs",
         "notes" : ""
       }
+    },
+    "writes" : {
+
     }
   }
 }

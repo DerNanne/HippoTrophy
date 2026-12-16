@@ -284,6 +284,9 @@
         "name" : "Legs",
         "notes" : ""
       }
+    },
+    "writes" : {
+
     }
   },
   "name" : "an exercise that went into a catalog exercise",
@@ -588,6 +591,9 @@
         "name" : "Legs",
         "notes" : ""
       }
+    },
+    "writes" : {
+
     }
   },
   "report" : {
@@ -914,6 +920,9 @@
         "name" : "Legs",
         "notes" : "Changed on the web."
       }
+    },
+    "writes" : {
+
     }
   },
   "server" : {
@@ -1201,6 +1210,9 @@
         "name" : "Legs",
         "notes" : "Changed on the web."
       }
+    },
+    "writes" : {
+
     }
   }
 }

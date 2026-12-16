@@ -149,7 +149,7 @@ extension ExerciseRef: Codable {
     }
 }
 
-extension SyncDocument {
+nonisolated extension SyncDocument {
     /// One encoder and one decoder for the document, as for the backup: what
     /// is written and what is read cannot drift apart on a setting. Moments
     /// are written to the second.

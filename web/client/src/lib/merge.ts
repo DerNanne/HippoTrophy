@@ -125,6 +125,8 @@ export function mergeDocuments(
       catalogSettings: settings.stamps,
       ...(order.stamp !== undefined ? { templateOrder: order.stamp } : {}),
     },
+    // What got to the server, the server knows.
+    writes: server.writes,
   }
 
   // 6. What has to hold of any document.

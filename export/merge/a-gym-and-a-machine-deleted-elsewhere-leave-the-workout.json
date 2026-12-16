@@ -234,6 +234,9 @@
         "name" : "Pull",
         "notes" : ""
       }
+    },
+    "writes" : {
+
     }
   },
   "name" : "a gym and a machine deleted elsewhere leave the workout",
@@ -516,6 +519,9 @@
         "name" : "Core",
         "notes" : ""
       }
+    },
+    "writes" : {
+
     }
   },
   "report" : {
@@ -812,6 +818,9 @@
         "name" : "Core",
         "notes" : ""
       }
+    },
+    "writes" : {
+
     }
   },
   "server" : {
@@ -1042,6 +1051,9 @@
         "name" : "Pull",
         "notes" : ""
       }
+    },
+    "writes" : {
+
     }
   }
 }

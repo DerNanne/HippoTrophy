@@ -138,6 +138,9 @@
     },
     "workouts" : {
 
+    },
+    "writes" : {
+
     }
   },
   "name" : "a new template stands first on a shelf sorted elsewhere",
@@ -288,6 +291,9 @@
       }
     },
     "workouts" : {
+
+    },
+    "writes" : {
 
     }
   },
@@ -465,6 +471,9 @@
     },
     "workouts" : {
 
+    },
+    "writes" : {
+
     }
   },
   "server" : {
@@ -605,6 +614,9 @@
       }
     },
     "workouts" : {
+
+    },
+    "writes" : {
 
     }
   }

@@ -68,6 +68,8 @@ struct DocumentMergeTests {
             settled.stamps.templates = [:]
             outcome.result.stamps.workouts = [:]
             outcome.result.stamps.templates = [:]
+            #expect(outcome.result.writes == item.base.writes, "\(item.name), the server's")
+            settled.writes = outcome.result.writes
             #expect(outcome.result == settled, "\(item.name)")
             var silent = outcome.report
             silent.folded = []
@@ -362,6 +364,15 @@ struct DocumentMergeTests {
 
     /// The newer app renamed a catalog exercise and its store says so on
     /// every entry. None of that is a change: the web's note stands.
+    /// By its mark there a device sees that its write got to the server. Its
+    /// own document says so before it did.
+    @Test func whoWroteIsTheServersToSay() throws {
+        let item = Cases.named("who wrote is the servers to say")
+        let outcome = try Self.merge(item.name)
+        #expect(outcome.result.writes == item.server.writes)
+        #expect(outcome.result.machines == item.own.machines)
+    }
+
     @Test func theNewerCatalogStandsAndRenamesNothingByItself() throws {
         let outcome = try Self.merge("the catalog of the newer app stands")
         #expect(outcome.result.catalog.writtenByBuild == 37)

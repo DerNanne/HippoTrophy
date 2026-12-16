@@ -40,6 +40,11 @@ export interface SyncDocument {
   catalogSettings: Record<string, CatalogSetting>
   redirects: Redirects
   stamps: Stamps
+  /**
+   * The last write of each device that got here, as the device named it, by
+   * the device's id: whose answer was lost sees by it that the write is in.
+   */
+  writes: Record<string, string>
 }
 
 export interface Field {
@@ -224,7 +229,7 @@ export function readDocument(bytes: Uint8Array): SyncDocument {
   return parseDocument(json)
 }
 
-const tables = ['exercises', 'machines', 'gyms', 'templates', 'workouts', 'measurements', 'catalog', 'catalogSettings', 'redirects', 'stamps'] as const
+const tables = ['exercises', 'machines', 'gyms', 'templates', 'workouts', 'measurements', 'catalog', 'catalogSettings', 'redirects', 'stamps', 'writes'] as const
 
 /**
  * One written in a newer format is refused, not half-read. Every section has

@@ -129,6 +129,7 @@ describe('the view, record by record', () => {
     catalog: { writtenByBuild: 1, exercises: {} }, catalogSettings: {},
     redirects: { exercises: {}, gyms: {}, machines: {} },
     stamps: { exercises: {}, machines: {}, gyms: {}, templates: {}, workouts: {}, measurements: {}, catalogSettings: {} },
+    writes: {},
   })
   const sledPush = {
     name: 'Sled Push', category: 'Strength', muscleGroupNames: ['quads'], secondaryMuscleGroupNames: [],

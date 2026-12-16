@@ -227,6 +227,9 @@
         "name" : "Pull",
         "notes" : ""
       }
+    },
+    "writes" : {
+
     }
   },
   "name" : "an entry whose catalog exercise was let go",
@@ -458,6 +461,9 @@
         "name" : "Pull",
         "notes" : ""
       }
+    },
+    "writes" : {
+
     }
   },
   "report" : {
@@ -711,6 +717,9 @@
         "name" : "Pull",
         "notes" : "Changed on the web."
       }
+    },
+    "writes" : {
+
     }
   },
   "server" : {
@@ -941,6 +950,9 @@
         "name" : "Pull",
         "notes" : "Changed on the web."
       }
+    },
+    "writes" : {
+
     }
   }
 }

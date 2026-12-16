@@ -28,10 +28,11 @@ const cases: Case[] = readdirSync(folder)
 const mergeable = cases.filter((item) => item.result !== undefined)
 
 const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T
-const withoutStamps = (document: SyncDocument) => ({ ...document, stamps: undefined })
+/** Without what depends on the side: the stamps, and who wrote, which is the server's to say. */
+const withoutStamps = (document: SyncDocument) => ({ ...document, stamps: undefined, writes: undefined })
 
 test('the cases are there', () => {
-  expect(cases.length).toBeGreaterThanOrEqual(31)
+  expect(cases.length).toBeGreaterThanOrEqual(33)
   expect(cases.length - mergeable.length).toBe(1)
 })
 
@@ -113,6 +114,11 @@ describe('what holds of every case', () => {
       expect([one.report.folded, one.report.renamed], item.name).toEqual([other.report.folded, other.report.renamed])
     }
   })
+})
+
+test('who wrote is the server\'s to say', () => {
+  const item = mergeable.find((item) => item.name === 'who wrote is the servers to say')!
+  expect(mergeDocuments(item.base, item.own, item.server).result.writes).toEqual(item.server.writes)
 })
 
 describe('redirects', () => {

@@ -102,6 +102,8 @@ nonisolated enum DocumentMerge {
         )
         // The catalog is no record: the newest app's stands.
         result.catalog = own.catalog.writtenByBuild > server.catalog.writtenByBuild ? own.catalog : server.catalog
+        // Nor is who wrote: what got to the server, the server knows.
+        result.writes = server.writes
 
         // 3. One name, one record.
         fold(&machines, redirects: &redirects, report: &report)
