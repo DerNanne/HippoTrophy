@@ -51,6 +51,7 @@ final class SyncRun {
     private let context: ModelContext
     private let server: any SyncServer
     private let files: SyncFiles
+    private let device: SyncID
     private let build: Int
     private let calendar: () -> Calendar
     private let isTraining: @MainActor () -> Bool
@@ -82,6 +83,8 @@ final class SyncRun {
 
     /// - Parameters:
     ///   - files: the sync's own folder, for this store alone.
+    ///   - device: what this device goes by, kept where a backup does not
+    ///     carry it to another one.
     ///   - tell: what a merge did to the store, once that is saved.
     ///   - after: for the tests — see `Step` and `Interruption`.
     ///   - save: for the tests, where a save fails.
@@ -89,6 +92,7 @@ final class SyncRun {
         context: ModelContext,
         server: any SyncServer,
         files: SyncFiles,
+        device: SyncID,
         build: Int,
         calendar: @escaping () -> Calendar = { .current },
         isTraining: @escaping @MainActor () -> Bool = { RunningWorkoutCenter.shared.running != nil },
@@ -102,6 +106,7 @@ final class SyncRun {
         self.context = context
         self.server = server
         self.files = files
+        self.device = device
         self.build = build
         self.calendar = calendar
         self.isTraining = isTraining
@@ -139,6 +144,14 @@ final class SyncRun {
         try load()
         guard var anchor else { return }
         anchor.confirmed = deletions
+        try keep(anchor)
+    }
+
+    /// The user's no: the next run brings back what would have gone.
+    func refuse(_ deletions: DeletionBrake.Deletions) throws {
+        try load()
+        guard var anchor else { return }
+        anchor.refuse(deletions)
         try keep(anchor)
     }
 
@@ -220,7 +233,7 @@ final class SyncRun {
             try after(.stamped)
 
             if let plan {
-                if plan.needsConfirmation { return .ended(.needsConfirmation(plan.deletions)) }
+                if let question = plan.question { return .ended(.needsConfirmation(question)) }
                 let photos = try photosToFetch(for: plan)
                 guard photos.isEmpty else {
                     try await fetchPhotos(photos)
@@ -236,10 +249,12 @@ final class SyncRun {
     /// What this run goes on from: the anchor with what changed here since,
     /// or the first one; nil where that takes the user's word.
     private func begin(with state: Fetched, store: SyncDocument, _ choice: SyncAnchor.Choice?) -> SyncAnchor? {
-        SyncAnchor.begin(
+        var next = SyncAnchor.begin(
             from: anchor, datasetId: state.datasetId, etag: state.etag, document: state.document, isKnown: state.isUnchanged,
             store: store, withHealthData: withHealthData(), choice: choice, at: now()
         )
+        next?.become(device)
+        return next
     }
 
     // MARK: The store
@@ -293,6 +308,10 @@ final class SyncRun {
             isLoaded = true
         }
         try settle()
+        if var anchor, anchor.device != device {
+            anchor.become(device)
+            try keep(anchor)
+        }
     }
 
     /// Brings to its end what a run left open, however far it got.

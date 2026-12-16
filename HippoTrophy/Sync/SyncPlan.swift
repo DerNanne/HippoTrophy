@@ -8,9 +8,8 @@ nonisolated struct SyncPlan {
     let held: SyncDocument
     let target: SyncDocument
     let report: DocumentMerge.Report
-    let deletions: DeletionBrake.Deletions
-    /// Whether the user has to say yes first.
-    let needsConfirmation: Bool
+    /// What the user has to say yes to first.
+    let question: DeletionBrake.Deletions?
     /// The anchor once the store says `target`, all but its reading.
     private let anchor: SyncAnchor
 
@@ -56,9 +55,8 @@ nonisolated struct SyncPlan {
         self.held = held
         self.target = target
         self.anchor = next
-        self.deletions = deletions
         report = outcome.report
-        needsConfirmation = !DeletionBrake.lets(deletions, confirmed: anchor.confirmed, here: held, onServer: server)
+        question = DeletionBrake.question(about: deletions, confirmed: anchor.confirmed, here: held, onServer: server)
     }
 
     /// Whether this device may and can put the record into its store.

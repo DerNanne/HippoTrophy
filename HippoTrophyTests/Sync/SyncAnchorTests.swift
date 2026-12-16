@@ -434,7 +434,7 @@ struct SyncAnchorTests {
         #expect(result.gyms.isEmpty && result.workouts == store.workouts)
         #expect(result.measurements == [Cases.d(1): measured(100)])
         #expect(result.catalogSettings.keys.sorted() == ["hover-press"])
-        #expect(!plan.needsConfirmation && !plan.changesStore)
+        #expect(plan.question == nil && !plan.changesStore)
     }
 
     // MARK: What a run would delete

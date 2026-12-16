@@ -19,6 +19,7 @@ struct SyncRunRandomTests {
         let devices: [Device]
         let users: [SyncTestUser]
         var random: SyncTestRandom
+        private let refuses: Bool
         private(set) var diary: [String] = []
         /// Whether something was done there that the server may not know.
         private var isDirty = [true, true]
@@ -32,6 +33,7 @@ struct SyncRunRandomTests {
                 SyncTestUser(devices[index], seed: seed * 10 + index, share: shares ? SyncTestUser.Share(number: UInt8(index)) : nil)
             }
             random = SyncTestRandom(seed: seed * 10 + 7)
+            refuses = !shares
         }
 
         func act(_ index: Int) throws {
@@ -51,6 +53,7 @@ struct SyncRunRandomTests {
         /// app or by a save that fails, and in which the user may go on.
         func run(_ index: Int, breaks: Bool, actsDuring: Bool) async throws {
             let device = devices[index]
+            var refused = false
             let revision = server.revision
             let wasDirty = isDirty[index]
             let quitAfter = breaks && random.chance(50) ? Int.random(in: 1...12, using: &random) : 0
@@ -87,12 +90,21 @@ struct SyncRunRandomTests {
             do {
                 var outcome = try await device.run.run()
                 while case .needsConfirmation(let deletions) = outcome {
-                    try device.run.confirm(deletions)
+                    // Where each has records of their own, what they did to
+                    // them has to stand.
+                    if refuses, random.chance(50) {
+                        refused = true
+                        try device.run.refuse(deletions)
+                        brokenOff["a no", default: 0] += 1
+                        diary.append("\(index): no to \(deletions.here.count) here, \(deletions.onServer.count) there")
+                    } else {
+                        try device.run.confirm(deletions)
+                    }
                     outcome = try await device.run.run()
                 }
                 #expect(outcome == .synced, "\(diary.joined(separator: "\n"))")
                 diary.append("\(index): synced, revision \(server.revision)")
-                if !wasDirty && asked > 0 && actsAt == 0 {
+                if !wasDirty && !refused && asked > 0 && actsAt == 0 {
                     #expect(server.revision == revision, "wrote without a change\n\(diary.joined(separator: "\n"))")
                 }
                 isDirty[index] = actsAt > 0 && actsAt <= asked
@@ -176,6 +188,8 @@ struct SyncRunRandomTests {
         let world = try World(seed: seed, shares: false)
         // Now and then one of them is to have no health data, for a while.
         world.devices[1].withHealthData = !seed.isMultiple(of: 3)
+        // Every other time there is enough for the sync to ask about what goes.
+        if seed.isMultiple(of: 2) { try world.users[0].makeALot() }
         for index in [0, 1] {
             for _ in 0..<8 { try world.act(index) }
             try await world.run(index, breaks: false, actsDuring: false)
