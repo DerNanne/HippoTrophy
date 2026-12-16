@@ -4,6 +4,10 @@ import SwiftData
 /// Settings → Sync: connecting a WebDAV server of the user's own, what the
 /// last upload did, and turning it off again.
 struct SyncSettingsView: View {
+    /// Beside the server it is the backup it always was. Alone it keeps the
+    /// name people know.
+    static let title: LocalizedStringKey = ServerCenter.isOffered ? "WebDAV Backup" : "Sync"
+
     @Environment(\.modelContext) private var modelContext
     private let center = SyncCenter.shared
 
@@ -33,7 +37,7 @@ struct SyncSettingsView: View {
                 setup
             }
         }
-        .navigationTitle("Sync")
+        .navigationTitle(Self.title)
         .navigationBarTitleDisplayMode(.inline)
         // A warning about what was typed goes once it is typed anew.
         .onChange(of: [address, user, password]) { connectProblem = nil }

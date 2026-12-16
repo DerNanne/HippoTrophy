@@ -96,6 +96,8 @@ struct GymDetailView: View {
         .navigationTitle(GymChoices.newName(name, among: otherNames) ?? gym.name)
         .onAppear { name = gym.name }
         .onDisappear(perform: rename)
+        .holdsSync()
+        .leavesOnceGone(gym)
         // The same sheet as under Machines, this gym ticked: one form for
         // a new machine, with its photo and the other gyms it stands in.
         .sheet(isPresented: $naming) { NewMachineSheet(standingIn: gym) }

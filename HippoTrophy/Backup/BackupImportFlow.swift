@@ -160,6 +160,7 @@ private struct BackupImportFlow: ViewModifier {
             SyncCenter.shared.adoptServerBackup(etag: etag)
             SyncCenter.shared.syncInBackground(.automatic, in: modelContext)
         }
+        ServerCenter.shared.syncAfterChanges()
         announceImport = true
         report(summary.message)
     }

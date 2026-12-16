@@ -19,6 +19,15 @@ nonisolated enum ServerProblem: Error, Equatable {
     case tooLarge
     /// What came from the server is not what it should be.
     case unreadable
+    /// It has too much to do, or other devices keep writing.
+    case busy
+    /// What this iPhone remembers of the server is damaged, or an older
+    /// version of the app left it.
+    case forgotten
+    /// The keychain gives nothing out, or takes nothing.
+    case keychain
+    /// A photo is on none of the two.
+    case photoGone
     case refused(status: Int, reason: String?)
     case other(String)
 
@@ -29,6 +38,9 @@ nonisolated enum ServerProblem: Error, Equatable {
         case let error as URLError: .connection(SyncProblem.from(error))
         case is Gzip.Problem, SyncDocument.ReadError.unreadable, SyncRun.Problem.wrongPhoto: .unreadable
         case SyncDocument.ReadError.tooNew: .appTooOld
+        case is SyncFiles.Problem: .forgotten
+        case is KeychainEntry.Failure: .keychain
+        case SyncRun.Problem.photosMissing: .photoGone
         default: .other(error.localizedDescription)
         }
     }
@@ -59,6 +71,14 @@ extension ServerProblem: LocalizedError {
             "The server does not take this much data. Whoever runs it can raise the limit."
         case .unreadable:
             "What the server sent could not be read. Nothing on this iPhone was changed."
+        case .busy:
+            "The server has a lot to do right now. The app tries again the next time it opens."
+        case .forgotten:
+            "What this iPhone remembers of the server could not be read. Disconnect and connect again. Nothing is lost."
+        case .keychain:
+            "The keychain of this iPhone did not answer. The app tries again the next time it opens."
+        case .photoGone:
+            "A photo is neither on this iPhone nor on the server any more. Choose it again for its exercise or machine to go on syncing."
         case .refused(let status, let reason):
             "The server answered with error \(status)\(reason.map { " (\($0))" } ?? ""). The app tries again the next time it opens."
         case .other(let text):

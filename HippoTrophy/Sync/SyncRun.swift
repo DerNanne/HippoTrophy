@@ -14,7 +14,8 @@ final class SyncRun {
     enum Outcome: Equatable {
         /// Both hold the same now.
         case synced
-        /// A workout is being trained: nothing is looked at, fetched or sent.
+        /// A workout is being trained, or something edited that rests on what
+        /// the store says: nothing is looked at, fetched or sent.
         case resting
         /// Both this device and the server have data, and neither began with
         /// the other's: whose stand is the user's to say.
@@ -54,7 +55,7 @@ final class SyncRun {
     private let device: SyncID
     private let build: Int
     private let calendar: () -> Calendar
-    private let isTraining: @MainActor () -> Bool
+    private let isResting: @MainActor () -> Bool
     private let withHealthData: @MainActor () -> Bool
     private let now: () -> Date
     private let pause: (Duration) async throws -> Void
@@ -63,6 +64,8 @@ final class SyncRun {
     private let save: () throws -> Void
 
     private var isRunning = false
+    /// What each side has, where the last run stopped for the user to choose.
+    private(set) var stands: (here: SyncStand, onServer: SyncStand)?
     /// As it is in the file, once it was read.
     private var anchor: SyncAnchor?
     private var isLoaded = false
@@ -95,7 +98,7 @@ final class SyncRun {
         device: SyncID,
         build: Int,
         calendar: @escaping () -> Calendar = { .current },
-        isTraining: @escaping @MainActor () -> Bool = { RunningWorkoutCenter.shared.running != nil },
+        isResting: @escaping @MainActor () -> Bool,
         withHealthData: @escaping @MainActor () -> Bool,
         now: @escaping () -> Date = { .now },
         pause: @escaping (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
@@ -109,7 +112,7 @@ final class SyncRun {
         self.device = device
         self.build = build
         self.calendar = calendar
-        self.isTraining = isTraining
+        self.isResting = isResting
         self.withHealthData = withHealthData
         self.now = now
         self.pause = pause
@@ -136,7 +139,7 @@ final class SyncRun {
     /// and when the app goes away, so that a change carries about the time it
     /// was made.
     func stamp() throws {
-        guard !isTraining() else { return }
+        guard !isResting() else { return }
         try load()
         guard var anchor else { return }
         let look = try look()
@@ -161,6 +164,12 @@ final class SyncRun {
         try keep(anchor)
     }
 
+    /// Deletions a run stopped for, by name: each as the side that still has
+    /// it knows it.
+    func lists(of deletions: DeletionBrake.Deletions) -> (here: DeletionList, onServer: DeletionList) {
+        (DeletionList(deletions.here, in: anchor?.held ?? SyncDocument()), DeletionList(deletions.onServer, in: anchor?.base ?? SyncDocument()))
+    }
+
     /// - Parameter choice: the user's answer to `needsChoice`; looked at only
     ///   where the question still stands.
     func run(choosing choice: SyncAnchor.Choice? = nil) async throws -> Outcome {
@@ -181,7 +190,7 @@ final class SyncRun {
     private func rounds(_ choice: SyncAnchor.Choice?) async throws -> Outcome {
         for round in 0..<Self.rounds {
             if round >= Self.quickRounds { try await pause(.seconds(2)) }
-            guard !isTraining() else { return .resting }
+            guard !isResting() else { return .resting }
             try await loadAside()
             try load()
             let state = try await fetch()
@@ -229,9 +238,13 @@ final class SyncRun {
     /// anew.
     private func bringIn(_ state: Fetched, _ choice: SyncAnchor.Choice?) async throws -> Next {
         while true {
-            guard !isTraining() else { return .ended(.resting) }
-            guard var anchor = begin(with: state, store: try look(), choice) else { return .ended(.needsChoice) }
+            guard !isResting() else { return .ended(.resting) }
+            let store = try look()
             let server = state.document ?? SyncDocument()
+            guard var anchor = begin(with: state, store: store, choice) else {
+                stands = (SyncStand(of: store.document), SyncStand(of: server))
+                return .ended(.needsChoice)
+            }
             // Before anything is kept: where the two cannot be merged, the
             // user's choice was none.
             let isSame = state.isUnchanged && !anchor.hasNews && anchor.withheld.isEmpty
@@ -409,7 +422,7 @@ final class SyncRun {
     }
 
     private func fetchPhotos(_ hashes: Set<String>) async throws {
-        for hash in hashes.sorted() where !isTraining() {
+        for hash in hashes.sorted() where !isResting() {
             let data = try await server.photo(hash)
             guard DocumentReader.hash(of: data) == hash else { throw Problem.wrongPhoto(hash) }
             try files.keepPhoto(data, hash: hash)
@@ -421,7 +434,7 @@ final class SyncRun {
         guard !hashes.isEmpty else { return }
         let photos = try storedPhotos(hashes)
         guard photos.count == hashes.count else { throw Problem.photosMissing(hashes.subtracting(photos.keys)) }
-        for (hash, data) in photos.sorted(by: { $0.key < $1.key }) where !isTraining() {
+        for (hash, data) in photos.sorted(by: { $0.key < $1.key }) where !isResting() {
             try await server.putPhoto(data, hash: hash)
             try after(.sentPhoto)
         }
@@ -451,7 +464,7 @@ final class SyncRun {
         )
         var asked: Set<String> = []
         while true {
-            guard !isTraining() else { return .resting }
+            guard !isResting() else { return .resting }
             let answer = try await server.write(write)
             try after(.sentDocument)
             switch answer {

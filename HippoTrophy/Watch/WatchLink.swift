@@ -162,6 +162,7 @@ final class WatchLink: NSObject {
         // watch had handed over what it measured.
         if bringsMeasurement, RunningWorkoutCenter.shared.running == nil {
             SyncCenter.shared.syncInBackground(.automatic, in: context)
+            ServerCenter.shared.syncAfterChanges()
         }
         schedulePublish()
     }

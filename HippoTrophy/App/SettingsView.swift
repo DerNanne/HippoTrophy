@@ -104,6 +104,10 @@ nonisolated enum SettingsKey {
     /// Unset means sync is off. The password is in the keychain.
     static let syncServer = "syncServer"
     static let syncUser = "syncUser"
+    /// The address of the user's HippoTrophy server. Unset means there is
+    /// none. What it gave for the password is in the keychain.
+    static let server = "server"
+    static let serverUser = "serverUser"
 }
 
 /// The first page of Settings: short, with whatever takes more than a row on a
@@ -129,6 +133,13 @@ struct SettingsView: View {
         let center = SyncCenter.shared
         guard center.isOn else { return "Off" }
         return center.state.foreignBackupOnServer ? "Waiting for You" : "On"
+    }
+
+    private var serverStatus: String {
+        let center = ServerCenter.shared
+        guard center.isOn else { return "Off" }
+        if center.state.isSignedOut { return "Signed Out" }
+        return center.waitsForUser ? "Waiting for You" : "On"
     }
 
     var body: some View {
@@ -179,10 +190,17 @@ struct SettingsView: View {
                             )
                         }
                     }
+                    if ServerCenter.isOffered {
+                        NavigationLink {
+                            ServerSettingsView()
+                        } label: {
+                            connection("Server", systemImage: "server.rack", status: serverStatus)
+                        }
+                    }
                     NavigationLink {
                         SyncSettingsView()
                     } label: {
-                        connection("Sync", systemImage: "arrow.triangle.2.circlepath", status: syncStatus)
+                        connection(SyncSettingsView.title, systemImage: "arrow.triangle.2.circlepath", status: syncStatus)
                     }
                 }
 

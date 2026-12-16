@@ -5,13 +5,16 @@ import SwiftData
 struct HippoTrophyApp: App {
     @UIApplicationDelegateAdaptor private var orientationLock: OrientationLock
     @Environment(\.scenePhase) private var scenePhase
-    /// The store, with the catalog brought in before anything reads it, and
+    /// The store, with a run of the sync that the end of the app broke off
+    /// brought in order first, the catalog brought in before anything else
+    /// reads it, and
     /// the own exercises settled the first time after the update that
     /// brought bilateral and unilateral, every own exercise never used
     /// dropped once more with build 22, and any undecided one never used
     /// dropped every time after. Any of them failing leaves the app as it
     /// was, not unusable.
     private let store = Result { try AppSchema.openStore() }.map { container in
+        if !HippoTrophyApp.hostsTests { ServerCenter.shared.start(with: container) }
         try? CatalogSync.run(in: container.mainContext)
         try? SidesSettlement.runOnce(in: container.mainContext)
         try? SidesSettlement.dropUnusedOnce(in: container.mainContext)
@@ -55,6 +58,7 @@ struct HippoTrophyApp: App {
                     .onChange(of: RunningWorkoutCenter.shared.running == nil) { _, ended in
                         guard ended, !Self.hostsTests else { return }
                         SyncCenter.shared.syncInBackground(.automatic, in: container.mainContext)
+                        ServerCenter.shared.syncAfterChanges()
                         askForWhatIsNewInHealth()
                     }
             case .failure(let error):
@@ -80,6 +84,11 @@ struct HippoTrophyApp: App {
     /// if the last upload failed, or takes what the web app left in the inbox.
     private func sync(on phase: ScenePhase, in context: ModelContext) {
         guard !Self.hostsTests else { return }
+        switch phase {
+        case .background: ServerCenter.shared.syncAfterChanges()
+        case .active: ServerCenter.shared.syncWhatCame()
+        default: break
+        }
         let center = SyncCenter.shared
         switch phase {
         case .background: center.syncInBackground(.automatic, in: context)

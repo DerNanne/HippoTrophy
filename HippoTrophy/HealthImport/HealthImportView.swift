@@ -80,7 +80,10 @@ struct HealthImportView: View {
                 Button {
                     Task {
                         await model.importPicked(into: modelContext, runningID: runningID)
-                        if model.outcome != nil { SyncCenter.shared.syncInBackground(.automatic, in: modelContext) }
+                        if model.outcome != nil {
+                            SyncCenter.shared.syncInBackground(.automatic, in: modelContext)
+                            ServerCenter.shared.syncAfterChanges()
+                        }
                     }
                 } label: {
                     Text("Import \(CountFormat.text(model.picked.count, "Workout", "Workouts"))")

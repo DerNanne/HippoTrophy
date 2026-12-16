@@ -145,6 +145,7 @@ struct WorkoutDetailView: View {
             ExerciseHistoryView(exerciseName: exercise.name, identity: exercise.identity, currentSessionID: session.id)
         }
         .onAppear(perform: loadNamesWithHistory)
+        .leavesOnceGone(session)
         .task(id: HealthKeeper.shared.revision) {
             guard !session.isTemplate else { return }
             isInHealth = await !HealthKeeper.shared.inHealth([session.id]).isEmpty

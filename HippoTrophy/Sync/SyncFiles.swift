@@ -88,6 +88,11 @@ nonisolated struct SyncFiles {
         try remove(photoFolder)
     }
 
+    /// The server is not this device's any more: nothing of it is kept.
+    func dropAll() throws {
+        try remove(folder)
+    }
+
     // MARK: -
 
     /// Just the version: read first, so that a file of another one is never

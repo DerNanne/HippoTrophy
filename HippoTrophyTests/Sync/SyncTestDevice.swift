@@ -86,7 +86,7 @@ final class SyncTestDevice {
     private func startRun() {
         run = SyncRun(
             context: context, server: line, files: files, device: id, build: build, calendar: { WebExport.calendar },
-            isTraining: { [unowned self] in isTraining }, withHealthData: { [unowned self] in withHealthData },
+            isResting: { [unowned self] in isTraining }, withHealthData: { [unowned self] in withHealthData },
             now: { [clock] in clock.now }, pause: { [unowned self] _ in pauses += 1 },
             tell: { [unowned self] in told.append($0) }, after: { [unowned self] in try after($0) },
             save: { [unowned self] in
