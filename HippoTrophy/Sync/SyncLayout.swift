@@ -58,38 +58,15 @@ nonisolated struct SyncLayout: Equatable {
 
     // MARK: - The address
 
-    enum AddressProblem: Error, Equatable {
-        case empty
-        case notHTTPS
-        case invalid
-    }
+    typealias AddressProblem = ServerAddress.Problem
 
-    /// The address the user typed. Without a scheme it is taken as HTTPS;
-    /// with `http` it is refused, because the password would cross the
-    /// network as it is.
+    /// The address the user typed, as `ServerAddress` takes it.
     static func parse(_ text: String) -> Result<SyncLayout, AddressProblem> {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return .failure(.empty) }
-        let withScheme = trimmed.contains("://") ? trimmed : "https://" + trimmed
-        guard var parts = URLComponents(string: withScheme), let scheme = parts.scheme?.lowercased() else {
-            return .failure(.invalid)
-        }
-        guard scheme == "https" else { return .failure(.notHTTPS) }
-        guard let host = parts.host, !host.isEmpty, parts.user == nil, parts.password == nil,
-              parts.query == nil, parts.fragment == nil
-        else { return .failure(.invalid) }
-        parts.scheme = "https"
-        // One trailing slash, so the folder is appended inside the path the
-        // user gave and not beside its last part.
-        if !parts.path.hasSuffix("/") { parts.path += "/" }
-        guard let url = parts.url else { return .failure(.invalid) }
-        return .success(SyncLayout(server: url))
+        ServerAddress.parse(text).map { SyncLayout(server: $0.url) }
     }
-}
 
-extension SyncLayout.AddressProblem: LocalizedError {
-    var errorDescription: String? {
-        switch self {
+    static func says(_ problem: AddressProblem) -> String {
+        switch problem {
         case .empty: "Enter the address of your WebDAV folder."
         case .notHTTPS: "The address has to start with https://. Over plain http, your password would cross the network unprotected."
         case .invalid: "This is not an address the app can use. It looks like https://cloud.example.com/remote.php/dav/files/alex/."

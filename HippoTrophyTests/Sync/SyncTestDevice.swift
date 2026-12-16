@@ -32,7 +32,7 @@ final class SyncTestDevice {
 
     /// With the catalog in its store, as a new installation has it, and
     /// nothing of the user's.
-    init(on server: MemorySyncServer, clock: SyncTestClock) throws {
+    init(on server: any SyncServer, clock: SyncTestClock) throws {
         line = SyncLine(to: server)
         self.clock = clock
         folder = FileManager.default.temporaryDirectory.appending(path: "sync-\(UUID().uuidString)", directoryHint: .isDirectory)

@@ -78,7 +78,7 @@ extension SyncProblem: LocalizedError {
         case .noBackupOnServer:
             "There is no backup on the server yet. It gets one the first time a device connected to it uploads."
         case .address(let problem):
-            problem.localizedDescription
+            SyncLayout.says(problem)
         case .server(let code):
             "The server answered with error \(code). The app tries again the next time it opens."
         case .other(let text):

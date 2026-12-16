@@ -5,7 +5,7 @@ import Foundation
 /// The server of `web/server`, in memory and for one account: the same
 /// checks in the same order, a new tag with every write.
 @MainActor
-final class MemorySyncServer {
+final class MemorySyncServer: SyncServer {
     var datasetId = SyncID(UUID())
     private(set) var document: Data?
     private(set) var revision = 0
@@ -33,6 +33,15 @@ final class MemorySyncServer {
         document = write.document
         revision += 1
         return .stored(etag: etag!)
+    }
+
+    func photos() -> Set<String> {
+        Set(storedPhotos.keys)
+    }
+
+    func photo(_ hash: String) throws -> Data {
+        guard let data = storedPhotos[hash] else { throw SyncServerError.noSuchPhoto(hash) }
+        return data
     }
 
     func putPhoto(_ data: Data, hash: String) {
@@ -82,7 +91,7 @@ final class SyncLine: SyncServer {
         case fetch, write, photos, photo(String), putPhoto(String)
     }
 
-    let server: MemorySyncServer
+    let server: any SyncServer
     private(set) var requests: [Request] = []
     /// Throwing here loses the request …
     var before: (Request) throws -> Void = { _ in }
@@ -91,7 +100,7 @@ final class SyncLine: SyncServer {
     /// What comes for every photo asked for.
     var photoInstead: Data?
 
-    init(to server: MemorySyncServer) {
+    init(to server: any SyncServer) {
         self.server = server
     }
 
@@ -99,35 +108,35 @@ final class SyncLine: SyncServer {
         requests = []
     }
 
-    private func ask<Answer>(_ request: Request, _ answer: () throws -> Answer) async throws -> Answer {
+    private func ask<Answer>(_ request: Request, _ answer: () async throws -> Answer) async throws -> Answer {
         requests.append(request)
         await Task.yield()
         try before(request)
-        let answer = try answer()
+        let answer = try await answer()
         try after(request)
         return answer
     }
 
     func fetch(unless etag: String?) async throws -> SyncServerState {
-        try await ask(.fetch) { server.fetch(unless: etag) }
+        try await ask(.fetch) { try await server.fetch(unless: etag) }
     }
 
     func write(_ write: SyncWrite) async throws -> SyncWriteAnswer {
-        try await ask(.write) { server.write(write) }
+        try await ask(.write) { try await server.write(write) }
     }
 
     func photos() async throws -> Set<String> {
-        try await ask(.photos) { Set(server.storedPhotos.keys) }
+        try await ask(.photos) { try await server.photos() }
     }
 
     func photo(_ hash: String) async throws -> Data {
         try await ask(.photo(hash)) {
-            guard let data = server.storedPhotos[hash] else { throw SyncServerError.noSuchPhoto(hash) }
+            let data = try await server.photo(hash)
             return photoInstead ?? data
         }
     }
 
     func putPhoto(_ data: Data, hash: String) async throws {
-        try await ask(.putPhoto(hash)) { server.putPhoto(data, hash: hash) }
+        try await ask(.putPhoto(hash)) { try await server.putPhoto(data, hash: hash) }
     }
 }
