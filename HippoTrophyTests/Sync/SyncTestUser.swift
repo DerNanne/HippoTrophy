@@ -112,8 +112,15 @@ final class SyncTestUser {
         }
     }
 
+    /// Workouts of many weeks, for `clearOut` to have something to do.
+    func makeALot() throws {
+        for _ in 0..<8 { _ = try makeWorkout() }
+        diary.append("made eight workouts")
+        try device.save()
+    }
+
     private func attempt() throws -> String? {
-        switch Int.random(in: 0..<30, using: &random) {
+        switch Int.random(in: 0..<31, using: &random) {
         case 0...2: return try makeWorkout()
         case 3...8: return try changeWorkout()
         case 9: return try deleteWorkout()
@@ -127,6 +134,7 @@ final class SyncTestUser {
         case 23, 24: return try changeMachine()
         case 25: return try makeGym()
         case 26, 27: return try changeGym()
+        case 30: return try clearOut()
         default: return try setCatalogExercise()
         }
     }
@@ -182,6 +190,14 @@ final class SyncTestUser {
         guard let workout = try workout() else { return nil }
         context.delete(workout)
         return "deleted workout"
+    }
+
+    /// Enough at once for the sync to ask about it.
+    private func clearOut() throws -> String? {
+        let workouts = try device.workouts.filter { mine($0.id) }
+        guard workouts.count >= 5 else { return nil }
+        for workout in workouts.dropLast() { context.delete(workout) }
+        return "deleted \(workouts.count - 1) workouts"
     }
 
     private func measureWorkout() throws -> String? {

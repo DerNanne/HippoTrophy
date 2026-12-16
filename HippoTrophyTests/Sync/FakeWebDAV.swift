@@ -179,7 +179,7 @@ final class FakeWebDAVProtocol: URLProtocol {
     override func stopLoading() {}
 
     /// A body handed to URLSession reaches a protocol as a stream.
-    private static func body(of request: URLRequest) -> Data {
+    static func body(of request: URLRequest) -> Data {
         if let body = request.httpBody { return body }
         guard let stream = request.httpBodyStream else { return Data() }
         stream.open()

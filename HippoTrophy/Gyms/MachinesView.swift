@@ -110,6 +110,8 @@ struct MachineDetailView: View {
         .navigationTitle(GymChoices.newName(name, among: otherNames) ?? machine.name)
         .onAppear { name = machine.name }
         .onDisappear(perform: rename)
+        .holdsSync()
+        .leavesOnceGone(machine)
     }
 
     /// Straight onto the machine, like the gyms it stands in: this page has

@@ -72,6 +72,7 @@ struct CatalogReviewDetailView: View {
                             moveButton(to: target)
                         }
                         .navigationTitle("Move To")
+                        .holdsSync()
                     }
                 }
             }
@@ -95,6 +96,8 @@ struct CatalogReviewDetailView: View {
         }
         .navigationTitle(definition.name)
         .navigationBarTitleDisplayMode(.inline)
+        .holdsSync()
+        .leavesOnceGone(definition)
         .confirmationDialog(confirmationTitle, isPresented: Binding(get: { pendingTarget != nil }, set: { if !$0 { pendingTarget = nil } }), titleVisibility: .visible) {
             Button("Move") { move() }
             Button("Cancel", role: .cancel) { pendingTarget = nil }

@@ -17,6 +17,8 @@ final class SyncTestDevice {
     /// context may outlive its device for a moment, and look for its store.
     private var folder: URL
     private let clock: SyncTestClock
+    /// In its keychain: not in a copy of its files.
+    private let id: SyncID
     private(set) var context: ModelContext
     private(set) var run: SyncRun!
 
@@ -32,13 +34,28 @@ final class SyncTestDevice {
 
     /// With the catalog in its store, as a new installation has it, and
     /// nothing of the user's.
-    init(on server: MemorySyncServer, clock: SyncTestClock) throws {
+    init(on server: any SyncServer, clock: SyncTestClock) throws {
         line = SyncLine(to: server)
         self.clock = clock
+        id = SyncID(UUID())
         folder = FileManager.default.temporaryDirectory.appending(path: "sync-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.copyItem(at: Self.newInstallation.get(), to: folder)
         context = try Self.open(folder)
         startRun()
+    }
+
+    /// A new iPhone set up from the backup of another: all of its files, and
+    /// nothing from its keychain.
+    init(fromBackupOf other: SyncTestDevice) throws {
+        line = SyncLine(to: other.line.server)
+        clock = other.clock
+        id = SyncID(UUID())
+        folder = FileManager.default.temporaryDirectory.appending(path: "sync-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try other.save()
+        try FileManager.default.copyItem(at: other.folder, to: folder)
+        context = try Self.open(folder)
+        startRun()
+        try run.recover()
     }
 
     /// Saved when the test says so, and not by itself.
@@ -68,8 +85,8 @@ final class SyncTestDevice {
 
     private func startRun() {
         run = SyncRun(
-            context: context, server: line, files: files, build: build, calendar: { WebExport.calendar },
-            isTraining: { [unowned self] in isTraining }, withHealthData: { [unowned self] in withHealthData },
+            context: context, server: line, files: files, device: id, build: build, calendar: { WebExport.calendar },
+            isResting: { [unowned self] in isTraining }, withHealthData: { [unowned self] in withHealthData },
             now: { [clock] in clock.now }, pause: { [unowned self] _ in pauses += 1 },
             tell: { [unowned self] in told.append($0) }, after: { [unowned self] in try after($0) },
             save: { [unowned self] in

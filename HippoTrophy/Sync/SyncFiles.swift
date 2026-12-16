@@ -48,6 +48,12 @@ nonisolated struct SyncFiles {
         try remove(nextFile)
     }
 
+    /// Whether a run left something to finish: the next anchor, or news
+    /// nobody told.
+    var hasOpenEnds: Bool {
+        [nextFile, newsFile].contains { FileManager.default.fileExists(atPath: $0.path(percentEncoded: false)) }
+    }
+
     // MARK: News
 
     func news() throws -> SyncNews? {
@@ -80,6 +86,11 @@ nonisolated struct SyncFiles {
 
     func dropPhotos() throws {
         try remove(photoFolder)
+    }
+
+    /// The server is not this device's any more: nothing of it is kept.
+    func dropAll() throws {
+        try remove(folder)
     }
 
     // MARK: -

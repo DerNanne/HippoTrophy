@@ -55,6 +55,9 @@ private struct BackupImportFlow: ViewModifier {
     @State private var showAlert = false
     /// Set by an import: when its message closes, `backupImported` goes out.
     @State private var announceImport = false
+    /// Holds the sync while a plan is waiting for its answer: what a run
+    /// brought meanwhile would be brought in a second time.
+    @State private var hold = UUID()
 
     func body(content: Content) -> some View {
         content
@@ -68,6 +71,7 @@ private struct BackupImportFlow: ViewModifier {
                     ImportBackupView(file: pending.package.file, missingPhotoCount: pending.package.missingPhotoCount, plan: pending.plan, choice: $importChoice)
                 }
             }
+            .onDisappear { OpenEdits.shared.release(hold) }
             .onChange(of: showAlert) { _, isShown in
                 guard !isShown, announceImport else { return }
                 announceImport = false
@@ -112,6 +116,7 @@ private struct BackupImportFlow: ViewModifier {
                 knownTemplateIDs: Set(templates.map(\.id))
             )
             pending = (package, plan, incoming.source)
+            OpenEdits.shared.hold(hold)
             showImportOptions = true
         } catch let refused as BackupReadError {
             report(refused.localizedDescription, mail: refused.supportMail)
@@ -121,6 +126,8 @@ private struct BackupImportFlow: ViewModifier {
     }
 
     private func performImportIfChosen() {
+        // All that follows is done in one go.
+        OpenEdits.shared.release(hold)
         guard let pending, let choice = importChoice else {
             self.pending = nil
             return
@@ -160,6 +167,7 @@ private struct BackupImportFlow: ViewModifier {
             SyncCenter.shared.adoptServerBackup(etag: etag)
             SyncCenter.shared.syncInBackground(.automatic, in: modelContext)
         }
+        ServerCenter.shared.syncAfterChanges()
         announceImport = true
         report(summary.message)
     }

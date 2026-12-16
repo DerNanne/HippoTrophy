@@ -21,11 +21,17 @@ nonisolated enum DeletionBrake {
         var onServer: Set<SyncRecord> = []
     }
 
-    /// Whether the run may go on. A yes covers what it was said to: where
-    /// more has gone since, it is asked again.
-    static func lets(_ deletions: Deletions, confirmed: Deletions, here: SyncDocument, onServer: SyncDocument) -> Bool {
-        (!isTooMuch(deletions.here, of: here) || deletions.here.isSubset(of: confirmed.here))
-            && (!isTooMuch(deletions.onServer, of: onServer) || deletions.onServer.isSubset(of: confirmed.onServer))
+    /// What the user has to say yes to before the run may go on; nil where
+    /// that is nothing. Only the side on which it is too much: the few that
+    /// go on the other one are nobody's question. A yes covers what it was
+    /// said to: where more has gone since, it is asked again.
+    static func question(about deletions: Deletions, confirmed: Deletions, here: SyncDocument, onServer: SyncDocument) -> Deletions? {
+        var question = Deletions()
+        if isTooMuch(deletions.here, of: here), !deletions.here.isSubset(of: confirmed.here) { question.here = deletions.here }
+        if isTooMuch(deletions.onServer, of: onServer), !deletions.onServer.isSubset(of: confirmed.onServer) {
+            question.onServer = deletions.onServer
+        }
+        return question == Deletions() ? nil : question
     }
 
     /// What is in `before` and not in `after`. A record that went into

@@ -30,6 +30,9 @@ nonisolated struct SyncAnchor: Codable, Equatable {
     var base: SyncDocument
     var own: SyncDocument
     var reading: SyncDocument
+    /// Where the store was in its history when it read as `reading`; nil
+    /// where nobody knows, and it has to be read to find out.
+    var mark: StoreMark?
     /// Records of `own` that did not go into the store, which holds what
     /// `reading` says instead: what was measured, on a device that is to
     /// have no health data, and what was set on a catalog exercise this app
@@ -178,6 +181,43 @@ nonisolated struct SyncAnchor: Codable, Equatable {
         self.etag = etag
         sent = []
         confirmed = DeletionBrake.Deletions()
+    }
+
+    /// This file was another device's: an iPhone set up from its backup has
+    /// it too. Under one name, each would take the other's writes for its
+    /// own. What was sent and not answered was the other's to hear about.
+    mutating func become(_ device: SyncID) {
+        guard device != self.device else { return }
+        self.device = device
+        sent = []
+    }
+
+    // MARK: A no to deletions
+
+    /// The user's no to what a run stopped for: the next one brings it back.
+    ///
+    /// What was deleted here is as the server has it again, and not in the
+    /// store yet. What the server no longer has counts as made here just now,
+    /// so it goes up again. What was measured goes with its workout. Only the
+    /// records themselves come back: a workout that lost its gym on the way
+    /// does not get it back with the gym.
+    /// - Parameter server: the document the question was about. The base is
+    ///   not enough: what was sent and never answered is not in it.
+    mutating func refuse(_ deletions: DeletionBrake.Deletions, server: SyncDocument) {
+        for record in Self.withMeasurements(deletions.onServer) where server.holds(record) && !own.holds(record) {
+            own.take(record, from: server)
+            withheld.insert(record)
+        }
+        let held = held
+        for record in Self.withMeasurements(deletions.here) where held.holds(record) {
+            own.take(record, from: held)
+            withheld.remove(record)
+            origins.note(record, from: SyncDocument())
+        }
+    }
+
+    private static func withMeasurements(_ records: Set<SyncRecord>) -> Set<SyncRecord> {
+        records.union(records.filter { $0.kind == .workouts }.map { SyncRecord(.measurements, $0.id) })
     }
 
     // MARK: A run broken off
