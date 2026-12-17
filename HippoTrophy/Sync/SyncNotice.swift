@@ -87,7 +87,12 @@ nonisolated struct SyncNotice: Codable, Equatable {
 
     // MARK: Apple Health
 
-    mutating func foundInHealth(_ workouts: Set<SyncID>) { leftInHealth.formUnion(workouts) }
+    /// A question, so it is shown even where the rest was closed already.
+    mutating func foundInHealth(_ workouts: Set<SyncID>) {
+        guard !workouts.isSubset(of: leftInHealth) else { return }
+        leftInHealth.formUnion(workouts)
+        isClosed = false
+    }
 
     /// - Parameter workouts: all that were asked about, but those that are
     ///   back since.

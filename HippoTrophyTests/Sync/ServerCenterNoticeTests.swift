@@ -315,9 +315,14 @@ struct ServerCenterNoticeTests {
         other.launch()
         await sync(other)
         #expect(other.center.notice?.leftInHealth == [])
+        other.center.closeNotice()
         other.shelf.isLocked = false
         await sync(other)
         #expect(other.center.notice?.leftInHealth == [SyncID(id)])
+        #expect(other.center.notice?.isClosed == false, "nobody saw the question yet")
+        other.center.closeNotice()
+        await sync(other)
+        #expect(other.center.notice?.isClosed == true)
     }
 
     /// The app is ended while it sends what it has, long after the store was
