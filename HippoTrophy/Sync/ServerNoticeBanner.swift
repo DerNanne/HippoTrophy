@@ -30,6 +30,9 @@ struct ServerNoticeBanner: View {
                 }
             }
         }
+        // Over a page the largest letters would leave nothing of it. The page
+        // with the details has them.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         // Here, not on the cards: taking back the last thing takes the card
         // away, and the page would go with it.
         .sheet(item: $page) { page in
@@ -50,7 +53,7 @@ struct ServerNoticeBanner: View {
     }
 
     private func card(_ notice: SyncNotice) -> some View {
-        // In the largest letters four lines would cover half the page.
+        // In large letters four lines would cover half the page.
         let summary = notice.summary(upTo: typeSize.isAccessibilitySize ? 1 : 4)
         return NoticeCard(title: "From Other Devices", systemImage: "arrow.triangle.2.circlepath", close: center.closeNotice) {
             if let question = notice.undoQuestion {
