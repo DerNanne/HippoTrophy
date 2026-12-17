@@ -50,7 +50,7 @@ struct ServerNoticeBanner: View {
 
     private func card(_ notice: SyncNotice) -> some View {
         let summary = notice.summary()
-        return NoticeCard(title: "From Your Other Devices", systemImage: "arrow.triangle.2.circlepath", close: center.closeNotice) {
+        return NoticeCard(title: "From Other Devices", systemImage: "arrow.triangle.2.circlepath", close: center.closeNotice) {
             if let question = notice.undoQuestion {
                 Button("Undo") { confirmsUndo = true }
                     .disabled(center.isSyncing)
@@ -74,7 +74,7 @@ struct ServerNoticeBanner: View {
 extension View {
     /// Asks before all that came is taken back: it goes to every device.
     func undoConfirmation(isPresented: Binding<Bool>, question: String) -> some View {
-        confirmationDialog("Take back what came from your other devices?", isPresented: isPresented, titleVisibility: .visible) {
+        confirmationDialog("Take back what came from other devices?", isPresented: isPresented, titleVisibility: .visible) {
             Button("Undo", role: .destructive) {
                 Task { await ServerCenter.shared.undo() }
             }

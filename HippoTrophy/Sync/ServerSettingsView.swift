@@ -161,9 +161,8 @@ private struct ServerConnectedSections: View {
             if let notice = center.notice {
                 NavigationLink {
                     ServerNoticeView()
-                        .looksAfterSync()
                 } label: {
-                    LabeledContent(ServerNoticeView.title, value: "\(notice.items.count)")
+                    LabeledContent("From Other Devices", value: "\(notice.items.count)")
                 }
             }
         } footer: {

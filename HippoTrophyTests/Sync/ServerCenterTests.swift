@@ -19,6 +19,7 @@ struct ServerCenterTests {
         var isLocked = Locked(false)
         var isTraining = false
         var isEditing = false
+        var isHeld = false
         var now = Date(timeIntervalSinceReferenceDate: 815_000_000)
         private(set) var pauses = 0
         /// Called while the app waits for the user to be done.
@@ -47,7 +48,8 @@ struct ServerCenterTests {
             center = ServerCenter(
                 isOffered: isOffered, defaults: defaults, token: entry(token), device: entry(device), folder: folder, session: FakeSyncHTTP.session,
                 health: health,
-                isTraining: { [unowned self] in isTraining }, isEditing: { [unowned self] in isEditing }, build: 40,
+                isTraining: { [unowned self] in isTraining }, isEditing: { [unowned self] in isEditing },
+                isHeld: { [unowned self] in isHeld }, build: 40,
                 now: { [unowned self] in now },
                 pause: { [unowned self] _ in
                     pauses += 1
@@ -485,6 +487,17 @@ struct OpenEditsTests {
         #expect(!edits.areThere)
         isCovered = true
         #expect(edits.areThere)
+    }
+
+    /// What lies over the app is in nobody's way but the sync's.
+    @Test func onlyAPageThatWritesBackHoldsWhatIsTakenBack() {
+        let edits = OpenEdits(isCovered: { true })
+        let page = UUID()
+        #expect(edits.areThere && !edits.isHeld)
+        edits.hold(page)
+        #expect(edits.isHeld)
+        edits.release(page)
+        #expect(!edits.isHeld)
     }
 
     /// It lies over the app like any other sheet.

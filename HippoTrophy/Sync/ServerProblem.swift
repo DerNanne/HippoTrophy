@@ -28,6 +28,9 @@ nonisolated enum ServerProblem: Error, Equatable {
     case keychain
     /// A photo is on none of the two.
     case photoGone
+    /// Nothing is taken back while a workout runs, or under a page that
+    /// writes back what it was opened with.
+    case workoutRuns, pageIsOpen
     case refused(status: Int, reason: String?)
     case other(String)
 
@@ -80,6 +83,10 @@ extension ServerProblem: LocalizedError {
             "The keychain of this iPhone did not answer. The app tries again the next time it opens."
         case .photoGone:
             "A photo is neither on this iPhone nor on the server any more. Choose it again for its exercise or machine to go on syncing."
+        case .workoutRuns:
+            "Finish your workout first."
+        case .pageIsOpen:
+            "The page you have open saves when you leave it. Go back from it first."
         case .refused(let status, let reason):
             "The server answered with error \(status)\(Self.inBrackets(reason)). The app tries again the next time it opens."
         case .other(let text):

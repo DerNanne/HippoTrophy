@@ -7,8 +7,6 @@ struct ServerNoticeView: View {
     private let center = ServerCenter.shared
     @State private var confirmsUndo = false
 
-    static let title: LocalizedStringKey = "From Your Other Devices"
-
     var body: some View {
         Group {
             if let notice = center.notice {
@@ -20,8 +18,10 @@ struct ServerNoticeView: View {
                 )
             }
         }
-        .navigationTitle(Self.title)
+        .navigationTitle("From Other Devices")
         .navigationBarTitleDisplayMode(.inline)
+        // It lies over the app, and what is taken back goes out at once.
+        .looksAfterSync()
     }
 
     private func list(_ notice: SyncNotice) -> some View {
@@ -108,7 +108,7 @@ private struct ServerNoticeRow: View {
         return switch item.change {
         case .deleted: ("Bring Back", false)
         case .changed: ("Undo", false)
-        case .added: ("Delete Again", true)
+        case .added: ("Delete", true)
         }
     }
 

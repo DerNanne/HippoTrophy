@@ -383,7 +383,7 @@ struct SyncNoticeTests {
         #expect(summary.lines == ["Deleted: 1 workout", "Changed: 4 workouts", "Added: 2 gyms"])
         #expect(summary.warnings.count == 1)
         #expect(device.notice?.undoQuestion
-            == "1 deleted item comes back, 5 changed items are as before and 2 added items are deleted again. This goes to your other devices too.")
+            == "1 deleted item comes back, 5 changed items are as before and 2 added items are deleted. This goes to your other devices too.")
     }
 
     @Test func manyChangedOnBothSidesAreCountedAfterAFew() throws {

@@ -86,7 +86,7 @@ nonisolated extension SyncNotice {
         var parts: [String] = []
         if deleted > 0 { parts.append("\(deleted) deleted \(deleted == 1 ? "item comes" : "items come") back") }
         if changed > 0 { parts.append("\(changed) changed \(changed == 1 ? "item is" : "items are") as before") }
-        if added > 0 { parts.append("\(added) added \(added == 1 ? "item is" : "items are") deleted again") }
+        if added > 0 { parts.append("\(added) added \(added == 1 ? "item is" : "items are") deleted") }
         return parts.inWords.sentence + ". This goes to your other devices too."
     }
 }

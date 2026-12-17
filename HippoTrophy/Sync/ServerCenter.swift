@@ -78,6 +78,7 @@ final class ServerCenter {
     @ObservationIgnored private let health: HealthKeeper
     @ObservationIgnored private let isTraining: @MainActor () -> Bool
     @ObservationIgnored private let isEditing: @MainActor () -> Bool
+    @ObservationIgnored private let isHeld: @MainActor () -> Bool
     @ObservationIgnored private let build: Int
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let pause: @MainActor (Duration) async throws -> Void
@@ -105,6 +106,7 @@ final class ServerCenter {
         health: HealthKeeper = .shared,
         isTraining: @escaping @MainActor () -> Bool = { RunningWorkoutCenter.shared.running != nil },
         isEditing: @escaping @MainActor () -> Bool = { OpenEdits.shared.areThere },
+        isHeld: @escaping @MainActor () -> Bool = { OpenEdits.shared.isHeld },
         build: Int = Bundle.main.buildNumber,
         now: @escaping () -> Date = { .now },
         pause: @escaping @MainActor (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
@@ -117,6 +119,7 @@ final class ServerCenter {
         self.health = health
         self.isTraining = isTraining
         self.isEditing = isEditing
+        self.isHeld = isHeld
         self.build = build
         self.now = now
         self.pause = pause
@@ -341,8 +344,9 @@ final class ServerCenter {
     /// - Parameter evenIfChanged: also where the item was changed here since.
     func undo(_ item: SyncRecord? = nil, evenIfChanged: Bool = false) async {
         while let running { await running.value }
-        guard isOn, context != nil, !isTraining() else { return }
-        undoProblem = nil
+        guard isOn, context != nil else { return }
+        undoProblem = isTraining() ? .workoutRuns : isHeld() ? .pageIsOpen : nil
+        guard undoProblem == nil else { return }
         let task = Task {
             defer { running = nil }
             do {

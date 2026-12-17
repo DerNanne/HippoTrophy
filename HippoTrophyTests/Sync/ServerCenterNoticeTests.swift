@@ -96,13 +96,28 @@ struct ServerCenterNoticeTests {
         #expect(try machine(on: other).storedPhoto?.data == SyncTestDevice.photo(2))
     }
 
+    /// Left, the page writes the name it was opened with over what came back.
+    @Test func underAPageThatWritesBackNothingIsTakenBack() async throws {
+        let (one, other) = try await pair("Morning")
+        try delete("Morning", on: one)
+        await sync(one, other)
+        other.isHeld = true
+        await other.center.undo()
+        #expect(try other.workouts.isEmpty && other.center.undoProblem == .pageIsOpen)
+        other.isHeld = false
+        await other.center.undo()
+        #expect(try other.workouts == ["Morning"] && other.center.undoProblem == nil)
+    }
+
     @Test func duringAWorkoutNothingIsTakenBack() async throws {
         let (one, other) = try await pair("Morning")
         try delete("Morning", on: one)
         await sync(one, other)
         other.isTraining = true
         await other.center.undo()
-        #expect(try other.workouts.isEmpty && other.center.notice != nil)
+        #expect(try other.workouts.isEmpty && other.center.notice != nil && other.center.undoProblem == .workoutRuns)
+        other.center.closeNotice()
+        #expect(other.center.undoProblem == nil)
     }
 
     /// Both write into the store, each from what it read there.
