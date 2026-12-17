@@ -125,7 +125,7 @@ private struct DeletionListView: View {
 
     var body: some View {
         List(list.groups) { group in
-            Section(Self.title(of: group.kind)) {
+            Section(group.kind.title) {
                 ForEach(group.items) { item in
                     if let date = item.date {
                         LabeledContent(item.name, value: date.formatted(date: .abbreviated, time: .omitted))
@@ -138,19 +138,6 @@ private struct DeletionListView: View {
         .navigationTitle("Would Be Deleted")
         .navigationBarTitleDisplayMode(.inline)
         .looksAfterSync()
-    }
-
-    private static func title(of kind: SyncRecord.Kind) -> String {
-        switch kind {
-        case .workouts: "Workouts"
-        case .templates: "Templates"
-        case .exercises: "My Exercises"
-        case .machines: "Machines"
-        case .gyms: "Gyms"
-        case .catalogSettings: "Settings of Catalog Exercises"
-        case .measurements: "Heart Rate and Calories"
-        case .templateOrder: "Order of the Templates"
-        }
     }
 }
 

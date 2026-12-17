@@ -186,10 +186,10 @@ struct SyncRunBrokenOffTests {
         let (one, other) = try await pair()
         one.addMachine("Leg Press", photo: 1)
         try await sync(one)
-        try other.files.keepPhoto(Data("spoilt".utf8), hash: Device.hash(ofPhoto: 1))
+        try other.files.keepPhoto(Data("spoilt".utf8), hash: Device.hash(ofPhoto: 1), on: .coming)
         try await sync(other)
         try Device.expectSame(one, other)
-        #expect(other.files.photo(Device.hash(ofPhoto: 1)) == nil, "it is in the store now")
+        #expect(other.files.photo(Device.hash(ofPhoto: 1), on: .coming) == nil, "it is in the store now")
     }
 
     @Test func photosWaitOnceAWorkoutHasBegun() async throws {

@@ -43,6 +43,8 @@ struct SyncRunRandomTests {
             diary.append("\(index): \(users[index].diary.last ?? "nothing")")
         }
 
+        func didSomething() { isDirty = [true, true] }
+
         /// What the second device measured meanwhile is news then.
         func allowHealthData() {
             if !devices[1].withHealthData { isDirty[1] = true }
@@ -130,6 +132,18 @@ struct SyncRunRandomTests {
             }
         }
 
+        /// Takes back what the notice names, or one thing of it.
+        func undo(_ index: Int) async throws {
+            guard let items = devices[index].run.notice?.items, !items.isEmpty else { return }
+            let item = random.chance(50) ? nil : items.filter(\.canSwitch).randomElement(using: &random)
+            guard let undo = try await devices[index].run.undo(item?.id, evenIfChanged: item != nil && random.chance(50)) else { return }
+            isDirty[index] = true
+            clock.advance()
+            let count = (undo.undone.count, undo.overtaken.count)
+            diary.append("\(index): took back \(item.map { "\($0.id)" } ?? "all"), \(count.0) records and not \(count.1)")
+            brokenOff["taken back", default: 0] += 1
+        }
+
         /// A run of which nothing gets lost but the answer to its write.
         /// - Returns: whether it was.
         func run(_ index: Int, losingTheAnswer losesAnswer: Bool) async throws -> Bool {
@@ -201,10 +215,12 @@ struct SyncRunRandomTests {
         }
         for _ in 0..<30 {
             let index = Int.random(in: 0...1, using: &world.random)
-            if world.random.chance(65) {
+            if world.random.chance(60) {
                 try world.act(index)
-            } else {
+            } else if world.random.chance(80) {
                 try await world.run(index, breaks: true, actsDuring: true)
+            } else {
+                try await world.undo(index)
             }
         }
         world.allowHealthData()
@@ -242,6 +258,40 @@ struct SyncRunRandomTests {
             let lost = reading.records(differingFrom: expected)
             #expect(lost.isEmpty, "seed \(seed): \(lost.map(\.description).sorted())\n\(world.diary.joined(separator: "\n"))")
         }
+    }
+
+    private func onShelf(_ document: SyncDocument) -> SyncDocument {
+        var document = document
+        document.templates = document.templates.filter { $0.value.deletedAt == nil }
+        return document
+    }
+
+    /// Taken back right away, what came was never there, whatever it was.
+    /// Each touches only records of their own, so nothing of what is here is
+    /// part of it. What goes on in Recently Deleted is nobody's news, and
+    /// stays.
+    @Test(arguments: SyncTestRandom.seeds) func takenBackAllIsAsItWasBefore(seed: Int) async throws {
+        let world = try World(seed: seed, shares: true)
+        for device in world.devices { #expect(try await device.run.run() == .synced) }
+        var takenBack = 0
+        for _ in 0..<6 {
+            for _ in 0..<8 { try world.act(0) }
+            for _ in 0..<3 { try world.act(1) }
+            try await world.run(0, breaks: false, actsDuring: false)
+            try world.devices[1].run.closeNotice()
+            try world.devices[1].save()
+            let before = onShelf(try world.devices[1].read())
+            try await world.run(1, breaks: false, actsDuring: false)
+            guard let notice = world.devices[1].run.notice, !notice.isClosed else { continue }
+            let undo = try #require(try await world.devices[1].run.undo())
+            takenBack += undo.undone.count
+            let differing = onShelf(try world.devices[1].read()).records(differingFrom: before).subtracting([.templateOrder])
+            #expect(differing.isEmpty, "seed \(seed): \(differing.map(\.description).sorted())\n\(world.diary.joined(separator: "\n"))")
+            #expect(undo.overtaken.isEmpty)
+        }
+        #expect(takenBack > 10)
+        world.didSomething()
+        try await world.settle(seed)
     }
 
     /// A lost answer changes nothing: the same two people do the same, once

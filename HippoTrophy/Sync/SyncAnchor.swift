@@ -68,6 +68,11 @@ nonisolated struct SyncAnchor: Codable, Equatable {
             records.insert(record)
             self.document.take(record, from: document)
         }
+
+        mutating func forget(_ record: SyncRecord) {
+            records.remove(record)
+            document.take(record, from: SyncDocument())
+        }
     }
 
     struct Write: Codable, Equatable {
@@ -367,13 +372,4 @@ nonisolated extension SyncAnchor {
         anchor.confirmed.onServer = server.records(differingFrom: SyncDocument())
         return anchor
     }
-}
-
-/// What a run did to the store, for the user: kept in a file until it was
-/// told, or the end of the app would keep it from them.
-nonisolated struct SyncNews: Codable, Equatable {
-    var version = SyncAnchor.currentVersion
-    /// The anchor's `turn` once it is done.
-    var turn: SyncID
-    var report: DocumentMerge.Report
 }

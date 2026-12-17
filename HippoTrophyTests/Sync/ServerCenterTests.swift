@@ -19,10 +19,14 @@ struct ServerCenterTests {
         var isLocked = Locked(false)
         var isTraining = false
         var isEditing = false
+        var now = Date(timeIntervalSinceReferenceDate: 815_000_000)
         private(set) var pauses = 0
         /// Called while the app waits for the user to be done.
         var whilePausing: () -> Void = {}
         private(set) var center: ServerCenter!
+        /// Its Apple Health.
+        let shelf = FakeHealth()
+        private(set) var health: HealthKeeper!
 
         var context: ModelContext { container.mainContext }
 
@@ -39,10 +43,12 @@ struct ServerCenterTests {
 
         /// The app is opened, or opened again.
         func launch(isOffered: Bool = true) {
+            health = HealthKeeper(shelf: shelf, defaults: defaults)
             center = ServerCenter(
                 isOffered: isOffered, defaults: defaults, token: entry(token), device: entry(device), folder: folder, session: FakeSyncHTTP.session,
+                health: health,
                 isTraining: { [unowned self] in isTraining }, isEditing: { [unowned self] in isEditing }, build: 40,
-                now: { Date(timeIntervalSinceReferenceDate: 815_000_000) },
+                now: { [unowned self] in now },
                 pause: { [unowned self] _ in
                     pauses += 1
                     whilePausing()
@@ -50,6 +56,8 @@ struct ServerCenterTests {
                 }
             )
             center.start(with: container)
+            // As in the app: only once the store is in order.
+            health.start()
         }
 
         private func entry(_ kept: Locked<String?>) -> KeychainEntry {
