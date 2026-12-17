@@ -104,6 +104,19 @@ extension ServerProblem: LocalizedError {
         }
     }
 
+    /// The same where the user takes back what came. The server is asked only
+    /// for a photo.
+    var whileUndoing: String {
+        switch self {
+        case .connection:
+            "It could not be taken back: a photo of it is only on the server, which could not be reached. Nothing was changed."
+        case .photoGone:
+            "It could not be taken back: a photo of it is neither on this iPhone nor on the server any more. Nothing was changed."
+        default:
+            "It could not be taken back. \(localizedDescription)"
+        }
+    }
+
     private static func inBrackets(_ reason: String?) -> String {
         reason.map { " (\($0))" } ?? ""
     }

@@ -50,12 +50,17 @@ struct RootView: View {
             RunningWorkoutCenter.shared.resume(session.id, after: session.durationSeconds)
             openRunningWorkout()
         }
-        // What the web app sent shows over whichever tab is open.
+        // What came from elsewhere shows over whichever tab is open.
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            InboxNoticeBanner()
-                .padding(.bottom, 49)
+            VStack(spacing: 0) {
+                InboxNoticeBanner()
+                ServerNoticeBanner()
+            }
+            .padding(.bottom, 49)
         }
         .animation(.default, value: SyncCenter.shared.inboxNotice != nil)
+        .animation(.default, value: ServerCenter.shared.notice?.isClosed == false)
+        .animation(.default, value: ServerCenter.shared.reminder != nil)
     }
 
     /// The workout lives on the Workouts tab's stack, so going back into it

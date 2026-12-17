@@ -25,6 +25,15 @@ struct ServerProblemTests {
         #expect(ServerProblem.connection(.unreachable).localizedDescription.contains("tries again"))
     }
 
+    /// The server is asked only for a photo then, and nothing is tried again.
+    @Test func whileUndoingItSaysWhatIsMissing() {
+        for problem in [ServerProblem.connection(.unreachable), .photoGone] {
+            #expect(problem.whileUndoing.contains("photo") && problem.whileUndoing.hasSuffix("Nothing was changed."))
+            #expect(!problem.whileUndoing.contains("tries again"))
+        }
+        #expect(ServerProblem.other("Full.").whileUndoing == "It could not be taken back. Full.")
+    }
+
     /// Whoever disconnects is asked whose data stand, and one side gives way.
     @Test func disconnectingIsNotCalledHarmless() {
         #expect(!ServerProblem.forgotten.localizedDescription.contains("Nothing is lost"))
