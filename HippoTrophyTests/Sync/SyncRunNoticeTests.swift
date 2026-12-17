@@ -131,6 +131,43 @@ struct SyncRunNoticeTests {
         }
     }
 
+    /// What is given up may be nowhere else: chosen here since, and never
+    /// sent.
+    @Test func thePhotoGivenUpIsKeptForTheWayBack() async throws {
+        let (one, other) = try await pair { $0.addMachine("Leg Press", photo: 1) }
+        try other.machines[0].setPhoto(Device.photo(3), in: other.context)
+        clock.advance()
+        try one.machines[0].setPhoto(Device.photo(2), in: one.context)
+        try other.run.stamp()
+        clock.advance()
+        try await sync(one, other)
+        let press = SyncRecord(.machines, SyncID(try other.machines[0].id))
+        #expect(other.run.notice?.items.map(\.remark) == [.clashed(stands: .server)])
+        try other.machines[0].setPhoto(Device.photo(4), in: other.context)
+        try other.save()
+        other.line.before = { _ in throw URLError(.notConnectedToInternet) }
+        for number in [3, 4, 3] {
+            _ = try await other.run.undo(press, evenIfChanged: true)
+            #expect(try other.machines[0].storedPhoto?.data == Device.photo(number))
+        }
+    }
+
+    /// The user goes on while a photo is on its way.
+    @Test func afterAPhotoItLooksAgainWhetherThisIsTheTime() async throws {
+        let (one, other) = try await pair { $0.addMachine("Leg Press", photo: 1) }
+        try one.machines[0].setPhoto(Device.photo(2), in: one.context)
+        try await sync(one)
+        try other.machines[0].setPhoto(Device.photo(3), in: other.context)
+        try await sync(other)
+        struct NotNow: Error {}
+        var isFree = true
+        other.line.after = { _ in isFree = false }
+        let press = SyncRecord(.machines, SyncID(try other.machines[0].id))
+        await #expect(throws: NotNow.self) { try await other.run.undo(press) { if !isFree { throw NotNow() } } }
+        #expect(try other.machines[0].storedPhoto?.data == Device.photo(3))
+        #expect(other.run.notice?.items.map(\.id) == [press])
+    }
+
     @Test func thereIsNothingToTakeBackWithoutANotice() async throws {
         let (one, _) = try await pair { try $0.addWorkout("Morning") }
         #expect(try await one.run.undo() == nil)
@@ -149,6 +186,22 @@ struct SyncRunNoticeTests {
         #expect(try other.workouts[0].notes == "" && other.workouts[0].heartRate?.average == 120)
         try await sync(other, one)
         #expect(try one.workouts[0].heartRate?.average == 140)
+    }
+
+    /// It went with its workout, and nobody else has it.
+    @Test func whatWasMeasuredHereComesBackWithItsWorkout() async throws {
+        let (one, other) = try await pair { $0.measure(try $0.addWorkout("Morning"), average: 120) }
+        other.withHealthData = false
+        other.measure(try other.workouts[0], average: 150)
+        try other.save()
+        one.context.delete(try one.workouts[0])
+        try await sync(one, other)
+        #expect(try other.workouts.isEmpty)
+        try other.restart()
+        _ = try await other.run.undo()
+        #expect(try other.workouts[0].heartRate?.average == 150 && other.run.notice == nil)
+        try await sync(other)
+        #expect(try server.content()?.measurements.isEmpty == true, "and still goes nowhere")
     }
 
     // MARK: The next life

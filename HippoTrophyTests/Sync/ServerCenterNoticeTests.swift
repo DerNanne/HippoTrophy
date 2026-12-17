@@ -42,10 +42,12 @@ struct ServerCenterNoticeTests {
         #expect(one.center.notice == nil)
         #expect(other.center.notice?.items.count == 1 && other.center.notice?.isClosed == false)
         other.launch()
+        await other.center.shown()
         #expect(other.center.notice?.isClosed == false)
         other.center.closeNotice()
         #expect(other.center.notice?.isClosed == true)
         other.launch()
+        await other.center.shown()
         #expect(other.center.notice?.isClosed == true)
     }
 
@@ -144,7 +146,21 @@ struct ServerCenterNoticeTests {
         await other.center.undo()
         #expect(try other.workouts.isEmpty)
         other.launch()
+        await other.center.shown()
         #expect(other.center.notice == nil)
+    }
+
+    /// The run after it may have to wait, and has not read anything yet.
+    @Test func signedInAgainItIsStillThere() async throws {
+        let (one, other) = try await pair("Morning")
+        try delete("Morning", on: one)
+        await sync(one, other)
+        server.change(password: "another")
+        await sync(other)
+        #expect(await other.center.signInAgain(password: "another") == nil)
+        other.isTraining = true
+        await sync(other)
+        #expect(other.center.notice?.items.count == 1)
     }
 
     // MARK: What it waits for
@@ -182,9 +198,16 @@ struct ServerCenterNoticeTests {
         other.center.closeReminder()
         #expect(other.center.reminder == nil)
         other.launch()
+        await other.center.shown()
         #expect(other.center.reminder != nil, "said again with the next launch")
+        other.center.closeReminder()
         #expect(await other.center.signInAgain(password: "another") == nil)
         #expect(other.center.reminder == nil)
+
+        // Closed the last time, not for good.
+        server.change(password: "a third")
+        await sync(other)
+        #expect(other.center.reminder != nil)
     }
 
     @Test func bothHavingDataIsSaid() async throws {
@@ -246,6 +269,7 @@ struct ServerCenterNoticeTests {
         await other.health.settled()
         #expect(other.center.notice?.leftInHealth == [SyncID(id)] && other.shelf.held[id] != nil)
         other.launch()
+        await other.center.shown()
         #expect(other.center.notice?.leftInHealth == [SyncID(id)])
         other.center.removeFromHealth()
         await other.health.settled()
@@ -256,6 +280,68 @@ struct ServerCenterNoticeTests {
         await other.health.settled()
         #expect(try other.workouts == ["Morning"])
         #expect(other.shelf.held[id]?.entry.seconds == 3600)
+    }
+
+    /// Taken back over there, it is nobody's question any more; least of all
+    /// may the answer take out the entry of a workout that is there.
+    @Test func aWorkoutThatIsBackKeepsItsEntry() async throws {
+        let (one, other, id) = try await pairInHealth()
+        try one.addWorkout("Evening")
+        await sync(one, other)
+        try delete("Morning", on: one)
+        await sync(one, other)
+        #expect(other.center.notice?.leftInHealth == [SyncID(id)])
+        try one.addWorkout("Noon")
+        await one.center.sync()
+        // As a backup brought in would do it.
+        let again = WorkoutSession(name: "Morning", date: Date(timeIntervalSinceReferenceDate: 800_000_000))
+        again.id = id
+        again.durationSeconds = 3600
+        other.context.insert(again)
+        try other.context.save()
+        other.center.removeFromHealth()
+        await other.health.settled()
+        #expect(other.shelf.held[id] != nil && other.center.notice?.leftInHealth == [] && other.center.notice?.removedFromHealth == [])
+    }
+
+    /// While the iPhone is locked nobody knows whether there is an entry.
+    @Test func whereNobodyCanLookItIsAskedLater() async throws {
+        let (one, other, id) = try await pairInHealth()
+        try delete("Morning", on: one)
+        await sync(one)
+        other.shelf.isLocked = true
+        await sync(other)
+        #expect(other.center.notice?.leftInHealth == [])
+        other.launch()
+        await sync(other)
+        #expect(other.center.notice?.leftInHealth == [])
+        other.shelf.isLocked = false
+        await sync(other)
+        #expect(other.center.notice?.leftInHealth == [SyncID(id)])
+    }
+
+    /// The app is ended while it sends what it has, long after the store was
+    /// saved.
+    @Test func whatAppleHealthDidNotHearOfItHearsInTheNextLife() async throws {
+        let (one, other, id) = try await pairInHealth()
+        try one.addWorkout("Evening")
+        await sync(one, other)
+        try workout("Morning", on: one).durationSeconds = 1800
+        await sync(one)
+        try other.addWorkout("Noon")
+        server.instead = { [unowned other] request in
+            // From here on the old life is over.
+            if request.httpMethod == "PUT" { other.launch(); throw URLError(.networkConnectionLost) }
+            return nil
+        }
+        let old = other.center!
+        Task { await old.sync() }
+        while other.center === old { await Task.yield() }
+        server.instead = { _ in nil }
+        #expect(other.shelf.held[id]?.entry.seconds == 3600)
+        await sync(other)
+        await other.health.settled()
+        #expect(other.shelf.held[id]?.entry.seconds == 1800)
     }
 
     /// The end of the app came between the store and Apple Health.
@@ -273,6 +359,7 @@ struct ServerCenterNoticeTests {
         try files.dropNotice()
         try files.keep(news)
         other.launch()
+        await other.center.shown()
         #expect(other.center.notice?.items.count == 1 && other.center.notice?.leftInHealth == [])
         await sync(other)
         #expect(other.center.notice?.leftInHealth == [SyncID(id)])

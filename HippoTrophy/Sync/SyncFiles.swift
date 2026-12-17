@@ -2,8 +2,8 @@ import Foundation
 
 /// The files the sync keeps beside the store: the anchor, the one it is to
 /// become while the store is being written, what is yet to be told about
-/// that, photos fetched for it and not in the store yet, and the notice of
-/// what came, with the photos that went.
+/// that, photos fetched for it and not in the store yet, the notice of what
+/// came, with the photos that went, and what Apple Health is to hear of it.
 nonisolated struct SyncFiles {
     enum Problem: Error, Equatable {
         /// There is a file, and this app cannot make sense of it. Never taken
@@ -17,6 +17,7 @@ nonisolated struct SyncFiles {
     private var nextFile: URL { folder.appending(path: "next.json", directoryHint: .notDirectory) }
     private var newsFile: URL { folder.appending(path: "news.json", directoryHint: .notDirectory) }
     private var noticeFile: URL { folder.appending(path: "notice.json", directoryHint: .notDirectory) }
+    private var healthFile: URL { folder.appending(path: "health.json", directoryHint: .notDirectory) }
 
     /// Where photos lie beside the store.
     enum PhotoShelf: String {
@@ -73,14 +74,10 @@ nonisolated struct SyncFiles {
 
     // MARK: News
 
-    /// Nil also where nobody can make sense of it, as with the notice: it
-    /// says what was done, and nothing hangs on it.
+    /// Nil also where nobody can make sense of it, as with the two after it:
+    /// they say what was done, and no data hang on them.
     func news() throws -> SyncNews? {
-        do {
-            return try read(SyncNews.self, from: newsFile)
-        } catch Problem.unreadable {
-            return nil
-        }
+        try readIfReadable(SyncNews.self, from: newsFile)
     }
 
     func keep(_ news: SyncNews) throws {
@@ -94,11 +91,7 @@ nonisolated struct SyncFiles {
     // MARK: The notice
 
     func notice() throws -> SyncNotice? {
-        do {
-            return try read(SyncNotice.self, from: noticeFile)
-        } catch Problem.unreadable {
-            return nil
-        }
+        try readIfReadable(SyncNotice.self, from: noticeFile)
     }
 
     func keep(_ notice: SyncNotice) throws {
@@ -107,6 +100,17 @@ nonisolated struct SyncFiles {
 
     func dropNotice() throws {
         try remove(noticeFile)
+    }
+
+    // MARK: For Apple Health
+
+    func healthNews() throws -> HealthNews? {
+        try readIfReadable(HealthNews.self, from: healthFile)
+    }
+
+    func keep(_ news: HealthNews) throws {
+        guard !news.isEmpty else { return try remove(healthFile) }
+        try write(news, to: healthFile)
     }
 
     // MARK: Photos
@@ -157,6 +161,15 @@ nonisolated struct SyncFiles {
               let content = try? SyncDocument.decoder.decode(type, from: data)
         else { throw Problem.unreadable(file.lastPathComponent) }
         return content
+    }
+
+    /// For what is only told: nil where nobody can make sense of it.
+    private func readIfReadable<Content: Decodable>(_ type: Content.Type, from file: URL) throws -> Content? {
+        do {
+            return try read(type, from: file)
+        } catch Problem.unreadable {
+            return nil
+        }
     }
 
     /// Whole or not at all: written beside the old one and moved over it.

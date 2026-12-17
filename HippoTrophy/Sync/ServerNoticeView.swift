@@ -84,9 +84,9 @@ private struct ServerNoticeRow: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
-            if item.canSwitch {
-                Button(action.title) {
-                    if item.isOvertaken || action.deletes { confirms = true } else { undo() }
+            if let title = item.actionTitle {
+                Button(title) {
+                    if item.asksFirst { confirms = true } else { undo() }
                 }
                 .font(.subheadline)
                 .buttonStyle(.borderless)
@@ -95,20 +95,11 @@ private struct ServerNoticeRow: View {
                     item.isOvertaken ? "Replace what you changed since?" : "Delete it on all your devices?",
                     isPresented: $confirms, titleVisibility: .visible
                 ) {
-                    Button(action.title, role: .destructive, action: undo)
+                    Button(title, role: .destructive, action: undo)
                 } message: {
                     Text(item.title)
                 }
             }
-        }
-    }
-
-    private var action: (title: LocalizedStringKey, deletes: Bool) {
-        if case .clashed = item.remark { return ("Use the Other Version", false) }
-        return switch item.change {
-        case .deleted: ("Bring Back", false)
-        case .changed: ("Undo", false)
-        case .added: ("Delete", true)
         }
     }
 

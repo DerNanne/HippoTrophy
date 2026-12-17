@@ -3,7 +3,8 @@ import Foundation
 /// What the runs since the user last closed it did here, and what stood
 /// before: what the notice over the tab bar says, and what can be taken back.
 ///
-/// Decides only; `SyncRun` writes what comes of it into the store.
+/// Decides only; `SyncRun` writes what comes of it into the store. What taking
+/// it back makes of the store is in `SyncNotice+Undo`.
 nonisolated struct SyncNotice: Codable, Equatable {
     typealias Remark = SyncNews.Remark
 
@@ -55,13 +56,23 @@ nonisolated struct SyncNotice: Codable, Equatable {
             overtaken.remove(record)
             switch news.remarks[record] {
             case .follows where goesOn: break
-            case nil where goesOn && remarks[record] != .follows: break
+            // That both did something to it stays worth knowing, as long as
+            // it is there.
+            case nil where goesOn && remarks[record]?.isOfBothSides == true && news.stands.document.holds(record): break
             case let remark: remarks[record] = remark
             }
         }
+        // Back, and so is the reason to have them in Apple Health.
+        let back = Set(news.stands.document.workouts.keys)
+        leftInHealth.subtract(back)
+        removedFromHealth.subtract(back)
         remarks.merge(news.remarks.filter { !news.stands.records.contains($0.key) }) { _, new in new }
         exerciseNames.merge(news.exerciseNames) { _, new in new }
-        // Back to what it was before: nothing happened.
+        forgetWhatIsAsBefore()
+    }
+
+    /// Back to what it was before: nothing happened.
+    private mutating func forgetWhatIsAsBefore() {
         for record in stands.records where stands.document.isSame(record, in: other.document) { forget(record) }
     }
 
@@ -78,8 +89,10 @@ nonisolated struct SyncNotice: Codable, Equatable {
 
     mutating func foundInHealth(_ workouts: Set<SyncID>) { leftInHealth.formUnion(workouts) }
 
-    mutating func tookOutOfHealth() {
-        removedFromHealth.formUnion(leftInHealth)
+    /// - Parameter workouts: all that were asked about, but those that are
+    ///   back since.
+    mutating func tookOutOfHealth(_ workouts: Set<SyncID>) {
+        removedFromHealth.formUnion(workouts)
         leftInHealth = []
     }
 }
@@ -121,11 +134,23 @@ nonisolated extension SyncNotice {
             }
         }
 
-        /// Whether the other version can be had instead.
-        var canSwitch: Bool {
-            if case .clashed = remark { return true }
-            return cameHere
+        /// What the user can do about it.
+        enum Action {
+            /// Both have a version, and the other one is taken.
+            case useOther
+            case bringBack, undo, delete
         }
+
+        /// Nil where there is no other version to be had.
+        var action: Action? {
+            guard remark?.isClash == true || cameHere else { return nil }
+            if change == .added { return .delete }
+            if remark?.isClash == true { return .useOther }
+            return change == .deleted ? .bringBack : .undo
+        }
+
+        /// Whether something goes with it that cannot be had back here.
+        var asksFirst: Bool { isOvertaken || action == .delete }
     }
 
     /// What was set aside first, then what is gone, what is different, and
@@ -142,7 +167,7 @@ nonisolated extension SyncNotice {
     }
 
     /// What was measured is shown with its workout.
-    private static func shown(_ record: SyncRecord) -> SyncRecord {
+    static func shown(_ record: SyncRecord) -> SyncRecord {
         record.kind == .measurements ? SyncRecord(.workouts, record.id) : record
     }
 
@@ -178,7 +203,7 @@ nonisolated extension SyncNotice {
 
     /// Whether it is there, for the user: a template in Recently Deleted is
     /// not.
-    private func isOnShelf(_ record: SyncRecord, in document: SyncDocument) -> Bool {
+    func isOnShelf(_ record: SyncRecord, in document: SyncDocument) -> Bool {
         document.holds(record) && !isInTrash(record, in: document)
     }
 
@@ -188,95 +213,34 @@ nonisolated extension SyncNotice {
     }
 }
 
-// MARK: - Taking it back
+// MARK: - Once something was taken back
 
 nonisolated extension SyncNotice {
-    struct Undo: Equatable {
-        /// What the store is to say.
-        var target: SyncDocument
-        /// The records that are as they were before.
-        var undone: Set<SyncRecord> = []
-        /// Those that were changed here since, and stay.
-        var overtaken: Set<SyncRecord> = []
-        /// Those as the store had them until now.
-        var givenUp = SyncAnchor.Versions()
-        /// The one item it was about; nil for all that came.
-        var item: SyncRecord?
-    }
-
-    /// Puts back what was there before, as if the user had done it by hand.
-    /// What was changed here since stays.
-    /// - Parameters:
-    ///   - item: one alone, or nil for all that came from other devices.
-    ///   - evenIfChanged: whether the item goes back all the same.
-    ///   - store: how the store reads, with where ids went.
-    func undoing(_ item: SyncRecord?, evenIfChanged: Bool = false, in store: SyncDocument) throws -> Undo {
-        var undo = Undo(target: store, item: item)
-        var wanted = store
-        func putBack(_ record: SyncRecord) {
-            wanted.take(record, from: other.document)
-            undo.givenUp.note(record, from: store)
-            undo.undone.insert(record)
-        }
-        for record in records(of: item) {
-            if evenIfChanged || store.isSame(record, in: stands.document) {
-                putBack(record)
-            } else {
-                undo.overtaken.insert(record)
-            }
-        }
-        // With a gym, a machine or an exercise what pointed at it.
-        let causes = undo.undone
-        for record in stands.records where remarks[record] == .follows && store.isSame(record, in: stands.document) {
-            if record == .templateOrder {
-                if item == nil, causes.contains(where: { $0.kind == .templates }) { putBack(record) }
-            } else if !other.document.references(of: record).isDisjoint(with: causes) {
-                putBack(record)
-            }
-        }
-        wanted.nameEntries(of: undo.undone, by: exerciseNames)
-        // As a merge with nobody on the other side: what it points at may be
-        // gone by now, or under another id, and its name taken.
-        undo.target = try DocumentMerge.merge(base: store, own: wanted, server: store).result
-        return undo
-    }
-
-    /// What an item is made of: a workout with what was measured over it, as
-    /// far as it is the same side that stands.
-    private func records(of item: SyncRecord?) -> Set<SyncRecord> {
-        guard let item else {
-            let came = Set(items.filter(\.cameHere).map(\.id))
-            return stands.records.filter { came.contains(Self.shown($0)) && remarks[$0] != .follows && !isOurs($0) }
-        }
-        let leads = stands.records.contains(item) ? item : SyncRecord(.measurements, item.id)
-        return stands.records.filter { Self.shown($0) == item && remarks[$0] != .follows && isOurs($0) == isOurs(leads) }
-    }
-
-    /// Whether this device's version of it stood against another.
-    private func isOurs(_ record: SyncRecord) -> Bool {
-        remarks[record] == .clashed(stands: .own)
-    }
-
     /// The notice once that is done; nil where nothing is left to say.
     /// - Parameter store: how the store reads since.
     func having(_ undo: Undo, in store: SyncDocument) -> SyncNotice? {
         var notice = self
         for record in undo.undone {
+            notice.overtaken.remove(record)
+            notice.stands.note(record, from: store)
             // Of two versions the user goes back and forth between, the one
             // given up now is the other one.
             if let item = undo.item, Self.shown(record) == item, case .clashed(let side) = remarks[item] ?? remarks[record] {
-                notice.stands.note(record, from: store)
                 notice.other.note(record, from: undo.givenUp.document)
                 notice.remarks[record] = .clashed(stands: side == .own ? .server : .own)
-                notice.overtaken.remove(record)
             } else {
-                notice.forget(record)
+                // Where what it points at is still gone, it is back only in
+                // part: the rest follows once that is back, too.
+                notice.remarks[record] = .follows
             }
             if record.kind == .workouts, let id = SyncID(record.id) {
                 notice.leftInHealth.remove(id)
                 notice.removedFromHealth.remove(id)
             }
         }
+        // What this did to others is no change of the user's.
+        for record in undo.untouched where !undo.undone.contains(record) { notice.stands.note(record, from: store) }
+        notice.forgetWhatIsAsBefore()
         notice.overtaken.formUnion(undo.overtaken)
         // All that came is gone again: what is left is for looking it up.
         if undo.item == nil, undo.overtaken.isEmpty { notice.isClosed = true }
@@ -285,25 +249,4 @@ nonisolated extension SyncNotice {
 
     /// The photos of what can be taken back.
     var photoHashes: Set<String> { other.document.photoHashes }
-}
-
-nonisolated private extension SyncDocument {
-    /// Has the entries of some records say what their exercise was called,
-    /// where it is not there to say it.
-    mutating func nameEntries(of records: Set<SyncRecord>, by names: [SyncID: String]) {
-        func named(_ entry: Entry) -> Entry {
-            guard entry.name == nil, case .own(let id) = entry.exercise, exercises[id] == nil else { return entry }
-            var entry = entry
-            entry.name = names[id]
-            return entry
-        }
-        for record in records {
-            guard let id = SyncID(record.id) else { continue }
-            switch record.kind {
-            case .workouts: if let entries = workouts[id]?.exercises { workouts[id]?.exercises = entries.map(named) }
-            case .templates: if let entries = templates[id]?.exercises { templates[id]?.exercises = entries.map(named) }
-            case .exercises, .machines, .gyms, .measurements, .catalogSettings, .templateOrder: break
-            }
-        }
-    }
 }

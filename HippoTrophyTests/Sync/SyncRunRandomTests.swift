@@ -135,7 +135,7 @@ struct SyncRunRandomTests {
         /// Takes back what the notice names, or one thing of it.
         func undo(_ index: Int) async throws {
             guard let items = devices[index].run.notice?.items, !items.isEmpty else { return }
-            let item = random.chance(50) ? nil : items.filter(\.canSwitch).randomElement(using: &random)
+            let item = random.chance(50) ? nil : items.filter { $0.action != nil }.randomElement(using: &random)
             guard let undo = try await devices[index].run.undo(item?.id, evenIfChanged: item != nil && random.chance(50)) else { return }
             isDirty[index] = true
             clock.advance()
@@ -283,11 +283,20 @@ struct SyncRunRandomTests {
             let before = onShelf(try world.devices[1].read())
             try await world.run(1, breaks: false, actsDuring: false)
             guard let notice = world.devices[1].run.notice, !notice.isClosed else { continue }
-            let undo = try #require(try await world.devices[1].run.undo())
-            takenBack += undo.undone.count
+            // All at once, or one by one in any order: it comes to the same.
+            if world.random.chance(50) {
+                while let item = world.devices[1].run.notice?.items.filter({ $0.action != nil }).randomElement(using: &world.random) {
+                    let undo = try #require(try await world.devices[1].run.undo(item.id))
+                    #expect(undo.overtaken.isEmpty && !undo.undone.isEmpty)
+                    takenBack += undo.undone.count
+                }
+            } else {
+                let undo = try #require(try await world.devices[1].run.undo())
+                #expect(undo.overtaken.isEmpty)
+                takenBack += undo.undone.count
+            }
             let differing = onShelf(try world.devices[1].read()).records(differingFrom: before).subtracting([.templateOrder])
             #expect(differing.isEmpty, "seed \(seed): \(differing.map(\.description).sorted())\n\(world.diary.joined(separator: "\n"))")
-            #expect(undo.overtaken.isEmpty)
         }
         #expect(takenBack > 10)
         world.didSomething()

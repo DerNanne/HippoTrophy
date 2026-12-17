@@ -11,6 +11,7 @@ struct ServerNoticeBanner: View {
     }
 
     private let center = ServerCenter.shared
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var page: Page?
     @State private var confirmsUndo = false
 
@@ -49,7 +50,8 @@ struct ServerNoticeBanner: View {
     }
 
     private func card(_ notice: SyncNotice) -> some View {
-        let summary = notice.summary()
+        // In the largest letters four lines would cover half the page.
+        let summary = notice.summary(upTo: typeSize.isAccessibilitySize ? 1 : 4)
         return NoticeCard(title: "From Other Devices", systemImage: "arrow.triangle.2.circlepath", close: center.closeNotice) {
             if let question = notice.undoQuestion {
                 Button("Undo") { confirmsUndo = true }

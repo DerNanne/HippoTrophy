@@ -69,7 +69,7 @@ nonisolated extension SyncDocument {
     }
 
     func holds(_ record: SyncRecord) -> Bool {
-        Self.table(of: record.kind).ids(self).contains(record.id)
+        Self.table(of: record.kind).holds(record.id, self)
     }
 
     func isSame(_ record: SyncRecord, in other: SyncDocument) -> Bool {
@@ -107,6 +107,7 @@ nonisolated extension SyncDocument {
     /// in `table(of:)`.
     private struct Table {
         var ids: (SyncDocument) -> Set<String>
+        var holds: (String, SyncDocument) -> Bool
         var isSame: (String, SyncDocument, SyncDocument) -> Bool
         var take: (String, SyncDocument, inout SyncDocument) -> Void
         var stamp: (String, Date?, inout SyncDocument) -> Void
@@ -115,6 +116,7 @@ nonisolated extension SyncDocument {
             _ records: WritableKeyPath<SyncDocument, [Key: Record]>, _ stamps: WritableKeyPath<Stamps, [Key: Date]>
         ) {
             ids = { Set($0[keyPath: records].keys.map(\.description)) }
+            holds = { id, document in Key(id).map { document[keyPath: records][$0] != nil } ?? false }
             isSame = { id, one, other in
                 guard let key = Key(id) else { return true }
                 return one[keyPath: records][key] == other[keyPath: records][key]
@@ -133,6 +135,7 @@ nonisolated extension SyncDocument {
         /// The order of the shelf: always there, so never gone.
         static let templateOrder = Table(
             ids: { _ in [""] },
+            holds: { _, _ in true },
             isSame: { _, one, other in one.templateOrder == other.templateOrder },
             take: { _, other, document in
                 document.templateOrder = other.templateOrder
@@ -143,11 +146,13 @@ nonisolated extension SyncDocument {
 
         private init(
             ids: @escaping (SyncDocument) -> Set<String>,
+            holds: @escaping (String, SyncDocument) -> Bool,
             isSame: @escaping (String, SyncDocument, SyncDocument) -> Bool,
             take: @escaping (String, SyncDocument, inout SyncDocument) -> Void,
             stamp: @escaping (String, Date?, inout SyncDocument) -> Void
         ) {
             self.ids = ids
+            self.holds = holds
             self.isSame = isSame
             self.take = take
             self.stamp = stamp

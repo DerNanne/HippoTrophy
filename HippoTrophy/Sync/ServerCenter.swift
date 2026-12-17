@@ -41,7 +41,10 @@ final class ServerCenter {
 
     private(set) var connection: Connection?
     private(set) var state: State {
-        didSet { defaults.set(try? JSONEncoder().encode(state), forKey: Self.stateKey) }
+        didSet {
+            defaults.set(try? JSONEncoder().encode(state), forKey: Self.stateKey)
+            if state.isSignedOut != oldValue.isSignedOut { isReminderClosed = false }
+        }
     }
     /// What the last run stopped for.
     private(set) var question: SyncRun.Question? {
@@ -88,8 +91,8 @@ final class ServerCenter {
     /// Asked for while a run was going on: what came up since is for the next.
     @ObservationIgnored private var isDue = false
     @ObservationIgnored private var waiting: Task<Void, Never>?
-    /// News Apple Health has yet to hear of.
-    @ObservationIgnored private var newsForHealth: [SyncNews] = []
+    /// Reads the notice of before the launch.
+    @ObservationIgnored private var showing: Task<Void, Never>?
 
     /// Not a `SettingsKey`: this is state, not a setting.
     static let stateKey = "serverState"
@@ -136,8 +139,14 @@ final class ServerCenter {
         context = container.mainContext
         guard isOn, let engine = try? currentEngine() else { return }
         try? engine.recover()
-        notice = engine.notice
+        showing = Task {
+            await engine.loadNoticeAside()
+            if self.engine === engine { notice = engine.notice }
+        }
     }
+
+    /// Waits until what came before the launch is shown; for tests.
+    func shown() async { await showing?.value }
 
     // MARK: - Connecting
 
@@ -203,7 +212,7 @@ final class ServerCenter {
 
     private func forget() {
         (state, question, engine) = (State(), nil, nil)
-        (notice, undoProblem, newsForHealth) = (nil, nil, [])
+        (notice, undoProblem) = (nil, nil)
     }
 
     // MARK: - When
@@ -345,15 +354,18 @@ final class ServerCenter {
     func undo(_ item: SyncRecord? = nil, evenIfChanged: Bool = false) async {
         while let running { await running.value }
         guard isOn, context != nil else { return }
-        undoProblem = isTraining() ? .workoutRuns : isHeld() ? .pageIsOpen : nil
-        guard undoProblem == nil else { return }
+        undoProblem = nil
         let task = Task {
             defer { running = nil }
             do {
-                let removed = notice?.removedFromHealth ?? []
-                guard let engine = try currentEngine(), let undo = try await engine.undo(item, evenIfChanged: evenIfChanged) else { return }
+                guard let engine = try currentEngine() else { return }
+                _ = try await engine.undo(item, evenIfChanged: evenIfChanged) { [unowned self] in
+                    if isTraining() { throw ServerProblem.workoutRuns }
+                    if isHeld() { throw ServerProblem.pageIsOpen }
+                }
+                guard !Task.isCancelled else { return }
                 notice = engine.notice
-                followInHealth(undo.workouts { _, isNow in isNow }, addingAgain: removed)
+                await tellHealth()
             } catch {
                 if !Task.isCancelled { undoProblem = .from(error) }
             }
@@ -363,13 +375,11 @@ final class ServerCenter {
         await sync()
     }
 
+    /// Where its file cannot be written, the notice is right until the app
+    /// ends all the same.
     private func withNotice(_ change: (SyncRun) throws -> Void) {
         guard let engine = try? currentEngine() else { return }
-        do {
-            try change(engine)
-        } catch {
-            undoProblem = .from(error)
-        }
+        try? change(engine)
         notice = engine.notice
     }
 
@@ -377,31 +387,38 @@ final class ServerCenter {
 
     /// Entries of this iPhone's go along with workouts changed on another
     /// device. One deleted there keeps its entry until the user, asked in the
-    /// notice, says otherwise.
+    /// notice, says otherwise. Where nobody can look whether there is one,
+    /// the next run asks again.
     private func tellHealth() async {
-        let news = newsForHealth
-        newsForHealth = []
-        guard !news.isEmpty else { return }
-        followInHealth(news.reduce(into: []) { $0.formUnion($1.workouts { $0 && $1 }) })
-        let deleted = news.reduce(into: Set<UUID>()) { $0.formUnion($1.workouts { $0 && !$1 }) }
-        let left = await health.inHealth(deleted)
-        health.forget(deleted)
-        // Disconnected meanwhile, or closed: then nobody is asked.
-        if !left.isEmpty, isOn { withNotice { try $0.foundInHealth(Set(left.map(SyncID.init))) } }
+        guard health.isOn, let engine, !engine.healthNews.isEmpty else { return }
+        let news = engine.healthNews
+        let sessions = workouts(news.changed.union(news.again).union(news.deleted))
+        health.follow(sessions.filter { news.changed.contains(SyncID($0.id)) })
+        sessions.filter { news.again.contains(SyncID($0.id)) }.forEach(health.add)
+
+        let deleted = Set(news.deleted.map(\.uuid)).subtracting(sessions.map(\.id))
+        let left = await health.lookUp(deleted)
+        // Disconnected meanwhile: then nobody is asked.
+        guard isOn, self.engine === engine else { return }
+        if let left {
+            health.forget(deleted)
+            withNotice { try $0.foundInHealth(Set(left.map(SyncID.init))) }
+        }
+        try? engine.heardInHealth(left == nil ? news.withoutDeleted : news)
     }
 
-    private func followInHealth(_ workouts: Set<UUID>, addingAgain removed: Set<SyncID> = []) {
-        guard !workouts.isEmpty else { return }
-        let sessions = ((try? context?.fetch(FetchDescriptor(predicate: WorkoutSession.trained))) ?? []).filter { workouts.contains($0.id) }
-        health.follow(sessions)
-        sessions.filter { removed.contains(SyncID($0.id)) }.forEach(health.add)
+    private func workouts(_ ids: Set<SyncID>) -> [WorkoutSession] {
+        guard !ids.isEmpty else { return [] }
+        return ((try? context?.fetch(FetchDescriptor(predicate: WorkoutSession.trained))) ?? []).filter { ids.contains(SyncID($0.id)) }
     }
 
-    /// The answer in the notice: out of Apple Health too.
+    /// The answer in the notice: out of Apple Health too. Not one that is
+    /// back by now, whatever brought it.
     func removeFromHealth() {
         guard let left = notice?.leftInHealth, !left.isEmpty else { return }
-        health.remove(Set(left.map(\.uuid)))
-        withNotice { try $0.tookOutOfHealth() }
+        let gone = left.subtracting(workouts(left).map { SyncID($0.id) })
+        health.remove(Set(gone.map(\.uuid)))
+        withNotice { try $0.tookOutOfHealth(gone) }
     }
 
     // MARK: - What a run needs
@@ -417,8 +434,7 @@ final class ServerCenter {
             build: build,
             isResting: { [unowned self] in isResting },
             withHealthData: { [defaults] in defaults.object(forKey: SettingsKey.syncsHealthData) as? Bool ?? true },
-            now: now,
-            tell: { [unowned self] in newsForHealth.append($0) }
+            now: now
         )
         self.engine = engine
         return engine

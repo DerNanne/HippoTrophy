@@ -18,6 +18,17 @@ nonisolated struct SyncNews: Codable, Equatable {
         case renamed
         /// It only follows another record: a workout whose gym is gone.
         case follows
+
+        var isClash: Bool {
+            if case .clashed = self { return true }
+            return false
+        }
+
+        /// Whether this device and another one did something to it.
+        var isOfBothSides: Bool {
+            if case .kept = self { return true }
+            return isClash
+        }
     }
 
     var version = SyncAnchor.currentVersion
@@ -49,9 +60,11 @@ nonisolated struct SyncNews: Codable, Equatable {
     ///   - after: how it reads since.
     ///   - merged: what both sides came to, with where ids went.
     ///   - server: the document there.
+    ///   - unseen: what was measured here over workouts that go, where the
+    ///     sync may not look at it. It goes with them.
     init(
         turn: SyncID, report: DocumentMerge.Report, changed: Set<SyncRecord>,
-        before: SyncDocument, after: SyncDocument, merged: SyncDocument, server: SyncDocument
+        before: SyncDocument, after: SyncDocument, merged: SyncDocument, server: SyncDocument, unseen: SyncAnchor.Versions
     ) {
         self.init(turn: turn, report: report)
         let named = Self.named(in: report)
@@ -59,6 +72,11 @@ nonisolated struct SyncNews: Codable, Equatable {
             stands.note(record, from: after)
             other.note(record, from: before)
             if !named.contains(record) || Self.onlyFollows(record, before: before, after: after) { remarks[record] = .follows }
+        }
+        for record in unseen.records {
+            stands.note(record, from: after)
+            other.note(record, from: unseen.document)
+            remarks[record] = nil
         }
         for conflict in report.conflicts {
             guard let record = SyncRecord(conflict.record) else { continue }
@@ -116,9 +134,9 @@ nonisolated struct SyncNews: Codable, Equatable {
         return before.templates[id]?.deletedAt != nil && after.templates[id] == nil
     }
 
-    /// Whether the two versions of a workout or a template differ only in
-    /// what another record brought with it: a gym or a machine that is gone,
-    /// a field that has another title.
+    /// Whether the two versions of a record differ only in what another one
+    /// brought with it: a gym or a machine that is gone, a field that has
+    /// another title.
     private static func onlyFollows(_ record: SyncRecord, before: SyncDocument, after: SyncDocument) -> Bool {
         let id = SyncID(record.id)
         switch record.kind {
@@ -131,7 +149,10 @@ nonisolated struct SyncNews: Codable, Equatable {
         case .templateOrder:
             let (one, other) = (before.templateOrder, after.templateOrder)
             return one.filter(Set(other).contains) == other.filter(Set(one).contains)
-        case .exercises, .machines, .gyms, .measurements, .catalogSettings:
+        case .gyms:
+            guard let id, let one = before.gyms[id], let other = after.gyms[id] else { return false }
+            return one.plain(in: after) == other.plain(in: after)
+        case .exercises, .machines, .measurements, .catalogSettings:
             return false
         }
     }
@@ -153,6 +174,14 @@ nonisolated private extension SyncDocument.Template {
         var plain = self
         if let gym, document.gyms[gym] == nil { plain.gym = nil }
         plain.exercises = exercises.map { $0.plain(in: document) }
+        return plain
+    }
+}
+
+nonisolated private extension SyncDocument.Gym {
+    func plain(in document: SyncDocument) -> Self {
+        var plain = self
+        plain.machines = machines.filter { document.machines[$0] != nil }
         return plain
     }
 }
@@ -182,14 +211,15 @@ nonisolated extension SyncDocument {
         }
     }
 
-    /// The records a workout or a template points at.
+    /// The records a workout, a template or a gym points at.
     func references(of record: SyncRecord) -> Set<SyncRecord> {
         guard let id = SyncID(record.id) else { return [] }
         let (gym, entries): (SyncID?, [Entry])
         switch record.kind {
         case .workouts: (gym, entries) = (workouts[id]?.gym, workouts[id]?.exercises ?? [])
         case .templates: (gym, entries) = (templates[id]?.gym, templates[id]?.exercises ?? [])
-        case .exercises, .machines, .gyms, .measurements, .catalogSettings, .templateOrder: return []
+        case .gyms: return Set((gyms[id]?.machines ?? []).map { SyncRecord(.machines, $0) })
+        case .exercises, .machines, .measurements, .catalogSettings, .templateOrder: return []
         }
         var references = Set(entries.compactMap { $0.machine.map { SyncRecord(.machines, $0) } })
         if let gym { references.insert(SyncRecord(.gyms, gym)) }
@@ -205,26 +235,5 @@ nonisolated extension SyncDocument {
             guard case .own(let id) = entry.exercise else { return nil }
             return id
         })
-    }
-}
-
-// MARK: - For Apple Health
-
-nonisolated extension SyncNews {
-    /// The workouts that were there before and are since, as asked for.
-    func workouts(_ isMeant: (_ was: Bool, _ isNow: Bool) -> Bool) -> Set<UUID> {
-        SyncAnchor.Versions.workouts(from: other, to: stands, isMeant)
-    }
-}
-
-nonisolated extension SyncNotice.Undo {
-    func workouts(_ isMeant: (_ was: Bool, _ isNow: Bool) -> Bool) -> Set<UUID> {
-        SyncAnchor.Versions.workouts(from: givenUp, to: SyncAnchor.Versions(of: givenUp.records, in: target), isMeant)
-    }
-}
-
-nonisolated private extension SyncAnchor.Versions {
-    static func workouts(from old: Self, to new: Self, _ isMeant: (Bool, Bool) -> Bool) -> Set<UUID> {
-        Set(new.records.filter { $0.kind == .workouts && isMeant(old.document.holds($0), new.document.holds($0)) }.compactMap { SyncID($0.id)?.uuid })
     }
 }

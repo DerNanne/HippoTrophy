@@ -80,13 +80,15 @@ nonisolated struct SyncPlan {
     }
 
     /// What the user is told of it; nil where that is nothing.
-    /// - Parameter next: the anchor from now on, as far as it is known.
-    func news(with next: SyncAnchor) -> SyncNews? {
+    /// - Parameters:
+    ///   - next: the anchor from now on, as far as it is known.
+    ///   - unseen: see `SyncNews`.
+    func news(with next: SyncAnchor, unseen: SyncAnchor.Versions = SyncAnchor.Versions()) -> SyncNews? {
         guard report != DocumentMerge.Report() else { return nil }
         guard !isFirst else { return SyncNews(turn: next.turn, report: report) }
         return SyncNews(
             turn: next.turn, report: report, changed: target.records(differingFrom: held),
-            before: anchor.reading, after: next.reading, merged: anchor.own, server: server
+            before: anchor.reading, after: next.reading, merged: anchor.own, server: server, unseen: unseen
         )
     }
 

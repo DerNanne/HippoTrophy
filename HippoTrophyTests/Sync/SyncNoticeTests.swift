@@ -207,7 +207,7 @@ struct SyncNoticeTests {
             "Pull of Dec 14 was deleted on another device and changed here, so it stays.",
         ])
         let stays = try #require(device.notice?.items.first { $0.id == pull })
-        #expect(!stays.canSwitch && !stays.cameHere && stays.isWarning)
+        #expect(stays.action == nil && !stays.cameHere && stays.isWarning)
         try device.undo()
         #expect(device.store.workouts.keys.map(\.self) == [Cases.d(2)])
     }
@@ -241,7 +241,7 @@ struct SyncNoticeTests {
             server.workouts[Cases.d(1)]?.exercises[0].exercise = .own(Cases.e(2))
         }
         #expect(device.texts == ["Exercise Sled Push was merged into Sledge.", "Gym North was there twice and is one now."])
-        #expect(device.notice?.items.allSatisfy { !$0.cameHere && !$0.canSwitch && !$0.isWarning } == true)
+        #expect(device.notice?.items.allSatisfy { !$0.cameHere && $0.action == nil && !$0.isWarning } == true)
         #expect(device.notice?.undoQuestion == nil)
         let after = device.store
         try device.undo()
@@ -362,6 +362,255 @@ struct SyncNoticeTests {
         #expect(device.anchor.own.redirects.gyms == [Cases.c(2): Cases.c(1)])
     }
 
+    // MARK: Piece by piece
+
+    /// A gym with a machine, and a workout and a template that know both.
+    private func linked(_ document: inout SyncDocument) {
+        document.put(Cases.e(1), Cases.exercise("Sled Push"), at: 0)
+        document.put(Cases.a(1), Cases.machine("Sled"), at: 0)
+        document.put(Cases.c(1), Cases.gym("North", [Cases.a(1)]), at: 0)
+        let entry = Cases.entry(1, .own(Cases.e(1)), machine: Cases.a(1))
+        document.put(Cases.d(1), Cases.workout("Legs", gym: Cases.c(1), [entry]), at: 0)
+        var template = Cases.template("Legs", [Cases.entry(2, .own(Cases.e(1)), machine: Cases.a(1))])
+        template.gym = Cases.c(1)
+        document.put(Cases.t(1), template, at: 0)
+        document.order([Cases.t(1)], at: 0)
+    }
+
+    private static func removeGym(_ server: inout SyncDocument) {
+        server.remove(gym: Cases.c(1))
+        server.workouts[Cases.d(1)]?.gym = nil
+        server.templates[Cases.t(1)]?.gym = nil
+    }
+
+    private static func removeMachine(_ server: inout SyncDocument) {
+        server.remove(machine: Cases.a(1))
+        server.gyms[Cases.c(1)]?.machines = []
+        server.workouts[Cases.d(1)]?.exercises[0].machine = nil
+        server.templates[Cases.t(1)]?.exercises[0].machine = nil
+    }
+
+    private static func removeExercise(_ server: inout SyncDocument) {
+        server.remove(exercise: Cases.e(1))
+        server.workouts[Cases.d(1)]?.exercises[0].name = "Sled Push"
+        server.templates[Cases.t(1)]?.exercises[0].name = "Sled Push"
+    }
+
+    private let gym = SyncRecord(.gyms, Cases.c(1))
+    private let machine = SyncRecord(.machines, Cases.a(1))
+    private let exercise = SyncRecord(.exercises, Cases.e(1))
+
+    /// A gym that lost a machine was not changed: the machine is gone.
+    @Test func aGymOnlyFollowsItsMachine() throws {
+        var device = device(linked)
+        let before = device.store
+        try device.receive(Self.removeMachine)
+        #expect(device.texts == ["Machine Sled was deleted."])
+        try device.undo(machine)
+        expectSame(device.store, before)
+        #expect(device.notice == nil)
+    }
+
+    /// In whatever order: at the end all of it is there.
+    @Test(arguments: [[0, 1, 2, 3], [3, 2, 1, 0], [2, 0, 3, 1], [1, 3, 0, 2], [3, 0, 1, 2]]) func oneByOneAllComesBack(order: [Int]) throws {
+        var device = device(linked)
+        let before = device.store
+        try device.receive { server in
+            Self.removeGym(&server)
+            Self.removeMachine(&server)
+            Self.removeExercise(&server)
+            server.remove(workout: Cases.d(1))
+        }
+        for index in order { try device.undo([gym, machine, exercise, legs][index]) }
+        expectSame(device.store, before)
+        #expect(device.notice == nil)
+    }
+
+    /// What was changed there is a thing of its own, and its gym another.
+    @Test func aWorkoutChangedThereHasItsGymAgain() throws {
+        var device = device(linked)
+        let before = device.store
+        try device.receive { Self.removeGym(&$0); Self.removeMachine(&$0); $0.workouts[Cases.d(1)]?.notes = "From there" }
+        try device.undo(gym)
+        try device.undo(machine)
+        let workout = try #require(device.store.workouts[Cases.d(1)])
+        #expect(workout.gym == Cases.c(1) && workout.exercises[0].machine == Cases.a(1) && workout.notes == "From there")
+        #expect(device.notice?.items.map(\.id) == [legs] && device.notice?.items.first?.differences == ["notes"])
+        try device.undo(legs)
+        expectSame(device.store, before)
+        #expect(device.notice == nil)
+    }
+
+    @Test func aWorkoutChangedHereSinceHasItsGymAgain() throws {
+        var device = device(linked)
+        try device.receive { Self.removeGym(&$0); Self.removeMachine(&$0) }
+        device.change { $0.workouts[Cases.d(1)]?.notes = "Since"; $0.templates[Cases.t(1)]?.notes = "Since"; $0.gyms[Cases.c(1)]?.name = "Since" }
+        try device.undo()
+        let (workout, template) = (try #require(device.store.workouts[Cases.d(1)]), try #require(device.store.templates[Cases.t(1)]))
+        #expect(workout.gym == Cases.c(1) && workout.exercises[0].machine == Cases.a(1) && workout.notes == "Since")
+        #expect(template.gym == Cases.c(1) && template.exercises[0].machine == Cases.a(1) && template.notes == "Since")
+        #expect(device.store.gyms[Cases.c(1)]?.machines == [Cases.a(1)])
+    }
+
+    /// And a gym it was given since stays.
+    @Test func aWorkoutGivenAnotherGymSinceKeepsThat() throws {
+        var device = device(linked)
+        try device.receive(Self.removeGym)
+        device.change { $0.gyms[Cases.c(2)] = Cases.gym("South"); $0.workouts[Cases.d(1)]?.gym = Cases.c(2) }
+        try device.undo()
+        #expect(device.store.workouts[Cases.d(1)]?.gym == Cases.c(2) && device.store.gyms.count == 2)
+    }
+
+    /// What taking one thing back does to another is not the user's change.
+    @Test func whatAnUndoDidIsNotCalledAChangeHere() throws {
+        var device = device(Cases.small)
+        let before = device.store
+        try device.receive { server in
+            server.put(Cases.c(1), Cases.gym("North"), at: 1)
+            server.workouts[Cases.d(1)]?.gym = Cases.c(1)
+            server.workouts[Cases.d(1)]?.notes = "From there"
+        }
+        try device.undo(gym)
+        #expect(device.store.workouts[Cases.d(1)]?.gym == nil && device.store.gyms.isEmpty)
+        let undo = try device.undo()
+        #expect(undo.overtaken.isEmpty)
+        expectSame(device.store, before)
+        #expect(device.notice == nil)
+    }
+
+    @Test func aTemplateGoesBackToItsPlace() throws {
+        var device = device(Cases.threeTemplates)
+        let before = device.store
+        let (second, last) = (device.store.templateOrder[1], device.store.templateOrder[2])
+        try device.receive { server in
+            server.remove(template: second)
+            server.remove(template: last)
+            server.order([before.templateOrder[0]], at: 1)
+        }
+        try device.undo(SyncRecord(.templates, last))
+        #expect(device.store.templateOrder == [before.templateOrder[0], last])
+        try device.undo(SyncRecord(.templates, second))
+        expectSame(device.store, before)
+        #expect(device.notice == nil)
+    }
+
+    // MARK: What a later run does to it
+
+    @Test(arguments: [true, false]) func whatBothChangedAndOneDeletedLaterIsDeleted(thisOneStood: Bool) throws {
+        var device = device()
+        device.change { $0.workouts[Cases.d(1)]?.notes = "From here" }
+        try device.receive(at: thisOneStood ? 5 : 500) { $0.workouts[Cases.d(1)]?.notes = "From there" }
+        try device.receive { $0.remove(workout: Cases.d(1)) }
+        #expect(device.texts == ["Legs of Dec 14 was deleted."])
+        try device.undo(legs)
+        #expect(device.store.workouts[Cases.d(1)]?.notes == "From here")
+    }
+
+    @Test func whatTookAnotherInAndWasDeletedLaterIsDeleted() throws {
+        var device = device()
+        device.change { $0.gyms[Cases.c(2)] = Cases.gym("North") }
+        try device.receive { $0.put(Cases.c(1), Cases.gym("north"), at: 1) }
+        let stands = try #require(device.store.gyms.keys.first)
+        try device.receive { $0.remove(gym: stands) }
+        #expect(device.store.gyms.isEmpty)
+        #expect(device.notice?.items.contains { $0.id == SyncRecord(.gyms, stands) && $0.change == .deleted } == (stands == Cases.c(2)))
+    }
+
+    @Test func whatGotANumberAndWasDeletedLaterIsDeleted() throws {
+        var device = device()
+        device.change { $0.exercises[Cases.e(3)] = Cases.exercise("Hop") }
+        try device.receive { $0.put(Cases.e(2), Cases.exercise("Hop", fields: [.init(key: "time", label: "Time", type: "duration")]), at: 1) }
+        let numbered = try #require(device.store.exercises.first { $0.value.name == "Hop 2" }?.key)
+        try device.receive { $0.remove(exercise: numbered) }
+        let item = try #require(device.notice?.items.first { $0.id == SyncRecord(.exercises, numbered) })
+        #expect(item.change == .deleted && item.action == .bringBack && item.remark == nil)
+        try device.undo(item.id)
+        #expect(device.store.exercises[numbered] != nil)
+    }
+
+    /// First into Recently Deleted, then out of it for good, over there or
+    /// here: both is what became of it when it was thrown away.
+    @Test(arguments: [true, false]) func aTemplateGoneForGoodComesBackToo(purgedThere: Bool) throws {
+        var device = device(Cases.threeTemplates)
+        let before = device.store
+        let id = try #require(before.templateOrder.first)
+        try device.receive { $0.templates[id]?.deletedAt = Cases.at(2); $0.order($0.templateOrder.filter { $0 != id }, at: 2) }
+        if purgedThere { try device.receive { $0.remove(template: id) } } else { device.change { $0.remove(template: id) } }
+        let undo = try device.undo()
+        #expect(undo.overtaken.isEmpty)
+        expectSame(device.store, before)
+    }
+
+    // MARK: What it offers
+
+    @Test func whatCannotBeHadBackIsAskedAboutFirst() throws {
+        var device = device()
+        device.change { $0.workouts[Cases.d(2)]?.notes = "From here" }
+        try device.receive { server in
+            server.workouts[Cases.d(1)]?.notes = "From there"
+            server.workouts[Cases.d(2)]?.notes = "From there"
+            server.remove(template: Cases.t(1))
+            server.put(Cases.c(1), Cases.gym("North"), at: 1)
+        }
+        #expect(device.notice?.items.map(\.action) == [.useOther, .bringBack, .undo, .delete])
+        #expect(device.notice?.items.map(\.actionTitle) == ["Use the Other Version", "Bring Back", "Undo", "Delete"])
+        #expect(device.notice?.items.map(\.asksFirst) == [false, false, false, true])
+
+        // Deleted here since, and the other version taken all the same: the
+        // next time the other one is none, and it would go everywhere.
+        device.change { $0.remove(workout: Cases.d(2)) }
+        try device.undo(pull)
+        #expect(device.notice?.items.first { $0.id == pull }?.asksFirst == true)
+        try device.undo(pull, evenIfChanged: true)
+        let item = try #require(device.notice?.items.first { $0.id == pull })
+        #expect(item.action == .delete && item.asksFirst)
+    }
+
+    @Test func theQuestionLeavesOutWhatStays() throws {
+        var device = device()
+        try device.receive { $0.workouts[Cases.d(1)]?.notes = "From there"; $0.workouts[Cases.d(2)]?.notes = "From there" }
+        device.change { $0.workouts[Cases.d(1)]?.notes = "Since" }
+        #expect(device.notice?.undoQuestion?.hasPrefix("2 changed items go back to how they were.") == true, "nobody has looked yet")
+        try device.undo(legs)
+        #expect(device.notice?.undoQuestion?.hasPrefix("1 changed item goes back to how it was.") == true)
+        try device.undo()
+        #expect(device.notice?.items.map(\.id) == [legs] && device.notice?.undoQuestion == nil)
+    }
+
+    // MARK: For Apple Health
+
+    @Test func aWorkoutThatIsBackIsNotAskedAbout() throws {
+        var device = device()
+        let before = device.store.workouts[Cases.d(1)]
+        try device.receive { $0.remove(workout: Cases.d(1)); $0.workouts[Cases.d(2)]?.notes = "From there" }
+        device.notice?.foundInHealth([Cases.d(1)])
+        try device.receive { $0.workouts[Cases.d(1)] = before }
+        #expect(device.notice?.leftInHealth == [] && device.notice?.items.map(\.id) == [pull])
+    }
+
+    @Test func appleHealthHearsOfWhatChangedAndNotOfWhatFollowed() throws {
+        func news(_ change: (inout SyncDocument) -> Void) throws -> SyncNews {
+            var server = Cases.make("", base: linked).base
+            server.put(Cases.d(2), Cases.workout("Pull"), at: 0)
+            let anchor = SyncAnchor(datasetId: Cases.id("b", 1), etag: "1-a", base: server, own: server, reading: server)
+            change(&server)
+            let plan = try SyncPlan(anchor, server: server, etag: "2-a", withHealthData: true)
+            return try #require(plan.news(with: plan.anchor(withHealthData: true)))
+        }
+        var health = HealthNews()
+        health.add(try news { Self.removeGym(&$0); $0.workouts[Cases.d(2)]?.durationSeconds = 60; $0.put(Cases.d(3), Cases.workout("New"), at: 1) })
+        #expect(health.changed == [Cases.d(2)] && health.deleted.isEmpty)
+        health.add(try news { $0.remove(workout: Cases.d(2)) })
+        #expect(health.changed.isEmpty && health.deleted == [Cases.d(2)])
+        #expect(try SyncDocument.decoder.decode(HealthNews.self, from: SyncDocument.encoder.encode(health)) == health)
+        let heard = health
+        health.add(try news { $0.remove(workout: Cases.d(1)) })
+        health.subtract(heard.withoutDeleted)
+        #expect(health.deleted == [Cases.d(1), Cases.d(2)])
+        health.subtract(heard)
+        #expect(health.deleted == [Cases.d(1)])
+    }
+
     // MARK: In a few lines
 
     @Test func aFewAreNamedAndManyCounted() throws {
@@ -383,7 +632,7 @@ struct SyncNoticeTests {
         #expect(summary.lines == ["Deleted: 1 workout", "Changed: 4 workouts", "Added: 2 gyms"])
         #expect(summary.warnings.count == 1)
         #expect(device.notice?.undoQuestion
-            == "1 deleted item comes back, 5 changed items are as before and 2 added items are deleted. This goes to your other devices too.")
+            == "1 deleted item comes back, 5 changed items go back to how they were and 2 added items are deleted. This goes to your other devices too.")
     }
 
     @Test func manyChangedOnBothSidesAreCountedAfterAFew() throws {
@@ -392,6 +641,7 @@ struct SyncNoticeTests {
         try device.receive { for number in 1...9 { $0.workouts[Cases.d(number)]?.notes = "From there" } }
         let warnings = try #require(device.notice?.summary().warnings)
         #expect(warnings.count == 4 && warnings.last == "6 more were changed on both sides.")
+        #expect(device.notice?.summary(upTo: 1).warnings == ["9 things were changed on both sides."])
     }
 
     @Test func aNoticeIsTheSameInItsFile() throws {

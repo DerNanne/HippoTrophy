@@ -97,10 +97,7 @@ enum DocumentReader {
                     gym: session.gym.map { SyncID($0.id) }, healthImport: session.healthImport.map(healthImport), exercises: entries
                 )
                 try put(workout, under: id, into: &document.workouts, kind: "workouts")
-                let measured = SyncDocument.Measurements(heartRate: session.heartRate, energy: session.energy)
-                if measured != SyncDocument.Measurements() {
-                    document.measurements[id] = measured
-                }
+                document.measurements[id] = measurements(of: session)
             }
         }
 
@@ -111,6 +108,12 @@ enum DocumentReader {
             .sorted { ($0.templateOrder, $1.date, $0.id.uuidString) < ($1.templateOrder, $0.date, $1.id.uuidString) }
             .map { SyncID($0.id) }
         return document
+    }
+
+    /// Nil where nothing was measured.
+    static func measurements(of session: WorkoutSession) -> SyncDocument.Measurements? {
+        let measured = SyncDocument.Measurements(heartRate: session.heartRate, energy: session.energy)
+        return measured == SyncDocument.Measurements() ? nil : measured
     }
 
     private static func put<Key: Hashable & CustomStringConvertible, Record>(

@@ -30,6 +30,17 @@ nonisolated extension SyncNotice.Item {
         }
     }
 
+    /// What the button says.
+    var actionTitle: String? {
+        switch action {
+        case .useOther: "Use the Other Version"
+        case .bringBack: "Bring Back"
+        case .undo: "Undo"
+        case .delete: "Delete"
+        case nil: nil
+        }
+    }
+
     private var verb: String {
         let isPlural = id.kind == .catalogSettings
         return switch change {
@@ -54,8 +65,9 @@ nonisolated extension SyncNotice {
         let (warnings, others) = (items.filter(\.isWarning), items.filter { !$0.isWarning })
         var summary = Summary(warnings: warnings.prefix(most).map(\.text))
         if warnings.count > most {
+            let more = warnings.count - most + 1
             summary.warnings = warnings.prefix(most - 1).map(\.text)
-                + ["\(warnings.count - most + 1) more were changed on both sides."]
+                + [most > 1 ? "\(more) more were changed on both sides." : "\(more) things were changed on both sides."]
         }
         guard others.count + warnings.count > most else {
             summary.lines = others.map(\.text)
@@ -76,16 +88,17 @@ nonisolated extension SyncNotice {
     }
 
     /// What taking back all that came would do, for the question before it;
-    /// nil where there is nothing to take back.
+    /// nil where there is nothing to take back. What is known to have changed
+    /// here since stays.
     var undoQuestion: String? {
-        let came = items.filter(\.cameHere)
+        let came = items.filter { $0.cameHere && !$0.isOvertaken }
         guard !came.isEmpty else { return nil }
         let (deleted, changed, added) = (
             came.count { $0.change == .deleted }, came.count { $0.change == .changed }, came.count { $0.change == .added }
         )
         var parts: [String] = []
         if deleted > 0 { parts.append("\(deleted) deleted \(deleted == 1 ? "item comes" : "items come") back") }
-        if changed > 0 { parts.append("\(changed) changed \(changed == 1 ? "item is" : "items are") as before") }
+        if changed > 0 { parts.append("\(changed) changed \(changed == 1 ? "item goes back to how it was" : "items go back to how they were")") }
         if added > 0 { parts.append("\(added) added \(added == 1 ? "item is" : "items are") deleted") }
         return parts.inWords.sentence + ". This goes to your other devices too."
     }
