@@ -150,6 +150,17 @@ struct SyncNoticeTests {
         #expect(device.notice?.items.map(\.change) == [.deleted], "what becomes of it in the trash is nobody's news")
     }
 
+    /// It was thrown away long before: that it is gone from Recently Deleted
+    /// is nobody's news.
+    @Test func aTemplateLongInTheTrashGoneForGoodIsNoNews() throws {
+        var device = device { document in
+            Cases.threeTemplates(&document)
+            document.put(Cases.t(9), Cases.template("Old", deletedAt: Cases.at(-60)), at: 0)
+        }
+        try device.receive { $0.remove(template: Cases.t(9)) }
+        #expect(device.notice == nil)
+    }
+
     /// Nobody saw it here: made and thrown away on the other device.
     @Test func aTemplateMadeAndThrownAwayThereIsNoNews() throws {
         var device = device(Cases.threeTemplates)
