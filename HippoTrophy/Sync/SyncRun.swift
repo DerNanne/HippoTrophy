@@ -527,7 +527,7 @@ final class SyncRun {
     private func tellNews() throws {
         if let news = try files.news(), news.turn == anchor?.turn {
             var health = healthNews
-            health.add(news)
+            health.add(news, removed: notice?.removedFromHealth ?? [])
             try keep(health)
             try keep(SyncNotice.after(news, notice))
             tell(news)

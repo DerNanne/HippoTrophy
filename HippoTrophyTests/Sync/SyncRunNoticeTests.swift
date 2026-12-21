@@ -168,6 +168,24 @@ struct SyncRunNoticeTests {
         #expect(other.run.notice?.items.map(\.id) == [press])
     }
 
+    /// What comes back may be one with what was made here since: then the
+    /// others hear where the one went that is no more.
+    @Test(arguments: [true, false]) func whatComesBackAsOneWithAnotherTellsTheOthers(oldOneStays: Bool) async throws {
+        let ids = (1...2).map { UUID(uuidString: "00000000-0000-4000-8000-00000000000\($0)")! }
+        let (old, new) = oldOneStays ? (ids[0], ids[1]) : (ids[1], ids[0])
+        let (one, other) = try await pair { $0.addGym("North", id: old) }
+        try one.context.delete(one.gyms[0])
+        try one.save()
+        try await sync(one, other)
+        other.addGym("north", id: new)
+        try other.save()
+        _ = try await other.run.undo()
+        let folded = try #require(try other.files.anchor()?.own.redirects.gyms)
+        #expect(try other.gyms.map(\.id) == [ids[0]] && folded == [SyncID(ids[1]): SyncID(ids[0])])
+        try await sync(other, one)
+        #expect(try server.content()?.redirects.gyms == folded && one.gyms.map(\.id) == [ids[0]])
+    }
+
     @Test func thereIsNothingToTakeBackWithoutANotice() async throws {
         let (one, _) = try await pair { try $0.addWorkout("Morning") }
         #expect(try await one.run.undo() == nil)

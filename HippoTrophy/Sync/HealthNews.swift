@@ -17,7 +17,9 @@ nonisolated struct HealthNews: Codable, Equatable {
 
     /// What a run did here. A workout that is new to this iPhone is none of
     /// its Apple Health's.
-    mutating func add(_ news: SyncNews) {
+    /// - Parameter removed: see `add(_:removed:)` for an undo: brought back
+    ///   elsewhere, it is back with its entry, too.
+    mutating func add(_ news: SyncNews, removed: Set<SyncID> = []) {
         for record in news.stands.records where record.kind == .workouts {
             guard let id = SyncID(record.id) else { continue }
             let was = news.other.document.workouts[id] != nil
@@ -25,6 +27,7 @@ nonisolated struct HealthNews: Codable, Equatable {
                 let wasAskedAbout = deleted.remove(id) != nil
                 // Its gym is no business of Apple Health's.
                 if wasAskedAbout || (was && news.remarks[record] != .follows) { changed.insert(id) }
+                if removed.contains(id) { changed.insert(id); again.insert(id) }
             } else if was {
                 forget(id)
                 deleted.insert(id)

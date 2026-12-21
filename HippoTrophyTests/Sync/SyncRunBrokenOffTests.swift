@@ -385,6 +385,19 @@ struct SyncRunBrokenOffTests {
         #expect(server.revision == (othersGoOn ? 3 : 2))
     }
 
+    /// And what came that way is taken back as it came: how the store spells
+    /// it is no change of the user's since.
+    @Test func whatTheStoreSpellsItsOwnWayCanBeTakenBack() async throws {
+        let (one, other) = try await pair()
+        try addWithAGap(one)
+        try await sync(one, other)
+        let item = try #require(other.run.notice?.items.first)
+        #expect(item.change == .added && !item.isOvertaken)
+        let undo = try #require(try await other.run.undo(item.id))
+        #expect(undo.overtaken.isEmpty)
+        #expect(try other.workouts.isEmpty)
+    }
+
     /// An own exercise of the other's that is the catalog's here is not in
     /// what the store reads as. That does not delete it.
     @Test(arguments: Break.allCases) func anExerciseTheCatalogHasHereStaysTheOthers(breaks: Break) async throws {

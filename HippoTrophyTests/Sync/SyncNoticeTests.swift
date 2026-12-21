@@ -35,17 +35,20 @@ struct SyncNoticeTests {
 
         /// Another device did something to what the server has, and a run
         /// brings it here.
-        mutating func receive(at stamp: Int = 500, _ change: (inout SyncDocument) -> Void) throws {
+        @discardableResult
+        mutating func receive(at stamp: Int = 500, _ change: (inout SyncDocument) -> Void) throws -> SyncNews? {
             var server = anchor.base
             change(&server)
             for record in server.records(differingFrom: anchor.base) where server.holds(record) { server.stamp(record, at: Cases.at(stamp)) }
             revision += 1
             let plan = try SyncPlan(anchor, server: server, etag: "\(revision)-a", withHealthData: true)
             let next = plan.anchor(withHealthData: true)
-            if let news = plan.news(with: next) { notice = SyncNotice.after(news, notice) }
+            let news = plan.news(with: next)
+            if let news { notice = SyncNotice.after(news, notice) }
             anchor = next
             anchor.confirm(anchor.own, etag: "\(revision + 1)-a")
             revision += 1
+            return news
         }
 
         @discardableResult
@@ -463,6 +466,15 @@ struct SyncNoticeTests {
         #expect(device.store.gyms[Cases.c(1)]?.machines == [Cases.a(1)])
     }
 
+    @Test func aGymChangedHereSinceGetsItsMachineBack() throws {
+        var device = device(linked)
+        try device.receive(Self.removeMachine)
+        device.change { $0.gyms[Cases.c(1)]?.name = "Since" }
+        try device.undo(machine)
+        #expect(device.store.gyms[Cases.c(1)] == Cases.gym("Since", [Cases.a(1)]))
+        #expect(device.notice == nil)
+    }
+
     /// And a gym it was given since stays.
     @Test func aWorkoutGivenAnotherGymSinceKeepsThat() throws {
         var device = device(linked)
@@ -470,6 +482,22 @@ struct SyncNoticeTests {
         device.change { $0.gyms[Cases.c(2)] = Cases.gym("South"); $0.workouts[Cases.d(1)]?.gym = Cases.c(2) }
         try device.undo()
         #expect(device.store.workouts[Cases.d(1)]?.gym == Cases.c(2) && device.store.gyms.count == 2)
+    }
+
+    /// Only the link to what comes back comes back: a gym taken off a
+    /// workout over there stays off.
+    @Test func aGymBroughtBackLeavesAWorkoutThatLostAnother() throws {
+        var device = device { document in
+            linked(&document)
+            document.put(Cases.c(2), Cases.gym("South"), at: 0)
+        }
+        try device.receive { server in
+            server.workouts[Cases.d(1)]?.gym = nil
+            server.remove(gym: Cases.c(2))
+        }
+        try device.undo(SyncRecord(.gyms, Cases.c(2)))
+        #expect(device.store.workouts[Cases.d(1)]?.gym == nil && device.store.gyms[Cases.c(2)] != nil)
+        #expect(device.notice?.items.map(\.id) == [legs])
     }
 
     /// What taking one thing back does to another is not the user's change.
@@ -513,6 +541,31 @@ struct SyncNoticeTests {
         try device.receive(at: thisOneStood ? 5 : 500) { $0.workouts[Cases.d(1)]?.notes = "From there" }
         try device.receive { $0.remove(workout: Cases.d(1)) }
         #expect(device.texts == ["Legs of Dec 14 was deleted."])
+        try device.undo(legs)
+        #expect(device.store.workouts[Cases.d(1)]?.notes == "From here")
+    }
+
+    /// What this iPhone's version won stays when all that came goes back,
+    /// also where it was measured over a workout changed there.
+    @Test func undoingAllLeavesWhatWasMeasuredHereAndWon() throws {
+        var device = device()
+        device.change { $0.measurements[Cases.d(1)] = Cases.energy(300) }
+        try device.receive(at: 5) { $0.measurements[Cases.d(1)] = Cases.energy(200); $0.workouts[Cases.d(1)]?.notes = "From there" }
+        #expect(device.store.measurements[Cases.d(1)] == Cases.energy(300))
+        try device.undo()
+        #expect(device.store.workouts[Cases.d(1)]?.notes == "" && device.store.measurements[Cases.d(1)] == Cases.energy(300))
+    }
+
+    /// That both changed it stays worth knowing when it changes once more
+    /// there, and the way back still leads to this iPhone's version.
+    @Test func aClashStaysSaidWhenItChangesOnceMoreThere() throws {
+        var device = device()
+        device.change { $0.workouts[Cases.d(1)]?.notes = "From here" }
+        try device.receive(at: 500) { $0.workouts[Cases.d(1)]?.notes = "From there" }
+        #expect(device.notice?.items.first?.remark == .clashed(stands: .server))
+        try device.receive(at: 600) { $0.workouts[Cases.d(1)]?.notes = "Later there" }
+        let item = try #require(device.notice?.items.first)
+        #expect(item.remark == .clashed(stands: .server) && item.isWarning && item.action == .useOther)
         try device.undo(legs)
         #expect(device.store.workouts[Cases.d(1)]?.notes == "From here")
     }
@@ -596,6 +649,30 @@ struct SyncNoticeTests {
         try device.receive { $0.remove(workout: Cases.d(1)); $0.workouts[Cases.d(2)]?.notes = "From there" }
         device.notice?.foundInHealth([Cases.d(1)])
         try device.receive { $0.workouts[Cases.d(1)] = before }
+        #expect(device.notice?.leftInHealth == [] && device.notice?.items.map(\.id) == [pull])
+    }
+
+    /// Brought back elsewhere, it is back here with its entry.
+    @Test func aWorkoutTakenOutOfAppleHealthAndBackElsewhereIsBackThereToo() throws {
+        var device = device()
+        let before = device.store.workouts[Cases.d(1)]
+        try device.receive { $0.remove(workout: Cases.d(1)); $0.workouts[Cases.d(2)]?.notes = "From there" }
+        device.notice?.foundInHealth([Cases.d(1)])
+        device.notice?.tookOutOfHealth([Cases.d(1)])
+        let removed = try #require(device.notice?.removedFromHealth)
+        #expect(removed == [Cases.d(1)])
+        let news = try device.receive { $0.workouts[Cases.d(1)] = before }
+        #expect(device.notice?.removedFromHealth == [] && device.notice?.leftInHealth == [])
+        var health = HealthNews()
+        health.add(try #require(news), removed: removed)
+        #expect(health.changed == [Cases.d(1)] && health.again == [Cases.d(1)])
+    }
+
+    @Test func aWorkoutTakenBackIsNotAskedAbout() throws {
+        var device = device()
+        try device.receive { $0.remove(workout: Cases.d(1)); $0.workouts[Cases.d(2)]?.notes = "From there" }
+        device.notice?.foundInHealth([Cases.d(1)])
+        try device.undo(legs)
         #expect(device.notice?.leftInHealth == [] && device.notice?.items.map(\.id) == [pull])
     }
 

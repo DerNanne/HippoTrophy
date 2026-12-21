@@ -285,11 +285,15 @@ struct SyncRunRandomTests {
             guard let notice = world.devices[1].run.notice, !notice.isClosed else { continue }
             // All at once, or one by one in any order: it comes to the same.
             if world.random.chance(50) {
-                while let item = world.devices[1].run.notice?.items.filter({ $0.action != nil }).randomElement(using: &world.random) {
+                // Each one goes away: no more turns than there are items.
+                let count = world.devices[1].run.notice?.items.count ?? 0
+                for _ in 0..<count {
+                    guard let item = world.devices[1].run.notice?.items.filter({ $0.action != nil }).randomElement(using: &world.random) else { break }
                     let undo = try #require(try await world.devices[1].run.undo(item.id))
                     #expect(undo.overtaken.isEmpty && !undo.undone.isEmpty)
                     takenBack += undo.undone.count
                 }
+                #expect(world.devices[1].run.notice?.items.contains { $0.action != nil } != true)
             } else {
                 let undo = try #require(try await world.devices[1].run.undo())
                 #expect(undo.overtaken.isEmpty)
