@@ -477,6 +477,24 @@ struct SyncNoticeTests {
         #expect(device.store.gyms[Cases.c(1)]?.machines == [Cases.a(1)])
     }
 
+    /// Moved to another gym over there, it did not lose the one that comes
+    /// back; that it has none here now is the user's doing.
+    @Test func aGymBroughtBackLeavesAWorkoutMovedAway() throws {
+        var device = device { document in
+            linked(&document)
+            document.put(Cases.c(2), Cases.gym("South"), at: 0)
+        }
+        try device.receive { server in
+            server.remove(gym: Cases.c(1))
+            server.workouts[Cases.d(1)]?.gym = Cases.c(2)
+            server.templates[Cases.t(1)]?.gym = nil
+        }
+        device.change { $0.workouts[Cases.d(1)]?.gym = nil }
+        try device.undo(gym)
+        #expect(device.store.gyms[Cases.c(1)] != nil && device.store.workouts[Cases.d(1)]?.gym == nil)
+        #expect(device.store.templates[Cases.t(1)]?.gym == Cases.c(1))
+    }
+
     @Test func aGymChangedHereSinceGetsItsMachineBack() throws {
         var device = device(linked)
         try device.receive(Self.removeMachine)
