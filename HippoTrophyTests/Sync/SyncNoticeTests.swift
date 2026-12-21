@@ -147,6 +147,17 @@ struct SyncNoticeTests {
         #expect(device.notice?.items.map(\.change) == [.deleted], "what becomes of it in the trash is nobody's news")
     }
 
+    /// Nobody saw it here: made and thrown away on the other device.
+    @Test func aTemplateMadeAndThrownAwayThereIsNoNews() throws {
+        var device = device(Cases.threeTemplates)
+        try device.receive { server in
+            server.put(Cases.t(9), Cases.template("Legs B", deletedAt: Cases.at(1)), at: 1)
+            server.put(Cases.t(8), Cases.template("Legs C"), at: 1)
+            server.order(server.templateOrder + [Cases.t(8)], at: 1)
+        }
+        #expect(device.texts == ["Template Legs C was added."])
+    }
+
     @Test func theFirstTimeIsNoNews() throws {
         let store = SyncDocument()
         let server = Cases.make("", base: Cases.small).base

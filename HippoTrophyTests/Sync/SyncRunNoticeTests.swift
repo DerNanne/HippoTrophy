@@ -246,6 +246,22 @@ struct SyncRunNoticeTests {
         try expectSame(other, before)
     }
 
+    /// Quit after the notice was written and before the news was dropped:
+    /// told once more at the next start, it is the same notice.
+    @Test func newsToldTwiceIsInTheNoticeOnce() async throws {
+        let (one, other) = try await pair { try $0.addWorkout("Morning") }
+        try one.workouts[0].notes = "From there"
+        try await sync(one)
+        let (news, aside) = (other.files.folder.appending(path: "news.json"), other.files.folder.appending(path: "news-aside.json"))
+        other.after = { if $0 == .keptAnchor { try FileManager.default.copyItem(at: news, to: aside) } }
+        try await sync(other)
+        try other.run.closeNotice()
+        let notice = other.run.notice
+        try FileManager.default.moveItem(at: aside, to: news)
+        try other.restart()
+        #expect(other.run.notice == notice && notice?.isClosed == true && !other.files.hasNews)
+    }
+
     /// Quit right after the store was saved: a change made here like any
     /// other.
     @Test func takenBackAndQuitBeforeItWasNoted() async throws {
