@@ -12,6 +12,10 @@ nonisolated struct SyncPlan {
     let question: DeletionBrake.Deletions?
     /// The anchor once the store says `target`, all but its reading.
     private let anchor: SyncAnchor
+    private let server: SyncDocument
+    /// Whether this device is being given what the server has, for the first
+    /// time or in place of what it had.
+    private let isFirst: Bool
 
     /// - Parameters:
     ///   - known: the anchor, with what changed here up to now stamped.
@@ -55,6 +59,8 @@ nonisolated struct SyncPlan {
         self.held = held
         self.target = target
         self.anchor = next
+        self.server = server
+        isFirst = known.etag == nil && !known.isOffer
         report = outcome.report
         question = DeletionBrake.question(about: deletions, confirmed: anchor.confirmed, here: held, onServer: server)
     }
@@ -71,6 +77,19 @@ nonisolated struct SyncPlan {
 
     var changesStore: Bool {
         !target.records(differingFrom: held).isEmpty
+    }
+
+    /// What the user is told of it; nil where that is nothing.
+    /// - Parameters:
+    ///   - next: the anchor from now on, as far as it is known.
+    ///   - unseen: see `SyncNews`.
+    func news(with next: SyncAnchor, unseen: SyncAnchor.Versions = SyncAnchor.Versions()) -> SyncNews? {
+        guard report != DocumentMerge.Report() else { return nil }
+        guard !isFirst else { return SyncNews(turn: next.turn, report: report) }
+        return SyncNews(
+            turn: next.turn, report: report, changed: target.records(differingFrom: held),
+            before: anchor.reading, after: next.reading, merged: anchor.own, server: server, unseen: unseen
+        )
     }
 
     /// The anchor from now on.

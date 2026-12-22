@@ -158,6 +158,13 @@ private struct ServerConnectedSections: View {
                 Task { await center.sync() }
             }
             .disabled(center.waitsForUser)
+            if let notice = center.notice {
+                NavigationLink {
+                    ServerNoticeView()
+                } label: {
+                    LabeledContent("From Other Devices", value: "\(notice.items.count)")
+                }
+            }
         } footer: {
             Text("Syncs when you open the app, when you leave it and when you finish a workout. While you train or edit something, it waits.")
         }

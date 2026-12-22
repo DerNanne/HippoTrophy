@@ -17,8 +17,8 @@ final class OpenEdits {
     static let shared = OpenEdits()
 
     private var holders: Set<UUID> = []
-    /// The server's own page. It lies over the app too, and asks for a run
-    /// itself.
+    /// The server's own pages. They lie over the app too, and ask for a run
+    /// themselves.
     private var serverPages: Set<UUID> = []
 
     private let isCovered: @MainActor () -> Bool
@@ -27,8 +27,11 @@ final class OpenEdits {
         self.isCovered = isCovered
     }
 
+    /// Whether a page is open that writes back what it was opened with.
+    var isHeld: Bool { !holders.isEmpty }
+
     var areThere: Bool {
-        !holders.isEmpty || (serverPages.isEmpty && isCovered())
+        isHeld || (serverPages.isEmpty && isCovered())
     }
 
     func hold(_ id: UUID) { holders.insert(id) }

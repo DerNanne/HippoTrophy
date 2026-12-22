@@ -67,7 +67,7 @@ final class SyncRun {
     private let withHealthData: @MainActor () -> Bool
     private let now: () -> Date
     private let pause: (Duration) async throws -> Void
-    private let tell: (DocumentMerge.Report) -> Void
+    private let tell: (SyncNews) -> Void
     private let after: (Step) throws -> Void
     private let save: () throws -> Void
 
@@ -77,6 +77,22 @@ final class SyncRun {
     private(set) var question: Question?
     /// The server's document that was asked about.
     private var asked: SyncDocument?
+    /// What the user may want to know about, until they closed it, and to
+    /// look up until there is something new.
+    var notice: SyncNotice? {
+        try? loadNotice()
+        return told.notice
+    }
+    /// What Apple Health is yet to hear of.
+    var healthNews: HealthNews {
+        try? loadNotice()
+        return told.health
+    }
+    /// As in their files, once they were read.
+    private var told = Told()
+    private var isNoticeLoaded = false
+    /// Whether the notice is in its file as it is here.
+    private var isNoticeKept = true
     /// As it is in the file, once it was read.
     private var anchor: SyncAnchor?
     private var isLoaded = false
@@ -99,7 +115,8 @@ final class SyncRun {
     ///   - files: the sync's own folder, for this store alone.
     ///   - device: what this device goes by, kept where a backup does not
     ///     carry it to another one.
-    ///   - tell: what a merge did to the store, once that is saved.
+    ///   - tell: for the tests: what a merge did to the store, once that is
+    ///     saved and in the notice.
     ///   - after: for the tests — see `Step` and `Interruption`.
     ///   - save: for the tests, where a save fails.
     init(
@@ -113,7 +130,7 @@ final class SyncRun {
         withHealthData: @escaping @MainActor () -> Bool,
         now: @escaping () -> Date = { .now },
         pause: @escaping (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
-        tell: @escaping (DocumentMerge.Report) -> Void = { _ in },
+        tell: @escaping (SyncNews) -> Void = { _ in },
         after: @escaping (Step) throws -> Void = { _ in },
         save: (() throws -> Void)? = nil
     ) {
@@ -176,6 +193,79 @@ final class SyncRun {
         anchor.refuse(deletions, server: asked)
         try keep(anchor)
         (question, self.asked) = (nil, nil)
+    }
+
+    // MARK: The notice
+
+    /// The user has seen it.
+    func closeNotice() throws {
+        guard var notice else { return }
+        notice.isClosed = true
+        try keep(notice)
+    }
+
+    /// Apple Health still has these, though another device deleted them.
+    func foundInHealth(_ workouts: Set<SyncID>) throws {
+        guard var notice, !workouts.isEmpty else { return }
+        notice.foundInHealth(workouts)
+        try keep(notice)
+    }
+
+    func tookOutOfHealth(_ workouts: Set<SyncID>) throws {
+        guard var notice else { return }
+        notice.tookOutOfHealth(workouts)
+        try keep(notice)
+    }
+
+    func heardInHealth(_ heard: HealthNews) throws {
+        var news = healthNews
+        news.subtract(heard)
+        try keep(news)
+    }
+
+    /// Takes back what came, one item or all of it, as a change made here:
+    /// the next run brings it to the others. Needs the server only for a
+    /// photo nobody has here. Nil where a run is going on, or there is
+    /// nothing to take back.
+    /// - Parameter check: throws where this is no time for it.
+    func undo(
+        _ item: SyncRecord? = nil, evenIfChanged: Bool = false, check: () throws -> Void = {}
+    ) async throws -> SyncNotice.Undo? {
+        guard !isRunning else { return nil }
+        isRunning = true
+        defer { isRunning = false }
+        try await loadAside()
+        while true {
+            // Once more after every photo: the user goes on meanwhile.
+            try check()
+            try load()
+            guard let notice, var anchor else { return nil }
+            var store = try look().document
+            store.redirects = anchor.own.redirects
+            let undo = try notice.undoing(item, evenIfChanged: evenIfChanged, in: store)
+            let photos = try photosToFetch(for: undo.target, from: store, on: .replaced)
+            guard photos.isEmpty else {
+                for hash in photos.sorted() { try await fetchPhoto(hash, to: .replaced) }
+                continue
+            }
+            // What is given up now may be wanted back next.
+            try keepReplaced(undo.givenUp)
+            _ = try DocumentApplier.apply(undo.target, from: store, in: context, calendar: calendar()) { files.photo($0, on: .replaced) }
+            // Until here nothing is remembered: ended now, it is a change of
+            // the user's like any other.
+            let since = try look()
+            anchor.own.redirects = undo.target.redirects
+            anchor.stamp(since.document, withHealthData: withHealthData(), at: now())
+            anchor.mark = since.mark
+            // They were asked already.
+            anchor.confirmed.onServer.formUnion(DeletionBrake.deletions(from: store, to: undo.target))
+            try keep(anchor)
+            var health = healthNews
+            health.add(undo, removed: notice.removedFromHealth)
+            try keep(health)
+            try keep(notice.having(undo, in: since.document))
+            return undo
+        }
     }
 
     /// - Parameter choice: the user's answer to `needsChoice`; looked at only
@@ -271,9 +361,9 @@ final class SyncRun {
 
             if let plan {
                 if let deletions = plan.question { return .ended(.needsConfirmation(deletions)) }
-                let photos = try photosToFetch(for: plan)
+                let photos = try photosToFetch(for: plan.target, from: plan.held, on: .coming)
                 guard photos.isEmpty else {
-                    try await fetchPhotos(photos)
+                    for hash in photos.sorted() where !isResting() { try await fetchPhoto(hash, to: .coming) }
                     continue
                 }
                 anchor = try carryOut(plan)
@@ -335,16 +425,23 @@ final class SyncRun {
     private func carryOut(_ plan: SyncPlan) throws -> SyncAnchor {
         var next = plan.anchor(withHealthData: withHealthData())
         (isSettled, isSaved) = (false, false)
-        if plan.report != DocumentMerge.Report() { try files.keep(SyncNews(turn: next.turn, report: plan.report)) }
+        let unseen = try measuredUnseen(goingWith: plan)
+        if let news = plan.news(with: next, unseen: unseen) {
+            try keepReplaced(news.other)
+            try files.keep(news)
+        }
         if plan.changesStore {
             // Before the first object is touched: what can fail fails here.
             try files.keepNext(next)
             try after(.keptNext)
-            _ = try DocumentApplier.apply(plan.target, from: plan.held, in: context, calendar: calendar()) { files.photo($0) }
+            _ = try DocumentApplier.apply(plan.target, from: plan.held, in: context, calendar: calendar()) { files.photo($0, on: .coming) }
             try after(.wroteStore)
             // What the store spells its own way is no change of the user's.
             let reads = plan.anchor(reading: try read(), withHealthData: withHealthData())
-            if reads != next { try files.keepNext(reads) }
+            if reads != next {
+                try files.keepNext(reads)
+                if let news = plan.news(with: reads, unseen: unseen) { try files.keep(news) }
+            }
             next = reads
             if context.hasChanges { try save() }
             anchor = next
@@ -364,11 +461,25 @@ final class SyncRun {
         return next
     }
 
+    /// What was measured over the workouts a run deletes, where the sync does
+    /// not read it: nobody else has it.
+    private func measuredUnseen(goingWith plan: SyncPlan) throws -> SyncAnchor.Versions {
+        guard !withHealthData() else { return SyncAnchor.Versions() }
+        let gone = Set(plan.held.workouts.keys).subtracting(plan.target.workouts.keys)
+        guard !gone.isEmpty else { return SyncAnchor.Versions() }
+        var document = SyncDocument()
+        for session in try context.fetch(FetchDescriptor<WorkoutSession>()) where gone.contains(SyncID(session.id)) {
+            document.measurements[SyncID(session.id)] = DocumentReader.measurements(of: session)
+        }
+        return SyncAnchor.Versions(of: Set(gone.map { SyncRecord(.measurements, $0) }), in: document)
+    }
+
     // MARK: The files
 
     /// The file is three times everything the user has: read and taken apart
     /// beside the main actor, where there is time for it.
     private func loadAside() async throws {
+        await loadNoticeAside()
         guard !isLoaded else { return }
         let files = files
         let anchor = try await Task.detached(priority: .userInitiated) { try files.anchor() }.value
@@ -378,6 +489,7 @@ final class SyncRun {
     }
 
     private func load() throws {
+        try loadNotice()
         if !isLoaded {
             anchor = try files.anchor()
             isLoaded = true
@@ -405,7 +517,7 @@ final class SyncRun {
                 try files.dropNext()
             }
         }
-        if isSaved { try files.dropPhotos() }
+        if isSaved { try files.dropPhotos(on: .coming) }
         try tellNews()
         isSettled = true
     }
@@ -413,10 +525,59 @@ final class SyncRun {
     /// Once the anchor says so. What was not told by the end of the app is
     /// told at the next start, and at worst twice.
     private func tellNews() throws {
-        guard let news = try files.news() else { return }
-        if news.turn == anchor?.turn { tell(news.report) }
+        if let news = try files.news(), news.turn == anchor?.turn {
+            var health = healthNews
+            health.add(news, removed: notice?.removedFromHealth ?? [])
+            try keep(health)
+            try keep(SyncNotice.after(news, notice))
+            tell(news)
+        }
+        guard files.hasNews else { return }
         try files.dropNews()
         try after(.told)
+    }
+
+    private struct Told {
+        var notice: SyncNotice?
+        var health = HealthNews()
+
+        init() {}
+
+        init(in files: SyncFiles) throws {
+            (notice, health) = (try files.notice(), try files.healthNews() ?? HealthNews())
+        }
+    }
+
+    private func loadNotice() throws {
+        guard !isNoticeLoaded else { return }
+        (told, isNoticeLoaded) = (try Told(in: files), true)
+    }
+
+    /// After a lot came the notice is large: read beside the main actor,
+    /// where there is time for it.
+    func loadNoticeAside() async {
+        guard !isNoticeLoaded else { return }
+        let files = files
+        let told = try? await Task.detached(priority: .userInitiated) { try Told(in: files) }.value
+        guard !isNoticeLoaded, let told else { return }
+        (self.told, isNoticeLoaded) = (told, true)
+    }
+
+    private func keep(_ notice: SyncNotice?) throws {
+        try loadNotice()
+        guard notice != told.notice || !isNoticeKept else { return }
+        // As with the anchor: shown even if the file cannot be written.
+        (told.notice, isNoticeKept) = (notice, false)
+        if let notice { try files.keep(notice) } else { try files.dropNotice() }
+        isNoticeKept = true
+        try files.dropPhotos(on: .replaced, but: notice?.photoHashes ?? [])
+    }
+
+    private func keep(_ news: HealthNews) throws {
+        try loadNotice()
+        guard news != told.health else { return }
+        try files.keep(news)
+        told.health = news
     }
 
     private func keep(_ anchor: SyncAnchor) throws {
@@ -434,21 +595,29 @@ final class SyncRun {
     /// One the store has is kept beside it first. It may go from one record
     /// to another, and the one it was on be deleted; and where nobody sent it
     /// yet, the server does not have it.
-    private func photosToFetch(for plan: SyncPlan) throws -> Set<String> {
-        let missing = try DocumentApplier.photosNeeded(for: plan.target, from: plan.held, in: context).filter { files.photo($0) == nil }
-        guard !missing.isEmpty else { return [] }
-        let here = try storedPhotos(missing)
-        for (hash, data) in here { try files.keepPhoto(data, hash: hash) }
-        return missing.subtracting(here.keys)
+    private func photosToFetch(for target: SyncDocument, from held: SyncDocument, on shelf: SyncFiles.PhotoShelf) throws -> Set<String> {
+        try keepPhotos(DocumentApplier.photosNeeded(for: target, from: held, in: context).filter { files.photo($0, on: shelf) == nil }, on: shelf)
     }
 
-    private func fetchPhotos(_ hashes: Set<String>) async throws {
-        for hash in hashes.sorted() where !isResting() {
-            let data = try await server.photo(hash)
-            guard DocumentReader.hash(of: data) == hash else { throw Problem.wrongPhoto(hash) }
-            try files.keepPhoto(data, hash: hash)
-            try after(.gotPhoto)
-        }
+    /// Puts those the store has beside it, and says which it does not have.
+    @discardableResult
+    private func keepPhotos(_ hashes: Set<String>, on shelf: SyncFiles.PhotoShelf) throws -> Set<String> {
+        guard !hashes.isEmpty else { return [] }
+        let here = try storedPhotos(hashes)
+        for (hash, data) in here { try files.keepPhoto(data, hash: hash, on: shelf) }
+        return hashes.subtracting(here.keys)
+    }
+
+    /// Before they go from the store: nobody else need have them.
+    private func keepReplaced(_ versions: SyncAnchor.Versions) throws {
+        try keepPhotos(versions.document.photoHashes.filter { files.photo($0, on: .replaced) == nil }, on: .replaced)
+    }
+
+    private func fetchPhoto(_ hash: String, to shelf: SyncFiles.PhotoShelf) async throws {
+        let data = try await server.photo(hash)
+        guard DocumentReader.hash(of: data) == hash else { throw Problem.wrongPhoto(hash) }
+        try files.keepPhoto(data, hash: hash, on: shelf)
+        try after(.gotPhoto)
     }
 
     private func sendPhotos(_ hashes: Set<String>) async throws {

@@ -25,7 +25,7 @@ final class HealthKeeper {
         }
     }
     /// Off until the app starts it, so unit tests leave Health alone.
-    @ObservationIgnored private var isOn = false
+    @ObservationIgnored private(set) var isOn = false
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var isDue = false
 
@@ -64,14 +64,18 @@ final class HealthKeeper {
 
     /// Workouts were changed, here or in the web app.
     func follow(_ sessions: [WorkoutSession]) {
-        guard isOn, !sessions.isEmpty else { return }
+        guard isOn, let context = sessions.first?.modelContext else { return }
+        // Read once and written once, however many there are.
+        let categories = ((try? context.fetch(FetchDescriptor<ExerciseDefinition>())) ?? []).categoriesByID
+        var ledger = ledger
+        defer { refresh() }
+        defer { self.ledger = ledger }
         for session in sessions {
             ledger.follow(
-                session.id, kind: session.kind(), date: session.date, seconds: session.durationSeconds.map(TimeInterval.init),
+                session.id, kind: session.kind(categories: categories), date: session.date, seconds: session.durationSeconds.map(TimeInterval.init),
                 isMeasured: session.heartRate != nil, at: .now
             )
         }
-        refresh()
     }
 
     /// What the watch measured in a workout arrived.
@@ -100,9 +104,18 @@ final class HealthKeeper {
         ids.forEach { ledger.forget($0) }
     }
 
-    /// Which of these workouts have an entry. None where nobody may look.
+    /// Which of these workouts have an entry. None where nobody may look, or
+    /// can.
     func inHealth(_ ids: Set<UUID>) async -> Set<UUID> {
-        guard isOn, shelf.isOpen, !ids.isEmpty, let found = try? await shelf.entries(of: ids) else { return [] }
+        await lookUp(ids) ?? []
+    }
+
+    /// The same; nil where nobody can look right now: while the iPhone is
+    /// locked, or before the app has started this.
+    func lookUp(_ ids: Set<UUID>) async -> Set<UUID>? {
+        guard isOn else { return nil }
+        guard shelf.isOpen, !ids.isEmpty else { return [] }
+        guard let found = try? await shelf.entries(of: ids) else { return nil }
         return Set(found.map(\.workoutID)).filter { ledger.holds($0, found: true) }
     }
 

@@ -186,10 +186,10 @@ struct SyncRunBrokenOffTests {
         let (one, other) = try await pair()
         one.addMachine("Leg Press", photo: 1)
         try await sync(one)
-        try other.files.keepPhoto(Data("spoilt".utf8), hash: Device.hash(ofPhoto: 1))
+        try other.files.keepPhoto(Data("spoilt".utf8), hash: Device.hash(ofPhoto: 1), on: .coming)
         try await sync(other)
         try Device.expectSame(one, other)
-        #expect(other.files.photo(Device.hash(ofPhoto: 1)) == nil, "it is in the store now")
+        #expect(other.files.photo(Device.hash(ofPhoto: 1), on: .coming) == nil, "it is in the store now")
     }
 
     @Test func photosWaitOnceAWorkoutHasBegun() async throws {
@@ -383,6 +383,19 @@ struct SyncRunBrokenOffTests {
         #expect(try server.content()?.workouts.values.map(\.exercises) == before.workouts.values.map(\.exercises))
         #expect(try one.workouts[0].notes == (othersGoOn ? "Slept badly" : ""))
         #expect(server.revision == (othersGoOn ? 3 : 2))
+    }
+
+    /// And what came that way is taken back as it came: how the store spells
+    /// it is no change of the user's since.
+    @Test func whatTheStoreSpellsItsOwnWayCanBeTakenBack() async throws {
+        let (one, other) = try await pair()
+        try addWithAGap(one)
+        try await sync(one, other)
+        let item = try #require(other.run.notice?.items.first)
+        #expect(item.change == .added && !item.isOvertaken)
+        let undo = try #require(try await other.run.undo(item.id))
+        #expect(undo.overtaken.isEmpty)
+        #expect(try other.workouts.isEmpty)
     }
 
     /// An own exercise of the other's that is the catalog's here is not in
