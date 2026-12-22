@@ -426,6 +426,90 @@ struct WatchPayloadTests {
         #expect(try sessions(in: context).filter(\.isTemplate).isEmpty)
     }
 
+    /// Changed since the watch got its copy: what was trained is the old one,
+    /// and the change stays.
+    @Test(arguments: PlanChange.allCases) func finishLeavesAPlannedWorkoutChangedMeanwhile(change: PlanChange) throws {
+        let context = try context()
+        let center = running()
+        let plan = template(in: context)
+        plan.plannedFor = Calendar.current.startOfDay(for: .now)
+        let entry = addEntry("Bench", to: plan, in: context, sets: [(60, 8, .both, false)])
+        try context.save()
+        var log = WatchLog()
+        log.receive(try make(in: context))
+        log.start(try #require(log.templates.first), at: .now)
+
+        switch change {
+        case .none: break
+        case .thrownAway: plan.deletedAt = .now
+        case .weight: entry.sets[0].value(of: .weight)?.numberValue = 70
+        case .day: plan.plannedFor = Calendar.current.date(byAdding: .day, value: 1, to: try #require(plan.plannedFor))
+        case .notes: plan.notes = "Go easy"
+        case .exercise: addEntry("Row", to: plan, in: context, order: 1, sets: [(30, 8, .both, false)])
+        }
+        try context.save()
+        log.finish(openSets: .keep, at: .now)
+        _ = try #require(operations(context, center).apply(log.pending, after: [:]))
+
+        #expect(try sessions(in: context).filter(\.isTemplate).map(\.id) == (change.isOfThePlan ? [plan.id] : []))
+        #expect(try sessions(in: context).filter { !$0.isTemplate }.count == 1)
+        #expect(center.running == nil)
+    }
+
+    enum PlanChange: CaseIterable {
+        case none, thrownAway, weight, day, notes, exercise
+
+        var isOfThePlan: Bool { self != .none && self != .thrownAway }
+    }
+
+    /// The mark says what is planned, and nothing of what else the watch is
+    /// told with it: not a setting, nor the last time.
+    @Test func aPlanReadsTheSameWhateverWasTrainedSince() throws {
+        let context = try context()
+        let plan = template(in: context)
+        plan.plannedFor = Calendar.current.startOfDay(for: .now)
+        addEntry("Bench", to: plan, in: context, sets: [(nil, 8, .both, false)])
+        try context.save()
+        let before = try #require(try make(in: context).templates.first)
+
+        let trained = WorkoutSession(name: "Push", date: .now)
+        context.insert(trained)
+        let bench = addEntry("Bench", to: trained, in: context, sets: [(80, 8, .both, true)])
+        bench.definitionID = plan.exercises[0].definitionID
+        try context.save()
+        let changed = defaults()
+        changed.set(45, forKey: SettingsKey.defaultRestSeconds)
+        let after = try #require(try make(in: context, defaults: changed).templates.first)
+        #expect(before.usesUpMark != nil && after != before && after.usesUpMark == before.usesUpMark)
+    }
+
+    /// Only a planned workout is used up, so only it has a mark.
+    @Test func aTemplateHasNoMark() throws {
+        let context = try context()
+        addEntry("Bench", to: template(in: context), in: context, sets: [(60, 8, .both, false)])
+        #expect(try make(in: context).templates.first?.usesUpMark == nil)
+    }
+
+    /// A watch app from before there were marks sends none. The plan goes as
+    /// it always did, even one changed meanwhile: nobody can tell.
+    @Test func withoutAMarkAChangedPlanIsUsedUpWithoutSayingSo() throws {
+        let context = try context()
+        let center = running()
+        let plan = template(in: context)
+        plan.plannedFor = .now
+        addEntry("Bench", to: plan, in: context, sets: [(60, 8, .both, false)])
+        try context.save()
+        var log = WatchLog()
+        log.receive(try make(in: context))
+        var old = try #require(log.templates.first)
+        old.usesUpMark = nil
+        log.start(old, at: .now)
+        plan.notes = "Go easy"
+        log.finish(openSets: .keep, at: .now)
+        _ = try #require(operations(context, center).apply(log.pending, after: [:]))
+        #expect(try sessions(in: context).filter(\.isTemplate).isEmpty)
+    }
+
     /// A workout on the watch with one set of two done at `doneAt`, taken in
     /// here before it was forgotten.
     private func forgotten(_ context: ModelContext, _ center: RunningWorkoutCenter, after seconds: TimeInterval) throws -> (log: WatchLog, applied: [UUID: Int], workout: WatchWorkout, startedAt: Date) {

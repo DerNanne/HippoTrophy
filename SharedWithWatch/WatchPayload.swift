@@ -131,6 +131,9 @@ struct WatchWorkout: Codable, Equatable, Identifiable {
     var startedAt: Date?
     /// The planned workout its Finish uses up. On a template, itself if it is one.
     var usesUpID: UUID?
+    /// What that one read like when the iPhone sent it; see `PlanMark`. The
+    /// watch only hands it back.
+    var usesUpMark: String?
     var defaultRestSeconds: Int
     var betweenSidesRestSeconds: Int
     /// Whether sets offer Start, by the setting or by this workout's own.
