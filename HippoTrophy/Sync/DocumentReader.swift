@@ -76,25 +76,16 @@ enum DocumentReader {
         }
 
         // An own exercise's name is said once, on the exercise.
-        let ownNames = Dictionary(
-            definitions.filter { !$0.isCatalog }.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first }
-        )
+        let ownNames = ownNames(definitions)
         for session in sessions {
             let id = SyncID(session.id)
-            let entries = session.exercises
-                .sorted { ($0.orderIndex, $0.id.uuidString) < ($1.orderIndex, $1.id.uuidString) }
-                .map { entry($0, ownNames: ownNames) }
             if session.isTemplate {
-                let template = SyncDocument.Template(
-                    name: session.name, notes: session.notes, gym: session.gym.map { SyncID($0.id) },
-                    plannedFor: session.plannedFor.map { SyncDay($0, calendar: calendar) },
-                    deletedAt: session.deletedAt, exercises: entries
-                )
-                try put(template, under: id, into: &document.templates, kind: "templates")
+                try put(template(session, ownNames: ownNames, calendar: calendar), under: id, into: &document.templates, kind: "templates")
             } else {
                 let workout = SyncDocument.Workout(
                     name: session.name, date: session.date, notes: session.notes, durationSeconds: session.durationSeconds,
-                    gym: session.gym.map { SyncID($0.id) }, healthImport: session.healthImport.map(healthImport), exercises: entries
+                    gym: session.gym.map { SyncID($0.id) }, healthImport: session.healthImport.map(healthImport),
+                    exercises: entries(of: session, ownNames: ownNames)
                 )
                 try put(workout, under: id, into: &document.workouts, kind: "workouts")
                 document.measurements[id] = measurements(of: session)
@@ -182,6 +173,25 @@ enum DocumentReader {
 
     nonisolated static func hash(of photo: Data) -> String {
         SHA256.hash(data: photo).map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// The names of the user's own exercises, for the entries.
+    static func ownNames(_ definitions: [ExerciseDefinition]) -> [UUID: String] {
+        Dictionary(definitions.filter { !$0.isCatalog }.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    static func template(_ session: WorkoutSession, ownNames: [UUID: String], calendar: Calendar) -> SyncDocument.Template {
+        SyncDocument.Template(
+            name: session.name, notes: session.notes, gym: session.gym.map { SyncID($0.id) },
+            plannedFor: session.plannedFor.map { SyncDay($0, calendar: calendar) },
+            deletedAt: session.deletedAt, exercises: entries(of: session, ownNames: ownNames)
+        )
+    }
+
+    private static func entries(of session: WorkoutSession, ownNames: [UUID: String]) -> [SyncDocument.Entry] {
+        session.exercises
+            .sorted { ($0.orderIndex, $0.id.uuidString) < ($1.orderIndex, $1.id.uuidString) }
+            .map { entry($0, ownNames: ownNames) }
     }
 
     /// - Parameter ownNames: the user's own exercises by id. An entry whose

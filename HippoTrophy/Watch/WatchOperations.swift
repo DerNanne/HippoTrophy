@@ -98,8 +98,16 @@ struct WatchOperations {
 
         if running.running == nil {
             // No start to compare with, so Discard on the iPhone asks.
-            running.start(session.id, at: payload.startedAt ?? .now, usesUpID: payload.usesUpID, initialSnapshot: nil)
+            running.start(session.id, at: payload.startedAt ?? .now, usesUpID: planUsedUp(by: payload), initialSnapshot: nil)
         }
+    }
+
+    /// The planned workout this one uses up, unless it was changed since the
+    /// watch got it: then that change was not trained, and it stays.
+    private func planUsedUp(by payload: WatchWorkout) -> UUID? {
+        guard let id = payload.usesUpID, let plan = session(withID: id) else { return nil }
+        let ownNames = DocumentReader.ownNames((try? context.fetch(FetchDescriptor<ExerciseDefinition>())) ?? [])
+        return PlanMark.usesUp(plan, readAs: payload.usesUpMark, ownNames: ownNames) ? id : nil
     }
 
     private func insert(_ payload: WatchSet, into entry: ExerciseEntry) {

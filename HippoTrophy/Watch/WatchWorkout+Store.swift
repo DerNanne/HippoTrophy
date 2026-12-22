@@ -12,11 +12,12 @@ struct WatchContextBuilder {
         let sessions = try context.fetch(FetchDescriptor<WorkoutSession>())
         let definitions = try context.fetch(FetchDescriptor<ExerciseDefinition>())
         let definitionsByID = Dictionary(definitions.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let ownNames = DocumentReader.ownNames(definitions)
         let allHistory = ExerciseHistory.fetch(in: context, excludingSession: running?.sessionID)
         let history = allHistory.latestLogged
 
         func workout(_ session: WorkoutSession, startedAt: Date?, overrides: EditorSettingsOverrides?) -> WatchWorkout {
-            build(session, startedAt: startedAt, overrides: overrides, definitions: definitionsByID, history: history)
+            build(session, startedAt: startedAt, overrides: overrides, definitions: definitionsByID, ownNames: ownNames, history: history)
         }
 
         let runningSession = running.flatMap { running in sessions.first { $0.id == running.sessionID } }
@@ -57,6 +58,7 @@ struct WatchContextBuilder {
         startedAt: Date?,
         overrides: EditorSettingsOverrides?,
         definitions: [UUID: ExerciseDefinition],
+        ownNames: [UUID: String],
         history: [ExerciseIdentity: ExerciseEntry]
     ) -> WatchWorkout {
         let entries = session.exercises.sorted { $0.orderIndex < $1.orderIndex }
@@ -100,13 +102,15 @@ struct WatchContextBuilder {
             SupersetPair(group)?.orderedSets ?? group.flatMap { $0.setsInOrder(startingWith: startSide(of: $0)) }
         }
 
+        let isPlan = session.isTemplate && session.plannedFor != nil
         return WatchWorkout(
             id: session.id,
             name: session.name,
             notes: session.notes,
             gymID: session.gym?.id,
             startedAt: startedAt,
-            usesUpID: session.isTemplate && session.plannedFor != nil ? session.id : nil,
+            usesUpID: isPlan ? session.id : nil,
+            usesUpMark: isPlan ? PlanMark.of(session, ownNames: ownNames) : nil,
             defaultRestSeconds: overrides?.defaultRestSeconds ?? defaults.object(forKey: SettingsKey.defaultRestSeconds) as? Int ?? RestDuration.defaultSeconds,
             betweenSidesRestSeconds: overrides?.betweenSidesRestSeconds ?? defaults.object(forKey: SettingsKey.betweenSidesRestSeconds) as? Int ?? RestDuration.defaultBetweenSidesSeconds,
             timesSets: overrides?.timesSets ?? defaults.object(forKey: SettingsKey.timesSets) as? Bool ?? true,
