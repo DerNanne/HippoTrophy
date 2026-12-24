@@ -93,7 +93,7 @@ final class PullToSync {
         }
         if server.isOn { await server.sync() }
         let outcome = backup.isOn ? await backup.sync(.automatic, in: context) : nil
-        said = PullNote(server: server.isOn ? server.lastProblem : nil, backup: outcome)
+        said = PullNote(server: server.lastProblem, backup: outcome)
         // Closed before, it is what the pull was in vain for.
         if server.waitsForUser { server.remindAgain() }
     }
@@ -101,8 +101,7 @@ final class PullToSync {
     func close() { said = nil }
 
     private func stillHolds(_ problem: SyncProblem) -> Bool {
-        guard backup.isOn else { return false }
-        return problem == .foreignBackup ? backup.state.foreignBackupOnServer : backup.state.lastError == problem.localizedDescription
+        problem == .foreignBackup ? backup.state.foreignBackupOnServer : backup.state.lastError == problem.localizedDescription
     }
 }
 

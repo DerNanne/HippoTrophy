@@ -91,9 +91,9 @@ struct PullToSyncTests {
 
     // MARK: What it says
 
-    @Test func duringAWorkoutItAsksNobodyAndSaysSo() async throws {
+    @Test(arguments: [true, false]) func duringAWorkoutItAsksNobodyAndSaysSo(withBackup: Bool) async throws {
         try await connectServer()
-        try await connectBackup()
+        if withBackup { try await connectBackup() }
         let log = webDAV.log
         phone.isTraining = true
         await pull.pull(in: phone.context)

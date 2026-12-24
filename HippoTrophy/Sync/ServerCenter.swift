@@ -183,7 +183,6 @@ final class ServerCenter {
             (question, engine) = (nil, nil)
             state.isSignedOut = false
             state.lastError = nil
-            lastProblem = nil
             return nil
         } catch {
             return .from(error)
