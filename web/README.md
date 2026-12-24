@@ -75,9 +75,10 @@ and password from `.env`. The app keeps its backup in
 - `server/src` — the server the apps will sync with, in the making: sign-in,
   and each account's document, photos and daily copies under `/api`. The image
   above does not run it yet; see `server/README.md`. Served by it, the web app
-  asks for the sign-in on the page and shows what the devices share, to read
-  only so far. It finds out by itself which of the two servers it is on
-  (`client/src/lib/page.svelte.ts`).
+  asks for the sign-in on the page, shows what the devices share, and changes
+  that directly instead of through the inbox (`client/src/lib/writing.ts`);
+  merging exercises, import and export are not there yet. It finds out by
+  itself which of the two servers it is on (`client/src/lib/page.svelte.ts`).
 - `caddy/Caddyfile` — the optional HTTPS in front.
 - `client/` — the web app: Svelte 5, Vite and TypeScript, built into the image.
   `client/src/lib` reads the backup and counts like the app does, and foresees
@@ -100,7 +101,9 @@ The iPhone app writes `export/` at the root of the repository — its body
 outlines, a backup, and what it counts from that backup. The web app reads
 those files where they are, and the pictograms from the app's asset catalog:
 there is no copy here, and a change of the app's that the web app does not
-follow fails `npm test` in the same branch.
+follow fails `npm test` in the same branch. One file goes the other way:
+`web-edited-document.json` is what the web app makes of a document, for the
+app's tests to read; `export/README.md` says how to write it anew.
 
 ## License
 
