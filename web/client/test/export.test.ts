@@ -23,13 +23,14 @@ const exported = (name: string) => JSON.parse(readFileSync(file(name), 'utf8'))
 describe('as the app does it', () => {
   test('a corrected duration takes the heart rate along', () => {
     const document = sample()
-    const cases = exported('coverage-timed-sets.json') as { workout: string; set: string; seconds: number; heartRate?: number; noted?: number }[]
+    const cases = exported('coverage-timed-sets.json') as { workout: string; set: string; seconds?: number; typed?: number; heartRate?: number; noted?: number }[]
     expect(cases.length).toBeGreaterThan(10)
-    for (const { workout, set: id, seconds, heartRate, noted } of cases) {
+    for (const { workout, set: id, seconds, typed, heartRate, noted } of cases) {
       const set = document.workouts[workout.toLowerCase()]!.exercises.flatMap((e) => e.sets).find((s) => s.id === id.toLowerCase())!
-      const corrected = { ...set, values: set.values.map((v) => (v.type === 'time' ? { ...v, number: seconds } : v)) }
+      const number = (type: string) => (type === 'time' ? { number: seconds } : type === 'heartRate' && typed !== undefined ? { number: typed } : {})
+      const corrected = { ...set, values: set.values.map((v) => ({ ...v, ...number(v.type) })) }
       const after = measured(corrected, document.measurements[workout.toLowerCase()]?.heartRate)
-      const says = `${id} for ${seconds} s`
+      const says = `${id} for ${seconds} s, typed ${typed}`
       expect(after.values.find((v) => v.type === 'heartRate')?.number, says).toBe(heartRate)
       expect(after.timing!.heartRate, says).toBe(noted)
     }

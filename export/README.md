@@ -44,9 +44,10 @@ here and tests its own code against them (`npm test` in `web/client/`).
   takes a field over.
 
 - `coverage-timed-sets.json` — the sets of the store that were timed with the
-  clock, each with a range of durations typed into it: the heart rate the set
-  then says (`heartRate`) and the one its clock notes for itself (`noted`), as
-  `TimedSet.measure` has it. The web app averages the same way when a duration
+  clock, each with a range of durations typed into it, or none: the heart rate
+  the set then says (`heartRate`) and the one its clock notes for itself
+  (`noted`), as `TimedSet.measure` has it. `typed` is a heart rate put in by
+  hand before. The web app averages the same way when a duration
   is corrected there.
 - `planned-expiry.json` — planned workouts and a day each: whether, and as of
   when, the app has moved them to Recently Deleted by then.

@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
-import { choiceTexts, clashText, differences, type Clash } from '../src/lib/clashes'
+import { choiceTexts, clashes, clashText, differences, type Clash } from '../src/lib/clashes'
 import type { SyncDocument } from '../src/lib/document'
+import { mergeDocuments } from '../src/lib/merge'
 import { sample } from './documents'
 
 /** What the question says. The words are the app's (`SyncDifferenceTests`). */
@@ -44,6 +45,11 @@ describe('what differs', () => {
     const gym = first(document.gyms)
     expect(changed(`gyms/${gym}`, (d) => { delete d.gyms[gym] })).toEqual([])
   })
+})
+
+test('nobody is asked about what is not changed here', () => {
+  const record = `measurements/${first(document.measurements)}`
+  expect(clashes({ ...mergeDocuments(document, document, document).report, conflicts: [{ record, winner: 'own' }] }, document, document, document)).toEqual([])
 })
 
 test('the question says what happened, and the buttons what they do', () => {

@@ -287,9 +287,10 @@ describe('gyms, machines and exercises', () => {
   test('a deleted one is gone with its stamp, and nothing else is touched', () => {
     const gym = Object.entries(document.gyms).find(([id]) => Object.values(document.workouts).some((w) => w.gym === id))!
     const base = [...view.gyms.values()].find((g) => g.name === gym[1].name)!
-    const after = save(document, [{ op: 'deleteGym', base }])
-    expect(changes(document, after)).toEqual([`gyms/${gym[0]}`])
-    expect(after.stamps.gyms[gym[0]]).toBeUndefined()
+    const stamped = { ...document, stamps: { ...document.stamps, gyms: { [gym[0]]: '2026-09-01T00:00:00Z' } } }
+    const after = save(stamped, [{ op: 'deleteGym', base }])
+    expect(changes(stamped, after)).toEqual([`gyms/${gym[0]}`])
+    expect(after.stamps.gyms).toEqual({})
   })
 
   test('merging exercises is not here yet', () => {

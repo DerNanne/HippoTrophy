@@ -138,12 +138,14 @@ enum WebExport {
 
     // MARK: What the web app does to a document itself
 
-    /// A set timed with the clock, with another duration in its field: the
-    /// heart rate it then says, and the one its clock notes for itself.
+    /// A set timed with the clock, with another duration in its field, or
+    /// none: the heart rate it then says, and the one its clock notes for
+    /// itself. `typed` is a heart rate somebody had put in by hand.
     struct TimedSetCase: Encodable {
         let workout: UUID
         let set: UUID
-        let seconds: Int
+        let seconds: Int?
+        let typed: Int?
         let heartRate: Int?
         let noted: Int?
     }
@@ -155,11 +157,16 @@ enum WebExport {
         let sets = try context.fetch(FetchDescriptor<SetEntry>()).filter { $0.timing != nil }.sorted { $0.id.uuidString < $1.id.uuidString }
         return try sets.flatMap { set in
             let session = try #require(set.exercise?.session)
-            return [5, 30, 60, 61, 75, 100, 145, 200, 240, 600].map { seconds in
+            let durations: [(Int?, Int?)] = [5, 30, 60, 61, 75, 100, 145, 200, 240, 600].map { ($0, nil) } + [(nil, nil), (30, 99)]
+            return durations.map { seconds, typed in
                 var timed = set.clocked
                 timed.seconds = seconds
+                if let typed { timed.heartRate = typed }
                 timed.measure(session.heartRate)
-                return TimedSetCase(workout: session.id, set: set.id, seconds: seconds, heartRate: timed.heartRate, noted: timed.timing?.heartRate)
+                return TimedSetCase(
+                    workout: session.id, set: set.id, seconds: seconds, typed: typed,
+                    heartRate: timed.heartRate, noted: timed.timing?.heartRate
+                )
             }
         }
     }

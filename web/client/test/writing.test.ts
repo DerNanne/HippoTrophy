@@ -104,6 +104,15 @@ describe('a save', () => {
     expect(Object.values(after.gyms).flatMap((g) => g.machines).filter((m) => !after.machines[m])).toEqual([])
   })
 
+  test('two made one after the other under one name are two', async () => {
+    const { page, shown } = await bench()
+    const beach = { name: 'Beach', machines: [] }
+    await page.save([{ op: 'putGym', gym: beach }])
+    await page.save([{ op: 'putGym', gym: { ...beach, name: 'Lake' }, base: beach }])
+    await page.save([{ op: 'putGym', gym: beach }])
+    expect([...shown().gyms.values()].map((g) => g.name)).toEqual(expect.arrayContaining(['Beach', 'Lake']))
+  })
+
   test('names the photos of the document, so the server keeps them', async () => {
     const document = withoutPhotos(sample())
     const { page, phone, shown } = await bench({ document })
@@ -255,15 +264,16 @@ describe('when another device wrote first', () => {
     const before = await phone.read()
     const reversed = [...before.templateOrder].reverse()
     await elsewhere((document) => {
-      document.templateOrder = [...document.templateOrder.slice(1), document.templateOrder[0]!]
+      document.templateOrder = [...document.templateOrder.slice(0, -2), ...document.templateOrder.slice(-2).reverse()]
       document.stamps.templateOrder = later
     })
     const deleted = shown().order.filter((id) => !before.templateOrder.includes(key(id)))
     const ids = [...reversed.map((id) => id.toUpperCase()), ...deleted]
     expect(await page.save([{ op: 'orderTemplates', ids }])).toBe(true)
     const wanted = (await phone.read()).templateOrder
+    // Three are left on the shelf, so theirs, the old one and this one differ.
     expect(wanted).toEqual(reversed.filter((id) => wanted.includes(id)))
-    expect(wanted.length).toBeGreaterThan(1)
+    expect(wanted).toHaveLength(3)
   })
 
   test('a template made here does not take their new order back', async () => {
@@ -394,11 +404,46 @@ describe('when it does not get through', () => {
     expect(page).toMatchObject({ signInAgain: true, asksToSignIn: false, user: 'alex' })
     expect(await page.signIn('alex', 'wrong')).toBe('The server did not accept the user name or password.')
     expect(page.signInAgain).toBe(true)
+    // Saved without signing in, the question for the password comes anew: it may be out of sight.
+    const again = page.save([put(base, { notes: 'x' })])
+    expect(page.signInAgain).toBe(false)
+    expect(await again).toBe(false)
+    expect(page.signInAgain).toBe(true)
     expect(await page.signIn('alex', 'another horse')).toBeUndefined()
     expect(page.signInAgain).toBe(false)
     expect(page.data).toBe(before)
     expect(await page.save([put(base, { notes: 'x' })])).toBe(true)
     expect(phone).toBeDefined()
+  })
+
+  test('and is told when the browser does not keep the new session', async () => {
+    const line = { forgets: false }
+    const { page, server, shown } = await bench({
+      through: (send) => async (address, request) =>
+        line.forgets && String(address).endsWith('/api/session') && request?.method !== 'POST' ? new Response('', { status: 401 }) : send(address, request),
+    })
+    await server.app.accounts.setPassword('alex', 'another horse')
+    expect(await page.save([put(byName(shown().workouts, 'Push A'), { notes: 'x' })])).toBe(false)
+    line.forgets = true
+    expect(await page.signIn('alex', 'another horse')).toMatch(/did not keep it/)
+    expect(page.signInAgain).toBe(true)
+  })
+
+  test('a server set up anew between two tries is not written to', async () => {
+    const line = { anew: false }
+    const { page, shown, writes } = await bench({
+      through: (send) => async (address, request) => {
+        const response = await send(address, request)
+        if (!line.anew || !String(address).endsWith('/api/data')) return response
+        if (request?.method === 'PUT') return new Response('{}', { status: 412 })
+        const headers = new Headers(response.headers)
+        headers.set('X-Dataset-Id', 'another')
+        return new Response(await response.arrayBuffer(), { status: response.status, headers })
+      },
+    })
+    line.anew = true
+    await expect(page.save([put(byName(shown().workouts, 'Push A'), { notes: 'x' })])).rejects.toThrow('The server has other data now')
+    expect(writes()).toBe(1)
   })
 
   test('nothing of one person is written to another one’s data', async () => {
