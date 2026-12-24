@@ -78,9 +78,14 @@ final class PullToSync {
         self.isTraining = isTraining
     }
 
-    /// Back once both are through. The server first: what came from there is
-    /// then in the backup.
+    /// Back once both are through, in a task of its own: SwiftUI ends the one
+    /// of a pull when the list is drawn anew, and an upload would end with it.
     func pull(in context: ModelContext) async {
+        await Task { await run(in: context) }.value
+    }
+
+    /// The server first: what came from there is then in the backup.
+    private func run(in context: ModelContext) async {
         said = nil
         guard !isTraining() else {
             said = .workoutRuns

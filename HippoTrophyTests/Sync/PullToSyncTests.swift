@@ -181,6 +181,15 @@ struct PullToSyncTests {
         #expect(pull.note == nil)
     }
 
+    /// SwiftUI ends the task of a pull when the list is drawn anew.
+    @Test func aListThatGoesAwayDoesNotCutTheBackupOff() async throws {
+        try await connectBackup()
+        let list = Task { await pull.pull(in: phone.context) }
+        list.cancel()
+        await list.value
+        #expect(pull.note == nil && backup.state.lastError == nil && backup.state.lastUpload != nil)
+    }
+
     /// Connected to a server with somebody's backup on it, the user has to
     /// say which one counts.
     @Test func anotherBackupOnTheServerIsSaidUntilTheUserDecides() async throws {
