@@ -120,13 +120,19 @@ export function movedEntry(entry: SyncEntry, target: string, catalogKey: string 
     ...rest,
     exercise: target,
     ...(catalogKey != null ? { catalogKey } : {}),
-    sets: entry.sets.map((set) => ({ ...set, values: aligned(set.values, merged, assisted) })),
+    sets: entry.sets.map((set) => ({ ...set, values: aligned(set.values, { fields: merged.exercise.fields, keyRewrite: merged.keyRewrite }, assisted) })),
   }
 }
 
-function aligned(values: SyncValue[], merged: Merged, assisted: boolean): SyncValue[] {
-  const placed = values.map((v, index) => ({ index, value: { ...v, key: merged.keyRewrite.get(v.key) ?? v.key } }))
-  merged.exercise.fields.forEach((field, index) => {
+/**
+ * One set's values lined up with the fields of the exercise it is of now
+ * (`ExerciseMerging.align`): under their new keys, each titled as its field
+ * and in the fields' order, an empty one for each field the set lacked. A
+ * value under a key the exercise does not know stays as it is.
+ */
+export function aligned(values: SyncValue[], { fields, keyRewrite }: { fields: SyncField[]; keyRewrite: Map<string, string> }, assisted: boolean): SyncValue[] {
+  const placed = values.map((v, index) => ({ index, value: { ...v, key: keyRewrite.get(v.key) ?? v.key } }))
+  fields.forEach((field, index) => {
     const asAssist = assisted && field.type === 'weight'
     const label = asAssist ? 'Assist' : field.label
     const found = placed.find((p) => p.value.key === field.key)

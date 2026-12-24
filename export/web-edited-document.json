@@ -3056,25 +3056,6 @@
     }
   },
   "exercises": {
-    "00000001-0000-4000-8000-000000000001": {
-      "category": "Strength",
-      "fields": [
-        {
-          "key": "reps",
-          "label": "Reps",
-          "type": "reps"
-        }
-      ],
-      "muscleGroupNames": [
-        "chest",
-        "triceps"
-      ],
-      "name": "Push-Up",
-      "offersAssistance": false,
-      "secondaryMuscleGroupNames": [],
-      "sides": "both",
-      "tracksSets": true
-    },
     "00000001-0000-4000-8000-000000000002": {
       "category": "Strength",
       "fields": [
@@ -3346,6 +3327,74 @@
       "secondaryMuscleGroupNames": [],
       "sides": "both",
       "tracksSets": true
+    },
+    "0000000a-0000-4000-8000-000000000045": {
+      "category": "Mobility",
+      "fields": [
+        {
+          "key": "f1",
+          "label": "Hold",
+          "type": "time"
+        }
+      ],
+      "muscleGroupNames": [
+        "quads"
+      ],
+      "name": "Couch Stretch",
+      "offersAssistance": false,
+      "restSeconds": 0,
+      "secondaryMuscleGroupNames": [],
+      "sides": "one",
+      "tracksSets": true
+    },
+    "0000000a-0000-4000-8000-000000000046": {
+      "category": "",
+      "fields": [
+        {
+          "key": "f1",
+          "label": "Hardest Grade",
+          "type": "text"
+        },
+        {
+          "key": "f2",
+          "label": "Tops",
+          "type": "number"
+        },
+        {
+          "key": "f3",
+          "label": "Session",
+          "type": "time"
+        }
+      ],
+      "muscleGroupNames": [
+        "forearms",
+        "back"
+      ],
+      "name": "Bouldering",
+      "offersAssistance": false,
+      "secondaryMuscleGroupNames": [],
+      "sides": "both",
+      "tracksSets": false
+    },
+    "0000000a-0000-4000-8000-000000000047": {
+      "category": "Mobility",
+      "fields": [
+        {
+          "key": "f1",
+          "label": "Hold",
+          "type": "time"
+        }
+      ],
+      "muscleGroupNames": [
+        "forearms",
+        "back"
+      ],
+      "name": "Towel Hang",
+      "offersAssistance": false,
+      "restSeconds": 45,
+      "secondaryMuscleGroupNames": [],
+      "sides": "both",
+      "tracksSets": true
     }
   },
   "gyms": {
@@ -3364,6 +3413,20 @@
         "0000000a-0000-4000-8000-000000000043"
       ],
       "name": "Beach"
+    },
+    "0000000a-0000-4000-8000-000000000050": {
+      "machines": [
+        "00000002-0000-4000-8000-000000000004",
+        "0000000a-0000-4000-8000-000000000049"
+      ],
+      "name": "Downtown Gym"
+    },
+    "0000000a-0000-4000-8000-000000000051": {
+      "machines": [
+        "00000002-0000-4000-8000-000000000004",
+        "0000000a-0000-4000-8000-000000000048"
+      ],
+      "name": "Forge Fitness"
     }
   },
   "machines": {
@@ -3378,6 +3441,12 @@
     },
     "0000000a-0000-4000-8000-000000000043": {
       "name": "Sled"
+    },
+    "0000000a-0000-4000-8000-000000000048": {
+      "name": "Lat Pulldown Blue"
+    },
+    "0000000a-0000-4000-8000-000000000049": {
+      "name": "Leg Extension Black"
     }
   },
   "measurements": {
@@ -3483,15 +3552,22 @@
     "catalogSettings": {},
     "exercises": {
       "00000001-0000-4000-8000-000000000009": "2026-10-04T09:30:00Z",
-      "0000000a-0000-4000-8000-000000000042": "2026-10-04T09:30:00Z"
+      "0000000a-0000-4000-8000-000000000042": "2026-10-04T09:30:00Z",
+      "0000000a-0000-4000-8000-000000000045": "2026-10-04T09:30:00Z",
+      "0000000a-0000-4000-8000-000000000046": "2026-10-04T09:30:00Z",
+      "0000000a-0000-4000-8000-000000000047": "2026-10-04T09:30:00Z"
     },
     "gyms": {
       "00000003-0000-4000-8000-000000000001": "2026-10-04T09:30:00Z",
-      "0000000a-0000-4000-8000-000000000044": "2026-10-04T09:30:00Z"
+      "0000000a-0000-4000-8000-000000000044": "2026-10-04T09:30:00Z",
+      "0000000a-0000-4000-8000-000000000050": "2026-10-04T09:30:00Z",
+      "0000000a-0000-4000-8000-000000000051": "2026-10-04T09:30:00Z"
     },
     "machines": {
       "00000002-0000-4000-8000-000000000001": "2026-10-04T09:30:00Z",
-      "0000000a-0000-4000-8000-000000000043": "2026-10-04T09:30:00Z"
+      "0000000a-0000-4000-8000-000000000043": "2026-10-04T09:30:00Z",
+      "0000000a-0000-4000-8000-000000000048": "2026-10-04T09:30:00Z",
+      "0000000a-0000-4000-8000-000000000049": "2026-10-04T09:30:00Z"
     },
     "measurements": {},
     "templateOrder": "2026-10-04T09:30:00Z",
@@ -3500,7 +3576,9 @@
       "0000000a-0000-4000-8000-000000000039": "2026-10-04T09:30:00Z",
       "5e1a0001-0000-4000-8000-000000000001": "2026-10-04T09:30:00Z",
       "5e1a0001-0000-4000-8000-000000000003": "2026-10-04T09:30:00Z",
-      "5e1a0001-0000-4000-8000-000000000004": "2026-10-04T09:30:00Z"
+      "5e1a0001-0000-4000-8000-000000000004": "2026-10-04T09:30:00Z",
+      "5e1a0002-0000-4000-8000-000000000001": "2026-10-04T09:30:00Z",
+      "5e1a0002-0000-4000-8000-000000000005": "2026-10-04T09:30:00Z"
     },
     "workouts": {
       "0000000a-0000-4000-8000-000000000009": "2026-10-04T09:30:00Z",
@@ -3509,6 +3587,8 @@
   },
   "syncFormat": 3,
   "templateOrder": [
+    "5e1a0002-0000-4000-8000-000000000005",
+    "5e1a0002-0000-4000-8000-000000000001",
     "5e1a0001-0000-4000-8000-000000000002",
     "5e1a0001-0000-4000-8000-000000000001",
     "5e1a0001-0000-4000-8000-000000000005",
@@ -3829,11 +3909,12 @@
           "assistance": "unassisted",
           "effortScale": "off",
           "exercise": {
-            "own": "00000001-0000-4000-8000-000000000001"
+            "catalog": "push-up"
           },
           "id": "0000000a-0000-4000-8000-000000000029",
           "instructions": "",
           "mode": "bilateral",
+          "name": "Push-Up",
           "notes": "",
           "sets": [
             {
@@ -3842,6 +3923,11 @@
               "side": "both",
               "supersetPosition": 2,
               "values": [
+                {
+                  "key": "weight",
+                  "label": "Weight",
+                  "type": "weight"
+                },
                 {
                   "key": "reps",
                   "label": "Reps",
@@ -3857,6 +3943,11 @@
               "supersetPosition": 4,
               "values": [
                 {
+                  "key": "weight",
+                  "label": "Weight",
+                  "type": "weight"
+                },
+                {
                   "key": "reps",
                   "label": "Reps",
                   "number": 18,
@@ -3870,6 +3961,11 @@
               "side": "both",
               "supersetPosition": 6,
               "values": [
+                {
+                  "key": "weight",
+                  "label": "Weight",
+                  "type": "weight"
+                },
                 {
                   "key": "reps",
                   "label": "Reps",
@@ -4273,11 +4369,12 @@
           "assistance": "unassisted",
           "effortScale": "off",
           "exercise": {
-            "own": "00000001-0000-4000-8000-000000000001"
+            "catalog": "push-up"
           },
           "id": "00000004-0000-4000-8000-000000000020",
           "instructions": "",
           "mode": "bilateral",
+          "name": "Push-Up",
           "notes": "",
           "sets": [
             {
@@ -4286,6 +4383,11 @@
               "side": "both",
               "supersetPosition": 2,
               "values": [
+                {
+                  "key": "weight",
+                  "label": "Weight",
+                  "type": "weight"
+                },
                 {
                   "key": "reps",
                   "label": "Reps",
@@ -4301,6 +4403,11 @@
               "supersetPosition": 4,
               "values": [
                 {
+                  "key": "weight",
+                  "label": "Weight",
+                  "type": "weight"
+                },
+                {
                   "key": "reps",
                   "label": "Reps",
                   "number": 18,
@@ -4314,6 +4421,11 @@
               "side": "both",
               "supersetPosition": 6,
               "values": [
+                {
+                  "key": "weight",
+                  "label": "Weight",
+                  "type": "weight"
+                },
                 {
                   "key": "reps",
                   "label": "Reps",
@@ -4902,6 +5014,513 @@
       "name": "Legs",
       "notes": "Knee sore, no squats today.",
       "plannedFor": "2026-10-02"
+    },
+    "5e1a0002-0000-4000-8000-000000000001": {
+      "exercises": [
+        {
+          "assistance": "unassisted",
+          "effortScale": "levels",
+          "exercise": {
+            "catalog": "barbell-bench-press"
+          },
+          "id": "0000000a-0000-4000-8000-000000000053",
+          "instructions": "Pause auf der Brust, jede Wiederholung.",
+          "mode": "bilateral",
+          "name": "Barbell Bench Press",
+          "notes": "",
+          "sets": [
+            {
+              "done": false,
+              "effort": 0,
+              "id": "0000000a-0000-4000-8000-000000000054",
+              "side": "both",
+              "values": [
+                {
+                  "key": "weight",
+                  "label": "Weight",
+                  "number": 80,
+                  "type": "weight"
+                },
+                {
+                  "key": "reps",
+                  "label": "Reps",
+                  "number": 8,
+                  "type": "reps"
+                }
+              ]
+            },
+            {
+              "done": false,
+              "effort": 1,
+              "id": "0000000a-0000-4000-8000-000000000055",
+              "side": "both",
+              "values": [
+                {
+                  "key": "weight",
+                  "label": "Weight",
+                  "number": 82.5,
+                  "type": "weight"
+                },
+                {
+                  "key": "reps",
+                  "label": "Reps",
+                  "number": 6,
+                  "type": "reps"
+                }
+              ]
+            },
+            {
+              "done": false,
+              "effort": 2,
+              "id": "0000000a-0000-4000-8000-000000000056",
+              "side": "both",
+              "values": [
+                {
+                  "key": "weight",
+                  "label": "Weight",
+                  "number": 82.5,
+                  "type": "weight"
+                },
+                {
+                  "key": "reps",
+                  "label": "Reps",
+                  "number": 6,
+                  "type": "reps"
+                }
+              ]
+            },
+            {
+              "done": false,
+              "id": "0000000a-0000-4000-8000-000000000057",
+              "side": "both",
+              "values": [
+                {
+                  "key": "weight",
+                  "label": "Weight",
+                  "number": 85,
+                  "type": "weight"
+                },
+                {
+                  "key": "reps",
+                  "label": "Reps",
+                  "number": 4,
+                  "type": "reps"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "assistance": "unassisted",
+          "effortScale": "rir",
+          "exercise": {
+            "catalog": "pull-up"
+          },
+          "id": "0000000a-0000-4000-8000-000000000059",
+          "instructions": "",
+          "mode": "bilateral",
+          "name": "Pull-Up",
+          "notes": "",
+          "sets": [
+            {
+              "done": false,
+              "effort": 2,
+              "id": "0000000a-0000-4000-8000-000000000060",
+              "side": "both",
+              "supersetPosition": 1,
+              "values": [
+                {
+                  "key": "reps",
+                  "label": "Reps",
+                  "number": 10,
+                  "type": "reps"
+                },
+                {
+                  "key": "weight",
+                  "label": "Weight",
+                  "number": 0,
+                  "type": "weight"
+                }
+              ]
+            },
+            {
+              "done": false,
+              "effort": 1,
+              "id": "0000000a-0000-4000-8000-000000000061",
+              "side": "both",
+              "supersetPosition": 3,
+              "values": [
+                {
+                  "key": "reps",
+                  "label": "Reps",
+                  "number": 8,
+                  "type": "reps"
+                },
+                {
+                  "key": "weight",
+                  "label": "Weight",
+                  "number": 5,
+                  "type": "weight"
+                }
+              ]
+            },
+            {
+              "done": false,
+              "effort": 0,
+              "id": "0000000a-0000-4000-8000-000000000062",
+              "side": "both",
+              "supersetPosition": 4,
+              "values": [
+                {
+                  "key": "reps",
+                  "label": "Reps",
+                  "number": 6,
+                  "type": "reps"
+                },
+                {
+                  "key": "weight",
+                  "label": "Weight",
+                  "number": 10,
+                  "type": "weight"
+                }
+              ]
+            }
+          ],
+          "superset": "0000000a-0000-4000-8000-000000000058"
+        },
+        {
+          "assistance": "unassisted",
+          "effortScale": "levels",
+          "exercise": {
+            "catalog": "cable-fly"
+          },
+          "id": "0000000a-0000-4000-8000-000000000063",
+          "instructions": "",
+          "mode": "bilateral",
+          "name": "Cable Fly",
+          "notes": "",
+          "sets": [
+            {
+              "done": false,
+              "effort": 0,
+              "id": "0000000a-0000-4000-8000-000000000064",
+              "side": "both",
+              "supersetPosition": 2,
+              "values": [
+                {
+                  "key": "weight",
+                  "label": "Weight",
+                  "number": 11.25,
+                  "type": "weight"
+                },
+                {
+                  "key": "reps",
+                  "label": "Reps",
+                  "number": 12,
+                  "type": "reps"
+                }
+              ]
+            },
+            {
+              "done": false,
+              "effort": 1,
+              "id": "0000000a-0000-4000-8000-000000000065",
+              "side": "both",
+              "supersetPosition": 5,
+              "values": [
+                {
+                  "key": "weight",
+                  "label": "Weight",
+                  "number": 11.25,
+                  "type": "weight"
+                },
+                {
+                  "key": "reps",
+                  "label": "Reps",
+                  "number": 12,
+                  "type": "reps"
+                }
+              ]
+            }
+          ],
+          "superset": "0000000a-0000-4000-8000-000000000058"
+        },
+        {
+          "assistance": "unassisted",
+          "effortScale": "levels",
+          "exercise": {
+            "catalog": "dumbbell-row-unilateral"
+          },
+          "id": "0000000a-0000-4000-8000-000000000067",
+          "instructions": "",
+          "mode": "oneSided",
+          "name": "Dumbbell Row (Unilateral)",
+          "notes": "",
+          "sets": [
+            {
+              "done": false,
+              "effort": 1,
+              "id": "0000000a-0000-4000-8000-000000000068",
+              "side": "both",
+              "supersetPosition": 1,
+              "values": [
+                {
+                  "key": "weight",
+                  "label": "Weight",
+                  "number": 32.5,
+                  "type": "weight"
+                },
+                {
+                  "key": "reps",
+                  "label": "Reps",
+                  "number": 10,
+                  "type": "reps"
+                }
+              ]
+            },
+            {
+              "done": false,
+              "effort": 1,
+              "id": "0000000a-0000-4000-8000-000000000069",
+              "side": "both",
+              "supersetPosition": 3,
+              "values": [
+                {
+                  "key": "weight",
+                  "label": "Weight",
+                  "number": 32.5,
+                  "type": "weight"
+                },
+                {
+                  "key": "reps",
+                  "label": "Reps",
+                  "number": 10,
+                  "type": "reps"
+                }
+              ]
+            },
+            {
+              "done": false,
+              "effort": 2,
+              "id": "0000000a-0000-4000-8000-000000000070",
+              "side": "both",
+              "supersetPosition": 5,
+              "values": [
+                {
+                  "key": "weight",
+                  "label": "Weight",
+                  "number": 32.5,
+                  "type": "weight"
+                },
+                {
+                  "key": "reps",
+                  "label": "Reps",
+                  "number": 8,
+                  "type": "reps"
+                }
+              ]
+            }
+          ],
+          "superset": "0000000a-0000-4000-8000-000000000066"
+        },
+        {
+          "assistance": "unassisted",
+          "effortScale": "off",
+          "exercise": {
+            "catalog": "push-up"
+          },
+          "id": "0000000a-0000-4000-8000-000000000071",
+          "instructions": "",
+          "mode": "bilateral",
+          "name": "Push-Up",
+          "notes": "",
+          "sets": [
+            {
+              "done": false,
+              "id": "0000000a-0000-4000-8000-000000000072",
+              "side": "both",
+              "supersetPosition": 2,
+              "values": [
+                {
+                  "key": "reps",
+                  "label": "Reps",
+                  "number": 20,
+                  "type": "reps"
+                }
+              ]
+            },
+            {
+              "done": false,
+              "id": "0000000a-0000-4000-8000-000000000073",
+              "side": "both",
+              "supersetPosition": 4,
+              "values": [
+                {
+                  "key": "reps",
+                  "label": "Reps",
+                  "number": 18,
+                  "type": "reps"
+                }
+              ]
+            },
+            {
+              "done": false,
+              "id": "0000000a-0000-4000-8000-000000000074",
+              "side": "both",
+              "supersetPosition": 6,
+              "values": [
+                {
+                  "key": "reps",
+                  "label": "Reps",
+                  "number": 15,
+                  "type": "reps"
+                }
+              ]
+            }
+          ],
+          "superset": "0000000a-0000-4000-8000-000000000066"
+        },
+        {
+          "assistance": "unassisted",
+          "effortScale": "off",
+          "exercise": {
+            "own": "00000001-0000-4000-8000-000000000004"
+          },
+          "id": "0000000a-0000-4000-8000-000000000075",
+          "instructions": "",
+          "mode": "bilateral",
+          "notes": "",
+          "sets": [
+            {
+              "done": false,
+              "id": "0000000a-0000-4000-8000-000000000076",
+              "side": "both",
+              "values": [
+                {
+                  "key": "weight",
+                  "label": "Weight",
+                  "number": 32,
+                  "type": "weight"
+                },
+                {
+                  "key": "f1",
+                  "label": "Distance (m)",
+                  "number": 40,
+                  "type": "number"
+                },
+                {
+                  "key": "f2",
+                  "label": "Duration",
+                  "number": 45,
+                  "type": "time"
+                }
+              ]
+            },
+            {
+              "done": false,
+              "id": "0000000a-0000-4000-8000-000000000077",
+              "side": "both",
+              "values": [
+                {
+                  "key": "weight",
+                  "label": "Weight",
+                  "number": 32,
+                  "type": "weight"
+                },
+                {
+                  "key": "f1",
+                  "label": "Distance (m)",
+                  "number": 40,
+                  "type": "number"
+                },
+                {
+                  "key": "f2",
+                  "label": "Duration",
+                  "type": "time"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "assistance": "unassisted",
+          "effortScale": "levels",
+          "exercise": {
+            "own": "00000001-0000-4000-8000-000000000005"
+          },
+          "id": "0000000a-0000-4000-8000-000000000078",
+          "instructions": "",
+          "mode": "bilateral",
+          "notes": "",
+          "sets": [
+            {
+              "done": false,
+              "effort": 2,
+              "id": "0000000a-0000-4000-8000-000000000079",
+              "side": "both",
+              "values": [
+                {
+                  "key": "f1",
+                  "label": "Duration",
+                  "number": 600,
+                  "type": "time"
+                },
+                {
+                  "key": "f2",
+                  "label": "Distance (m)",
+                  "number": 2500,
+                  "type": "number"
+                },
+                {
+                  "key": "f3",
+                  "label": "Avg. Watts",
+                  "number": 187,
+                  "type": "number"
+                },
+                {
+                  "key": "f4",
+                  "label": "Stroke Rate",
+                  "number": 24,
+                  "type": "number"
+                },
+                {
+                  "key": "f5",
+                  "label": "Damper",
+                  "number": 5.5,
+                  "type": "number"
+                },
+                {
+                  "key": "f6",
+                  "label": "Feel",
+                  "text": "zäh, aber ok 👍",
+                  "type": "text"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "name": "Push Day",
+      "notes": "Schulter vorher 10 Minuten aufgewärmt.\nBank fühlte sich schwer an, Klimmzüge dafür gut.\n\nNächstes Mal: Fly vor dem Rudern."
+    },
+    "5e1a0002-0000-4000-8000-000000000005": {
+      "exercises": [
+        {
+          "assistance": "unassisted",
+          "effortScale": "off",
+          "exercise": {
+            "own": "00000001-0000-4000-8000-000000000008"
+          },
+          "id": "0000000a-0000-4000-8000-000000000052",
+          "instructions": "Heute nur kurz.",
+          "mode": "bilateral",
+          "notes": "",
+          "sets": []
+        }
+      ],
+      "name": "Legs",
+      "notes": "Knee sore, no squats today.",
+      "plannedFor": "2026-10-02"
     }
   },
   "workouts": {
@@ -5339,11 +5958,12 @@
           "assistance": "unassisted",
           "effortScale": "off",
           "exercise": {
-            "own": "00000001-0000-4000-8000-000000000001"
+            "catalog": "push-up"
           },
           "id": "00000004-0000-4000-8000-000000000006",
           "instructions": "",
           "mode": "bilateral",
+          "name": "Push-Up",
           "notes": "",
           "sets": [
             {
@@ -5353,6 +5973,11 @@
               "side": "both",
               "supersetPosition": 2,
               "values": [
+                {
+                  "key": "weight",
+                  "label": "Weight",
+                  "type": "weight"
+                },
                 {
                   "key": "reps",
                   "label": "Reps",
@@ -5369,6 +5994,11 @@
               "supersetPosition": 4,
               "values": [
                 {
+                  "key": "weight",
+                  "label": "Weight",
+                  "type": "weight"
+                },
+                {
                   "key": "reps",
                   "label": "Reps",
                   "number": 18,
@@ -5383,6 +6013,11 @@
               "side": "both",
               "supersetPosition": 6,
               "values": [
+                {
+                  "key": "weight",
+                  "label": "Weight",
+                  "type": "weight"
+                },
                 {
                   "key": "reps",
                   "label": "Reps",

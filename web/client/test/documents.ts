@@ -22,3 +22,37 @@ export function withoutPhotos(document: SyncDocument): SyncDocument {
     exercises: strip(document.exercises), machines: strip(document.machines), catalogSettings: strip(document.catalogSettings),
   }
 }
+
+/**
+ * A document without what an import or two devices would number at random:
+ * records called by their name, entries, sets and supersets by where they
+ * stand. Two that say the same are the same then.
+ */
+export function byNames(document: SyncDocument): unknown {
+  const named = (table: Record<string, { name: string }>, id: string | undefined) => (id === undefined ? undefined : (table[id]?.name ?? 'gone'))
+  const table = <T extends { name: string }, R>(records: Record<string, T>, as: (record: T) => R) =>
+    Object.fromEntries(Object.values(records).map((record) => [record.name, as(record)]))
+  const session = <T extends { gym?: string; exercises: SyncDocument['workouts'][string]['exercises'] }>(record: T) => {
+    const supersets = [...new Set(record.exercises.flatMap((entry) => entry.superset ?? []))]
+    return {
+      ...record,
+      gym: named(document.gyms, record.gym),
+      exercises: record.exercises.map(({ id: _, ...entry }) => ({
+        ...entry,
+        exercise: entry.exercise.own === undefined ? entry.exercise : { own: named(document.exercises, entry.exercise.own) },
+        superset: entry.superset === undefined ? undefined : supersets.indexOf(entry.superset),
+        machine: named(document.machines, entry.machine),
+        sets: entry.sets.map(({ id: _, ...set }) => set),
+      })),
+    }
+  }
+  const sessions = <T extends Parameters<typeof session>[0]>(records: Record<string, T>) =>
+    Object.fromEntries(Object.entries(records).map(([id, record]) => [id, session(record)]))
+  return JSON.parse(JSON.stringify({
+    exercises: table(document.exercises, (exercise) => exercise),
+    machines: table(document.machines, (machine) => machine),
+    gyms: table(document.gyms, (gym) => ({ ...gym, machines: gym.machines.map((id) => named(document.machines, id)).sort() })),
+    templates: sessions(document.templates), templateOrder: document.templateOrder, workouts: sessions(document.workouts),
+    measurements: document.measurements, catalogSettings: document.catalogSettings, redirects: document.redirects,
+  }))
+}

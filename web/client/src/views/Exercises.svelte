@@ -213,6 +213,7 @@
         workouts={exercise!.entries.length}
         sourceHasPhoto={hasPhoto(ownRecord.name)}
         targetHasPhoto={(t) => hasPhoto(t.exercise.name, t.catalogKey)}
+        synced={!!data.synced}
         {busy}
         {onmerge}
         oncancel={() => (merging = undefined)}
@@ -238,7 +239,7 @@
             <span class="muted small">{exercise.category ?? 'No Category'} · {count(exercise.entries.length, 'workout')}</span>
             {#if ownRecord}
               <button onclick={() => (editing = exercise.id)} disabled={busy}>Edit</button>
-              {#if !data.synced}<button onclick={() => (merging = exercise.id)} disabled={busy}>Merge…</button>{/if}
+              <button onclick={() => (merging = exercise.id)} disabled={busy}>Merge…</button>
               <button class="danger" onclick={ondelete} disabled={busy}>Delete</button>
             {/if}
           </span>

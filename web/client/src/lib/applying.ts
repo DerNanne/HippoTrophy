@@ -1,27 +1,14 @@
-import { dayKey, type Zone } from './calendar'
+import { dayKey } from './calendar'
 import type { Entry, ExerciseRef, LoggedSet, SyncDocument, Template, Workout } from './document'
-import { isLater, same, shelved } from './merge'
-import { syncDate, type SyncEntry, type SyncExercise, type SyncGym, type SyncOperation, type SyncTemplate, type SyncWorkout } from './sync'
+import { Draft, EditError, inReadingOrder, type Making, type Named } from './draft'
+import { shapeOf } from './inbox'
+import { same } from './merge'
+import { aligned, mappingOf, merge } from './merging'
+import { type SyncEntry, type SyncExercise, type SyncGym, type SyncOperation, type SyncTemplate, type SyncWorkout } from './sync'
 import { measured } from './timedSets'
 import { exerciseKey } from './training'
 
-/** A change that does not fit what there is. Said to whoever made it. */
-export class EditError extends Error {}
-
-/** The records a save here can change, by their table. */
-export type Kind = 'exercises' | 'machines' | 'gyms' | 'templates' | 'workouts'
-
-export interface Making {
-  /** When: the stamp of every record that changes. */
-  at?: Date
-  /** Where a planned day is a day. */
-  zone?: Zone
-  /**
-   * The id of a record made here, by its kind and name. Whoever sends a save
-   * again gives the same one again, or the record would be there twice.
-   */
-  idFor?: (record: string) => string
-}
+export { EditError, type Making } from './draft'
 
 /**
  * The document with what one save changes: the way back from the view
@@ -35,35 +22,12 @@ export interface Making {
  * changed those.
  */
 export function edited(document: SyncDocument, operations: SyncOperation[], making: Making = {}): SyncDocument {
-  const draft = new Draft(document, making)
-  for (const operation of operations) draft.apply(operation)
-  return draft.finished()
+  const edits = new Edits(document, making)
+  for (const operation of operations) edits.apply(operation)
+  return edits.finished()
 }
 
-class Draft {
-  private readonly next: SyncDocument
-  private readonly now: string
-  private readonly zone: Zone
-  private readonly idFor: (record: string) => string
-  private order: string[] | undefined
-
-  constructor(document: SyncDocument, { at = new Date(), zone = 'local', idFor = () => crypto.randomUUID() }: Making) {
-    const { stamps } = document
-    this.next = {
-      ...document,
-      exercises: { ...document.exercises }, machines: { ...document.machines }, gyms: { ...document.gyms },
-      templates: { ...document.templates }, workouts: { ...document.workouts },
-      stamps: {
-        ...stamps,
-        exercises: { ...stamps.exercises }, machines: { ...stamps.machines }, gyms: { ...stamps.gyms },
-        templates: { ...stamps.templates }, workouts: { ...stamps.workouts },
-      },
-    }
-    this.now = syncDate(at)
-    this.zone = zone
-    this.idFor = idFor
-  }
-
+class Edits extends Draft {
   apply(operation: SyncOperation) {
     switch (operation.op) {
       case 'putTemplate':
@@ -71,8 +35,7 @@ class Draft {
       case 'deleteTemplate':
         return this.remove('templates', operation.id.toLowerCase())
       case 'orderTemplates':
-        this.order = operation.ids.map((id) => id.toLowerCase())
-        return
+        return this.putOrder(operation.ids.map((id) => id.toLowerCase()))
       case 'putWorkout':
         return this.put('workouts', operation.workout.id.toLowerCase(), this.workout(operation.workout))
       case 'deleteWorkout':
@@ -96,55 +59,19 @@ class Draft {
       case 'deleteMachine':
         return this.removeNamed('machines', operation.base.name)
       case 'mergeExercise':
-        throw new EditError('Exercises are merged on the iPhone.')
+        return this.mergeExercise(operation)
     }
-  }
-
-  finished(): SyncDocument {
-    if (this.order) {
-      const order = shelved(this.order, this.next)
-      // A template made or restored stands first by itself. Saying so anyway
-      // would be a new order, over one another device may have given.
-      if (!same(order, shelved(this.next.templateOrder, this.next))) {
-        this.next.templateOrder = order
-        this.next.stamps.templateOrder = this.stamp(this.next.stamps.templateOrder)
-      }
-    }
-    return this.next
   }
 
   // MARK: Records
 
-  private put<K extends Kind>(kind: K, id: string, record: SyncDocument[K][string]) {
-    const table = this.next[kind] as Record<string, SyncDocument[K][string]>
-    if (same(table[id], record)) return
-    table[id] = record
-    const stamps: Record<string, string> = this.next.stamps[kind]
-    stamps[id] = this.stamp(stamps[id])
-  }
-
-  private remove(kind: Kind, id: string) {
-    delete this.next[kind][id]
-    delete this.next.stamps[kind][id]
-  }
-
-  private removeNamed(kind: 'exercises' | 'gyms' | 'machines', name: string) {
+  private removeNamed(kind: Named, name: string) {
     const id = this.find(kind, name)
     if (id !== undefined) this.remove(kind, id)
   }
 
-  /** Now, but never before the change this one was made on: a clock may be behind. */
-  private stamp(before: string | undefined): string {
-    return isLater(before, this.now) ? before! : this.now
-  }
-
-  private find(kind: 'exercises' | 'gyms' | 'machines', name: string): string | undefined {
-    const key = exerciseKey(name)
-    return Object.keys(this.next[kind]).sort().find((id) => exerciseKey(this.next[kind][id]!.name) === key)
-  }
-
   /** The record a change is made on, or a new one, whose name has to be free. */
-  private idOf(kind: 'exercises' | 'gyms' | 'machines', record: { name: string }, base: { name: string } | undefined): string {
+  private idOf(kind: Named, record: { name: string }, base: { name: string } | undefined): string {
     const taken = this.find(kind, record.name)
     if (!base) {
       if (taken !== undefined) throw new EditError(`There is one named “${record.name}” already.`)
@@ -164,6 +91,66 @@ class Draft {
 
   private gym({ name, machines }: SyncGym) {
     return { name, machines: [...new Set(machines.map((machine) => this.known('machines', machine)))].sort() }
+  }
+
+  /**
+   * One own exercise folded into another, or into a catalog exercise, as the
+   * app does it (`ExerciseMerging.merge`): what was logged with it becomes
+   * the other's, value by value, and it is gone. The entries are written
+   * anew here; the document's redirects are the merge's alone to make.
+   */
+  private mergeExercise({ base, into, fields }: Extract<SyncOperation, { op: 'mergeExercise' }>) {
+    const id = this.find('exercises', base.name)
+    if (id === undefined) {
+      // Merged already, by a save whose answer got lost.
+      if (!this.isLoggedWithout(base.name)) return
+      throw new EditError(`“${base.name}” is not there any more.`)
+    }
+    const source = this.next.exercises[id]!
+    const { catalogKey } = into
+    const own = catalogKey === undefined ? this.find('exercises', into.exercise.name) : undefined
+    const target = catalogKey === undefined ? this.next.exercises[own ?? ''] : this.next.catalog.exercises[catalogKey]
+    if (!target || own === id) throw new EditError(`“${into.exercise.name}” is not there any more.`)
+    // Which field goes where was said about the two as they were then.
+    for (const [now, then] of [[source, base], [target, into.exercise]] as const) {
+      if (!same(shapeOf(now), shapeOf(then))) throw new EditError(`How “${now.name}” logs its sets was changed in the meantime.`)
+    }
+    const result = merge(source, target, mappingOf(fields), catalogKey !== undefined)
+    if ('problem' in result) throw new EditError(result.problem)
+    const { exercise: { fields: merged }, keyRewrite } = result.merged
+
+    const moved = (entry: Entry): Entry => {
+      if (entry.exercise.own !== id) return entry
+      const { name: _, ...rest } = entry
+      const assisted = entry.assistance !== 'unassisted'
+      return {
+        ...rest,
+        exercise: catalogKey === undefined ? { own: own! } : { catalog: catalogKey },
+        ...(catalogKey === undefined ? {} : { name: target.name }),
+        sets: entry.sets.map((set) => ({ ...set, values: aligned(set.values, { fields: merged, keyRewrite }, assisted) })),
+      }
+    }
+    for (const [session, template] of Object.entries(this.next.templates)) {
+      this.put('templates', session, { ...template, exercises: template.exercises.map(moved) })
+    }
+    for (const [session, workout] of Object.entries(this.next.workouts)) {
+      this.put('workouts', session, { ...workout, exercises: workout.exercises.map(moved) })
+    }
+    if (own !== undefined) {
+      const known = this.next.exercises[own]!
+      // The target keeps its own picture; only one without takes the other's.
+      this.put('exercises', own, { ...known, fields: merged, photo: known.photo ?? source.photo })
+    }
+    this.remove('exercises', id)
+  }
+
+  /** Whether something is logged under this name with an own exercise that is gone. */
+  private isLoggedWithout(name: string): boolean {
+    return [...Object.values(this.next.templates), ...Object.values(this.next.workouts)].some(({ exercises }) =>
+      exercises.some((entry) =>
+        entry.exercise.own !== undefined && this.next.exercises[entry.exercise.own] === undefined && exerciseKey(entry.name ?? '') === exerciseKey(name),
+      ),
+    )
   }
 
   // MARK: Templates and workouts
@@ -240,16 +227,12 @@ class Draft {
     return { exercise: { own }, name: this.next.exercises[own]?.name === entry.exercise ? undefined : entry.exercise }
   }
 
-  /** The sets in the order the app reads them: the first of each side, the second of each side, … */
   private sets(
     entry: SyncEntry, before: Map<string, LoggedSet>, idOf: (given: string | undefined) => string,
     heartRate: Parameters<typeof measured>[1],
   ): LoggedSet[] {
-    const counted = new Map<string, number>()
-    return entry.sets
-      .map((given) => {
-        const number = (counted.get(given.side) ?? 0) + 1
-        counted.set(given.side, number)
+    return inReadingOrder(
+      entry.sets.map((given) => {
         const id = idOf(given.id)
         const old = before.get(id)
         const kept = old?.done && given.done ? { doneAt: old.doneAt, timing: old.timing } : {}
@@ -263,10 +246,9 @@ class Draft {
           ...kept,
           values: given.values.map(({ key, label, type, text, number }) => ({ key, label, type, text, number })),
         }
-        return { number, set: old && duration(old) !== duration(set) ? measured(set, heartRate) : set }
-      })
-      .sort((a, b) => a.number - b.number || (a.set.side < b.set.side ? -1 : a.set.side > b.set.side ? 1 : 0))
-      .map(({ set }) => set)
+        return old && duration(old) !== duration(set) ? measured(set, heartRate) : set
+      }),
+    )
   }
 
   private idsBesides(session: string): Set<string> {

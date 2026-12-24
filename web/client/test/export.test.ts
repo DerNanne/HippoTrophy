@@ -1,7 +1,9 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { describe, expect, test, vi } from 'vitest'
 import { edited } from '../src/lib/applying'
+import { parseBackup, type BackupFile } from '../src/lib/backup'
 import { backupView } from '../src/lib/backupView'
+import { broughtIn } from '../src/lib/bringing'
 import type { SyncDocument } from '../src/lib/document'
 import {
   addEntry, addSet, choosableExercises, exerciseOf, moveEntry, newEntry, newTemplate, newWorkout, removeEntry, removeSet, setDone, setValue,
@@ -10,8 +12,10 @@ import { newExercise } from '../src/lib/exercises'
 import { idKey, stateOf } from '../src/lib/inbox'
 import { mergeDocuments } from '../src/lib/merge'
 import { plannedCopy, tidied } from '../src/lib/planning'
+import { sound } from '../src/lib/soundBackup'
 import type { SyncEntry, SyncOperation, SyncTemplate, SyncWorkout } from '../src/lib/sync'
 import { measured } from '../src/lib/timedSets'
+import { exerciseKey } from '../src/lib/training'
 import { deleted, restored } from '../src/lib/trash'
 import { emptyDocument, sample } from './documents'
 
@@ -74,6 +78,25 @@ test('the document edited here is the one the app is tested with', () => {
 function sorted(_: string, value: unknown): unknown {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return value
   return Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)))
+}
+
+/** Some of the app's own backup as if it came from another iPhone: other workouts and templates, one exercise more. */
+function arriving(): BackupFile {
+  const file = parseBackup(readFileSync(new URL('../../../export/coverage-backup.json', import.meta.url), 'utf8'))
+  const other = <T extends { id: string }>(record: T): T => ({ ...record, id: record.id.replace('5E1A0001', '5E1A0002') })
+  const [measured, imported, grouped] = [
+    file.workouts!.find((w) => w.heartRate && w.energy),
+    file.workouts!.find((w) => w.healthImport),
+    file.workouts!.find((w) => w.exercises.some((e) => e.supersetGroup != null)),
+  ]
+  const hang = file.exercises!.find((e) => e.name === 'Dead Hang')!
+  const beach = { ...grouped!, name: 'Beach', gym: 'Lake', exercises: grouped!.exercises.map((e, i) => (i === 0 ? { ...e, catalogKey: undefined, exercise: 'Towel Hang', machine: 'Rope' } : e)) }
+  return sound({
+    ...file,
+    exercises: [...file.exercises!, { ...hang, name: 'Towel Hang', restSeconds: 45 }],
+    workouts: [...new Set([measured!, imported!, beach])].map(other),
+    templates: [file.templates!.find((t) => t.plannedFor)!, file.templates!.find((t) => !t.plannedFor && !t.deletedAt)!].map(other),
+  })
 }
 
 function everyEdit(): SyncDocument {
@@ -140,5 +163,12 @@ function everyEdit(): SyncDocument {
   save({ op: 'deleteMachine', base: otherMachine! })
   save({ op: 'putMachine', machine: { name: 'Sled' } })
   save({ op: 'putGym', gym: { name: 'Beach', machines: ['Sled'] } })
+
+  // What a merge of two exercises and an import write themselves, not by way of an editor.
+  const merges = exported('coverage-document-merges.json') as { operation: Extract<SyncOperation, { op: 'mergeExercise' }> }[]
+  const merge = merges.find(({ operation: { base, into } }) =>
+    [base, ...(into.catalogKey === undefined ? [into.exercise] : [])].every(({ name }) => state().exercises.has(exerciseKey(name))))!
+  save(merge.operation)
+  document = broughtIn(document, { file: arriving(), photos: new Map() }, { exercises: true, workouts: true, templates: true }, { at, zone: 'utc' }).document
   return document
 }
