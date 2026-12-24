@@ -239,7 +239,7 @@ struct FAQView: View {
             entries: [
                 FAQEntry(
                     question: "What does Sync do?",
-                    answer: "It keeps a backup of everything on a WebDAV server of your own: when you finish a workout, and when you leave the app after changing something, never while a workout is running. The server holds backup.zip, the newest, and a copy for each of the last 14 days in history/. Nothing goes anywhere else, and with Sync off the app never uses the network."
+                    answer: "It keeps a backup of everything on a WebDAV server of your own: when you finish a workout, when you leave the app after changing something, and when you pull down the list on a tab, never while a workout is running. The server holds backup.zip, the newest, and a copy for each of the last 14 days in history/. Nothing goes anywhere else, and with Sync off the app never uses the network."
                 ),
                 FAQEntry(
                     question: "Which server can I use?",

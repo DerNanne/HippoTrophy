@@ -177,6 +177,7 @@ struct WorkoutsView: View {
             // The inline bar already provides the top gap; the list's own top
             // inset would otherwise push the title far down the screen.
             .contentMargins(.top, 0, for: .scrollContent)
+            .pullsToSync()
             .navigationTitle("")
             .navigationBarTitleDisplayMode(.inline)
             // Before the toolbar below, so its "Backup" menu lands after the gear.

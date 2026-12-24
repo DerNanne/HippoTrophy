@@ -27,6 +27,7 @@ struct GymsView: View {
             }
             .onDelete { offsets in pendingDeletion = offsets.first.map { gyms[$0] } }
         }
+        .pullsToSync()
         .navigationTitle("Gyms")
         .toolbar {
             Button("Add Gym", systemImage: "plus") { naming = true }

@@ -44,6 +44,7 @@ struct MachinesView: View {
             }
             .onDelete { offsets in pendingDeletion = offsets.first.map { machines[$0] } }
         }
+        .pullsToSync()
         .navigationTitle("Machines")
         .toolbar {
             Button("Add Machine", systemImage: "plus") { naming = true }

@@ -39,6 +39,10 @@ struct RootView: View {
         .onChange(of: RunningWorkoutCenter.shared.running?.sessionID) { _, running in
             if running == nil { showRunningWorkout = false }
         }
+        // The bottom of the screen belongs to the rest timer there.
+        .onChange(of: showRunningWorkout) { _, isShown in
+            if isShown { PullToSync.shared.close() }
+        }
         .alert("Still Training?", isPresented: Binding(get: { IdleWorkoutCenter.shared.isAsking }, set: { _ in })) {
             Button("Still Training") { IdleWorkoutCenter.shared.goOn() }
             Button("Finish Workout") { IdleWorkoutCenter.shared.finish() }
@@ -55,12 +59,14 @@ struct RootView: View {
             VStack(spacing: 0) {
                 InboxNoticeBanner()
                 ServerNoticeBanner()
+                PullNoteBanner()
             }
             .padding(.bottom, 49)
         }
         .animation(.default, value: SyncCenter.shared.inboxNotice != nil)
         .animation(.default, value: ServerCenter.shared.notice?.isClosed == false)
         .animation(.default, value: ServerCenter.shared.reminder != nil)
+        .animation(.default, value: PullToSync.shared.note)
     }
 
     /// The workout lives on the Workouts tab's stack, so going back into it

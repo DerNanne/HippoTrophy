@@ -122,6 +122,7 @@ struct MuscleGroupsView: View {
                 }
             }
         }
+        .pullsToSync()
         .navigationTitle("Statistics")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
