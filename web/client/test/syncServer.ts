@@ -39,7 +39,7 @@ export async function syncServer(change: Partial<Config> = {}) {
   const password = 'correct horse'
   await app.accounts.add('alex', password)
 
-  /** Signed in as an iPhone is, writing what it would write. */
+  /** Signed in as an iPhone is, writing what it would write: the same document as the same bytes, whenever. */
   async function iPhone(user = 'alex') {
     const answer = await fetch(`${origin}/api/session`, {
       method: 'POST',
@@ -60,7 +60,7 @@ export async function syncServer(change: Partial<Config> = {}) {
             'X-Sync-Format': String(syncFormat),
             ...(tag === undefined ? { 'If-None-Match': '*' } : { 'If-Match': tag }),
           },
-          body: Buffer.concat([Buffer.from('{"photos":[]}\n'), gzipSync(strToU8(JSON.stringify(document)))]),
+          body: Buffer.concat([Buffer.from('{"photos":[]}\n'), gzipSync(strToU8(JSON.stringify(document)), { mtime: 0 })]),
         })
         if (!response.ok) throw new Error(`${response.status} ${await response.text()}`)
         return (tag = response.headers.get('ETag')!)
