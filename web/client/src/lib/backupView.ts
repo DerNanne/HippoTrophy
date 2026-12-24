@@ -108,6 +108,11 @@ export function photoName(hash: string): string {
   return `photos/${hash}.jpg`
 }
 
+/** The hash in such a name. */
+export function photoHash(name: string): string {
+  return name.replace(/^photos\//, '').replace(/\.jpg$/, '')
+}
+
 function photoFields(photo: Photo | undefined): { photo?: string; photoFraming?: Photo['framing'] } {
   return photo ? { photo: photoName(photo.hash), photoFraming: photo.framing } : {}
 }

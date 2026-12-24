@@ -73,9 +73,11 @@ and password from `.env`. The app keeps its backup in
   `/dav/`, one login for both. Each user only reaches `/dav/<user>/`.
 - `server/entrypoint.sh` — writes the login from `.env` at every start.
 - `server/src` — the server the apps will sync with, in the making: sign-in,
-  and each account's document, photos and daily copies under `/api`. Nothing
-  released talks to it yet, and the image above does not run it; see
-  `server/README.md`.
+  and each account's document, photos and daily copies under `/api`. The image
+  above does not run it yet; see `server/README.md`. Served by it, the web app
+  asks for the sign-in on the page and shows what the devices share, to read
+  only so far. It finds out by itself which of the two servers it is on
+  (`client/src/lib/page.svelte.ts`).
 - `caddy/Caddyfile` — the optional HTTPS in front.
 - `client/` — the web app: Svelte 5, Vite and TypeScript, built into the image.
   `client/src/lib` reads the backup and counts like the app does, and foresees
@@ -88,8 +90,11 @@ and password from `.env`. The app keeps its backup in
 
 With the container running (`docker compose up -d`), `npm run dev` in
 `client/` serves the page from Vite and passes `/dav` and `/whoami` on to the
-container, signed in with the login from `.env`. `npm test` runs the tests,
-`npm run check` the type check.
+container, signed in with the login from `.env`. For the sync server instead,
+run it (`server/README.md`) and say where it is:
+`WEB_DEV_TARGET=http://127.0.0.1:8080 npm run dev`. `npm test` runs the tests,
+`npm run check` the type check. Some tests start the sync server from its
+sources, on a port of its own; they need nothing installed there.
 
 The iPhone app writes `export/` at the root of the repository — its body
 outlines, a backup, and what it counts from that backup. The web app reads

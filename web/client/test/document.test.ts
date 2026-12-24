@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest'
 import { parseBackup, type BackupFile, type EntryRecord, type WorkoutRecord } from '../src/lib/backup'
 import { backupView, photoName } from '../src/lib/backupView'
 import { dayKey, type Zone } from '../src/lib/calendar'
-import { DocumentError, documentFormat, parseDocument, readDocument, type Entry, type SyncDocument } from '../src/lib/document'
+import { DocumentError, documentFormat, largestDocument, lastChange, parseDocument, readDocument, type Entry, type SyncDocument } from '../src/lib/document'
 import { activityByDay, exerciseHistories } from '../src/lib/stats'
 
 /**
@@ -250,4 +250,27 @@ test.skipIf(!probe)('the view of a store of one’s own holds what its backup ho
     expect(seen[part].length, part).toBe(wanted[part].length)
     seen[part].forEach((record, index) => expect(record, `${part} ${index}`).toEqual(wanted[part][index]))
   }
+})
+
+describe('the last change', () => {
+  const stamped = (stamps: Partial<SyncDocument['stamps']>): SyncDocument => ({ ...document, stamps: { ...document.stamps, ...stamps } })
+
+  test('is the latest stamp of any kind', () => {
+    expect(lastChange(stamped({ workouts: { a: '2026-12-14T08:00:00Z', b: '2026-12-15T08:00:00Z' }, gyms: { c: '2026-12-14T23:59:59Z' } }))).toBe('2026-12-15T08:00:00Z')
+    expect(lastChange(stamped({ workouts: { a: '2026-12-14T08:00:00Z' }, templateOrder: '2026-12-16T08:00:00Z' }))).toBe('2026-12-16T08:00:00Z')
+  })
+
+  test('is unknown before the first stamp', () => {
+    expect(lastChange(stamped({}))).toBeUndefined()
+  })
+})
+
+test('a document that would unpack to more than the app reads is refused before it is unpacked', () => {
+  const bytes = gzipSync(strToU8(exported('coverage-document.json')))
+  const trailer = new DataView(bytes.buffer, bytes.byteOffset + bytes.byteLength - 4)
+  trailer.setUint32(0, largestDocument + 1, true)
+  expect(() => readDocument(bytes)).toThrow('This is more data than HippoTrophy Web reads.')
+  // One that lies about it gets no more room than it says, and is no document.
+  trailer.setUint32(0, 100, true)
+  expect(() => readDocument(bytes)).toThrow(DocumentError)
 })

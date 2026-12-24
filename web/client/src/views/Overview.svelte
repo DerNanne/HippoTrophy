@@ -61,7 +61,7 @@
           </a>
         </li>
       {:else}
-        <li class="muted">No workouts in this backup yet.</li>
+        <li class="muted">No workouts yet.</li>
       {/each}
     </ul>
   </section>

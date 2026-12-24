@@ -31,7 +31,7 @@
   const effective = $derived(planned.result)
   const changed = $derived(touched(backup, effective).workouts)
   const busy = $derived(saving.busy)
-  const isNew = $derived(selected === 'new')
+  const isNew = $derived(!data.readOnly && selected === 'new')
   let fresh = $state.raw<SyncWorkout | undefined>()
   let editing = $state<string | undefined>()
 
@@ -117,7 +117,7 @@
   <div class="card">
     <div class="spread heading">
       <h3>Workouts</h3>
-      <a class="button" href={href({ page: 'workouts', id: 'new' })} onclick={startNew}>New</a>
+      {#if !data.readOnly}<a class="button" href={href({ page: 'workouts', id: 'new' })} onclick={startNew}>New</a>{/if}
     </div>
     {#each months as month (month.label)}
       <h3 class="muted month">{month.label}</h3>
@@ -135,7 +135,7 @@
         {/each}
       </ul>
     {:else}
-      <p class="muted">No workouts in this backup yet.</p>
+      <p class="muted">No workouts yet.</p>
     {/each}
   </div>
   </aside>
@@ -165,10 +165,12 @@
       <div class="card">
         <div class="spread">
           <h2>{workout.name.trim() || 'Workout'}</h2>
-          <div class="row">
-            <button onclick={() => (editing = workout.id)} disabled={busy}>Edit</button>
-            <button class="danger" onclick={ondelete} disabled={busy}>Delete</button>
-          </div>
+          {#if !data.readOnly}
+            <div class="row">
+              <button onclick={() => (editing = workout.id)} disabled={busy}>Edit</button>
+              <button class="danger" onclick={ondelete} disabled={busy}>Delete</button>
+            </div>
+          {/if}
         </div>
         {#if changed.has(idKey(workout.id))}<p class="small waiting">Changed here — waiting for the iPhone to take it.</p>{/if}
         <p class="muted">

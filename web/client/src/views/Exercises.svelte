@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { BackupFile } from '../lib/backup'
-  import type { Loaded } from '../lib/load'
+  import { photoOf, type Loaded } from '../lib/load'
   import type { SyncExercise, SyncFieldMove, SyncMergeTarget, SyncOperation } from '../lib/sync'
   import { Progress, exerciseHistories } from '../lib/stats'
   import { category, exerciseKey, exercisesByIdentity, identity } from '../lib/training'
@@ -53,7 +53,7 @@
         muscleGroupNames: record?.muscleGroupNames ?? [],
         secondaryMuscleGroupNames: record?.secondaryMuscleGroupNames ?? [],
         catalogKey: record?.catalogKey,
-        photo: record?.photo != null ? data.photos.get(record.photo) : undefined,
+        photo: record?.photo != null ? photoOf(data, record.photo) : undefined,
         framing: record?.photoFraming,
         own: record != null && record.catalogKey == null,
         entries,
@@ -61,7 +61,7 @@
     }),
   )
   const shown = $derived(apply(filter, exercises))
-  const isNew = $derived(selected === 'new')
+  const isNew = $derived(!data.readOnly && selected === 'new')
   const exercise = $derived(exercises.find((e) => e.id === selected) ?? shown.find((e) => e.entries.length) ?? shown[0])
   const progress = $derived(exercise && new Progress(exercise.entries))
   const ownRecord = $derived(exercise?.own ? effective.exercises.get(exerciseKey(exercise.name)) : undefined)
@@ -135,7 +135,7 @@
   <div class="card">
     <div class="spread heading">
       <h3>Exercises</h3>
-      <a class="button" href={href({ page: 'exercises', identity: 'new' })} onclick={startNew}>New</a>
+      {#if !data.readOnly}<a class="button" href={href({ page: 'exercises', identity: 'new' })} onclick={startNew}>New</a>{/if}
     </div>
     <div class="row filters">
       <input type="search" placeholder="Search" bind:value={filter.query} aria-label="Search exercises" />
@@ -239,7 +239,7 @@
           </span>
           <span class="row">
             <span class="muted small">{exercise.category ?? 'No Category'} · {count(exercise.entries.length, 'workout')}</span>
-            {#if ownRecord}
+            {#if ownRecord && !data.readOnly}
               <button onclick={() => (editing = exercise.id)} disabled={busy}>Edit</button>
               <button onclick={() => (merging = exercise.id)} disabled={busy}>Merge…</button>
               <button class="danger" onclick={ondelete} disabled={busy}>Delete</button>

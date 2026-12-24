@@ -168,11 +168,15 @@ describe('uploads on their way', () => {
     const server = await bench({ uploadsHeld: slow.length + other.length - 1 })
     const alex = await device(server)
 
-    const first = beginUpload(server, alex, sha256(slow), slow)
+    let first = beginUpload(server, alex, sha256(slow), slow)
     // Until the server has begun to take the first, the other one still fits.
     let answer = await upload(server, alex, sha256(other), other)
     for (let tries = 0; tries < 100 && answer.status !== 503; tries += 1) {
-      await sleep(10)
+      // It may even have been the first that was told to come back.
+      if ((await Promise.race([first.answer, sleep(10)])) === 503) {
+        first.outgoing.destroy()
+        first = beginUpload(server, alex, sha256(slow), slow)
+      }
       answer = await upload(server, alex, sha256(other), other)
     }
     expect(answer.status).toBe(503)
