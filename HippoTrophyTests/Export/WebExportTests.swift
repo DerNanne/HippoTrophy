@@ -122,6 +122,8 @@ enum WebExport {
             ("coverage-timed-sets.json", try encoder.encode(timedSets(in: context)) + Data("\n".utf8)),
             ("planned-expiry.json", try encoder.encode(plannedExpiry()) + Data("\n".utf8)),
             ("coverage-sync-merges.json", try encoder.encode(merges(on: InboxApplier.state(in: context))) + Data("\n".utf8)),
+            ("coverage-document-merges.json", try encoder.encode(documentMerges()) + Data("\n".utf8)),
+            ("coverage-document-imports.json", try encoder.encode(documentImports()) + Data("\n".utf8)),
         ] + (try mergeCases(encoder))
     }
 
@@ -238,6 +240,152 @@ enum WebExport {
                 workouts: result.workoutsByDate
             )
         }
+    }
+
+    /// The same on the document: a merge in the store as the iPhone makes it,
+    /// and what `DocumentReader` then reads otherwise than before. The web app
+    /// writes it into the document itself.
+    struct DocumentMergeCase: Encodable {
+        let operation: SyncOperation
+        /// All own exercises, the first one gone.
+        let exercises: [SyncID: SyncDocument.Exercise]
+        /// Those that are not as in `coverage-document.json`.
+        let templates: [SyncID: SyncDocument.Template]
+        let workouts: [SyncID: SyncDocument.Workout]
+    }
+
+    static func documentMerges() throws -> [DocumentMergeCase] {
+        // The last one has a photo, which goes to a target without one, and
+        // fields whose keys are taken there.
+        try (mergeCases + [("Bouldering", "Foam Rolling", nil)]).map { sourceName, targetName, catalogKey in
+            let context = try store()
+            let before = try document(in: context)
+            let operation = try mergeOperation(sourceName, into: targetName, catalogKey: catalogKey, on: InboxApplier.state(in: context))
+            let definitions = try context.fetch(FetchDescriptor<ExerciseDefinition>())
+            let source = try #require(definitions.first { !$0.isCatalog && $0.name == sourceName })
+            let target = try #require(definitions.first { $0.catalogKey == catalogKey && (catalogKey != nil || $0.name == targetName) })
+            let mapping = FieldMapping.suggested(from: BackupExporter.record(source), into: BackupExporter.record(target))
+            try ExerciseMerging.merge(source, into: target, mapping: mapping, in: context)
+            try context.save()
+            let after = try document(in: context)
+            return DocumentMergeCase(
+                operation: operation, exercises: after.exercises,
+                templates: after.templates.filter { before.templates[$0.key] != $0.value },
+                workouts: after.workouts.filter { before.workouts[$0.key] != $0.value }
+            )
+        }
+    }
+
+    // MARK: An import into what is there
+
+    /// `coverage-backup.json`, with its photos, brought into a store that has
+    /// some of its names already, and into an empty one: the document before
+    /// and after. The catalog is left out, it is the one of
+    /// `coverage-document.json`; and the ids are not to be compared, an
+    /// import makes its own.
+    struct DocumentImport: Encodable {
+        /// Whether the file's exercises came along. Without them, an entry
+        /// that finds no exercise of its name gets one made from its first set.
+        let withExercises: Bool
+        /// The backup where it is another one: `OddImport`.
+        var file: BackupFile?
+        let before: SyncDocument
+        let after: SyncDocument
+    }
+
+    static func documentImports() throws -> [DocumentImport] {
+        [
+            try documentImport(over: alreadyThere),
+            try documentImport(withExercises: false, over: alreadyThere),
+            try documentImport { _ in nil },
+            try documentImport(of: BackupPackage(file: OddImport.file)) { _ in OddImport.before },
+        ]
+    }
+
+    /// `over` says what is there first, by the file that comes.
+    private static func documentImport(
+        of odd: BackupPackage? = nil, withExercises: Bool = true, over there: (BackupFile) throws -> BackupFile?
+    ) throws -> DocumentImport {
+        let context = ModelContext(try ModelContainer(
+            for: Schema(AppSchema.models), configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        ))
+        try CatalogSync.run(in: context)
+        let package = try odd ?? BackupExporter.everything(in: store(), at: now)
+        if let first = try there(package.file) { try bring(first, photos: package.photos, into: context) }
+        if odd != nil { try OddImport.rename(in: context) }
+        let before = try documentWithoutCatalog(in: context)
+        var file = package.file
+        if !withExercises { file.exercises = nil }
+        try bring(file, photos: package.photos, into: context)
+        return DocumentImport(
+            withExercises: withExercises, file: odd?.file, before: before, after: try documentWithoutCatalog(in: context)
+        )
+    }
+
+    private static func documentWithoutCatalog(in context: ModelContext) throws -> SyncDocument {
+        try giveFixedIDs(in: context)
+        try context.save()
+        var document = try document(in: context)
+        document.catalog = SyncDocument.Catalog()
+        return document
+    }
+
+    /// What of the file is there before it comes: one workout and one
+    /// template, changed since; a gym with one of its machines and one of its
+    /// own; and exercises of its names that log the same under other keys,
+    /// something else, or the same without its photo.
+    private static func alreadyThere(from file: BackupFile) throws -> BackupFile {
+        func exercise(_ name: String, _ change: (inout ExerciseRecord) -> Void) throws -> ExerciseRecord {
+            var record = try #require(file.exercises?.first { $0.name == name && $0.catalogKey == nil })
+            change(&record)
+            return record
+        }
+        var workout = try #require(file.workouts?.first)
+        workout.notes = "Changed since."
+        workout.exercises = []
+        var template = try #require(file.templates?.first { $0.deletedAt == nil && $0.plannedFor == nil })
+        template.name = "Changed since"
+        template.exercises = []
+        template.gym = nil
+        workout.gym = nil
+        let gym = try #require(file.gyms?.first { $0.machines.count > 1 })
+        return BackupFile(
+            exportedAt: file.exportedAt,
+            exercises: [
+                try exercise("Rückenstrecker") { record in
+                    record.name = "RÜCKENSTRECKER"
+                    record.category = "Mobility"
+                    record.restSeconds = nil
+                    record.fields = [
+                        FieldRecord(key: "f7", label: "Tempo", type: "text"),
+                        FieldRecord(key: "f8", label: "reps", type: "reps"),
+                        FieldRecord(key: "f9", label: "Weight", type: "weight"),
+                    ]
+                },
+                try exercise("Rowing Erg") { record in
+                    record.fields = [FieldRecord(key: "f1", label: "Laps", type: "number")]
+                },
+                try exercise("Bouldering") { record in
+                    record.photo = nil
+                    record.photoFraming = nil
+                },
+                try exercise("Couch Stretch") { $0.restSeconds = nil },
+            ],
+            workouts: [workout], templates: [template],
+            gyms: [GymRecord(name: gym.name.uppercased(), machines: [gym.machines[0], "Sled"])],
+            machines: [MachineRecord(name: gym.machines[0]), MachineRecord(name: "Sled"), MachineRecord(name: "Leg Extension Black")]
+        )
+    }
+
+    private static func bring(_ file: BackupFile, photos: [String: Data], into context: ModelContext) throws {
+        let existing = try context.fetch(FetchDescriptor<ExerciseDefinition>(sortBy: [SortDescriptor(\.orderIndex)]))
+        let sessions = try context.fetch(FetchDescriptor<WorkoutSession>())
+        let plan = ImportPlanner.plan(
+            file: file, existing: existing.map { ImportPlanner.Existing(id: $0.id, record: BackupExporter.record($0)) },
+            knownWorkoutIDs: Set(sessions.filter { !$0.isTemplate }.map(\.id)), knownTemplateIDs: Set(sessions.filter(\.isTemplate).map(\.id))
+        )
+        _ = BackupImporter(context: context).apply(plan, decisions: ImportDecisions(), selection: ImportSelection(), photos: photos)
+        try context.save()
     }
 
     /// `CoverageBackup.json` brought in as the app brings in any backup. Its

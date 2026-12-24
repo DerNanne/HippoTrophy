@@ -13,6 +13,8 @@
   import Gyms from './views/Gyms.svelte'
   import ExportDialog from './components/ExportDialog.svelte'
   import ImportDialog from './components/ImportDialog.svelte'
+  import ServerExport from './components/ServerExport.svelte'
+  import ServerImport from './components/ServerImport.svelte'
   import SignIn from './components/SignIn.svelte'
   import ClashDialog from './components/ClashDialog.svelte'
   import { loadInbox, send } from './lib/dav'
@@ -86,8 +88,13 @@
           disabled={page.loading || saving.busy || saving.dirty}
           title={saving.dirty ? 'Save or discard your changes first' : undefined}
         >{page.loading ? 'Loading…' : 'Reload'}</button>
-        {#if data && !data.synced}
-          <button onclick={() => (importing = true)}>Import</button>
+        {#if data}
+          <!-- What comes takes the place of what is typed, as with Reload. The inbox leaves the page as it is. -->
+          <button
+            onclick={() => (importing = true)}
+            disabled={!!data.synced && (saving.busy || saving.dirty)}
+            title={data.synced && saving.dirty ? 'Save or discard your changes first' : undefined}
+          >Import</button>
           <button onclick={() => (exporting = true)}>Export</button>
         {/if}
         <div class="row" role="group" aria-label="Weight unit">
@@ -110,8 +117,17 @@
   {/if}
 </header>
 
-{#if data && !data.synced}<ExportDialog {data} bind:open={exporting} />{/if}
-{#if data && !data.synced && planned}<ImportDialog {data} effective={planned.result} {save} bind:open={importing} />{/if}
+{#snippet signInAgain()}
+  <SignIn again={page.user} signIn={(user, password) => page.signIn(user, password)} />
+{/snippet}
+
+{#if data?.synced}
+  <ServerExport {page} {signInAgain} bind:open={exporting} />
+  <ServerImport {page} {signInAgain} bind:open={importing} />
+{:else if data && planned}
+  <ExportDialog {data} bind:open={exporting} />
+  <ImportDialog {data} effective={planned.result} {save} bind:open={importing} />
+{/if}
 
 {#if page.question}<ClashDialog question={page.question} />{/if}
 
@@ -129,7 +145,7 @@
     </div>
   {/if}
   {#if page.signInAgain}
-    <div class="again"><SignIn again={page.user} signIn={(user, password) => page.signIn(user, password)} /></div>
+    <div class="again">{@render signInAgain()}</div>
   {/if}
   {#if page.asksToSignIn}
     <SignIn signIn={(user, password) => page.signIn(user, password)} />

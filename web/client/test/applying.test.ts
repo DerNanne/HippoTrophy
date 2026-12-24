@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
 import { edited, EditError, type Making } from '../src/lib/applying'
 import { backupView } from '../src/lib/backupView'
@@ -292,10 +293,68 @@ describe('gyms, machines and exercises', () => {
     expect(changes(stamped, after)).toEqual([`gyms/${gym[0]}`])
     expect(after.stamps.gyms).toEqual({})
   })
+})
 
-  test('merging exercises is not here yet', () => {
-    const base = view.exercises.values().next().value!
-    expect(() => save(document, [{ op: 'mergeExercise', base, into: { exercise: base }, fields: [] }])).toThrowError(EditError)
+describe('merging exercises', () => {
+  type Merge = Extract<SyncOperation, { op: 'mergeExercise' }>
+  const cases = JSON.parse(readFileSync(new URL('../../../export/coverage-document-merges.json', import.meta.url), 'utf8')) as
+    (Pick<SyncDocument, 'exercises' | 'templates' | 'workouts'> & { operation: Merge })[]
+  const titled = cases.map((c) => [`${c.operation.base.name} into ${c.operation.into.exercise.name}`, c] as const)
+  const idOf = (name: string) => Object.keys(document.exercises).find((id) => document.exercises[id]!.name === name)!
+
+  test.each(titled)('%s, as the app does it', (_, { operation, exercises, templates, workouts }) => {
+    const after = save(document, [operation])
+    expect(after.exercises).toEqual(exercises)
+    // What the app does not list it left alone.
+    expect(after.templates).toEqual({ ...document.templates, ...templates })
+    expect(after.workouts).toEqual({ ...document.workouts, ...workouts })
+    expect(after.redirects).toEqual(document.redirects)
+    expect(after.stamps.exercises[idOf(operation.base.name)]).toBeUndefined()
+    for (const id of Object.keys(workouts)) expect(after.stamps.workouts[id]).toBe(now)
+    for (const id of Object.keys(templates)) expect(after.stamps.templates[id]).toBe(now)
+  })
+
+  const { operation } = cases.find((c) => c.operation.into.catalogKey === undefined)!
+
+  test('done already is nothing left to do: the answer to the first try got lost', () => {
+    const gone = structuredClone(document)
+    const id = idOf(operation.base.name)
+    // As a deleted exercise is: what was logged with it goes by its name.
+    for (const { exercises } of [...Object.values(gone.workouts), ...Object.values(gone.templates)]) {
+      for (const entry of exercises) if (entry.exercise.own === id) entry.name = operation.base.name
+    }
+    delete gone.exercises[id]
+    expect(() => save(gone, [operation])).toThrowError(/is not there any more/)
+    const merged = save(document, [operation])
+    expect(save(merged, [operation])).toEqual(merged)
+  })
+
+  test('help with the weight stays help', () => {
+    const assisted = structuredClone(document)
+    const id = idOf(operation.base.name)
+    const entry = Object.values(assisted.workouts).flatMap((w) => w.exercises).find((e) => e.exercise.own === id && e.sets.length > 0)!
+    const { key } = assisted.exercises[id]!.fields.find((f) => f.type === 'weight')!
+    entry.assistance = 'machine'
+    entry.sets[0]!.values = [{ key, label: 'Assist', type: 'assistance', number: 20 }]
+    const moved = Object.values(save(assisted, [operation]).workouts).flatMap((w) => w.exercises).find((e) => e.id === entry.id)!
+    expect(moved.exercise).toEqual({ own: idOf(operation.into.exercise.name) })
+    expect(moved.sets[0]!.values.find((v) => v.number === 20)).toMatchObject({ label: 'Assist', type: 'assistance' })
+  })
+
+  test('is refused where one of the two logs something else by now', () => {
+    for (const name of [operation.base.name, operation.into.exercise.name]) {
+      const changed = structuredClone(document)
+      const exercise = changed.exercises[idOf(name)]!
+      exercise.fields = [...exercise.fields, { key: 'f99', label: 'Added', type: 'text' }]
+      expect(() => save(changed, [operation]), name).toThrowError(/was changed in the meantime/)
+    }
+  })
+
+  test('is refused into one that is gone, and into itself', () => {
+    const without = structuredClone(document)
+    delete without.exercises[idOf(operation.into.exercise.name)]
+    expect(() => save(without, [operation])).toThrowError(EditError)
+    expect(() => save(document, [{ ...operation, into: { exercise: operation.base } }])).toThrowError(EditError)
   })
 })
 

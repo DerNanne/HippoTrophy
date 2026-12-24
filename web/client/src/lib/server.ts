@@ -13,6 +13,13 @@ export type Answer =
   | { kind: 'unchanged' }
   | { kind: 'document'; document: SyncDocument; revision: string; dataset: string }
 
+/** A day the server keeps a copy of: the document as it last stood on that day, in UTC. */
+export interface Day {
+  day: string
+  /** When it was written. */
+  updatedAt: string
+}
+
 /** What the server makes of a write. Whatever else it says is thrown. */
 export type WriteAnswer =
   | { kind: 'written'; revision: string }
@@ -90,13 +97,9 @@ export class Server {
     if (response.status === 401) return { kind: 'signedOut' }
     if (response.status === 304) return { kind: 'unchanged' }
     if (response.status === 204) return { kind: 'empty' }
-    if (!response.ok) throw refused(response)
-    const bytes = await response.arrayBuffer().catch(() => {
-      throw unreachable()
-    })
     return {
       kind: 'document',
-      document: readDocument(new Uint8Array(bytes)),
+      document: readDocument(await this.bytes(response)),
       revision: response.headers.get('ETag') ?? '',
       dataset: response.headers.get('X-Dataset-Id') ?? '',
     }
@@ -126,15 +129,65 @@ export class Server {
       case 413:
         throw new LoadError('This is more data than the server takes.')
       case 503:
-        throw new LoadError('The server has a lot to do right now.', 'Save again in a moment.')
+        throw busy()
       default:
         throw refused(response)
     }
   }
 
+  /** A photo's bytes, for a backup to keep. Nothing when nobody is signed in any more. */
+  async photo(hash: string): Promise<Uint8Array | undefined> {
+    const response = await this.ask(`/api/photos/${hash}`)
+    if (response.status === 401) return undefined
+    if (response.status === 404) throw new LoadError('A photo is not on the server any more.', 'Export without photos, or reload the page and try again.')
+    return this.bytes(response)
+  }
+
+  /** Brings a photo to the server, where it is kept by its hash. False when nobody is signed in any more. */
+  async addPhoto(hash: string, bytes: Uint8Array): Promise<boolean> {
+    const response = await this.ask(`/api/photos/${hash}`, { method: 'PUT', body: new Blob([bytes as BlobPart]) })
+    if (response.ok) return true
+    switch (response.status) {
+      case 401:
+        return false
+      case 403:
+        throw new LoadError(unknownAddress)
+      case 413:
+        throw new LoadError('A photo is larger than the server takes.')
+      case 503:
+        throw busy()
+      default:
+        throw refused(response)
+    }
+  }
+
+  /** The days the server keeps a copy of, the latest first. Nothing when nobody is signed in any more. */
+  async days(): Promise<Day[] | undefined> {
+    const response = await this.ask('/api/history')
+    if (response.status === 401) return undefined
+    if (!response.ok) throw refused(response)
+    return ((await response.json()) as { days: Day[] }).days
+  }
+
+  /** The document as it last stood on one of these days. */
+  async day(day: string): Promise<SyncDocument | undefined> {
+    const response = await this.ask(`/api/history/${day}`)
+    if (response.status === 401) return undefined
+    if (response.status === 404) throw new LoadError('The server does not keep that day any more.', 'Close this and open it again to see what it keeps.')
+    return readDocument(await this.bytes(response))
+  }
+
   /** Where a photo is, by its hash: for an image, which the browser asks for with the same cookie. */
   photoAddress(hash: string): string {
     return new URL(`/api/photos/${hash}`, this.origin).href
+  }
+
+  private async bytes(response: Response): Promise<Uint8Array> {
+    if (!response.ok) throw refused(response)
+    const bytes = await response.arrayBuffer().catch(() => {
+      throw unreachable()
+    })
+    return new Uint8Array(bytes)
   }
 
   private async ask(path: string, request: RequestInit = {}): Promise<Response> {
@@ -156,6 +209,10 @@ export function replaced(): LoadError {
 
 function unreachable(): LoadError {
   return new LoadError('The server could not be reached.', 'Check whether you are in a network that leads there, then reload.')
+}
+
+function busy(): LoadError {
+  return new LoadError('The server has a lot to do right now.', 'Try again in a moment.')
 }
 
 function refused(response: Response): LoadError {

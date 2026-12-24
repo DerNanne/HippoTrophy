@@ -8,7 +8,9 @@ photos and a copy for each of the last 14 days with changes.
 WebDAV and the web app reads that backup; Apache serves both
 (`httpd.conf`, `entrypoint.sh`, the last stage of `../Dockerfile`). This
 server takes Apache's place once the apps sync with it. Served by it, the web
-app already signs in here and reads the document; it does not write yet.
+app already does all it does through the inbox today: it signs in here, reads
+the document and writes it, imports and exports backups, and shows the days
+kept here.
 
 It keeps the document without reading it. It knows accounts and sessions,
 which dataset a write is for, which revision it builds on, that its format is

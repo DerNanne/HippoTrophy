@@ -9,9 +9,10 @@
   /**
    * Folding one own exercise into another, as Merge Exercises on the iPhone:
    * pick what it goes into, say where each of its fields goes, and send it.
-   * The iPhone moves what was logged with it when it takes the change.
+   * On the sync server what was logged with it moves at once; otherwise the
+   * iPhone moves it when it takes the change.
    */
-  let { source, inbox, workouts, sourceHasPhoto, targetHasPhoto, busy, onmerge, oncancel }: {
+  let { source, inbox, workouts, sourceHasPhoto, targetHasPhoto, synced, busy, onmerge, oncancel }: {
     source: SyncExercise
     /** Everything once what waits is taken: what there is to merge into. */
     inbox: InboxState
@@ -19,6 +20,7 @@
     workouts: number
     sourceHasPhoto: boolean
     targetHasPhoto: (target: SyncMergeTarget) => boolean
+    synced: boolean
     busy: boolean
     onmerge: (into: SyncMergeTarget, fields: SyncFieldMove[]) => void
     oncancel: () => void
@@ -63,7 +65,7 @@
     if (!choice || !target) return
     const moved = workouts === 1 ? 'The 1 workout logged with it moves over and keeps every value.' : `The ${count(workouts, 'workout')} logged with it move over and keep every value.`
     const photo = photoGoes ? ' Its photo is removed with it.' : ''
-    if (!confirm(`Merge “${source.name}” into “${target.name}”? “${source.name}” leaves your list when the iPhone takes the change. ${moved}${photo}`)) return
+    if (!confirm(`Merge “${source.name}” into “${target.name}”? “${source.name}” leaves your list ${synced ? 'here and on your other devices' : 'when the iPhone takes the change'}. ${moved}${photo}`)) return
     onmerge(choice.target, moves(mapping, source))
   }
 </script>
@@ -125,7 +127,12 @@
     <button class="primary" onclick={send} disabled={busy || !result || !!problem}>{busy ? 'Saving…' : 'Merge'}</button>
     <button onclick={oncancel} disabled={busy}>Cancel</button>
     <span class="muted small">
-      {#if photoGoes}⚠️ Its photo is removed with it. {/if}The merge waits on the server until the iPhone takes it, with Undo there.
+      {#if photoGoes}⚠️ Its photo is removed with it. {/if}
+      {#if synced}
+        Sync your iPhone first: a workout it has not sent yet would stay under the old name.
+      {:else}
+        The merge waits on the server until the iPhone takes it, with Undo there.
+      {/if}
     </span>
   </div>
 </article>

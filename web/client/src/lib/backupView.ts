@@ -107,6 +107,18 @@ export function backupView(document: SyncDocument, at: Date = new Date(), zone: 
   }
 }
 
+/** The document as a backup to keep: the view without what only the page needs, which no backup says. */
+export function backupOf(document: SyncDocument, at: Date, zone: Zone = 'local'): BackupFile {
+  const view = backupView(document, at, zone)
+  const entries = (list: EntryRecord[]) =>
+    list.map(({ id: _, own: __, ...entry }) => ({ ...entry, sets: entry.sets.map(({ id: _, ...set }) => set) }))
+  return {
+    ...view,
+    workouts: view.workouts?.map((workout) => ({ ...workout, exercises: entries(workout.exercises) })),
+    templates: view.templates?.map((template) => ({ ...template, exercises: entries(template.exercises) })),
+  }
+}
+
 /** The name a photo goes by in the view, and under which its bytes are kept. */
 export function photoName(hash: string): string {
   return `photos/${hash}.jpg`

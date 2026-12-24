@@ -42,7 +42,17 @@ here and tests its own code against them (`npm test` in `web/client/`).
   exercises, templates and workouts after it, as this app plans them. Into a
   catalog exercise, into an own one with a field more, and into one that
   takes a field over.
-
+- `coverage-document-merges.json` — the same merges, and one of an exercise
+  with a photo, on the document: the own exercises after it, and the templates
+  and workouts that are not as in `coverage-document.json` any more. The web
+  app writes a merge into the document itself.
+- `coverage-document-imports.json` — a backup brought into the document, before
+  and after: `coverage-backup.json` with its photos into a store that has some
+  of its names already, with the exercises of the file and without, and into an
+  empty one; and a small backup (`file`) of the corners that one does not
+  reach, `HippoTrophyTests/Export/OddImport.swift`. The catalog is left out,
+  it is the one of `coverage-document.json`. Ids an import gives at random are
+  not to be compared; names and places are.
 - `coverage-timed-sets.json` — the sets of the store that were timed with the
   clock, each with a range of durations typed into it, or none: the heart rate
   the set then says (`heartRate`) and the one its clock notes for itself
@@ -65,7 +75,7 @@ here and tests its own code against them (`npm test` in `web/client/`).
 One file goes the other way:
 
 - `web-edited-document.json` — `coverage-document.json` after every kind of
-  edit the web app knows, written by `web/client/test/export.test.ts`. The
+  edit the web app knows, a merge of exercises and an import among them, written by `web/client/test/export.test.ts`. The
   app's `DocumentApplierTests` applies it and has to read the same document
   again: what it read differently, it would send on as a change of its own.
   Written anew with `WRITE_WEB_EXPORT=1 npm test -- export` in `web/client/`.

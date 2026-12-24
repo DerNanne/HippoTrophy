@@ -1,12 +1,16 @@
-import { edited } from './applying'
+import { edited, type Making } from './applying'
+import type { BackupFile } from './backup'
+import { backupOf, photoHash } from './backupView'
+import { broughtIn, type Brought, type Unpacked } from './bringing'
 import type { Choice, Clash } from './clashes'
 import type { SyncDocument } from './document'
+import type { ImportChoice } from './importing'
 import { fromDocument, loadBackup, type Loaded } from './load'
 import { tidied } from './planning'
 import { problemOf, type Problem } from './problem'
-import type { Server } from './server'
+import type { Day, Server } from './server'
 import type { SyncOperation } from './sync'
-import { write, type Held } from './writing'
+import { write, type Held, type Writing } from './writing'
 
 /** What an answer leaves the page with. */
 interface Shown {
@@ -57,7 +61,7 @@ export class Page {
 
   constructor(
     private readonly server: Server,
-    private readonly backup: () => Promise<Loaded> = loadBackup,
+    private readonly uploaded: () => Promise<Loaded> = loadBackup,
     /** Whether something on the page is changed and not saved. */
     private readonly isDirty: () => boolean = () => false,
   ) {}
@@ -65,7 +69,7 @@ export class Page {
   async refresh(): Promise<void> {
     await this.begin(async () => {
       this.synced ??= await this.server.isHere()
-      return this.synced ? this.askServer() : { data: await this.backup() }
+      return this.synced ? this.askServer() : { data: await this.uploaded() }
     })
   }
 
@@ -109,6 +113,53 @@ export class Page {
    * Either way the page stays as it was.
    */
   async save(operations: SyncOperation[]): Promise<boolean> {
+    const given = $state.snapshot(operations) as SyncOperation[]
+    return this.write((document, making) => edited(document, given, making), { anew: given.some(({ op }) => op === 'mergeExercise') })
+  }
+
+  /** What an import would add to what the page shows, without adding it. */
+  outlook({ arriving }: Unpacked, choice: ImportChoice): Brought | undefined {
+    return this.held && broughtIn(this.held.document, arriving, choice)
+  }
+
+  /** The same for a backup: adds what of it is not there yet, its photos too. */
+  async bring({ arriving, photos }: Unpacked, choice: ImportChoice): Promise<boolean> {
+    const chosen = { ...choice }
+    return this.write((document, making) => broughtIn(document, arriving, chosen, making).document, { anew: true, photos })
+  }
+
+  /** The days the server keeps a copy of. Nothing when somebody has to sign in again first, here and below. */
+  async days(): Promise<Day[] | undefined> {
+    return this.asked(this.server.days())
+  }
+
+  /** What an export is made from: what the page shows, or how it was at the end of a day. */
+  async backup(day?: Day): Promise<BackupFile | undefined> {
+    if (!day) return this.held && backupOf(this.held.document, new Date())
+    const document = await this.asked(this.server.day(day.day))
+    return document && backupOf(document, new Date(day.updatedAt))
+  }
+
+  /** The bytes of photos by the names a backup from here has for them. */
+  async photos(names: string[]): Promise<Map<string, Uint8Array> | undefined> {
+    const photos = new Map<string, Uint8Array>()
+    for (const name of names) {
+      const bytes = await this.asked(this.server.photo(photoHash(name)))
+      if (!bytes) return undefined
+      photos.set(name, bytes)
+    }
+    return photos
+  }
+
+  private async asked<T>(answer: Promise<T | undefined>): Promise<T | undefined> {
+    const given = await answer
+    this.signInAgain = given === undefined
+    return given
+  }
+
+  private async write(
+    make: (document: SyncDocument, making: Making) => SyncDocument, how: Pick<Writing, 'anew' | 'photos'>,
+  ): Promise<boolean> {
     const held = this.held
     if (!held || !this.data) throw new Error('There is nothing to change yet.')
     const [turn, user] = [++this.turn, this.data.user]
@@ -117,8 +168,10 @@ export class Page {
     this.signInAgain = false
     this.note = undefined
     try {
-      const change = edited(held.document, $state.snapshot(operations) as SyncOperation[], { idFor: (record) => this.idFor(record) })
-      const written = await write(this.server, held, change, { ask: (clashes) => this.ask(clashes), tidied: (document) => tidied(document) })
+      const making = { idFor: (record: string) => this.idFor(record) }
+      const written = await write(this.server, held, (document) => make(document, making), {
+        ask: (clashes) => this.ask(clashes), tidied: (document) => tidied(document), ...how,
+      })
       // Signed out meanwhile: nothing of it is shown any more.
       if (turn !== this.turn) return false
       switch (written.kind) {

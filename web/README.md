@@ -76,8 +76,10 @@ and password from `.env`. The app keeps its backup in
   and each account's document, photos and daily copies under `/api`. The image
   above does not run it yet; see `server/README.md`. Served by it, the web app
   asks for the sign-in on the page, shows what the devices share, and changes
-  that directly instead of through the inbox (`client/src/lib/writing.ts`);
-  merging exercises, import and export are not there yet. It finds out by
+  that directly instead of through the inbox (`client/src/lib/writing.ts`).
+  An import adds to the document at once, photos included
+  (`client/src/lib/bringing.ts`); an export is made from what the page shows,
+  or from one of the days the server keeps a copy of. It finds out by
   itself which of the two servers it is on (`client/src/lib/page.svelte.ts`).
 - `caddy/Caddyfile` — the optional HTTPS in front.
 - `client/` — the web app: Svelte 5, Vite and TypeScript, built into the image.

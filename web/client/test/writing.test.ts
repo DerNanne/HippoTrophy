@@ -9,50 +9,11 @@ import { Page } from '../src/lib/page.svelte'
 import { problemLine } from '../src/lib/problem'
 import { Server } from '../src/lib/server'
 import type { SyncExercise, SyncOperation, SyncTemplate, SyncWorkout } from '../src/lib/sync'
+import { answering, bench, nobodyAsks } from './bench'
 import { sample, withoutPhotos } from './documents'
 import { browser, syncServer } from './syncServer'
 
 /** A save on the page, against the sync server itself, with an iPhone that writes in between. */
-
-type Send = ReturnType<typeof browser>['send']
-
-async function bench({ document = withoutPhotos(sample()), through = (send: Send): Send => send, config = {} as Parameters<typeof syncServer>[0] } = {}) {
-  const server = await syncServer(config)
-  const phone = await server.iPhone()
-  await phone.write(document)
-  const tab = browser(server.origin)
-  const state = { dirty: false }
-  const page = new Page(new Server(server.origin, through(tab.send)), () => Promise.reject(new Error('looked for a backup')), () => state.dirty)
-  await page.refresh()
-  expect(await page.signIn('alex', server.password)).toBeUndefined()
-  tab.asked.length = 0
-  /** What another device does to what is on the server. */
-  const elsewhere = async (change: (document: SyncDocument) => void) => {
-    const next = await phone.read()
-    change(next)
-    await phone.write(next)
-  }
-  /** What the page shows, as its editors have it. */
-  const shown = () => stateOf(page.data!.file)
-  const writes = () => tab.asked.filter((line) => line === 'PUT /api/data').length
-  return { server, phone, tab, page, state, elsewhere, shown, writes }
-}
-
-const nobodyAsks = (page: Page) => expect(page.question).toBeUndefined()
-
-/** Saves, and answers the question that comes, once. */
-async function answering(page: Page, operations: SyncOperation[], choice: Choice | undefined): Promise<{ saved: boolean; clashes: Clash[] }> {
-  const saving = page.save(operations)
-  let clashes: Clash[] = []
-  while (clashes.length === 0) {
-    await new Promise((resolve) => setTimeout(resolve, 1))
-    if (page.question) clashes = page.question.clashes
-  }
-  page.question!.answer(choice)
-  const saved = await saving
-  nobodyAsks(page)
-  return { saved, clashes }
-}
 
 const byName = <T extends { name: string }>(table: Map<string, T>, name: string): T => [...table.values()].find((r) => r.name === name)!
 const put = (base: SyncWorkout, change: Partial<SyncWorkout>): SyncOperation => ({ op: 'putWorkout', workout: { ...base, ...change }, base })
@@ -381,7 +342,7 @@ describe('when it does not get through', () => {
   })
 
   test.each([
-    [503, '{"error":"busy"}', 'The server has a lot to do right now. Save again in a moment.'],
+    [503, '{"error":"busy"}', 'The server has a lot to do right now. Try again in a moment.'],
     [413, '{}', 'This is more data than the server takes.'],
     [409, '{"error":"format_too_old"}', 'Another device writes a newer format now. Update HippoTrophy Web to go on writing.'],
     [403, '{}', /reverse proxy/],

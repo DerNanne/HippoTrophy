@@ -36,6 +36,13 @@ export function summary(file: BackupFile, photos: Map<string, Uint8Array>) {
   }
 }
 
+/** The names of the photos that go: an exercise's only with the exercises, a machine's always. */
+export function photosIn(file: BackupFile, selection: Selection): string[] {
+  if (!selection.photos) return []
+  const records: { photo?: string }[] = [...(selection.exercises ? (file.exercises ?? []) : []), ...(file.machines ?? [])]
+  return [...new Set(records.flatMap(({ photo }) => photo ?? []))]
+}
+
 /** `hippotrophy-backup-2026-10-22`, the name the app suggests, in this browser's day. */
 export function fileName(now = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, '0')
