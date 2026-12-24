@@ -9,6 +9,7 @@ struct ExerciseBrowser<Accessory: View>: View {
     private let definitions: [ExerciseDefinition]
     @Binding private var filter: ExerciseFilter
     private let searchFocused: FocusState<Bool>.Binding
+    private let pullsToSync: Bool
     private let onNew: (() -> Void)?
     private let onAdd: ((String) -> Void)?
     private let onOpen: (ExerciseDefinition) -> Void
@@ -17,6 +18,8 @@ struct ExerciseBrowser<Accessory: View>: View {
     private let accessory: (ExerciseDefinition) -> Accessory
 
     /// - Parameters:
+    ///   - pullsToSync: whether pulling the exercises down syncs, as on every
+    ///     tab.
     ///   - onNew: opens an editor for a new exercise; `nil` hides the row.
     ///   - onAdd: makes a plain exercise of the name searched for; `nil` hides
     ///     the row.
@@ -27,6 +30,7 @@ struct ExerciseBrowser<Accessory: View>: View {
         definitions: [ExerciseDefinition],
         filter: Binding<ExerciseFilter>,
         searchFocused: FocusState<Bool>.Binding,
+        pullsToSync: Bool = false,
         onNew: (() -> Void)? = nil,
         onAdd: ((String) -> Void)? = nil,
         onOpen: @escaping (ExerciseDefinition) -> Void,
@@ -37,6 +41,7 @@ struct ExerciseBrowser<Accessory: View>: View {
         self.definitions = definitions
         _filter = filter
         self.searchFocused = searchFocused
+        self.pullsToSync = pullsToSync
         self.onNew = onNew
         self.onAdd = onAdd
         self.onOpen = onOpen
@@ -54,6 +59,7 @@ struct ExerciseBrowser<Accessory: View>: View {
                 list(shown)
             }
         }
+        .pullsToSync(pullsToSync)
         .scrollDismissesKeyboard(.interactively)
         .safeAreaBar(edge: .top) {
             // The page's colour, not a material: the soft edge alone leaves

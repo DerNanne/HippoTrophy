@@ -178,7 +178,7 @@ struct SyncSettingsView: View {
                 if let syncNote {
                     Text(syncNote)
                 }
-                Text("Uploads when you finish a workout and when you leave the app after a change. The server keeps the newest backup and one for each of the last 14 days with changes.")
+                Text("Uploads when you finish a workout, when you leave the app after a change and when you pull down the list on a tab. The server keeps the newest backup and one for each of the last 14 days with changes.")
             }
         }
 

@@ -45,6 +45,7 @@ struct ManageExercisesView: View {
             definitions: definitions,
             filter: $filter,
             searchFocused: $isSearching,
+            pullsToSync: true,
             onAdd: { addDefinition(named: $0) },
             onOpen: { openedDefinition = $0 },
             onDelete: { pendingDeletion = $0 },

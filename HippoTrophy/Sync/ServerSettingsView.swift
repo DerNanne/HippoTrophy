@@ -166,7 +166,7 @@ private struct ServerConnectedSections: View {
                 }
             }
         } footer: {
-            Text("Syncs when you open the app, when you leave it and when you finish a workout. While you train or edit something, it waits.")
+            Text("Syncs when you open the app, when you leave it, when you finish a workout and when you pull down the list on a tab. While you train or edit something, it waits.")
         }
 
         Section {

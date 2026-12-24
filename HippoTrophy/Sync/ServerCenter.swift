@@ -54,6 +54,9 @@ final class ServerCenter {
     private(set) var notice: SyncNotice?
     /// Why taking something back did not work.
     private(set) var undoProblem: ServerProblem?
+    /// What kept the last run from getting through; nil where it did, or only
+    /// waits.
+    private(set) var lastProblem: ServerProblem?
     private var isReminderClosed = false
     private var running: Task<Void, Never>?
 
@@ -180,6 +183,7 @@ final class ServerCenter {
             (question, engine) = (nil, nil)
             state.isSignedOut = false
             state.lastError = nil
+            lastProblem = nil
             return nil
         } catch {
             return .from(error)
@@ -212,7 +216,7 @@ final class ServerCenter {
 
     private func forget() {
         (state, question, engine) = (State(), nil, nil)
-        (notice, undoProblem) = (nil, nil)
+        (notice, undoProblem, lastProblem) = (nil, nil, nil)
     }
 
     // MARK: - When
@@ -301,6 +305,7 @@ final class ServerCenter {
     }
 
     private func took(_ outcome: SyncRun.Outcome) {
+        lastProblem = nil
         switch outcome {
         case .synced:
             state.lastSync = now()
@@ -322,6 +327,7 @@ final class ServerCenter {
     private func failed(_ problem: ServerProblem) {
         if problem == .signedOut { state.isSignedOut = true }
         state.lastError = problem.localizedDescription
+        lastProblem = problem
     }
 
     /// Looks now and then whether the user is done with what they have open,
@@ -347,6 +353,7 @@ final class ServerCenter {
     }
 
     func closeReminder() { isReminderClosed = true }
+    func remindAgain() { isReminderClosed = false }
 
     /// Takes back one item of the notice, or all that came, and brings that
     /// to the other devices.
