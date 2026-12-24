@@ -72,7 +72,7 @@ describe('an import', () => {
   })
 
   test('adds to what another device wrote meanwhile, and asks nothing', async () => {
-    const { page, phone, elsewhere } = await bench({ document: nothing() })
+    const { page, phone, tab, elsewhere } = await bench({ document: nothing() })
     const picked = await backup()
     // The iPhone brought in one of the same workouts, and changed it; and it made an exercise of a name in the file.
     const [id] = workoutIds
@@ -84,6 +84,9 @@ describe('an import', () => {
     expect(await page.bring(picked, all)).toBe(true)
     nobodyAsks(page)
     expect(page.note).toBeUndefined()
+    // Written twice, but every photo sent once.
+    expect(tab.asked.filter((asked) => asked === 'PUT /api/data')).toHaveLength(2)
+    expect(tab.asked.filter((asked) => asked.startsWith('PUT /api/photos/'))).toHaveLength(picked.photos.size)
     const there = await phone.read()
     expect(there.workouts[id!]!.name).toBe('Theirs')
     expect(Object.keys(there.workouts).sort()).toEqual(workoutIds)
