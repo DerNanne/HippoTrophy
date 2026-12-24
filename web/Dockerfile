@@ -12,6 +12,9 @@ RUN npm ci
 COPY export/ /repository/export/
 COPY HippoTrophy/Resources/Assets.xcassets/Pictograms/ /repository/HippoTrophy/Resources/Assets.xcassets/Pictograms/
 COPY web/client/ ./
+# Its tests sign in at the sync server and read from it.
+COPY web/server/package.json /repository/web/server/
+COPY web/server/src/ /repository/web/server/src/
 RUN npm test && npm run build
 
 # The server the apps will sync with (server/src): checked, tested and

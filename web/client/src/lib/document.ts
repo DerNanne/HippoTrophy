@@ -217,9 +217,25 @@ export class DocumentError extends Error {
   }
 }
 
+/** When a record was last changed, on whichever device; nothing before the first stamp. */
+export function lastChange({ stamps: { templateOrder, ...tables } }: SyncDocument): string | undefined {
+  // All of them moments in UTC to the second, so the last in order is the latest.
+  return Object.values(tables)
+    .flatMap((table) => Object.values(table))
+    .concat(templateOrder ?? [])
+    .reduce<string | undefined>((latest, stamp) => (latest === undefined || stamp > latest ? stamp : latest), undefined)
+}
+
+/** Of a document unpacked, 64 MiB, as in the app (`Gzip.largest`). */
+export const largestDocument = 64 * 1024 * 1024
+
 /** A document's bytes as the server keeps them: gzipped, or the JSON alone. */
 export function readDocument(bytes: Uint8Array): SyncDocument {
   const gzipped = bytes[0] === 0x1f && bytes[1] === 0x8b
+  // What the last four bytes say it unpacks to is also all the room `gunzipSync` makes for it.
+  if (gzipped && new DataView(bytes.buffer, bytes.byteOffset).getUint32(bytes.byteLength - 4, true) > largestDocument) {
+    throw new DocumentError('This is more data than HippoTrophy Web reads.', 'notADocument')
+  }
   let json: string
   try {
     json = strFromU8(gzipped ? gunzipSync(bytes) : bytes)

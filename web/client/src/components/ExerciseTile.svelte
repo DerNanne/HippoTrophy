@@ -9,8 +9,8 @@
    */
   let { catalogKey, photo, framing, name, category, width = 48 }: {
     catalogKey?: string
-    /** The photo's bytes from the backup. */
-    photo?: Uint8Array
+    /** The photo's bytes from the backup, or its address on the server. */
+    photo?: Uint8Array | string
     framing?: Framing
     name: string
     category?: string
@@ -18,16 +18,19 @@
   } = $props()
 
   const height = $derived(Math.round((width * 2) / 3))
-  let url = $state<string | undefined>()
+  let made = $state<string | undefined>()
   $effect(() => {
-    if (!photo) return
-    const made = URL.createObjectURL(new Blob([photo as BlobPart]))
-    url = made
+    if (!photo || typeof photo === 'string') return
+    const address = URL.createObjectURL(new Blob([photo as BlobPart]))
+    made = address
     return () => {
-      URL.revokeObjectURL(made)
-      url = undefined
+      URL.revokeObjectURL(address)
+      made = undefined
     }
   })
+  /** An address that gave no picture: the initial stands in for it. */
+  let failed = $state<string | undefined>()
+  const url = $derived(typeof photo === 'string' ? (photo === failed ? undefined : photo) : made)
   let aspect = $state<number | undefined>()
   const rect = $derived(aspect ? visibleRect(framing ?? centered, aspect, 3 / 2) : undefined)
   /** A catalog exercise the app has no pictogram for is drawn like an own one. */
@@ -42,6 +45,8 @@
       class="photo"
       src={url}
       alt=""
+      loading="lazy"
+      onerror={() => (failed = url)}
       onload={(e) => { const img = e.currentTarget as HTMLImageElement; aspect = img.naturalWidth / Math.max(img.naturalHeight, 1) }}
       style:visibility={rect ? 'visible' : 'hidden'}
       style:width="{rect ? 100 / rect.width : 100}%"

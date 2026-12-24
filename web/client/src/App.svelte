@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { load, LoadError, type Loaded } from './lib/load'
-  import { BackupError } from './lib/backup'
+  import { Page } from './lib/page.svelte'
+  import { Server } from './lib/server'
   import { router, href } from './lib/route.svelte'
   import { settings, save } from './lib/settings.svelte'
   import { date, time } from './lib/format'
@@ -12,33 +12,20 @@
   import Gyms from './views/Gyms.svelte'
   import ExportDialog from './components/ExportDialog.svelte'
   import ImportDialog from './components/ImportDialog.svelte'
+  import SignIn from './components/SignIn.svelte'
   import { loadInbox } from './lib/dav'
   import { applied, plan, stateOf } from './lib/inbox'
 
-  let data = $state<Loaded | undefined>()
-  let problem = $state<{ message: string; hint?: string } | undefined>()
-  let loading = $state(false)
+  const page = new Page(new Server(location.origin))
+  const data = $derived(page.data)
+  const refresh = () => page.refresh()
+  const comeBack = () => page.comeBack()
   let exporting = $state(false)
   let importing = $state(false)
 
-  async function refresh() {
-    loading = true
-    try {
-      data = await load()
-      problem = undefined
-    } catch (error) {
-      if (error instanceof LoadError) problem = { message: error.message, hint: error.hint }
-      else if (error instanceof BackupError) problem = { message: error.message }
-      else problem = { message: 'The backup could not be read.', hint: String(error) }
-    } finally {
-      loading = false
-    }
-  }
-
   /** After a save here: the backup is the same, only the inbox moved. */
   async function refreshInbox() {
-    if (!data) return
-    data.inbox = await loadInbox(data.user)
+    if (page.data) page.data.inbox = await loadInbox(page.data.user)
   }
 
   refresh()
@@ -59,43 +46,64 @@
   ] as const
 </script>
 
+<svelte:window onfocus={comeBack} ononline={comeBack} />
+<svelte:document onvisibilitychange={() => { if (document.visibilityState === 'visible') comeBack() }} />
+
 <header>
   <div class="spread top">
     <h1>HippoTrophy <span class="muted">Web</span></h1>
     <div class="row">
-      {#if data}
+      {#if data?.synced}
+        {#if data.synced.changedAt}
+          <span class="muted small" title="On any of your devices, as far as the server has it">
+            Last change {date(data.synced.changedAt)}, {time(data.synced.changedAt)}
+          </span>
+        {/if}
+      {:else if data}
         <span class="muted small" title="When the iPhone app last uploaded">
           Backup from {date(data.file.exportedAt)}, {time(data.file.exportedAt)}
         </span>
       {/if}
-      <button onclick={refresh} disabled={loading}>{loading ? 'Loading…' : 'Reload'}</button>
-      <button onclick={() => (importing = true)} disabled={!data}>Import</button>
-      <button onclick={() => (exporting = true)} disabled={!data}>Export</button>
-      <div class="row" role="group" aria-label="Weight unit">
-        {#each ['kg', 'lb'] as const as unit (unit)}
-          <button aria-pressed={settings.unit === unit} onclick={() => { settings.unit = unit; save('unit') }}>{unit}</button>
-        {/each}
-      </div>
+      {#if !page.asksToSignIn}
+        <button onclick={refresh} disabled={page.loading}>{page.loading ? 'Loading…' : 'Reload'}</button>
+        {#if data && !data.synced}
+          <button onclick={() => (importing = true)}>Import</button>
+          <button onclick={() => (exporting = true)}>Export</button>
+        {/if}
+        <div class="row" role="group" aria-label="Weight unit">
+          {#each ['kg', 'lb'] as const as unit (unit)}
+            <button aria-pressed={settings.unit === unit} onclick={() => { settings.unit = unit; save('unit') }}>{unit}</button>
+          {/each}
+        </div>
+      {/if}
+      {#if page.user !== undefined}
+        <button onclick={() => page.signOut()} title="Signed in as {page.user}">Sign Out</button>
+      {/if}
     </div>
   </div>
-  <nav class="row">
-    {#each tabs as tab (tab.page)}
-      <a href={href({ page: tab.page })} aria-current={router.route.page === tab.page ? 'page' : undefined}>{tab.title}</a>
-    {/each}
-  </nav>
+  {#if !page.asksToSignIn}
+    <nav class="row">
+      {#each tabs as tab (tab.page)}
+        <a href={href({ page: tab.page })} aria-current={router.route.page === tab.page ? 'page' : undefined}>{tab.title}</a>
+      {/each}
+    </nav>
+  {/if}
 </header>
 
-{#if data}<ExportDialog {data} bind:open={exporting} />{/if}
-{#if data && planned}<ImportDialog {data} effective={planned.result} {refreshInbox} bind:open={importing} />{/if}
+{#if data && !data.synced}<ExportDialog {data} bind:open={exporting} />{/if}
+{#if data && !data.synced && planned}<ImportDialog {data} effective={planned.result} {refreshInbox} bind:open={importing} />{/if}
 
 <main>
-  {#if problem}
+  {#if page.problem}
     <div class="card problem">
-      <h2>⚠️ {problem.message}</h2>
-      {#if problem.hint}<p>{problem.hint}</p>{/if}
+      <h2>⚠️ {page.problem.message}</h2>
+      {#if page.problem.hint}<p>{page.problem.hint}</p>{/if}
     </div>
+  {/if}
+  {#if page.asksToSignIn}
+    <SignIn signIn={(user, password) => page.signIn(user, password)} />
   {:else if !data || !shown || !planned || !backup}
-    <p class="muted">Loading the backup…</p>
+    {#if !page.problem}<p class="muted">Loading…</p>{/if}
   {:else if router.route.page === 'overview'}
     <Overview file={shown} />
   {:else if router.route.page === 'workouts'}
@@ -122,6 +130,6 @@
   nav a:hover { color: var(--text); }
   nav a[aria-current='page'] { background: var(--card); color: var(--text); font-weight: 600; }
   main { padding: 1rem 1.5rem 3rem; max-width: 1280px; margin: 0 auto; }
-  .problem { max-width: 40rem; }
+  .problem { max-width: 40rem; margin-bottom: 1rem; }
   .problem p { margin: 0.5rem 0 0; }
 </style>

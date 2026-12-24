@@ -1,0 +1,118 @@
+import { readDocument, type SyncDocument } from './document'
+import { LoadError } from './problem'
+
+type Fetch = (address: URL, request?: RequestInit) => Promise<Response>
+
+/** What the server has for whoever is signed in. */
+export type Answer =
+  | { kind: 'signedOut' }
+  /** Nobody has uploaded yet. */
+  | { kind: 'empty' }
+  /** Still the revision the page has. */
+  | { kind: 'unchanged' }
+  | { kind: 'document'; document: SyncDocument; revision: string }
+
+/**
+ * The sync server (`web/server`), asked by the page it serves: its answers
+ * under `/api`, described in its README. The browser keeps the sign-in, in a
+ * cookie the page never sees.
+ *
+ * Addresses are built from the origin: a page opened with a login in its
+ * address (`https://alex:…@host/`) cannot fetch a relative path.
+ */
+export class Server {
+  constructor(
+    readonly origin: string,
+    private readonly send: Fetch = (address, request) => fetch(address, request),
+  ) {}
+
+  /**
+   * Whether it is this server that serves the page. The other one, Apache
+   * with the iPhone's backup under `/dav`, has nothing at this path. One
+   * that fails is neither: taking it for Apache would look for a backup.
+   */
+  async isHere(): Promise<boolean> {
+    const response = await this.ask('/api/version')
+    if (response.status >= 500) throw refused(response)
+    const version = (await response.json().catch(() => undefined)) as { api?: unknown } | undefined
+    return typeof version?.api === 'number'
+  }
+
+  /** Signs in, or says why not. */
+  async signIn(user: string, password: string): Promise<string | undefined> {
+    const response = await this.ask('/api/session', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ user, password }),
+    })
+    if (response.ok) return undefined
+    switch (response.status) {
+      // 400: longer than any name or password there can be.
+      case 400:
+      case 401:
+        return 'The server did not accept the user name or password.'
+      case 403:
+        return 'The server does not know itself under this address. A reverse proxy in front of it has to pass on the name the browser asked for.'
+      case 429:
+        return `Too many wrong passwords. The server takes the next one in ${wait(Number(response.headers.get('Retry-After')))}.`
+      case 503:
+        return 'The server has a lot to do right now. Try again in a moment.'
+      default:
+        return refused(response).message
+    }
+  }
+
+  /** Ends the session on the server too, so that its cookie is worth nothing to anybody. */
+  async signOut(): Promise<void> {
+    const response = await this.ask('/api/session', { method: 'DELETE' })
+    if (!response.ok && response.status !== 401) throw refused(response)
+  }
+
+  /** Whose data this is; nobody's while nobody is signed in. */
+  async user(): Promise<string | undefined> {
+    const response = await this.ask('/api/session')
+    if (response.status === 401) return undefined
+    if (!response.ok) throw refused(response)
+    return ((await response.json()) as { user: string }).user
+  }
+
+  /** The document, unless it is still `known`, the revision the page has. */
+  async document(known?: string): Promise<Answer> {
+    const response = await this.ask('/api/data', known === undefined ? {} : { headers: { 'If-None-Match': known } })
+    if (response.status === 401) return { kind: 'signedOut' }
+    if (response.status === 304) return { kind: 'unchanged' }
+    if (response.status === 204) return { kind: 'empty' }
+    if (!response.ok) throw refused(response)
+    const bytes = await response.arrayBuffer().catch(() => {
+      throw unreachable()
+    })
+    return { kind: 'document', document: readDocument(new Uint8Array(bytes)), revision: response.headers.get('ETag') ?? '' }
+  }
+
+  /** Where a photo is, by its hash: for an image, which the browser asks for with the same cookie. */
+  photoAddress(hash: string): string {
+    return new URL(`/api/photos/${hash}`, this.origin).href
+  }
+
+  private async ask(path: string, request: RequestInit = {}): Promise<Response> {
+    try {
+      return await this.send(new URL(path, this.origin), { cache: 'no-store', ...request })
+    } catch {
+      throw unreachable()
+    }
+  }
+}
+
+function unreachable(): LoadError {
+  return new LoadError('The server could not be reached.', 'Check whether you are in a network that leads there, then reload.')
+}
+
+function refused(response: Response): LoadError {
+  return new LoadError(`The server answered with error ${response.status}.`)
+}
+
+/** As the app says it (`ServerProblem`). */
+function wait(seconds: number): string {
+  const minutes = Math.max(1, Math.ceil((seconds || 0) / 60))
+  return minutes === 1 ? 'a minute' : `${minutes} minutes`
+}

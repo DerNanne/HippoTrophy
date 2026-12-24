@@ -31,7 +31,7 @@
   const machines = $derived([...effective.machines.values()].sort(byName))
 
   const kind = $derived(selected?.startsWith('machine') || selected === 'new-machine' ? 'machine' : 'gym')
-  const isNew = $derived(selected === 'new-gym' || selected === 'new-machine')
+  const isNew = $derived(!data.readOnly && (selected === 'new-gym' || selected === 'new-machine'))
   const name = $derived(selected?.replace(/^(gym|machine):/, '') ?? '')
   const gym = $derived(kind === 'gym' && !isNew ? (effective.gyms.get(exerciseKey(name)) ?? (selected ? undefined : gyms[0])) : undefined)
   const machine = $derived(kind === 'machine' && !isNew ? effective.machines.get(exerciseKey(name)) : undefined)
@@ -48,7 +48,7 @@
     isNew ? draftName.trim() !== '' : kind === 'gym' ? !!gym && !sameGym(draftGym, gym) : !!machine && draftName.trim() !== machine.name,
   )
   $effect(() => {
-    saving.dirty = dirty
+    saving.dirty = dirty && !data.readOnly
   })
   const taken = $derived.by(() => {
     const key = exerciseKey(draftName)
@@ -97,8 +97,9 @@
     draftMachines = draftMachines.some((d) => exerciseKey(d) === key) ? draftMachines.filter((d) => exerciseKey(d) !== key) : [...draftMachines, m]
   }
 
-  function gymsOf(m: SyncMachine): string[] {
-    return gyms.filter((g) => g.machines.some((n) => exerciseKey(n) === exerciseKey(m.name))).map((g) => g.name)
+  function standsIn(m: SyncMachine): string {
+    const names = gyms.filter((g) => g.machines.some((n) => exerciseKey(n) === exerciseKey(m.name))).map((g) => g.name)
+    return names.length ? `Stands in ${names.join(', ')}.` : 'Stands in no gym.'
   }
 </script>
 
@@ -109,7 +110,7 @@
       <div class="card">
         <div class="spread heading">
           <h3>{title}</h3>
-          <a class="button" href={href({ page: 'gyms', id: `new-${k}` })} onclick={(e) => link(e, `new-${k}`)}>New</a>
+          {#if !data.readOnly}<a class="button" href={href({ page: 'gyms', id: `new-${k}` })} onclick={(e) => link(e, `new-${k}`)}>New</a>{/if}
         </div>
         <ul class="plain">
           {#each list as item (item.name)}
@@ -133,7 +134,21 @@
 
   <div class="stack">
     {#if saving.problem}<div class="card small">⚠️ {saving.problem}</div>{/if}
-    {#if isNew || gym || machine}
+    {#if data.readOnly && (gym || machine)}
+      <article class="card stack">
+        <h2>{(gym ?? machine)!.name}</h2>
+        {#if gym}
+          <div>
+            <span class="muted small">Machines standing here</span>
+            <ul class="plain">
+              {#each gym.machines as m (m)}<li>{m}</li>{:else}<li class="muted small">None.</li>{/each}
+            </ul>
+          </div>
+        {:else}
+          <p class="muted small">{standsIn(machine!)}</p>
+        {/if}
+      </article>
+    {:else if isNew || gym || machine}
       <article class="card stack">
         <div class="spread">
           <h2>{isNew ? (kind === 'gym' ? 'New Gym' : 'New Machine') : (gym ?? machine)!.name}</h2>
@@ -164,7 +179,7 @@
           </div>
         {:else if machine}
           <p class="muted small">
-            {gymsOf(machine).length ? `Stands in ${gymsOf(machine).join(', ')}.` : 'Stands in no gym.'} Which gyms it stands in, the gyms say.
+            {standsIn(machine)} Which gyms it stands in, the gyms say.
           </p>
         {/if}
 

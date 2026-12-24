@@ -37,11 +37,14 @@ function describeBuild(): Plugin {
 const target = process.env.WEB_DEV_TARGET ?? 'http://127.0.0.1:8080'
 const login = devLogin()
 const proxy = { target, changeOrigin: true, headers: login ? { Authorization: login } : {} }
+/** The sync server checks that a write comes from its own page, so it has to hear the name the browser asked for. */
+const api = { target, changeOrigin: false }
 
 export default defineConfig({
   plugins: [svelte(), describeBuild()],
   // In development the page comes from Vite and the data from the running
-  // container, signed in with the login from ../.env.
-  server: { fs: { allow: [repository] }, proxy: { '/dav': proxy, '/whoami': proxy } },
+  // container, signed in with the login from ../.env, or from a sync server
+  // (../server, `npm run dev`), where one signs in on the page.
+  server: { fs: { allow: [repository] }, proxy: { '/dav': proxy, '/whoami': proxy, '/api': api } },
   test: { include: ['test/**/*.test.ts'] },
 })
