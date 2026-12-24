@@ -6,6 +6,7 @@ import { backupView, photoName } from '../src/lib/backupView'
 import { dayKey, type Zone } from '../src/lib/calendar'
 import { DocumentError, documentFormat, largestDocument, lastChange, parseDocument, readDocument, type Entry, type SyncDocument } from '../src/lib/document'
 import { activityByDay, exerciseHistories } from '../src/lib/stats'
+import { emptyDocument } from './documents'
 
 /**
  * The document the app reads from the store that `coverage-backup.json` was
@@ -19,16 +20,21 @@ const document = parseDocument(exported('coverage-document.json'))
 /**
  * A backup without what a document does not carry: the order exercises were
  * made in, the numbers photos go by in a ZIP, the hour a planned day began
- * where it was planned. Deleted templates, ties between workouts and the
+ * where it was planned; and without the ids, which a backup does not carry.
+ * Deleted templates, ties between workouts and the
  * machines of a gym stand in one order, so only what they hold is compared.
  */
 function comparable(file: BackupFile, zone: Zone) {
   const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
   const photo = <T extends { photo?: string }>(record: T): T => (record.photo ? { ...record, photo: 'a photo' } : record)
-  const templates = (file.templates ?? []).map((t) => (t.plannedFor ? { ...t, plannedFor: dayKey(new Date(t.plannedFor), zone) } : t))
+  const withoutIds = <T extends { exercises: EntryRecord[] }>(session: T): T => ({
+    ...session,
+    exercises: session.exercises.map(({ id: _, own: __, ...entry }) => ({ ...entry, sets: entry.sets.map(({ id: _, ...set }) => set) })),
+  })
+  const templates = (file.templates ?? []).map(withoutIds).map((t) => (t.plannedFor ? { ...t, plannedFor: dayKey(new Date(t.plannedFor), zone) } : t))
   return {
     exercises: (file.exercises ?? []).map(photo).sort((a, b) => byText(a.catalogKey ?? '', b.catalogKey ?? '') || byText(a.name, b.name)),
-    workouts: [...(file.workouts ?? [])].sort((a, b) => byText(b.date, a.date) || byText(a.id, b.id)),
+    workouts: (file.workouts ?? []).map(withoutIds).sort((a, b) => byText(b.date, a.date) || byText(a.id, b.id)),
     shelf: templates.filter((t) => !t.deletedAt),
     deleted: templates.filter((t) => t.deletedAt).sort((a, b) => byText(a.id, b.id)),
     gyms: (file.gyms ?? []).map((g) => ({ ...g, machines: [...g.machines].sort(byText) })).sort((a, b) => byText(a.name, b.name)),
@@ -58,8 +64,9 @@ describe('the backup view of the document', () => {
     expect(keys(view.workouts!)).toEqual(keys(backup.workouts!))
     expect(keys(view.templates!)).toEqual(keys(backup.templates!))
     const entries = (file: BackupFile) => [...file.workouts!, ...file.templates!].flatMap((w) => w.exercises)
-    expect(keys(entries(view))).toEqual(keys(entries(backup)))
-    expect(keys(entries(view).flatMap((e) => e.sets))).toEqual(keys(entries(backup).flatMap((e) => e.sets)))
+    // But for the ids, which the way back needs.
+    expect(keys(entries(view))).toEqual([...keys(entries(backup)), 'id', 'own'].sort())
+    expect(keys(entries(view).flatMap((e) => e.sets))).toEqual([...keys(entries(backup).flatMap((e) => e.sets)), 'id'].sort())
   })
 
   test('counts as the backup counts', () => {
@@ -123,14 +130,7 @@ describe('the view, record by record', () => {
   const entry = (id: string, exercise: Entry['exercise'], more: Partial<Entry> = {}): Entry => ({
     id, exercise, notes: '', instructions: '', mode: 'bilateral', assistance: 'unassisted', effortScale: 'off', sets: [], ...more,
   })
-  const empty = (): SyncDocument => ({
-    syncFormat: documentFormat,
-    exercises: {}, machines: {}, gyms: {}, templates: {}, templateOrder: [], workouts: {}, measurements: {},
-    catalog: { writtenByBuild: 1, exercises: {} }, catalogSettings: {},
-    redirects: { exercises: {}, gyms: {}, machines: {} },
-    stamps: { exercises: {}, machines: {}, gyms: {}, templates: {}, workouts: {}, measurements: {}, catalogSettings: {} },
-    writes: {},
-  })
+  const empty = emptyDocument
   const sledPush = {
     name: 'Sled Push', category: 'Strength', muscleGroupNames: ['quads'], secondaryMuscleGroupNames: [],
     tracksSets: true, sides: 'both', offersAssistance: false, fields: [{ key: 'weight', label: 'Weight', type: 'weight' }],
@@ -225,12 +225,11 @@ describe('the view, record by record', () => {
     expect(backupView(doc, at, 'utc').workouts!.map((w) => w.name)).toEqual(['w2', 'w3', 'w1'])
   })
 
-  test('a set comes without its id and with everything else', () => {
+  test('a set comes with everything it has', () => {
     const doc = empty()
     const set = { id: 's1', side: 'left', effort: 8.5, sideOrder: 1, done: true, doneAt: '2026-12-14T07:10:00Z', values: [{ key: 'weight', label: 'Weight', type: 'weight', number: 60 }] }
     doc.workouts['w1'] = { name: 'Legs', date: '2026-12-14T07:00:00Z', notes: '', exercises: [entry('n1', { catalog: 'back-squat' }, { name: 'Back Squat', sets: [set] })] }
-    const { id: _, ...rest } = set
-    expect(backupView(doc, at, 'utc').workouts![0]!.exercises[0]!.sets).toEqual([rest])
+    expect(backupView(doc, at, 'utc').workouts![0]!.exercises[0]!.sets).toEqual([set])
   })
 })
 
