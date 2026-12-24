@@ -119,6 +119,8 @@ enum WebExport {
             ("coverage-sync-workouts.json", try encoder.encode(InboxApplier.state(in: context).workoutsByDate) + Data("\n".utf8)),
             ("coverage-sync-exercises.json", try encoder.encode(InboxApplier.state(in: context).exercises.values.sorted { $0.name < $1.name }) + Data("\n".utf8)),
             ("coverage-sync-gyms.json", try encoder.encode(InboxApplier.state(in: context).gyms.values.sorted { $0.name < $1.name }) + Data("\n".utf8)),
+            ("coverage-timed-sets.json", try encoder.encode(timedSets(in: context)) + Data("\n".utf8)),
+            ("planned-expiry.json", try encoder.encode(plannedExpiry()) + Data("\n".utf8)),
             ("coverage-sync-merges.json", try encoder.encode(merges(on: InboxApplier.state(in: context))) + Data("\n".utf8)),
         ] + (try mergeCases(encoder))
     }
@@ -131,6 +133,58 @@ enum WebExport {
     static func mergeCases(_ encoder: JSONEncoder) throws -> [(String, Data)] {
         try DocumentMergeCases.all.map { item in
             ("\(mergeFolder)/\(item.fileName)", try encoder.encode(DocumentMergeCases.file(item)) + Data("\n".utf8))
+        }
+    }
+
+    // MARK: What the web app does to a document itself
+
+    /// A set timed with the clock, with another duration in its field: the
+    /// heart rate it then says, and the one its clock notes for itself.
+    struct TimedSetCase: Encodable {
+        let workout: UUID
+        let set: UUID
+        let seconds: Int
+        let heartRate: Int?
+        let noted: Int?
+    }
+
+    /// Every timed set of the store with a range of durations: within its
+    /// pause and past it, and longer than anything was measured. Worked out
+    /// on values: the store stays as it is.
+    static func timedSets(in context: ModelContext) throws -> [TimedSetCase] {
+        let sets = try context.fetch(FetchDescriptor<SetEntry>()).filter { $0.timing != nil }.sorted { $0.id.uuidString < $1.id.uuidString }
+        return try sets.flatMap { set in
+            let session = try #require(set.exercise?.session)
+            return [5, 30, 60, 61, 75, 100, 145, 200, 240, 600].map { seconds in
+                var timed = set.clocked
+                timed.seconds = seconds
+                timed.measure(session.heartRate)
+                return TimedSetCase(workout: session.id, set: set.id, seconds: seconds, heartRate: timed.heartRate, noted: timed.timing?.heartRate)
+            }
+        }
+    }
+
+    /// A planned workout on some day: when it went to Recently Deleted, if
+    /// it did.
+    struct ExpiryCase: Encodable {
+        let plannedFor: String
+        let today: String
+        let deletedAt: Date?
+    }
+
+    static func plannedExpiry() throws -> [ExpiryCase] {
+        try [
+            ("2026-10-03", "2026-10-02"), ("2026-10-03", "2026-10-03"), ("2026-10-03", "2026-10-09"), ("2026-10-03", "2026-10-10"),
+            ("2026-10-03", "2026-12-24"), ("2026-10-27", "2026-11-02"), ("2026-10-27", "2026-11-03"), ("2026-12-28", "2027-01-04"),
+            ("2028-02-25", "2028-03-02"), ("2028-02-25", "2028-03-03"),
+        ].map { plannedFor, today in
+            func start(_ day: String) throws -> Date { try #require(ISO8601DateFormatter().date(from: day + "T00:00:00Z")) }
+            let template = WorkoutSession(name: "Legs", date: try start(plannedFor), notes: "")
+            template.isTemplate = true
+            template.plannedFor = try start(plannedFor)
+            let now = try start(today).addingTimeInterval(8 * 3600)
+            let isOver = !PlannedWorkouts.expired(on: TemplateShelf([template]), at: now, calendar: calendar).isEmpty
+            return ExpiryCase(plannedFor: plannedFor, today: today, deletedAt: isOver ? PlannedWorkouts.expiry(of: try start(plannedFor), calendar: calendar) : nil)
         }
     }
 
