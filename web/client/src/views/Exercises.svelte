@@ -1,13 +1,13 @@
 <script lang="ts">
   import type { BackupFile } from '../lib/backup'
-  import { photoOf, type Loaded } from '../lib/load'
-  import type { SyncExercise, SyncFieldMove, SyncMergeTarget, SyncOperation } from '../lib/sync'
+  import { afterSaving, photoOf, type Loaded } from '../lib/load'
+  import type { SyncExercise, SyncFieldMove, SyncMergeTarget } from '../lib/sync'
   import { Progress, exerciseHistories } from '../lib/stats'
   import { category, exerciseKey, exercisesByIdentity, identity } from '../lib/training'
   import { count } from '../lib/format'
   import { isInUse, touched, type InboxState, type Plan } from '../lib/inbox'
   import { newExercise } from '../lib/exercises'
-  import { leave, save as saveFile, saving } from '../lib/saving.svelte'
+  import { leave, saving, type Save } from '../lib/saving.svelte'
   import { go, href } from '../lib/route.svelte'
   import { settings } from '../lib/settings.svelte'
   import ExerciseHistory from '../components/ExerciseHistory.svelte'
@@ -21,13 +21,14 @@
   import { muscleNames } from '../lib/training'
 
   /** Every exercise with its progress; the user's own ones to make, change or delete. */
-  let { data, file, planned, backup, selected, reload, refreshInbox }: {
+  let { data, file, planned, backup, selected, save, reload, refreshInbox }: {
     data: Loaded
     /** The backup with what waits applied. */
     file: BackupFile
     planned: Plan
     backup: InboxState
     selected?: string
+    save: Save
     reload: () => Promise<void>
     refreshInbox: () => Promise<void>
   } = $props()
@@ -61,7 +62,7 @@
     }),
   )
   const shown = $derived(apply(filter, exercises))
-  const isNew = $derived(!data.readOnly && selected === 'new')
+  const isNew = $derived(selected === 'new')
   const exercise = $derived(exercises.find((e) => e.id === selected) ?? shown.find((e) => e.entries.length) ?? shown[0])
   const progress = $derived(exercise && new Progress(exercise.entries))
   const ownRecord = $derived(exercise?.own ? effective.exercises.get(exerciseKey(exercise.name)) : undefined)
@@ -88,43 +89,37 @@
     editing = undefined
   }
 
-  async function save(operations: SyncOperation[], then: () => void) {
-    if (await saveFile(data.user, operations, refreshInbox)) then()
-  }
-
-  function onsave(next: SyncExercise) {
+  async function onsave(next: SyncExercise) {
     const base = isNew ? undefined : ownRecord
-    save([base ? { op: 'putExercise', exercise: next, base } : { op: 'putExercise', exercise: next }], () => {
-      saving.dirty = false
-      editing = undefined
-      go({ page: 'exercises', identity: identity(next.name, undefined) })
-    })
+    if (!(await save([base ? { op: 'putExercise', exercise: next, base } : { op: 'putExercise', exercise: next }]))) return
+    saving.dirty = false
+    editing = undefined
+    go({ page: 'exercises', identity: identity(next.name, undefined) })
   }
 
-  function ondelete() {
+  async function ondelete() {
     const base = ownRecord
     if (!base) return
     const logged = exercise?.entries.length ?? 0
     const what = logged ? ` The ${count(logged, 'workout')} logged with it keep their values.` : ''
-    if (!confirm(`Delete ${base.name}? It leaves your list when the iPhone takes the change.${what}`)) return
-    save([{ op: 'deleteExercise', base }], () => {
-      saving.dirty = false
-      editing = undefined
-      go({ page: 'exercises' })
-    })
+    const when = data.synced ? 'It leaves the list on your other devices too.' : 'It leaves your list when the iPhone takes the change.'
+    if (!confirm(`Delete ${base.name}? ${when}${what}`)) return
+    if (!(await save([{ op: 'deleteExercise', base }]))) return
+    saving.dirty = false
+    editing = undefined
+    go({ page: 'exercises' })
   }
   /** Whether the backup has a photo for the exercise — the web app only shows it, the iPhone keeps it. */
   function hasPhoto(name: string, catalogKey?: string) {
     return (file.exercises ?? []).some((e) => e.photo != null && (catalogKey != null ? e.catalogKey === catalogKey : e.catalogKey == null && exerciseKey(e.name) === exerciseKey(name)))
   }
 
-  function onmerge(into: SyncMergeTarget, fields: SyncFieldMove[]) {
+  async function onmerge(into: SyncMergeTarget, fields: SyncFieldMove[]) {
     const base = ownRecord
     if (!base) return
-    save([{ op: 'mergeExercise', base, into, fields }], () => {
-      merging = undefined
-      go({ page: 'exercises', identity: identity(into.exercise.name, into.catalogKey) })
-    })
+    if (!(await save([{ op: 'mergeExercise', base, into, fields }]))) return
+    merging = undefined
+    go({ page: 'exercises', identity: identity(into.exercise.name, into.catalogKey) })
   }
 
 </script>
@@ -135,7 +130,7 @@
   <div class="card">
     <div class="spread heading">
       <h3>Exercises</h3>
-      {#if !data.readOnly}<a class="button" href={href({ page: 'exercises', identity: 'new' })} onclick={startNew}>New</a>{/if}
+      <a class="button" href={href({ page: 'exercises', identity: 'new' })} onclick={startNew}>New</a>
     </div>
     <div class="row filters">
       <input type="search" placeholder="Search" bind:value={filter.query} aria-label="Search exercises" />
@@ -201,6 +196,7 @@
           inbox={effective}
           inUse={!isNew && isInUse(effective, ownRecord!.name)}
           {busy}
+          hint={afterSaving(data)}
           bind:dirty={saving.dirty}
           {onsave}
           {ondelete}
@@ -239,9 +235,9 @@
           </span>
           <span class="row">
             <span class="muted small">{exercise.category ?? 'No Category'} · {count(exercise.entries.length, 'workout')}</span>
-            {#if ownRecord && !data.readOnly}
+            {#if ownRecord}
               <button onclick={() => (editing = exercise.id)} disabled={busy}>Edit</button>
-              <button onclick={() => (merging = exercise.id)} disabled={busy}>Merge…</button>
+              {#if !data.synced}<button onclick={() => (merging = exercise.id)} disabled={busy}>Merge…</button>{/if}
               <button class="danger" onclick={ondelete} disabled={busy}>Delete</button>
             {/if}
           </span>

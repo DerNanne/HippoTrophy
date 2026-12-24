@@ -1,4 +1,5 @@
-import { readDocument, type SyncDocument } from './document'
+import { gzipSync, strToU8 } from 'fflate'
+import { photosOf, readDocument, type SyncDocument } from './document'
 import { LoadError } from './problem'
 
 type Fetch = (address: URL, request?: RequestInit) => Promise<Response>
@@ -10,7 +11,14 @@ export type Answer =
   | { kind: 'empty' }
   /** Still the revision the page has. */
   | { kind: 'unchanged' }
-  | { kind: 'document'; document: SyncDocument; revision: string }
+  | { kind: 'document'; document: SyncDocument; revision: string; dataset: string }
+
+/** What the server makes of a write. Whatever else it says is thrown. */
+export type WriteAnswer =
+  | { kind: 'written'; revision: string }
+  /** Somebody else wrote first: there is another revision than the one this was made on. */
+  | { kind: 'outdated' }
+  | { kind: 'signedOut' }
 
 /**
  * The sync server (`web/server`), asked by the page it serves: its answers
@@ -52,7 +60,7 @@ export class Server {
       case 401:
         return 'The server did not accept the user name or password.'
       case 403:
-        return 'The server does not know itself under this address. A reverse proxy in front of it has to pass on the name the browser asked for.'
+        return unknownAddress
       case 429:
         return `Too many wrong passwords. The server takes the next one in ${wait(Number(response.headers.get('Retry-After')))}.`
       case 503:
@@ -86,7 +94,42 @@ export class Server {
     const bytes = await response.arrayBuffer().catch(() => {
       throw unreachable()
     })
-    return { kind: 'document', document: readDocument(new Uint8Array(bytes)), revision: response.headers.get('ETag') ?? '' }
+    return {
+      kind: 'document',
+      document: readDocument(new Uint8Array(bytes)),
+      revision: response.headers.get('ETag') ?? '',
+      dataset: response.headers.get('X-Dataset-Id') ?? '',
+    }
+  }
+
+  /** Writes the document over the revision it was made on: one line that names its photos, then the document, gzipped. */
+  async write(document: SyncDocument, over: { revision: string; dataset: string }): Promise<WriteAnswer> {
+    const photos = strToU8(JSON.stringify({ photos: photosOf(document) }) + '\n')
+    const response = await this.ask('/api/data', {
+      method: 'PUT',
+      headers: { 'If-Match': over.revision, 'X-Dataset-Id': over.dataset, 'X-Sync-Format': String(document.syncFormat) },
+      body: new Blob([photos, gzipSync(strToU8(JSON.stringify(document)))]),
+    })
+    if (response.ok) return { kind: 'written', revision: response.headers.get('ETag') ?? '' }
+    switch (response.status) {
+      case 401:
+        return { kind: 'signedOut' }
+      case 412:
+        return { kind: 'outdated' }
+      case 403:
+        throw new LoadError(unknownAddress)
+      case 409: {
+        const { error } = (await response.json().catch(() => ({}))) as { error?: string }
+        if (error === 'dataset_changed') throw replaced()
+        throw new LoadError('Another device writes a newer format now.', 'Update HippoTrophy Web to go on writing.')
+      }
+      case 413:
+        throw new LoadError('This is more data than the server takes.')
+      case 503:
+        throw new LoadError('The server has a lot to do right now.', 'Save again in a moment.')
+      default:
+        throw refused(response)
+    }
   }
 
   /** Where a photo is, by its hash: for an image, which the browser asks for with the same cookie. */
@@ -101,6 +144,14 @@ export class Server {
       throw unreachable()
     }
   }
+}
+
+const unknownAddress =
+  'The server does not know itself under this address. A reverse proxy in front of it has to pass on the name the browser asked for.'
+
+/** The server was set up anew, or somebody else signed in: a change made here belongs to other data. */
+export function replaced(): LoadError {
+  return new LoadError('The server has other data now than this page was loaded with.', 'Nothing was saved. Reload the page to see it.')
 }
 
 function unreachable(): LoadError {

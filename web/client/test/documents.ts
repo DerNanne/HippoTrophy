@@ -12,3 +12,13 @@ export const emptyDocument = (): SyncDocument => ({
   stamps: { exercises: {}, machines: {}, gyms: {}, templates: {}, workouts: {}, measurements: {}, catalogSettings: {} },
   writes: {},
 })
+
+/** The same without its photos, whose bytes are not here: the server takes no document that names what it lacks. */
+export function withoutPhotos(document: SyncDocument): SyncDocument {
+  const strip = <T extends { photo?: unknown }>(table: Record<string, T>) =>
+    Object.fromEntries(Object.entries(table).map(([id, { photo: _, ...record }]) => [id, record as T]))
+  return {
+    ...document,
+    exercises: strip(document.exercises), machines: strip(document.machines), catalogSettings: strip(document.catalogSettings),
+  }
+}

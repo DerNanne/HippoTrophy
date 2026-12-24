@@ -226,6 +226,12 @@ export function lastChange({ stamps: { templateOrder, ...tables } }: SyncDocumen
     .reduce<string | undefined>((latest, stamp) => (latest === undefined || stamp > latest ? stamp : latest), undefined)
 }
 
+/** The photos a document names, each once: the server takes it only when it has them all. */
+export function photosOf({ exercises, machines, catalogSettings }: SyncDocument): string[] {
+  const records: { photo?: Photo }[] = [exercises, machines, catalogSettings].flatMap((table) => Object.values(table))
+  return [...new Set(records.flatMap(({ photo }) => photo?.hash ?? []))].sort()
+}
+
 /** Of a document unpacked, 64 MiB, as in the app (`Gzip.largest`). */
 export const largestDocument = 64 * 1024 * 1024
 

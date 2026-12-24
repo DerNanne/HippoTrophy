@@ -3,7 +3,7 @@
   import { BackupError, readBackup } from '../lib/backup'
   import type { InboxState } from '../lib/inbox'
   import { check, importOperations, neededExercises, planImport, summarize, type ImportChoice, type ImportPlan } from '../lib/importing'
-  import { save, saving } from '../lib/saving.svelte'
+  import { saving, type Save } from '../lib/saving.svelte'
   import { count, date, time } from '../lib/format'
 
   /**
@@ -11,11 +11,11 @@
    * against what the iPhone will have, and send that. The iPhone takes it
    * like any change from the web app — whole or not at all, with Undo.
    */
-  let { data, effective, refreshInbox, open = $bindable(false) }: {
+  let { data, effective, save, open = $bindable(false) }: {
     data: Loaded
     /** Everything once what waits is taken: what the file is compared with. */
     effective: InboxState
-    refreshInbox: () => Promise<void>
+    save: Save
     open?: boolean
   } = $props()
 
@@ -72,7 +72,7 @@
 
   async function bring() {
     if (!checked?.ok) return
-    if (await save(data.user, operations, refreshInbox)) open = false
+    if (await save(operations)) open = false
   }
 </script>
 

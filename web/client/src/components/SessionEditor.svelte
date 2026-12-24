@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from 'svelte'
+  import { onDestroy, untrack } from 'svelte'
   import type { BackupFile, ExerciseRecord } from '../lib/backup'
   import { syncDate, type SyncTemplate, type SyncWorkout } from '../lib/sync'
   import { same } from '../lib/inbox'
@@ -20,7 +20,7 @@
    * long it took, and its sets are done or not.
    */
   let {
-    kind, session, isNew, file, waiting, busy, dirty = $bindable(false), onsave, onplan, ondelete,
+    kind, session, isNew, file, waiting, busy, hint, dirty = $bindable(false), onsave, onplan, ondelete,
   }: {
     kind: 'template' | 'workout'
     /** As the iPhone will have it once what waits is taken: what a change builds on. */
@@ -30,6 +30,8 @@
     /** Changed by a save that waits for the iPhone. */
     waiting: boolean
     busy: boolean
+    /** What becomes of a save. */
+    hint: string
     dirty?: boolean
     onsave: (session: Session) => void
     /** Plans a workout from this template. */
@@ -54,6 +56,7 @@
   $effect(() => {
     dirty = isNew || !same(draft, session)
   })
+  onDestroy(() => (dirty = false))
 
   const today = () => syncDate(startOfDay(new Date(), 'local'))
 
@@ -228,7 +231,7 @@
       {busy ? 'Saving…' : isNew ? (logging ? 'Add Workout' : template?.plannedFor ? 'Add Planned Workout' : 'Add Template') : 'Save'}
     </button>
     <button onclick={() => (draft = structuredClone($state.snapshot(session)))} disabled={busy || !dirty || isNew}>Discard Changes</button>
-    <span class="muted small">Saved changes wait on the server until the iPhone takes them.</span>
+    <span class="muted small">{hint}</span>
   </div>
 </article>
 

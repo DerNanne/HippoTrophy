@@ -8,6 +8,7 @@ import { gzipSync, strToU8 } from 'fflate'
 import { onTestFinished } from 'vitest'
 import { createApp } from '../../server/src/app.ts'
 import { defaults, type Config } from '../../server/src/config.ts'
+import { readDocument, type SyncDocument } from '../src/lib/document'
 
 /**
  * The sync server itself, on a port of its own and with a folder of its own,
@@ -50,6 +51,12 @@ export async function syncServer(change: Partial<Config> = {}) {
     const Authorization = `Bearer ${token}`
     let tag: string | undefined
     return {
+      /** What is on the server, to go on from. */
+      async read(): Promise<SyncDocument> {
+        const response = await fetch(`${origin}/api/data`, { headers: { Authorization } })
+        tag = response.headers.get('ETag')!
+        return readDocument(new Uint8Array(await response.arrayBuffer()))
+      },
       async write(document: object, syncFormat = 3): Promise<string> {
         const state = await fetch(`${origin}/api/data`, { method: 'HEAD', headers: { Authorization } })
         const response = await fetch(`${origin}/api/data`, {

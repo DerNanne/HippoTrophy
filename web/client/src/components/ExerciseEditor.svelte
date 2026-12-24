@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from 'svelte'
+  import { onDestroy, untrack } from 'svelte'
   import type { SyncExercise } from '../lib/sync'
   import { same, type InboxState } from '../lib/inbox'
   import {
@@ -15,7 +15,7 @@
    * the iPhone the editor carries logged sets along, and the web app does not.
    */
   let {
-    exercise, isNew, inbox, inUse, busy, dirty = $bindable(false), onsave, ondelete,
+    exercise, isNew, inbox, inUse, busy, hint, dirty = $bindable(false), onsave, ondelete,
   }: {
     exercise: SyncExercise
     isNew: boolean
@@ -23,6 +23,8 @@
     inbox: InboxState
     inUse: boolean
     busy: boolean
+    /** What becomes of a save. */
+    hint: string
     dirty?: boolean
     onsave: (exercise: SyncExercise) => void
     ondelete: () => void
@@ -40,6 +42,7 @@
   $effect(() => {
     dirty = isNew || !same(draft, exercise)
   })
+  onDestroy(() => (dirty = false))
 
   const blocked = $derived(problem(draft, inbox, isNew ? undefined : exercise))
   const shapeFree = $derived(isNew || !inUse)
@@ -165,7 +168,7 @@
       {busy ? 'Saving…' : isNew ? 'Add Exercise' : 'Save'}
     </button>
     <button onclick={() => (draft = structuredClone($state.snapshot(exercise)))} disabled={busy || !dirty || isNew}>Discard Changes</button>
-    <span class="muted small">{dirty && blocked ? blocked : 'Saved changes wait on the server until the iPhone takes them.'}</span>
+    <span class="muted small">{dirty && blocked ? blocked : hint}</span>
   </div>
 </article>
 

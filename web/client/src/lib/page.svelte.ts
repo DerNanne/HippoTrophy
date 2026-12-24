@@ -1,13 +1,27 @@
+import { edited } from './applying'
+import type { Choice, Clash } from './clashes'
+import type { SyncDocument } from './document'
 import { fromDocument, loadBackup, type Loaded } from './load'
+import { tidied } from './planning'
 import { problemOf, type Problem } from './problem'
 import type { Server } from './server'
+import type { SyncOperation } from './sync'
+import { write, type Held } from './writing'
 
 /** What an answer leaves the page with. */
 interface Shown {
   data?: Loaded
+  held?: Held
   problem?: Problem
   user?: string
   asksToSignIn?: boolean
+}
+
+/** Records somebody has to decide about before a save goes on. */
+export interface Question {
+  clashes: Clash[]
+  /** With nothing, the save is called off. */
+  answer: (choice?: Choice) => void
 }
 
 const signedOut: Shown = { asksToSignIn: true }
@@ -16,24 +30,36 @@ const signedOut: Shown = { asksToSignIn: true }
  * What the page is about before any of its tabs: which server it is on, who
  * is signed in, what there is to show and what is wrong. What was loaded
  * stays when loading it anew fails, with the problem above it; it goes when
- * nobody is signed in any more.
+ * nobody is signed in any more — but not from under somebody who is saving.
  */
 export class Page {
-  data = $state<Loaded | undefined>()
+  data = $state.raw<Loaded | undefined>()
   problem = $state<Problem | undefined>()
   loading = $state(false)
   /** Signed in at the sync server. Apache asks for the login itself, before there is a page. */
   user = $state<string | undefined>()
   asksToSignIn = $state(false)
+  /** The session ended with something typed on the page: the same person signs in again, and saves. */
+  signInAgain = $state(false)
+  question = $state.raw<Question | undefined>()
+  /** Something a save did that nobody asked for. */
+  note = $state<string | undefined>()
 
   /** Asked once: the server does not change under a page. */
   private synced: boolean | undefined
   /** Counts what was begun, so that an answer to something older is dropped. */
   private turn = 0
+  private saving = false
+  /** The document `data` shows, on the sync server: what a change is made on. */
+  private held: Held | undefined
+  /** The ids of what was made here and may not have arrived: the same again when it is saved again. */
+  private readonly made = new Map<string, string>()
 
   constructor(
     private readonly server: Server,
     private readonly backup: () => Promise<Loaded> = loadBackup,
+    /** Whether something on the page is changed and not saved. */
+    private readonly isDirty: () => boolean = () => false,
   ) {}
 
   async refresh(): Promise<void> {
@@ -43,9 +69,14 @@ export class Page {
     })
   }
 
-  /** Somebody is back at the page. Whether there is anything new costs the sync server next to nothing. */
+  /**
+   * Somebody is back at the page. Whether there is anything new costs the
+   * sync server next to nothing. Not while something is typed: what comes
+   * would take its place, and the save brings the two together anyway.
+   */
   async comeBack(): Promise<void> {
-    if (this.synced && !this.asksToSignIn && !this.loading) await this.refresh()
+    if (!this.synced || this.asksToSignIn || this.loading || this.saving || this.isDirty()) return
+    await this.begin(() => this.askServer(), () => !this.isDirty())
   }
 
   /** Signs in and loads, or says why not. */
@@ -53,11 +84,13 @@ export class Page {
     try {
       const refusal = await this.server.signIn(user, password)
       if (refusal !== undefined) return refusal
+      // With something typed on the page nothing is loaded: only the session was gone.
+      if (this.signInAgain) this.signInAgain = (await this.server.user()) !== this.user
+      else await this.refresh()
     } catch (error) {
       return problemOf(error).message
     }
-    await this.refresh()
-    if (!this.asksToSignIn || this.problem) return undefined
+    if (!this.signInAgain && (!this.asksToSignIn || this.problem)) return undefined
     // Taken by the server and gone by the next request: the cookie is for HTTPS alone.
     return 'The server took the sign-in, but this browser did not keep it. Open the page with https:// in front.'
   }
@@ -69,42 +102,104 @@ export class Page {
     })
   }
 
-  private async begin(work: () => Promise<Shown>): Promise<void> {
+  /**
+   * On the sync server: brings a save into the document on the server, and shows what that is
+   * then, with what others did meanwhile. False when somebody called it off;
+   * throws what went wrong, with the page as it was.
+   */
+  async save(operations: SyncOperation[]): Promise<boolean> {
+    const held = this.held
+    if (!held || !this.data) throw new Error('There is nothing to change yet.')
+    const [turn, user] = [++this.turn, this.data.user]
+    this.loading = false
+    this.saving = true
+    this.note = undefined
+    try {
+      const change = edited(held.document, $state.snapshot(operations) as SyncOperation[], { idFor: (record) => this.idFor(record) })
+      const written = await write(this.server, held, change, { ask: (clashes) => this.ask(clashes), tidied: (document) => tidied(document) })
+      // Signed out meanwhile: nothing of it is shown any more.
+      if (turn !== this.turn) return false
+      switch (written.kind) {
+        case 'cancelled':
+          return false
+        case 'signedOut':
+          this.signInAgain = true
+          throw new Error('You are signed out. Sign in again, then save.')
+        case 'written':
+          this.made.clear()
+          this.show(written.held, user)
+          this.problem = undefined
+          if (written.renamed.length > 0) {
+            this.note = `Another device has an exercise of that name that logs something else. One of the two is called ${written.renamed.join(', ')} now.`
+          }
+          return true
+      }
+    } finally {
+      this.saving = false
+    }
+  }
+
+  private idFor(record: string): string {
+    const id = this.made.get(record) ?? crypto.randomUUID()
+    this.made.set(record, id)
+    return id
+  }
+
+  private async ask(clashes: Clash[]): Promise<Choice | undefined> {
+    try {
+      return await new Promise<Choice | undefined>((answer) => (this.question = { clashes, answer }))
+    } finally {
+      this.question = undefined
+    }
+  }
+
+  private show(held: Held, user: string) {
+    this.held = held
+    this.data = fromDocument(held.document, held.revision, user, this.server)
+  }
+
+  private async begin(work: () => Promise<Shown>, stillWanted: () => boolean = () => true): Promise<void> {
     const turn = ++this.turn
     this.loading = true
     let shown: Shown
     try {
       shown = await work()
     } catch (error) {
-      shown = { data: this.data, user: this.user, asksToSignIn: this.asksToSignIn, problem: problemOf(error) }
+      shown = { data: this.data, held: this.held, user: this.user, asksToSignIn: this.asksToSignIn, problem: problemOf(error) }
     }
     if (turn !== this.turn) return
+    this.loading = false
+    if (!stillWanted()) return
     this.data = shown.data
+    this.held = shown.held
     this.problem = shown.problem
     this.user = shown.user
     this.asksToSignIn = shown.asksToSignIn ?? false
-    this.loading = false
+    this.signInAgain = false
   }
 
   private async askServer(): Promise<Shown> {
     const user = await this.server.user()
     if (user === undefined) return signedOut
     // Somebody else than before has another document, not another revision of this one.
-    const before = user === this.data?.user ? this.data : undefined
+    const before = user === this.data?.user ? { data: this.data, held: this.held } : {}
     try {
-      const answer = await this.server.document(before?.synced?.revision)
+      const answer = await this.server.document(before.held?.revision)
       switch (answer.kind) {
         case 'signedOut':
           return signedOut
         case 'unchanged':
-          return { user, data: before }
+          return { user, ...before }
         case 'empty':
           return { user, problem: nothingYet(this.server.origin) }
-        case 'document':
-          return { user, data: fromDocument(answer.document, answer.revision, user, this.server) }
+        case 'document': {
+          const { revision, dataset } = answer
+          const document: SyncDocument = tidied(answer.document)
+          return { user, data: fromDocument(document, revision, user, this.server), held: { document, revision, dataset } }
+        }
       }
     } catch (error) {
-      return { user, data: before, problem: problemOf(error) }
+      return { user, ...before, problem: problemOf(error) }
     }
   }
 }
