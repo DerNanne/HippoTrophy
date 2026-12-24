@@ -2,21 +2,22 @@
   import Measurements from '../components/Measurements.svelte'
   import EffortBadge from '../components/EffortBadge.svelte'
   import type { BackupFile, EntryRecord, SetRecord } from '../lib/backup'
-  import type { Loaded } from '../lib/load'
-  import type { SyncOperation, SyncWorkout } from '../lib/sync'
+  import { afterSaving, type Loaded } from '../lib/load'
+  import type { SyncWorkout } from '../lib/sync'
   import { counts, entrySetCount, identity, workoutSetCount } from '../lib/training'
   import { count, date, duration, time, value, sideLabel } from '../lib/format'
   import { healthImportText, isBareStrengthTraining } from '../lib/measurements'
   import { idKey, touched, type InboxState, type Plan } from '../lib/inbox'
   import { newWorkout } from '../lib/editing'
-  import { leave, save as saveFile, saving } from '../lib/saving.svelte'
+  import { leave, saving, type Save } from '../lib/saving.svelte'
   import { go, href } from '../lib/route.svelte'
   import { settings } from '../lib/settings.svelte'
   import InboxPanel from '../components/InboxPanel.svelte'
   import SessionEditor from '../components/SessionEditor.svelte'
+  import SaveProblem from '../components/SaveProblem.svelte'
 
-  /** The workouts as the iPhone will have them, each to read, change or delete; new ones logged afterwards. */
-  let { data, file, planned, backup, selected, reload, refreshInbox }: {
+  /** The workouts, with what still waits for the iPhone, each to read, change or delete; new ones logged afterwards. */
+  let { data, file, planned, backup, selected, save, reload, refreshInbox }: {
     data: Loaded
     /** The backup with what waits applied. */
     file: BackupFile
@@ -24,6 +25,7 @@
     /** The backup's own state, before what waits. */
     backup: InboxState
     selected?: string
+    save: Save
     reload: () => Promise<void>
     refreshInbox: () => Promise<void>
   } = $props()
@@ -31,7 +33,7 @@
   const effective = $derived(planned.result)
   const changed = $derived(touched(backup, effective).workouts)
   const busy = $derived(saving.busy)
-  const isNew = $derived(!data.readOnly && selected === 'new')
+  const isNew = $derived(selected === 'new')
   let fresh = $state.raw<SyncWorkout | undefined>()
   let editing = $state<string | undefined>()
 
@@ -50,27 +52,22 @@
     editing = undefined
   }
 
-  async function save(operations: SyncOperation[], then?: () => void) {
-    if (await saveFile(data.user, operations, refreshInbox)) then?.()
-  }
-
-  function onsave(next: SyncWorkout) {
+  async function onsave(next: SyncWorkout) {
     const base = effective.workouts.get(idKey(next.id))
-    save([base ? { op: 'putWorkout', workout: next, base } : { op: 'putWorkout', workout: next }], () => {
-      saving.dirty = false
-      editing = undefined
-      if (isNew) go({ page: 'workouts', id: next.id })
-    })
+    if (!(await save([base ? { op: 'putWorkout', workout: next, base } : { op: 'putWorkout', workout: next }]))) return
+    saving.dirty = false
+    editing = undefined
+    if (isNew) go({ page: 'workouts', id: next.id })
   }
 
-  function ondelete() {
+  async function ondelete() {
     const base = workout && effective.workouts.get(idKey(workout.id))
-    if (!base || !confirm(`Delete ${base.name.trim() || 'this workout'} of ${date(base.date)}? The iPhone deletes it when it takes the change.`)) return
-    save([{ op: 'deleteWorkout', id: base.id, base }], () => {
-      saving.dirty = false
-      editing = undefined
-      go({ page: 'workouts' })
-    })
+    const what = data.synced ? 'It goes from your other devices too.' : 'The iPhone deletes it when it takes the change.'
+    if (!base || !confirm(`Delete ${base.name.trim() || 'this workout'} of ${date(base.date)}? ${what}`)) return
+    if (!(await save([{ op: 'deleteWorkout', id: base.id, base }]))) return
+    saving.dirty = false
+    editing = undefined
+    go({ page: 'workouts' })
   }
 
   const workouts = $derived([...(file.workouts ?? [])].sort((a, b) => b.date.localeCompare(a.date)))
@@ -117,7 +114,7 @@
   <div class="card">
     <div class="spread heading">
       <h3>Workouts</h3>
-      {#if !data.readOnly}<a class="button" href={href({ page: 'workouts', id: 'new' })} onclick={startNew}>New</a>{/if}
+      <a class="button" href={href({ page: 'workouts', id: 'new' })} onclick={startNew}>New</a>
     </div>
     {#each months as month (month.label)}
       <h3 class="muted month">{month.label}</h3>
@@ -142,7 +139,7 @@
 
   {#if isNew || (workout && editing === workout.id)}
     <div class="stack">
-      {#if saving.problem}<div class="card small">⚠️ {saving.problem}</div>{/if}
+      <SaveProblem />
       {#if !isNew}<a href={href({ page: 'workouts', id: workout!.id })} onclick={stopEditing} class="back small">← Back to the workout</a>{/if}
       {#if isNew && !fresh}
         <p class="muted">Pick <a href={href({ page: 'workouts', id: 'new' })} onclick={startNew}>New</a> again to log a workout.</p>
@@ -154,6 +151,7 @@
           {file}
           waiting={!isNew && changed.has(idKey(workout!.id))}
           {busy}
+          hint={afterSaving(data)}
           bind:dirty={saving.dirty}
           onsave={(next) => onsave(next as SyncWorkout)}
           {ondelete}
@@ -165,12 +163,10 @@
       <div class="card">
         <div class="spread">
           <h2>{workout.name.trim() || 'Workout'}</h2>
-          {#if !data.readOnly}
-            <div class="row">
-              <button onclick={() => (editing = workout.id)} disabled={busy}>Edit</button>
-              <button class="danger" onclick={ondelete} disabled={busy}>Delete</button>
-            </div>
-          {/if}
+          <div class="row">
+            <button onclick={() => (editing = workout.id)} disabled={busy}>Edit</button>
+            <button class="danger" onclick={ondelete} disabled={busy}>Delete</button>
+          </div>
         </div>
         {#if changed.has(idKey(workout.id))}<p class="small waiting">Changed here — waiting for the iPhone to take it.</p>{/if}
         <p class="muted">

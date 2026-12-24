@@ -1,24 +1,27 @@
 <script lang="ts">
-  import type { Loaded } from '../lib/load'
+  import { onDestroy } from 'svelte'
+  import { afterSaving, type Loaded } from '../lib/load'
   import type { SyncGym, SyncMachine, SyncOperation } from '../lib/sync'
   import { sameGym, touched, type InboxState, type Plan } from '../lib/inbox'
   import { exerciseKey } from '../lib/training'
-  import { leave, save as saveFile, saving } from '../lib/saving.svelte'
+  import { leave, saving, type Save } from '../lib/saving.svelte'
   import { go, href } from '../lib/route.svelte'
   import InboxPanel from '../components/InboxPanel.svelte'
+  import SaveProblem from '../components/SaveProblem.svelte'
 
   /**
-   * The gyms and the machines standing in them, as the iPhone will have
-   * them: each to add, rename or delete, and which machines stand where.
+   * The gyms and the machines standing in them, with what still waits for
+   * the iPhone: each to add, rename or delete, and which machines stand where.
    * A rename reaches every workout trained there; a delete leaves the
    * workouts, without the gym or machine.
    */
-  let { data, planned, backup, selected, reload, refreshInbox }: {
+  let { data, planned, backup, selected, save, reload, refreshInbox }: {
     data: Loaded
     planned: Plan
     backup: InboxState
     /** `gym:<name>`, `machine:<name>`, `new-gym` or `new-machine`. */
     selected?: string
+    save: Save
     reload: () => Promise<void>
     refreshInbox: () => Promise<void>
   } = $props()
@@ -31,7 +34,7 @@
   const machines = $derived([...effective.machines.values()].sort(byName))
 
   const kind = $derived(selected?.startsWith('machine') || selected === 'new-machine' ? 'machine' : 'gym')
-  const isNew = $derived(!data.readOnly && (selected === 'new-gym' || selected === 'new-machine'))
+  const isNew = $derived(selected === 'new-gym' || selected === 'new-machine')
   const name = $derived(selected?.replace(/^(gym|machine):/, '') ?? '')
   const gym = $derived(kind === 'gym' && !isNew ? (effective.gyms.get(exerciseKey(name)) ?? (selected ? undefined : gyms[0])) : undefined)
   const machine = $derived(kind === 'machine' && !isNew ? effective.machines.get(exerciseKey(name)) : undefined)
@@ -48,8 +51,9 @@
     isNew ? draftName.trim() !== '' : kind === 'gym' ? !!gym && !sameGym(draftGym, gym) : !!machine && draftName.trim() !== machine.name,
   )
   $effect(() => {
-    saving.dirty = dirty && !data.readOnly
+    saving.dirty = dirty
   })
+  onDestroy(() => (saving.dirty = false))
   const taken = $derived.by(() => {
     const key = exerciseKey(draftName)
     const own = isNew ? undefined : exerciseKey((gym ?? machine)?.name ?? '')
@@ -65,31 +69,30 @@
     go({ page: 'gyms', id: to })
   }
 
-  async function save(operations: SyncOperation[], to?: string) {
-    if (await saveFile(data.user, operations, refreshInbox)) {
-      saving.dirty = false
-      if (to !== undefined) go({ page: 'gyms', id: to || undefined })
-    }
+  async function change(operations: SyncOperation[], to?: string) {
+    if (!(await save(operations))) return
+    saving.dirty = false
+    go({ page: 'gyms', id: to })
   }
 
   function saveGym() {
     const next = draftGym
-    save([gym ? { op: 'putGym', gym: next, base: gym } : { op: 'putGym', gym: next }], `gym:${next.name}`)
+    change([gym ? { op: 'putGym', gym: next, base: gym } : { op: 'putGym', gym: next }], `gym:${next.name}`)
   }
 
   function saveMachine() {
     const next: SyncMachine = { name: draftName.trim() }
-    save([machine ? { op: 'putMachine', machine: next, base: machine } : { op: 'putMachine', machine: next }], `machine:${next.name}`)
+    change([machine ? { op: 'putMachine', machine: next, base: machine } : { op: 'putMachine', machine: next }], `machine:${next.name}`)
   }
 
   function deleteGym() {
     if (!gym || !confirm(`Delete ${gym.name}? The workouts trained there keep everything but the gym.`)) return
-    save([{ op: 'deleteGym', base: gym }], '')
+    change([{ op: 'deleteGym', base: gym }])
   }
 
   function deleteMachine() {
     if (!machine || !confirm(`Delete ${machine.name}? The exercises done at it keep everything but the machine.`)) return
-    save([{ op: 'deleteMachine', base: machine }], '')
+    change([{ op: 'deleteMachine', base: machine }])
   }
 
   function toggle(m: string) {
@@ -110,7 +113,7 @@
       <div class="card">
         <div class="spread heading">
           <h3>{title}</h3>
-          {#if !data.readOnly}<a class="button" href={href({ page: 'gyms', id: `new-${k}` })} onclick={(e) => link(e, `new-${k}`)}>New</a>{/if}
+          <a class="button" href={href({ page: 'gyms', id: `new-${k}` })} onclick={(e) => link(e, `new-${k}`)}>New</a>
         </div>
         <ul class="plain">
           {#each list as item (item.name)}
@@ -133,22 +136,8 @@
   </aside>
 
   <div class="stack">
-    {#if saving.problem}<div class="card small">⚠️ {saving.problem}</div>{/if}
-    {#if data.readOnly && (gym || machine)}
-      <article class="card stack">
-        <h2>{(gym ?? machine)!.name}</h2>
-        {#if gym}
-          <div>
-            <span class="muted small">Machines standing here</span>
-            <ul class="plain">
-              {#each gym.machines as m (m)}<li>{m}</li>{:else}<li class="muted small">None.</li>{/each}
-            </ul>
-          </div>
-        {:else}
-          <p class="muted small">{standsIn(machine!)}</p>
-        {/if}
-      </article>
-    {:else if isNew || gym || machine}
+    <SaveProblem />
+    {#if isNew || gym || machine}
       <article class="card stack">
         <div class="spread">
           <h2>{isNew ? (kind === 'gym' ? 'New Gym' : 'New Machine') : (gym ?? machine)!.name}</h2>
@@ -187,7 +176,7 @@
           <button class="primary" onclick={kind === 'gym' ? saveGym : saveMachine} disabled={busy || !dirty || !draftName.trim() || taken}>
             {busy ? 'Saving…' : isNew ? 'Add' : 'Save'}
           </button>
-          <span class="muted small">Saved changes wait on the server until the iPhone takes them.</span>
+          <span class="muted small">{afterSaving(data)}</span>
         </div>
       </article>
     {:else}

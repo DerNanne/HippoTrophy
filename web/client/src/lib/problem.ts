@@ -16,6 +16,12 @@ export class LoadError extends Error implements Problem {
   }
 }
 
+/** What went wrong with a save, in one line above the editor. */
+export function problemLine(error: unknown): string {
+  if (error instanceof LoadError && error.hint) return `${error.message} ${error.hint}`
+  return error instanceof Error ? error.message : String(error)
+}
+
 export function problemOf(error: unknown): Problem {
   if (error instanceof LoadError) return { message: error.message, hint: error.hint }
   if (error instanceof BackupError) return { message: error.message }

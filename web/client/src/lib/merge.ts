@@ -223,7 +223,7 @@ function value<V>(
  * A record without a stamp is older than any with one. Moments are written
  * in UTC to the second, so the later one is the greater text.
  */
-function isLater(stamp: string | undefined, other: string | undefined): boolean {
+export function isLater(stamp: string | undefined, other: string | undefined): boolean {
   if (stamp === undefined) return false
   if (other === undefined) return true
   return stamp > other
@@ -590,24 +590,7 @@ function settle(result: SyncDocument, report: MergeReport) {
   for (const [id, template] of Object.entries(result.templates)) result.templates[id] = forget(template)
   for (const [id, workout] of Object.entries(result.workouts)) result.workouts[id] = forget(workout)
 
-  // Listed once, in the order given; one the list does not know stands
-  // first, as a new or restored template does: the one changed last before
-  // the others.
-  const onShelf = new Set(Object.keys(result.templates).filter((id) => result.templates[id]!.deletedAt === undefined))
-  const listed = new Set<string>()
-  const order = result.templateOrder.filter((id) => {
-    if (!onShelf.has(id) || listed.has(id)) return false
-    listed.add(id)
-    return true
-  })
-  const stamps = result.stamps.templates
-  const unlisted = [...onShelf]
-    .filter((id) => !listed.has(id))
-    .sort((first, second) => {
-      if (stamps[first] === stamps[second]) return first < second ? -1 : 1
-      return isLater(stamps[first], stamps[second]) ? -1 : 1
-    })
-  result.templateOrder = [...unlisted, ...order]
+  result.templateOrder = shelved(result.templateOrder, result)
 
   // What was measured goes with its workout, whatever the table said of it
   // alone — and the report says nothing of what is not there.
@@ -627,6 +610,23 @@ function settle(result: SyncDocument, report: MergeReport) {
   result.stamps.workouts = only(result.stamps.workouts, result.workouts)
   result.stamps.measurements = only(result.stamps.measurements, result.measurements)
   result.stamps.catalogSettings = only(result.stamps.catalogSettings, result.catalogSettings)
+}
+
+/**
+ * The order of the shelf as it has to be: every template on it once, in the
+ * order given. One that does not know stands first, as a new or restored
+ * template does: the one changed last before the others.
+ */
+export function shelved(order: string[], { templates, stamps: { templates: stamps } }: SyncDocument): string[] {
+  const onShelf = new Set(Object.keys(templates).filter((id) => templates[id]!.deletedAt === undefined))
+  const listed = new Set(order.filter((id) => onShelf.has(id)))
+  const unlisted = [...onShelf]
+    .filter((id) => !listed.has(id))
+    .sort((first, second) => {
+      if (stamps[first] === stamps[second]) return first < second ? -1 : 1
+      return isLater(stamps[first], stamps[second]) ? -1 : 1
+    })
+  return [...unlisted, ...listed]
 }
 
 /** The part of a table whose keys another table has. */

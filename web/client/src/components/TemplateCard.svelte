@@ -1,17 +1,14 @@
 <script lang="ts">
   import type { SyncTemplate } from '../lib/sync'
   import { count, date } from '../lib/format'
-  import { dayLabel } from '../lib/planning'
   import { daysLeft } from '../lib/trash'
 
   /**
-   * A template that is not changed as it stands: any while the page only
-   * reads, and one in Recently Deleted, with the two ways out. That one is
-   * restored before it is changed.
+   * A template in Recently Deleted, with the two ways out: it is restored
+   * before it is changed.
    */
-  let { template, readOnly, waiting, busy, onrestore, ondelete }: {
+  let { template, waiting, busy, onrestore, ondelete }: {
     template: SyncTemplate
-    readOnly: boolean
     /** Changed by a save that waits for the iPhone. */
     waiting: boolean
     busy: boolean
@@ -23,12 +20,10 @@
 <article class="card stack">
   <div class="spread">
     <h2>{template.name || 'Template'}</h2>
-    {#if !readOnly}
-      <div class="row">
-        <button onclick={onrestore} disabled={busy}>Restore</button>
-        <button class="danger" onclick={ondelete} disabled={busy}>Delete Now</button>
-      </div>
-    {/if}
+    <div class="row">
+      <button onclick={onrestore} disabled={busy}>Restore</button>
+      <button class="danger" onclick={ondelete} disabled={busy}>Delete Now</button>
+    </div>
   </div>
   {#if waiting}
     <p class="small waiting">Changed here — waiting for the iPhone to take it.</p>
@@ -38,8 +33,6 @@
       Deleted on {date(template.deletedAt)}, {count(daysLeft(template.deletedAt), 'day')} left. After that it is deleted for good.
       {#if template.plannedFor}It was planned for {date(template.plannedFor)}.{/if}
     </p>
-  {:else if template.plannedFor || template.gym}
-    <p class="muted small">{[template.plannedFor && dayLabel(template.plannedFor), template.gym].filter(Boolean).join(' · ')}</p>
   {/if}
   {#if template.notes}<p class="notes">{template.notes}</p>{/if}
   <ul>

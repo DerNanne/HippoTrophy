@@ -118,6 +118,27 @@ struct DocumentApplierTests {
         try Self.expect(try Self.read(context), is: document)
     }
 
+    /// What the web app makes of the sample with every edit it knows
+    /// (`web/client/test/export.test.ts`): applied over the sample or to a
+    /// new installation, it reads as it was written. If it did not, the
+    /// iPhone would take the difference for a change of its own.
+    @Test(arguments: [true, false])
+    func aDocumentEditedInTheWebAppReadsAsItIs(overTheSample: Bool) throws {
+        let data = try Data(contentsOf: WebExportTests.folder.appending(path: "web-edited-document.json"))
+        let edited = try SyncDocument.read(from: data)
+        let context = overTheSample ? try WebExport.store() : try Self.newStore()
+
+        let report = try Self.apply(edited, from: try Self.read(context), in: context, photos: try Self.photos())
+
+        #expect(report == DocumentApplier.Report())
+        var expected = edited
+        // The catalog is the app's own, as above, and the stamps are kept
+        // beside the store, not in it.
+        expected.catalog = try Self.read(context).catalog
+        expected.stamps = SyncDocument().stamps
+        try Self.expect(try Self.read(context), is: expected)
+    }
+
     // MARK: Only what differs
 
     /// The store already holds the document: told to write all of it,

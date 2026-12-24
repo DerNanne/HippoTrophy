@@ -43,6 +43,15 @@ here and tests its own code against them (`npm test` in `web/client/`).
   catalog exercise, into an own one with a field more, and into one that
   takes a field over.
 
+- `coverage-timed-sets.json` — the sets of the store that were timed with the
+  clock, each with a range of durations typed into it, or none: the heart rate
+  the set then says (`heartRate`) and the one its clock notes for itself
+  (`noted`), as `TimedSet.measure` has it. `typed` is a heart rate put in by
+  hand before. The web app averages the same way when a duration
+  is corrected there.
+- `planned-expiry.json` — planned workouts and a day each: whether, and as of
+  when, the app has moved them to Recently Deleted by then.
+
 - `merge/` — the merge of two versions of a document, a file a case: the
   document both began with (`base`), this device's (`own`), the server's
   (`server`), and what `DocumentMerge` makes of the three — the `result` and
@@ -52,6 +61,14 @@ here and tests its own code against them (`npm test` in `web/client/`).
   template, d a workout, f an entry or a set). The web app's `mergeDocuments`
   has to make the same of every file. `everyMergeFileIsACase` fails when a
   file is left behind whose case is gone.
+
+One file goes the other way:
+
+- `web-edited-document.json` — `coverage-document.json` after every kind of
+  edit the web app knows, written by `web/client/test/export.test.ts`. The
+  app's `DocumentApplierTests` applies it and has to read the same document
+  again: what it read differently, it would send on as a change of its own.
+  Written anew with `WRITE_WEB_EXPORT=1 npm test -- export` in `web/client/`.
 
 `exportIsCurrent` fails when the app counts or draws differently from these
 files. If the change is meant, write them anew, and bring the web app along

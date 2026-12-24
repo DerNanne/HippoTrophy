@@ -50,7 +50,7 @@
     </div>
   </div>
   {#if !exercise}
-    <p class="warning small">⚠️ This exercise is not in the backup. Its sets can be changed, new ones copy the last.</p>
+    <p class="warning small">⚠️ This exercise is no longer in your list. Its sets can be changed, new ones copy the last.</p>
   {/if}
 
   <div class="texts">

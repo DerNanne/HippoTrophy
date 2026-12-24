@@ -1,24 +1,26 @@
 <script lang="ts">
   import type { BackupFile } from '../lib/backup'
-  import type { Loaded } from '../lib/load'
-  import type { SyncOperation, SyncTemplate } from '../lib/sync'
+  import { afterSaving, type Loaded } from '../lib/load'
+  import type { SyncTemplate } from '../lib/sync'
   import { idKey, inOrder, touched, type InboxState, type Plan } from '../lib/inbox'
   import { newTemplate } from '../lib/editing'
-  import { leave, save as saveFile, saving } from '../lib/saving.svelte'
+  import { leave, saving, type Save } from '../lib/saving.svelte'
   import { count } from '../lib/format'
   import { go, href } from '../lib/route.svelte'
   import InboxPanel from '../components/InboxPanel.svelte'
   import SessionEditor from '../components/SessionEditor.svelte'
   import TemplateCard from '../components/TemplateCard.svelte'
+  import SaveProblem from '../components/SaveProblem.svelte'
   import { dayLabel, plannedByDay, plannedCopy } from '../lib/planning'
   import { daysLeft, deleted, restored, trashDays } from '../lib/trash'
 
   /**
-   * The backup is what the iPhone had at its last upload; what the web app saved
-   * since waits in the inbox. The page shows the templates as the iPhone
-   * will have them once it takes those, and every new change builds on that.
+   * On Apache the backup is what the iPhone had at its last upload; what the
+   * web app saved since waits in the inbox. The page shows the templates as
+   * the iPhone will have them once it takes those, and every new change
+   * builds on that. On the sync server nothing waits.
    */
-  let { data, file, planned, backup, selected, reload, refreshInbox }: {
+  let { data, file, planned, backup, selected, save, reload, refreshInbox }: {
     data: Loaded
     /** The backup with what waits applied. */
     file: BackupFile
@@ -26,6 +28,7 @@
     /** The backup's own state, before what waits. */
     backup: InboxState
     selected?: string
+    save: Save
     reload: () => Promise<void>
     refreshInbox: () => Promise<void>
   } = $props()
@@ -40,7 +43,7 @@
   const trash = $derived(all.filter((t) => t.deletedAt).sort((a, b) => b.deletedAt!.localeCompare(a.deletedAt!) || a.name.localeCompare(b.name)))
 
   let fresh = $state.raw<SyncTemplate | undefined>()
-  const isNew = $derived(!data.readOnly && selected === 'new')
+  const isNew = $derived(selected === 'new')
   const picked = $derived(isNew ? undefined : all.find((t) => idKey(t.id) === idKey(selected ?? '')))
   /** Opened with the trash can; a link to a deleted template opens it too. */
   let trashOpen = $state(false)
@@ -64,28 +67,20 @@
     go({ page: 'templates', id: 'new' })
   }
 
-  async function save(operations: SyncOperation[], then?: () => void) {
-    if (await saveFile(data.user, operations, refreshInbox)) then?.()
-  }
-
-  function onsave(next: SyncTemplate) {
+  async function onsave(next: SyncTemplate) {
     const base = effective.templates.get(idKey(next.id))
-    save([base ? { op: 'putTemplate', template: next, base } : { op: 'putTemplate', template: next }], () => {
-      if (isNew) {
-        saving.dirty = false
-        go({ page: 'templates', id: next.id })
-      }
-    })
+    if (!(await save([base ? { op: 'putTemplate', template: next, base } : { op: 'putTemplate', template: next }])) || !isNew) return
+    saving.dirty = false
+    go({ page: 'templates', id: next.id })
   }
 
-  function ondelete() {
+  async function ondelete() {
     const base = template && effective.templates.get(idKey(template.id))
     if (!base || !confirm(`Delete "${base.name || 'Template'}"? You can restore it for ${trashDays} days. After that it is deleted for good.`)) return
-    save([{ op: 'putTemplate', template: deleted(base), base }], () => {
-      saving.dirty = false
-      trashOpen = false
-      go({ page: 'templates' })
-    })
+    if (!(await save([{ op: 'putTemplate', template: deleted(base), base }]))) return
+    saving.dirty = false
+    trashOpen = false
+    go({ page: 'templates' })
   }
 
   // MARK: Recently Deleted
@@ -98,26 +93,25 @@
   }
 
   /** Back on the shelf, first in line as in the app. */
-  function onrestore() {
+  async function onrestore() {
     const base = template && effective.templates.get(idKey(template.id))
     if (!base) return
     const id = idKey(base.id)
-    save([
+    const saved = await save([
       { op: 'putTemplate', template: restored(base), base },
       { op: 'orderTemplates', ids: [id, ...effective.order.filter((other) => other !== id)] },
-    ], () => {
-      trashOpen = false
-      go({ page: 'templates', id: base.id })
-    })
+    ])
+    if (!saved) return
+    trashOpen = false
+    go({ page: 'templates', id: base.id })
   }
 
-  function deleteForGood(templates: SyncTemplate[]) {
+  async function deleteForGood(templates: SyncTemplate[]) {
     const what = templates.length === 1 ? `"${templates[0]!.name || 'Template'}"` : count(templates.length, 'template')
     if (!confirm(`Delete ${what} for good? This cannot be undone. Workouts started from ${templates.length === 1 ? 'it' : 'them'} stay as they are.`)) return
-    save(templates.map((base) => ({ op: 'deleteTemplate', id: base.id, base })), () => {
-      trashOpen = true
-      go({ page: 'templates' })
-    })
+    if (!(await save(templates.map((base) => ({ op: 'deleteTemplate', id: base.id, base }))))) return
+    trashOpen = true
+    go({ page: 'templates' })
   }
 
   // MARK: The order
@@ -134,13 +128,13 @@
   }
 
   /** The kept templates in their new order, in the places they had; deleted and planned ones stay where they are. */
-  function saveOrder() {
+  async function saveOrder() {
     if (!ordering) return
     const moved = ordering.map((t) => idKey(t.id))
     const places = new Set(moved)
     let k = 0
     const ids = effective.order.map((id) => (places.has(id) ? moved[k++]! : id))
-    save([{ op: 'orderTemplates', ids }], () => (ordering = undefined))
+    if (await save([{ op: 'orderTemplates', ids }])) ordering = undefined
   }
 
   function exercises(t: SyncTemplate): string {
@@ -157,16 +151,14 @@
         <h3>{inTrash ? 'Recently Deleted' : 'Templates'}</h3>
         <div class="row">
           {#if inTrash}
-            {#if !data.readOnly}<button class="danger" onclick={() => deleteForGood(trash)} disabled={busy}>Delete All</button>{/if}
+            <button class="danger" onclick={() => deleteForGood(trash)} disabled={busy}>Delete All</button>
             <button onclick={() => openTrash(false)}>Done</button>
           {:else if ordering}
             <button onclick={() => (ordering = undefined)} disabled={busy}>Cancel</button>
             <button class="primary" onclick={saveOrder} disabled={busy}>Save Order</button>
           {:else}
-            {#if !data.readOnly}
-              <button onclick={() => (ordering = kept)} disabled={busy || kept.length < 2 || saving.dirty}>Reorder</button>
-              <a class="button" href={href({ page: 'templates', id: 'new' })} onclick={startNew}>New</a>
-            {/if}
+            <button onclick={() => (ordering = kept)} disabled={busy || kept.length < 2 || saving.dirty}>Reorder</button>
+            <a class="button" href={href({ page: 'templates', id: 'new' })} onclick={startNew}>New</a>
             {#if trash.length}
               <button class="icon" onclick={() => openTrash(true)} title="Recently Deleted" aria-label="Recently Deleted">
                 <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -219,11 +211,10 @@
   </aside>
 
   <div class="stack">
-    {#if saving.problem}<div class="card small">⚠️ {saving.problem}</div>{/if}
-    {#if template && (template.deletedAt || data.readOnly)}
+    <SaveProblem />
+    {#if template?.deletedAt}
       <TemplateCard
         {template}
-        readOnly={data.readOnly}
         waiting={changed.has(idKey(template.id))}
         {busy}
         {onrestore}
@@ -237,6 +228,7 @@
         {file}
         waiting={changed.has(idKey(template.id))}
         {busy}
+        hint={afterSaving(data)}
         bind:dirty={saving.dirty}
         onsave={(next) => onsave(next as SyncTemplate)}
         {onplan}

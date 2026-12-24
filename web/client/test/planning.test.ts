@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
-import { dayLabel, onDay, plannedByDay, plannedCopy } from '../src/lib/planning'
+import { dayLabel, onDay, plannedByDay, plannedCopy, tidied } from '../src/lib/planning'
 import type { SyncTemplate } from '../src/lib/sync'
+import { emptyDocument } from './documents'
 
 // The app's `PlannedWorkoutsTests`, as far as the web app does the same.
 
@@ -18,6 +19,12 @@ test('a planned copy is another template for today, and the day can go again', (
   expect(copy.id).not.toBe(legs.id)
   expect(onDay(copy, undefined)).toEqual({ ...legs, id: copy.id })
   expect(onDay(legs, '2026-10-28T00:00:00Z').plannedFor).toBe('2026-10-28T00:00:00Z')
+})
+
+test('one that is in Recently Deleted already keeps the day it went there', () => {
+  const document = emptyDocument()
+  document.templates.t = { name: 'Legs', notes: '', plannedFor: '2026-10-03', deletedAt: '2026-10-05T09:00:00Z', exercises: [] }
+  expect(tidied(document, new Date('2026-12-01T09:00:00Z'), 'utc')).toBe(document)
 })
 
 test('says the day as the badge in the app does', () => {

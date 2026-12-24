@@ -35,6 +35,8 @@ export interface SyncValue {
 }
 
 export interface SyncSet {
+  /** Which set of the document it is; for the page alone, never sent to the inbox. */
+  id?: string
   side: string
   effort?: number
   supersetPosition?: number
@@ -44,6 +46,9 @@ export interface SyncSet {
 }
 
 export interface SyncEntry {
+  /** Which entry of the document it is, and which own exercise that is of; for the page alone, as with a set. */
+  id?: string
+  own?: string
   exercise: string
   catalogKey?: string
   notes: string
@@ -136,6 +141,8 @@ function defined<T extends object>(value: T): T {
 
 function syncEntry(entry: EntryRecord): SyncEntry {
   return defined({
+    id: entry.id,
+    own: entry.own,
     exercise: entry.exercise,
     catalogKey: entry.catalogKey,
     notes: entry.notes,
@@ -148,6 +155,7 @@ function syncEntry(entry: EntryRecord): SyncEntry {
     startSide: entry.startSide,
     sets: entry.sets.map((set) =>
       defined({
+        id: set.id,
         side: set.side,
         effort: set.effort,
         supersetPosition: set.supersetPosition,
@@ -205,10 +213,19 @@ export function syncDate(date: Date): string {
   return date.toISOString().replace(/\.\d+Z$/, 'Z')
 }
 
+/** What the page knows of an entry or a set and the format does not. */
+function withoutIds(key: string, value: unknown): unknown {
+  if (key !== 'exercises' && key !== 'sets') return value
+  return (value as (SyncEntry | SyncSet)[]).map(({ id: _, ...rest }) => {
+    if ('own' in rest) delete rest.own
+    return rest
+  })
+}
+
 /** A file for the inbox: named by the time it was made, so the app takes them in order. */
 export function inboxFile(operations: SyncOperation[], now = new Date()): { name: string; body: string } {
   const stamp = syncDate(now)
   const file: InboxFile = { syncFormat, createdAt: stamp, operations }
   const id = crypto.randomUUID().slice(0, 8)
-  return { name: `${stamp.replace(/:/g, '-')}-${id}.json`, body: JSON.stringify(file) }
+  return { name: `${stamp.replace(/:/g, '-')}-${id}.json`, body: JSON.stringify(file, withoutIds) }
 }

@@ -95,6 +95,10 @@ export interface TemplateRecord {
 }
 
 export interface EntryRecord {
+  /** Which entry of the document this is, in the view of one; a backup says neither this nor the next. */
+  id?: string
+  /** The own exercise it is of, by its id. */
+  own?: string
   exercise: string
   catalogKey?: string
   notes: string
@@ -109,6 +113,8 @@ export interface EntryRecord {
 }
 
 export interface SetRecord {
+  /** Which set of the document this is, in the view of one; never in a backup. */
+  id?: string
   side: string
   effort?: number
   supersetPosition?: number

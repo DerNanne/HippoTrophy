@@ -8,7 +8,7 @@ import {
   type WorkoutRecord,
 } from './backup'
 import type { Zone } from './calendar'
-import { DocumentError, type Entry, type LoggedSet, type Photo, type SyncDocument, type Template } from './document'
+import { DocumentError, type Entry, type Photo, type SyncDocument, type Template } from './document'
 import { syncDate } from './sync'
 
 /**
@@ -24,6 +24,10 @@ import { syncDate } from './sync'
  * What a backup has and a document has not, the view decides: exercises
  * stand by name (their order is nowhere shown), a photo is called by its
  * hash, a planned day begins where `zone` is at home.
+ *
+ * And what a document has and a backup has not, the view keeps on entries
+ * and sets: their ids, by which a change made here finds its way back
+ * (`applying.ts`).
  */
 export function backupView(document: SyncDocument, at: Date = new Date(), zone: Zone = 'local'): BackupFile {
   const settings = document.catalogSettings
@@ -123,6 +127,8 @@ function entryRecords(entries: Entry[], document: SyncDocument): EntryRecord[] {
   return entries.map((entry) => {
     if (entry.superset && !supersets.has(entry.superset)) supersets.set(entry.superset, supersets.size + 1)
     return clean<EntryRecord>({
+      id: entry.id,
+      own: entry.exercise.own,
       exercise: exerciseName(entry, document),
       catalogKey: entry.exercise.catalog,
       notes: entry.notes,
@@ -133,7 +139,7 @@ function entryRecords(entries: Entry[], document: SyncDocument): EntryRecord[] {
       supersetGroup: entry.superset ? supersets.get(entry.superset) : undefined,
       machine: entry.machine ? document.machines[entry.machine]?.name : undefined,
       startSide: entry.startSide,
-      sets: entry.sets.map(setRecord),
+      sets: entry.sets.map((set) => clean<SetRecord>(set)),
     })
   })
 }
@@ -145,10 +151,6 @@ function exerciseName(entry: Entry, document: SyncDocument): string {
     throw new DocumentError(`The entry ${entry.id} names no exercise and its own exercise is not there.`, 'inconsistent')
   }
   return own.name
-}
-
-function setRecord({ id: _, ...set }: LoggedSet): SetRecord {
-  return clean<SetRecord>(set)
 }
 
 /** The moment a planned day begins, where `zone` is at home. */

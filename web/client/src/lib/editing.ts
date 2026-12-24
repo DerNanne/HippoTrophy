@@ -19,6 +19,14 @@ export function newId(): string {
   return crypto.randomUUID().toUpperCase()
 }
 
+/**
+ * For an entry or a set, small as in the document. Given when it is made and
+ * not when it is saved: a save sent again is the same entries again.
+ */
+export function newPartId(): string {
+  return crypto.randomUUID()
+}
+
 export function newTemplate(name: string): SyncTemplate {
   return { id: newId(), name, notes: '', exercises: [] }
 }
@@ -103,13 +111,14 @@ export function newEntry(exercise: ExerciseRecord, file: BackupFile, done = fals
   const effortScale = logged[0]?.entry.effortScale ?? 'off'
   const sides = mode === 'perSide' ? ['left', 'right'] : ['both']
   const entry: SyncEntry = {
+    id: newPartId(),
     exercise: exercise.name,
     notes: '',
     instructions: '',
     mode,
     assistance,
     effortScale,
-    sets: sides.map((side) => ({ side, done, values: loggedValues(emptyValues(exercise), assistance) })),
+    sets: sides.map((side) => ({ id: newPartId(), side, done, values: loggedValues(emptyValues(exercise), assistance) })),
   }
   if (exercise.catalogKey != null) entry.catalogKey = exercise.catalogKey
   return entry
@@ -151,7 +160,7 @@ export function addSet(entry: SyncEntry, exercise: ExerciseRecord | undefined, d
       : exercise
         ? loggedValues(emptyValues(exercise), entry.assistance)
         : (fallback?.values ?? []).map(({ key, label, type }) => ({ key, label, type }))
-    const set: SyncSet = { side, done, values }
+    const set: SyncSet = { id: newPartId(), side, done, values }
     if (last?.effort != null) set.effort = last.effort
     if (chosenOrder) set.sideOrder = Math.max(0, ...next.sets.map((s) => s.sideOrder ?? 0)) + 1
     next.sets.push(set)

@@ -1,15 +1,13 @@
-import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
 import { backupView, photoName } from '../src/lib/backupView'
-import type { SyncDocument } from '../src/lib/document'
 import { photoOf, type Loaded } from '../src/lib/load'
 import { Page } from '../src/lib/page.svelte'
+import { tidied } from '../src/lib/planning'
 import { Server } from '../src/lib/server'
+import { sample } from './documents'
 import { browser, syncServer } from './syncServer'
 
 /** The page on the sync server, from the sign-in to what the tabs show — against the server itself. */
-const sample = () => JSON.parse(readFileSync(new URL('../../../export/coverage-document.json', import.meta.url), 'utf8')) as SyncDocument
-
 const noBackup = () => Promise.reject(new Error('looked for a backup'))
 
 async function bench(change: Parameters<typeof syncServer>[0] = {}) {
@@ -36,11 +34,11 @@ describe('signing in', () => {
     expect(page).toMatchObject({ asksToSignIn: true, data: undefined, user: undefined, problem: undefined, loading: false })
   })
 
-  test('shows the document as the backup it would be, to read only', async () => {
+  test('shows the document as the backup it would be', async () => {
     const { page } = await signedIn()
     const { file } = page.data!
-    expect(file).toEqual(backupView(sample(), new Date(file.exportedAt)))
-    expect(page.data).toMatchObject({ user: 'alex', readOnly: true, inbox: { waiting: [], conflicts: [] } })
+    expect(file).toEqual(backupView(tidied(sample()), new Date(file.exportedAt)))
+    expect(page.data).toMatchObject({ user: 'alex', inbox: { waiting: [], conflicts: [] } })
     expect(page).toMatchObject({ asksToSignIn: false, user: 'alex', problem: undefined })
   })
 
@@ -301,7 +299,7 @@ describe('what there is to read', () => {
 })
 
 describe('on Apache', () => {
-  const backup: Loaded = { user: 'alex', file: { formatVersion: 31, exportedAt: '2026-01-01T00:00:00Z' }, photos: new Map(), inbox: { waiting: [], conflicts: [] }, readOnly: false }
+  const backup: Loaded = { user: 'alex', file: { formatVersion: 31, exportedAt: '2026-01-01T00:00:00Z' }, photos: new Map(), inbox: { waiting: [], conflicts: [] } }
   /** What stands in for Apache: it knows nothing under /api. */
   const answering = (status: number, body = '') => {
     const asked: string[] = []

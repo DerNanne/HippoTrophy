@@ -13,9 +13,7 @@ export interface Loaded {
   photos: Map<string, Uint8Array>
   /** What the web app left for the iPhone, and what the iPhone could not apply. */
   inbox: Inbox
-  /** Nothing here changes anything yet: there is no way to write to the sync server. */
-  readOnly: boolean
-  /** From the sync server: the revision this is, and when somebody last changed something. */
+  /** From the sync server, where a save is in at once and nothing waits for the iPhone: the revision this is, and when somebody last changed something. */
   synced?: { revision: string; changedAt?: string; photoAddress: (name: string) => string }
 }
 
@@ -24,13 +22,17 @@ export function photoOf(data: Loaded, name: string): Uint8Array | string | undef
   return data.synced ? data.synced.photoAddress(name) : data.photos.get(name)
 }
 
+/** What becomes of a save, for beside the button. */
+export function afterSaving(data: Loaded): string {
+  return data.synced ? 'Your other devices have it the next time they sync.' : 'Saved changes wait on the server until the iPhone takes them.'
+}
+
 export function fromDocument(document: SyncDocument, revision: string, user: string, server: Server): Loaded {
   return {
     user,
     file: backupView(document),
     photos: new Map(),
     inbox: { waiting: [], conflicts: [] },
-    readOnly: true,
     synced: { revision, changedAt: lastChange(document), photoAddress: (name) => server.photoAddress(photoHash(name)) },
   }
 }
@@ -58,5 +60,5 @@ export async function loadBackup(): Promise<Loaded> {
   }
   if (!response.ok) throw new LoadError(`The server answered with error ${response.status}.`)
   const { file, photos } = readBackup(new Uint8Array(await response.arrayBuffer()))
-  return { user, file, photos, inbox: await loadInbox(user), readOnly: false }
+  return { user, file, photos, inbox: await loadInbox(user) }
 }

@@ -46,7 +46,7 @@ describe('sets', () => {
     const bench = push.exercises[0]!
     const more = addSet(bench, exercise('Barbell Bench Press'))
     expect(more.sets.length).toBe(bench.sets.length + 1)
-    expect(more.sets.at(-1)).toEqual({ ...bench.sets.at(-1)!, done: false })
+    expect(more.sets.at(-1)).toEqual({ ...bench.sets.at(-1)!, id: more.sets.at(-1)!.id, done: false })
     expect(bench.sets.length).toBe(4)
   })
 
@@ -58,7 +58,7 @@ describe('sets', () => {
 
   test('an empty entry starts from the exercise\'s fields', () => {
     const empty: SyncEntry = { ...push.exercises[0]!, sets: [] }
-    expect(addSet(empty, exercise('Barbell Bench Press')).sets).toEqual([{ side: 'both', done: false, values: [
+    expect(addSet(empty, exercise('Barbell Bench Press')).sets).toEqual([{ id: expect.any(String), side: 'both', done: false, values: [
       { key: exercise('Barbell Bench Press').fields[0]!.key, label: 'Weight', type: 'weight' },
       { key: exercise('Barbell Bench Press').fields[1]!.key, label: 'Reps', type: 'reps' },
     ] }])

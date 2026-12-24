@@ -1,22 +1,23 @@
-import { send } from './dav'
+import { problemLine } from './problem'
 import type { SyncOperation } from './sync'
 
+/** What a page that edits calls with one save; false when it did not get through. */
+export type Save = (operations: SyncOperation[]) => Promise<boolean>
+
 /**
- * Saving from a page that edits: one save is one file in the inbox, then
- * the inbox is read again so the page shows it waiting. And the guard for
- * what is typed and not saved — one editor is open at a time, so one flag.
+ * Saving from a page that edits, whichever server it goes to, and the guard
+ * for what is typed and not saved — one editor is open at a time, so one flag.
  */
 export const saving = $state({ busy: false, problem: undefined as string | undefined, dirty: false })
 
-export async function save(user: string, operations: SyncOperation[], refreshInbox: () => Promise<void>): Promise<boolean> {
+/** Says what goes wrong with a save, and that one is on its way. False too when somebody called it off. */
+export async function save(work: () => Promise<boolean>): Promise<boolean> {
   saving.busy = true
   saving.problem = undefined
   try {
-    await send(user, operations)
-    await refreshInbox()
-    return true
+    return await work()
   } catch (error) {
-    saving.problem = error instanceof Error ? error.message : String(error)
+    saving.problem = problemLine(error)
     return false
   } finally {
     saving.busy = false
