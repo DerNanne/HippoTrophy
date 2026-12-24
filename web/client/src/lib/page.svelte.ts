@@ -103,9 +103,10 @@ export class Page {
   }
 
   /**
-   * On the sync server: brings a save into the document on the server, and shows what that is
-   * then, with what others did meanwhile. False when somebody called it off;
-   * throws what went wrong, with the page as it was.
+   * On the sync server: brings a save into the document there, and shows
+   * what that is then, with what others did meanwhile. False when somebody
+   * called it off or has to sign in again first; throws what went wrong.
+   * Either way the page stays as it was.
    */
   async save(operations: SyncOperation[]): Promise<boolean> {
     const held = this.held
@@ -113,6 +114,7 @@ export class Page {
     const [turn, user] = [++this.turn, this.data.user]
     this.loading = false
     this.saving = true
+    this.signInAgain = false
     this.note = undefined
     try {
       const change = edited(held.document, $state.snapshot(operations) as SyncOperation[], { idFor: (record) => this.idFor(record) })
@@ -124,7 +126,7 @@ export class Page {
           return false
         case 'signedOut':
           this.signInAgain = true
-          throw new Error('You are signed out. Sign in again, then save.')
+          return false
         case 'written':
           this.made.clear()
           this.show(written.held, user)

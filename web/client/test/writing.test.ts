@@ -390,7 +390,7 @@ describe('when it does not get through', () => {
     const before = page.data
     state.dirty = true
     await server.app.accounts.setPassword('alex', 'another horse')
-    await expect(page.save([put(base, { notes: 'x' })])).rejects.toThrow('signed out')
+    expect(await page.save([put(base, { notes: 'x' })])).toBe(false)
     expect(page).toMatchObject({ signInAgain: true, asksToSignIn: false, user: 'alex' })
     expect(await page.signIn('alex', 'wrong')).toBe('The server did not accept the user name or password.')
     expect(page.signInAgain).toBe(true)

@@ -13,7 +13,7 @@
 <!-- Escape calls it off, like Cancel. -->
 <dialog bind:this={dialog} oncancel={(event) => { event.preventDefault(); question.answer() }} aria-labelledby="clash-title">
   <div class="stack">
-    <h2 id="clash-title">⚠️ Changed on Another Device Too</h2>
+    <h2 id="clash-title">⚠️ {texts.title}</h2>
     {#each question.clashes as clash (clash.record)}
       <p>{clashText(clash)}</p>
     {/each}

@@ -31,12 +31,13 @@
     </label>
   {:else}
     <h2>⚠️ You Are Signed Out</h2>
-    <p class="small">What you changed below is still there. Sign in again as {again}, then save it.</p>
+    <p class="small">Nothing was saved, and what you typed is still there. Sign in again as {again}, then try again.</p>
     <input class="hidden" value={again} name="username" autocomplete="username" readonly tabindex="-1" aria-hidden="true" />
   {/if}
   <label>
     <span class="muted small">Password</span>
-    <input bind:value={password} name="password" type="password" autocomplete="current-password" required />
+    <!-- svelte-ignore a11y_autofocus — brings it into view from far down an editor -->
+    <input bind:value={password} name="password" type="password" autocomplete="current-password" required autofocus={again !== undefined} />
   </label>
   {#if refusal}<p class="small" role="alert">⚠️ {refusal}</p>{/if}
   <button class="primary" disabled={busy}>{busy ? 'Signing In…' : 'Sign In'}</button>

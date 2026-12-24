@@ -155,9 +155,9 @@ export function clashText({ title, here, there, deleted }: Clash): string {
   }
 }
 
-/** What the two buttons say. */
-export function choiceTexts(clashes: Clash[]): Record<Choice, string> {
-  if (clashes.every((clash) => clash.deleted === 'here')) return { mine: 'Delete Anyway', theirs: 'Don’t Delete' }
-  if (clashes.every((clash) => clash.deleted === 'there')) return { mine: 'Keep It', theirs: 'Delete It Here Too' }
-  return { mine: 'Keep My Version', theirs: 'Use the Other Version' }
+/** What the question is headed, and what its two buttons say. */
+export function choiceTexts(clashes: Clash[]): Record<Choice | 'title', string> {
+  if (clashes.every((clash) => clash.deleted === 'here')) return { title: 'Changed on Another Device', mine: 'Delete Anyway', theirs: 'Don’t Delete' }
+  if (clashes.every((clash) => clash.deleted === 'there')) return { title: 'Deleted on Another Device', mine: 'Keep It', theirs: 'Delete It Here Too' }
+  return { title: 'Changed on Another Device Too', mine: 'Keep My Version', theirs: 'Use the Other Version' }
 }

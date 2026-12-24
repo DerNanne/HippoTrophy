@@ -95,7 +95,7 @@ function everyEdit(): SyncDocument {
   // A trained workout: its head, a duration corrected, a tick taken back, sets and exercises more and fewer.
   const push = workout('Push A')
   const timed = push.exercises.findIndex((e) => e.sets.some((s) => s.values.some((v) => v.type === 'heartRate')))
-  let next = { ...push, name: 'Push, corrected', notes: 'Shorter on the bike.', durationSeconds: 3300, gym: [...state().gyms.values()][0]!.name }
+  let next: SyncWorkout = { ...push, name: 'Push, corrected', notes: 'Shorter on the bike.', durationSeconds: 3300, gym: [...state().gyms.values()][0]!.name }
   next = entry(next, timed, (e) => setValue(e, 0, 0, { number: 30 })) as SyncWorkout
   const plain = next.exercises.findIndex((e, i) => i !== timed && e.supersetGroup == null && e.sets.length > 1)
   next = entry(next, plain, (e) => addSet(setDone(removeSet(e, 0), 0, false), exerciseOf(e, file()), true)) as SyncWorkout

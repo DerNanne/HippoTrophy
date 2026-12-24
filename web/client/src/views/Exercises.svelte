@@ -15,6 +15,7 @@
   import ExerciseEditor from '../components/ExerciseEditor.svelte'
   import MergeEditor from '../components/MergeEditor.svelte'
   import ExerciseTile from '../components/ExerciseTile.svelte'
+  import SaveProblem from '../components/SaveProblem.svelte'
   import {
     apply, categoryOptions, categoryTints, isNarrowed, mainMuscles, muscleFilterName, muscleOptions, offersOnlyOwn, type Filter, type MuscleFilter,
   } from '../lib/browsing'
@@ -185,7 +186,7 @@
 
   {#if isNew || (ownRecord && editing === exercise?.id)}
     <div class="stack">
-      {#if saving.problem}<div class="card small">⚠️ {saving.problem}</div>{/if}
+      <SaveProblem />
       {#if !isNew}<a href={href({ page: 'exercises', identity: exercise!.id })} onclick={stopEditing} class="back small">← Back to the exercise</a>{/if}
       {#if isNew && !fresh}
         <p class="muted">Pick <a href={href({ page: 'exercises', identity: 'new' })} onclick={startNew}>New</a> again to make an exercise.</p>
@@ -205,7 +206,7 @@
     </div>
   {:else if ownRecord && merging === exercise?.id}
     <div class="stack">
-      {#if saving.problem}<div class="card small">⚠️ {saving.problem}</div>{/if}
+      <SaveProblem />
       <MergeEditor
         source={ownRecord}
         inbox={effective}

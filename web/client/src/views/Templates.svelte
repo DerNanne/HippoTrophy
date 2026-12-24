@@ -10,6 +10,7 @@
   import InboxPanel from '../components/InboxPanel.svelte'
   import SessionEditor from '../components/SessionEditor.svelte'
   import TemplateCard from '../components/TemplateCard.svelte'
+  import SaveProblem from '../components/SaveProblem.svelte'
   import { dayLabel, plannedByDay, plannedCopy } from '../lib/planning'
   import { daysLeft, deleted, restored, trashDays } from '../lib/trash'
 
@@ -210,7 +211,7 @@
   </aside>
 
   <div class="stack">
-    {#if saving.problem}<div class="card small">⚠️ {saving.problem}</div>{/if}
+    <SaveProblem />
     {#if template?.deletedAt}
       <TemplateCard
         {template}

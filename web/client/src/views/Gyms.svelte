@@ -7,6 +7,7 @@
   import { leave, saving, type Save } from '../lib/saving.svelte'
   import { go, href } from '../lib/route.svelte'
   import InboxPanel from '../components/InboxPanel.svelte'
+  import SaveProblem from '../components/SaveProblem.svelte'
 
   /**
    * The gyms and the machines standing in them, with what still waits for
@@ -135,7 +136,7 @@
   </aside>
 
   <div class="stack">
-    {#if saving.problem}<div class="card small">⚠️ {saving.problem}</div>{/if}
+    <SaveProblem />
     {#if isNew || gym || machine}
       <article class="card stack">
         <div class="spread">

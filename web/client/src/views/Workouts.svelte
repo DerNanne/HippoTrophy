@@ -14,6 +14,7 @@
   import { settings } from '../lib/settings.svelte'
   import InboxPanel from '../components/InboxPanel.svelte'
   import SessionEditor from '../components/SessionEditor.svelte'
+  import SaveProblem from '../components/SaveProblem.svelte'
 
   /** The workouts, with what still waits for the iPhone, each to read, change or delete; new ones logged afterwards. */
   let { data, file, planned, backup, selected, save, reload, refreshInbox }: {
@@ -138,7 +139,7 @@
 
   {#if isNew || (workout && editing === workout.id)}
     <div class="stack">
-      {#if saving.problem}<div class="card small">⚠️ {saving.problem}</div>{/if}
+      <SaveProblem />
       {#if !isNew}<a href={href({ page: 'workouts', id: workout!.id })} onclick={stopEditing} class="back small">← Back to the workout</a>{/if}
       {#if isNew && !fresh}
         <p class="muted">Pick <a href={href({ page: 'workouts', id: 'new' })} onclick={startNew}>New</a> again to log a workout.</p>
