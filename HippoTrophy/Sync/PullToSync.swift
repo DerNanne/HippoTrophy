@@ -80,10 +80,11 @@ final class PullToSync {
     private(set) var stage = PullStage.idle
 
     /// A server at home answers before the wheel has turned once: it would be
-    /// gone before anybody saw that something happened.
-    static let leastTurning = Duration.seconds(0.8)
+    /// gone before anybody saw that something happened. Together with
+    /// `readingTime` it stays under a second: a quick sync is to feel quick.
+    static let leastTurning = Duration.seconds(0.3)
     /// How long "Synced" can be read before the list goes back up.
-    static let readingTime = Duration.seconds(0.8)
+    static let readingTime = Duration.seconds(0.5)
     /// Until the list is back up and its words are out of sight.
     static let goingUp = Duration.seconds(0.6)
 
