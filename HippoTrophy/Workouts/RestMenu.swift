@@ -37,6 +37,8 @@ struct RestMenu: View {
 /// Handed down rather than through every card, because a tick is the set
 /// row's alone and the decision the editor's.
 extension EnvironmentValues {
+    /// Whether sets have a tick at all; see `TickOff`.
+    @Entry var ticksSets = true
     @Entry var setTicked: (SetEntry) -> Void = { _ in }
     /// The first of a Same Weight set's two ticks — the editor starts the
     /// rest between its sides.

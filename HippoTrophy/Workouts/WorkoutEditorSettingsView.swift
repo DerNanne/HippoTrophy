@@ -9,6 +9,7 @@ struct WorkoutEditorSettingsView: View {
     @AppStorage(SettingsKey.startWithOneSet) private var startWithOneSet = false
     @AppStorage(SettingsKey.guideThroughWorkout) private var guideThroughWorkout = true
     @AppStorage(SettingsKey.usesRestTimer) private var usesRestTimer = true
+    @AppStorage(SettingsKey.tickOff) private var tickOff = TickOff.standard
     @AppStorage(SettingsKey.timesSets) private var timesSets = true
     @AppStorage(SettingsKey.defaultRestSeconds) private var defaultRestSeconds = RestDuration.defaultSeconds
     @AppStorage(SettingsKey.betweenSidesRestSeconds) private var betweenSidesRestSeconds = RestDuration.defaultBetweenSidesSeconds
@@ -24,12 +25,14 @@ struct WorkoutEditorSettingsView: View {
                 startWithOneSet: $startWithOneSet,
                 guideThroughWorkout: $guideThroughWorkout,
                 usesRestTimer: $usesRestTimer,
+                tickOff: $tickOff,
                 timesSets: $timesSets,
                 defaultRestSeconds: $defaultRestSeconds,
                 betweenSidesRestSeconds: $betweenSidesRestSeconds,
                 effortScale: $effortScale,
                 sideLayout: $sideLayout,
                 showsTraining: true,
+                showsTickOff: true,
                 explains: true
             )
             Section {
@@ -42,12 +45,16 @@ struct WorkoutEditorSettingsView: View {
         .onChange(of: usesRestTimer) { _, isOn in
             if !isOn { stopRest() }
         }
+        .onChange(of: tickOff) { _, tickOff in
+            if tickOff == .never { stopRest() }
+        }
     }
 
     /// A rest running when the timer is turned off goes with it — unless the
     /// workout being trained has turned its own on.
     private func stopRest() {
-        guard RunningWorkoutCenter.shared.running?.editorOverrides?.usesRestTimer != true else { return }
+        let overrides = RunningWorkoutCenter.shared.running?.editorOverrides
+        guard overrides?.tickOff ?? tickOff == .never || overrides?.usesRestTimer ?? usesRestTimer == false else { return }
         RestTimerCenter.shared.stop()
     }
 }
@@ -61,6 +68,7 @@ struct EditorSettingsSections: View {
     @Binding var startWithOneSet: Bool
     @Binding var guideThroughWorkout: Bool
     @Binding var usesRestTimer: Bool
+    @Binding var tickOff: TickOff
     @Binding var timesSets: Bool
     @Binding var defaultRestSeconds: Int
     @Binding var betweenSidesRestSeconds: Int
@@ -68,6 +76,7 @@ struct EditorSettingsSections: View {
     @Binding var sideLayout: SideLayout
     /// Whether what only happens while training is there too.
     let showsTraining: Bool
+    let showsTickOff: Bool
     /// Whether a setting says in a line under its name what it does.
     let explains: Bool
 
@@ -95,9 +104,21 @@ struct EditorSettingsSections: View {
             Toggle(isOn: $startWithOneSet) {
                 label("Start with One Set", "A new exercise comes with its first set.")
             }
+            if showsTickOff {
+                Picker(selection: $tickOff) {
+                    ForEach(TickOff.allCases) { choice in
+                        Text(choice.title).tag(choice)
+                    }
+                } label: {
+                    label("Tick Off Sets", LocalizedStringKey(tickOff.explanation))
+                }
+            }
             if showsTraining {
-                Toggle(isOn: $guideThroughWorkout) {
-                    label("Guide Through Workout", "Highlights the next set and moves you to it after a rest.")
+                // The guide and the rest go by the ticks.
+                if tickOff != .never {
+                    Toggle(isOn: $guideThroughWorkout) {
+                        label("Guide Through Workout", "Highlights the next set and moves you to it after a rest.")
+                    }
                 }
                 Toggle(isOn: $timesSets) {
                     label("Time Cardio and Isometrics", "Adds a Start button to their sets.")
@@ -118,7 +139,7 @@ struct EditorSettingsSections: View {
             }
         }
 
-        if showsTraining {
+        if showsTraining, tickOff != .never {
             Section("Rest") {
                 Toggle(isOn: $usesRestTimer) {
                     label("Rest Timer", "Off, no exercise times a rest.")

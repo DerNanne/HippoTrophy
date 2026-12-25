@@ -9,6 +9,7 @@ nonisolated struct EditorSettings: Equatable {
     var startWithOneSet: Bool
     var guideThroughWorkout: Bool
     var usesRestTimer: Bool
+    var tickOff: TickOff
     /// Whether sets of cardio and isometrics offer Start: see `SetTiming`.
     var timesSets: Bool
     var defaultRestSeconds: Int
@@ -16,6 +17,20 @@ nonisolated struct EditorSettings: Equatable {
     /// How exercises added from here on rate their sets.
     var effortScale: EffortScale
     var sideLayout: SideLayout
+
+    func ticksSets(isPlanned: Bool) -> Bool {
+        tickOff.ticksSets(isPlanned: isPlanned, usesRestTimer: usesRestTimer)
+    }
+
+    /// With what cannot work without ticks turned off where there are none:
+    /// a tick starts the rest, and the guide goes to the next set without one.
+    func inEffect(ticksSets: Bool) -> EditorSettings {
+        guard !ticksSets else { return self }
+        var settings = self
+        settings.usesRestTimer = false
+        settings.guideThroughWorkout = false
+        return settings
+    }
 
     /// The rest that a set of an exercise starts: its own, or else the
     /// default. Nil when none does — with the timer off, not even its own.
@@ -46,6 +61,7 @@ nonisolated struct EditorSettingsOverrides: Codable, Equatable {
     var startWithOneSet: Bool?
     var guideThroughWorkout: Bool?
     var usesRestTimer: Bool?
+    var tickOff: TickOff?
     var timesSets: Bool?
     var defaultRestSeconds: Int?
     var betweenSidesRestSeconds: Int?
@@ -64,6 +80,7 @@ nonisolated struct EditorSettingsOverrides: Codable, Equatable {
             startWithOneSet: startWithOneSet ?? defaults.startWithOneSet,
             guideThroughWorkout: guideThroughWorkout ?? defaults.guideThroughWorkout,
             usesRestTimer: usesRestTimer ?? defaults.usesRestTimer,
+            tickOff: tickOff ?? defaults.tickOff,
             timesSets: timesSets ?? defaults.timesSets,
             defaultRestSeconds: defaultRestSeconds ?? defaults.defaultRestSeconds,
             betweenSidesRestSeconds: betweenSidesRestSeconds ?? defaults.betweenSidesRestSeconds,

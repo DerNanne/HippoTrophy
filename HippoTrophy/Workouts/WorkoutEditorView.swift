@@ -65,6 +65,10 @@ struct WorkoutEditorView: View {
     @State private var showEditorSettings = false
     @AppStorage(SettingsKey.weightUnit) private var weightUnitRaw = WeightUnit.kilograms.rawValue
     @AppStorage(SettingsKey.usesRestTimer) private var usesRestTimer = true
+    @AppStorage(SettingsKey.tickOff) private var tickOff = TickOff.standard
+    /// Whether a workout opened again has sets kept as not done. It shows its
+    /// ticks then, whatever the setting: nothing else tells them apart.
+    @State private var openedWithOpenSets = false
     @AppStorage(SettingsKey.timesSets) private var timesSets = true
     @AppStorage(SettingsKey.defaultRestSeconds) private var defaultRest = RestDuration.defaultSeconds
     @AppStorage(SettingsKey.betweenSidesRestSeconds) private var betweenSidesRest = RestDuration.defaultBetweenSidesSeconds
@@ -102,7 +106,17 @@ struct WorkoutEditorView: View {
 
     /// What the editor goes by: Settings, and what this workout changed.
     private var settings: EditorSettings {
+        chosenSettings.inEffect(ticksSets: ticksSets)
+    }
+
+    private var chosenSettings: EditorSettings {
         editorOverrides.wrappedValue.applied(to: editorDefaults)
+    }
+
+    /// Whether the sets have a tick here; see `TickOff`.
+    private var ticksSets: Bool {
+        guard isBeingTrained else { return openedWithOpenSets || chosenSettings.ticksSets(isPlanned: false) }
+        return chosenSettings.ticksSets(isPlanned: runningWorkout.running?.startedEmpty != true)
     }
 
     private var editorDefaults: EditorSettings {
@@ -113,6 +127,7 @@ struct WorkoutEditorView: View {
             startWithOneSet: startWithOneSet,
             guideThroughWorkout: guideThroughWorkout,
             usesRestTimer: usesRestTimer,
+            tickOff: tickOff,
             timesSets: timesSets,
             defaultRestSeconds: defaultRest,
             betweenSidesRestSeconds: betweenSidesRest,
@@ -583,6 +598,7 @@ struct WorkoutEditorView: View {
                 }
             }
             .environment(\.setFieldFocus, guides ? $focusedField : nil)
+            .environment(\.ticksSets, ticksSets)
             .environment(\.setTicked, startRest(after:))
             .environment(\.clockStart, clockStart)
             .environment(\.setSideTicked, startRestBetweenSides(of:))
@@ -682,7 +698,7 @@ struct WorkoutEditorView: View {
 
             }
             .sheet(isPresented: $showEditorSettings) {
-                EditorSettingsSheet(overrides: editorOverrides, defaults: editorDefaults, isBeingTrained: isBeingTrained)
+                EditorSettingsSheet(overrides: editorOverrides, defaults: editorDefaults, isBeingTrained: isBeingTrained, isTemplate: session.isTemplate)
             }
             .sheet(isPresented: $showExercisePicker) {
                 ExercisePickerView { definition in
@@ -735,6 +751,7 @@ struct WorkoutEditorView: View {
                     // The workout being trained was left and opened again
                     // since its start, which is what Discard compares with.
                     initialSnapshot = isBeingTrained ? runningWorkout.initialSnapshot : WorkoutSnapshot(session: session)
+                    openedWithOpenSets = !isBeingTrained && !session.plannedSets.isEmpty
                     didInitialize = true
                 }
                 loadNamesWithHistory()
@@ -767,7 +784,7 @@ struct WorkoutEditorView: View {
             }
             .modifier(DiscardChangesConfirmation(
                 isPresented: $showDiscardConfirmation,
-                trainedSetCount: isBeingTrained && discardSessionOnCancel ? session.setCount : nil,
+                trainedSetCount: isBeingTrained && discardSessionOnCancel ? loggedSetCount : nil,
                 isInHealth: isInHealth,
                 onDiscard: discardWorkout
             ))
@@ -868,7 +885,7 @@ struct WorkoutEditorView: View {
     /// started without is mostly a one-off.
     private func finish() {
         finishedAt = .now
-        if isBeingTrained {
+        if isBeingTrained, ticksSets {
             // The set with the clock on it is done with the workout.
             let open = session.plannedSets.filter { $0.id != setClock.clock?.setID }
             if !open.isEmpty {
@@ -909,6 +926,7 @@ struct WorkoutEditorView: View {
     /// Saves the workout, or the template.
     private func saveWorkout() {
         if isBeingTrained { setClock.finishWithWorkout(session, at: finishedAt ?? .now) }
+        if !ticksSets, !session.isTemplate { TrainingEnd.settleWithoutTicks(session, in: modelContext) }
         let trimmedName = workoutName.trimmingCharacters(in: .whitespacesAndNewlines)
         // A template without a name would be a blank card.
         session.name = session.isTemplate ? TemplateShelf.name(forTemplateOf: trimmedName) : trimmedName
@@ -973,6 +991,11 @@ struct WorkoutEditorView: View {
         } else {
             runningWorkout.end()
         }
+    }
+
+    /// The sets Discard would delete: without ticks, those with a value.
+    private var loggedSetCount: Int {
+        ticksSets ? session.setCount : session.exercises.flatMap(\.sets).filter(\.hasValues).count
     }
 
     // MARK: - Rest

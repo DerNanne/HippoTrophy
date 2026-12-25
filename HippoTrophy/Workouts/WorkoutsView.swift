@@ -444,6 +444,7 @@ struct WorkoutsView: View {
                     session.id,
                     at: .now,
                     usesUpID: dayVariant?.id,
+                    startedEmpty: session.exercises.isEmpty,
                     initialSnapshot: WorkoutSnapshot(session: session)
                 )
                 showRunningWorkout = true

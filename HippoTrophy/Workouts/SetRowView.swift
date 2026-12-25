@@ -14,6 +14,7 @@ struct SetRowView: View {
     var onCopy: () -> Void
     var onEffortChange: () -> Void
     @AppStorage(SettingsKey.weightUnit) private var weightUnitRaw = WeightUnit.kilograms.rawValue
+    @Environment(\.ticksSets) private var ticksSets
     @Environment(\.setTicked) private var setTicked
     @Environment(\.setSideTicked) private var setSideTicked
     @Environment(\.clockStart) private var clockStart
@@ -33,7 +34,7 @@ struct SetRowView: View {
     }
 
     private var showsTick: Bool {
-        setEntry.exercise?.session?.isTemplate != true
+        ticksSets && setEntry.exercise?.session?.isTemplate != true
     }
 
     private var rows: [[FieldValue]] {
