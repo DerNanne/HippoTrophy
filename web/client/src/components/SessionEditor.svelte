@@ -2,7 +2,8 @@
   import { onDestroy, untrack } from 'svelte'
   import type { BackupFile, ExerciseRecord } from '../lib/backup'
   import { syncDate, type SyncTemplate, type SyncWorkout } from '../lib/sync'
-  import { same } from '../lib/inbox'
+  import { same } from '../lib/contents'
+  import { afterSaving } from '../lib/saving.svelte'
   import {
     addEntry, blocks, choosableExercises, exerciseOf, fromLocalInput, localInput, moveEntry, newEntry, parseDuration, removeEntry,
   } from '../lib/editing'
@@ -20,18 +21,14 @@
    * long it took, and its sets are done or not.
    */
   let {
-    kind, session, isNew, file, waiting, busy, hint, dirty = $bindable(false), onsave, onplan, ondelete,
+    kind, session, isNew, file, busy, dirty = $bindable(false), onsave, onplan, ondelete,
   }: {
     kind: 'template' | 'workout'
-    /** As the iPhone will have it once what waits is taken: what a change builds on. */
+    /** As it is saved: what a change builds on. */
     session: Session
     isNew: boolean
     file: BackupFile
-    /** Changed by a save that waits for the iPhone. */
-    waiting: boolean
     busy: boolean
-    /** What becomes of a save. */
-    hint: string
     dirty?: boolean
     onsave: (session: Session) => void
     /** Plans a workout from this template. */
@@ -43,8 +40,8 @@
   // `editing.ts` take plain objects and give back new ones.
   let draft = $state.raw<Session>(untrack(() => structuredClone($state.snapshot(session))))
   // Starts again from the session when it is another one or became
-  // different — after a save, say — and not each time the page reloads
-  // the inbox, which would throw away what is being typed.
+  // different — after a save, say — and not each time the page loads the
+  // same again, which would throw away what is being typed.
   let from = untrack(() => structuredClone($state.snapshot(session)))
   $effect(() => {
     const next = structuredClone($state.snapshot(session))
@@ -124,9 +121,6 @@
         </div>
       {/if}
     </div>
-    {#if waiting}
-      <p class="small waiting">Changed here — waiting for the iPhone to take it.</p>
-    {/if}
     <label>
       <span class="muted small">Name</span>
       <input value={draft.name} oninput={(e) => (draft = { ...draft, name: e.currentTarget.value })} placeholder={logging ? 'Workout' : 'Name'} />
@@ -231,7 +225,7 @@
       {busy ? 'Saving…' : isNew ? (logging ? 'Add Workout' : template?.plannedFor ? 'Add Planned Workout' : 'Add Template') : 'Save'}
     </button>
     <button onclick={() => (draft = structuredClone($state.snapshot(session)))} disabled={busy || !dirty || isNew}>Discard Changes</button>
-    <span class="muted small">{hint}</span>
+    <span class="muted small">{afterSaving}</span>
   </div>
 </article>
 
@@ -249,7 +243,6 @@
   .primary { background: var(--accent); color: #fff; font-weight: 600; }
   .primary:disabled, button:disabled { opacity: 0.45; cursor: default; }
   .hint { margin: 0; }
-  .waiting { margin: 0; color: var(--accent-text); }
   .bar {
     position: sticky; bottom: 0; background: var(--bg); padding: 0.75rem 0; border-top: 1px solid var(--line);
   }

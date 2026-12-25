@@ -112,16 +112,8 @@ enum WebExport {
             // The same store as the document the devices share (sync format 3): what the web app
             // has to turn into the backup beside it, to show and count as before.
             ("coverage-document.json", try encoder.encode(document(in: context)) + Data("\n".utf8)),
-            // The templates, workouts, own exercises and gyms as the sync format carries them: what
-            // the web app has to make of the backup's for a change's `base` to match
-            // this app's.
-            ("coverage-sync-templates.json", try encoder.encode(InboxApplier.state(in: context).inOrder) + Data("\n".utf8)),
-            ("coverage-sync-workouts.json", try encoder.encode(InboxApplier.state(in: context).workoutsByDate) + Data("\n".utf8)),
-            ("coverage-sync-exercises.json", try encoder.encode(InboxApplier.state(in: context).exercises.values.sorted { $0.name < $1.name }) + Data("\n".utf8)),
-            ("coverage-sync-gyms.json", try encoder.encode(InboxApplier.state(in: context).gyms.values.sorted { $0.name < $1.name }) + Data("\n".utf8)),
             ("coverage-timed-sets.json", try encoder.encode(timedSets(in: context)) + Data("\n".utf8)),
             ("planned-expiry.json", try encoder.encode(plannedExpiry()) + Data("\n".utf8)),
-            ("coverage-sync-merges.json", try encoder.encode(merges(on: InboxApplier.state(in: context))) + Data("\n".utf8)),
             ("coverage-document-merges.json", try encoder.encode(documentMerges()) + Data("\n".utf8)),
             ("coverage-document-imports.json", try encoder.encode(documentImports()) + Data("\n".utf8)),
         ] + (try mergeCases(encoder))
@@ -199,15 +191,6 @@ enum WebExport {
 
     // MARK: Merges
 
-    /// One merge from the web app and what it leaves: the own exercises, templates
-    /// and workouts afterwards, as the web app has to foresee them.
-    struct Merge: Encodable {
-        let operation: SyncOperation
-        let exercises: [SyncExercise]
-        let templates: [SyncTemplate]
-        let workouts: [SyncWorkout]
-    }
-
     /// Into a catalog exercise of the same name, into an own exercise with a
     /// field more, and into one that takes a field over: each from the
     /// backup as it is, with the mapping the iPhone would suggest.
@@ -217,36 +200,22 @@ enum WebExport {
         ("Dead Hang", "Nordic Curl", nil),
     ]
 
-    static func mergeOperation(_ source: String, into target: String, catalogKey: String?, on state: InboxState) throws -> SyncOperation {
-        let base = try #require(state.ownExercise(named: source).flatMap { state.exercises[$0] })
-        let into = try #require(catalogKey.map { state.catalog[$0] } ?? state.ownExercise(named: target).flatMap { state.exercises[$0] })
-        let mapping = FieldMapping.suggested(from: base.record(), into: into.record(catalogKey: catalogKey))
-        let moves = base.fields.map { field -> SyncFieldMove in
-            if case .field(let key) = mapping.destinations[field.key] { return SyncFieldMove(from: field.key, to: key) }
-            return SyncFieldMove(from: field.key, to: nil)
-        }
-        return .mergeExercise(base: base, into: SyncMergeTarget(catalogKey: catalogKey, exercise: into), fields: moves)
+    /// Where one field's values go: into one of the target's, or, without
+    /// `to`, onto the target as a new field.
+    struct FieldMove: Encodable {
+        let from: String
+        let to: String?
     }
 
-    static func merges(on state: InboxState) throws -> [Merge] {
-        try mergeCases.map { source, target, catalogKey in
-            let operation = try mergeOperation(source, into: target, catalogKey: catalogKey, on: state)
-            let file = InboxPlanner.File(name: "1.json", content: .success(InboxFile(syncFormat: SyncFormat.current, createdAt: now, operations: [operation])))
-            let result = InboxPlanner.plan([file], on: state).result
-            return Merge(
-                operation: operation,
-                exercises: result.exercises.values.sorted { $0.name < $1.name },
-                templates: result.inOrder,
-                workouts: result.workoutsByDate
-            )
-        }
-    }
-
-    /// The same on the document: a merge in the store as the iPhone makes it,
-    /// and what `DocumentReader` then reads otherwise than before. The web app
-    /// writes it into the document itself.
+    /// A merge in the store as the iPhone makes it, and what `DocumentReader`
+    /// then reads otherwise than before. The web app writes it into the
+    /// document itself.
     struct DocumentMergeCase: Encodable {
-        let operation: SyncOperation
+        let source: String
+        let target: String
+        let catalogKey: String?
+        /// The mapping the iPhone suggests, which the web app has to suggest too.
+        let fields: [FieldMove]
         /// All own exercises, the first one gone.
         let exercises: [SyncID: SyncDocument.Exercise]
         /// Those that are not as in `coverage-document.json`.
@@ -260,16 +229,19 @@ enum WebExport {
         try (mergeCases + [("Bouldering", "Foam Rolling", nil)]).map { sourceName, targetName, catalogKey in
             let context = try store()
             let before = try document(in: context)
-            let operation = try mergeOperation(sourceName, into: targetName, catalogKey: catalogKey, on: InboxApplier.state(in: context))
             let definitions = try context.fetch(FetchDescriptor<ExerciseDefinition>())
             let source = try #require(definitions.first { !$0.isCatalog && $0.name == sourceName })
             let target = try #require(definitions.first { $0.catalogKey == catalogKey && (catalogKey != nil || $0.name == targetName) })
             let mapping = FieldMapping.suggested(from: BackupExporter.record(source), into: BackupExporter.record(target))
+            let fields = source.sortedFields.map { field in
+                if case .field(let key) = mapping.destinations[field.key] { return FieldMove(from: field.key, to: key) }
+                return FieldMove(from: field.key, to: nil)
+            }
             try ExerciseMerging.merge(source, into: target, mapping: mapping, in: context)
             try context.save()
             let after = try document(in: context)
             return DocumentMergeCase(
-                operation: operation, exercises: after.exercises,
+                source: sourceName, target: targetName, catalogKey: catalogKey, fields: fields, exercises: after.exercises,
                 templates: after.templates.filter { before.templates[$0.key] != $0.value },
                 workouts: after.workouts.filter { before.workouts[$0.key] != $0.value }
             )

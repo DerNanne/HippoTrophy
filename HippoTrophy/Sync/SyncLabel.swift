@@ -14,6 +14,14 @@ nonisolated struct SyncLabel: Codable, Equatable {
     }
 }
 
+/// A workout as a line names it: its name and day — "Push of Nov 13" —
+/// or "the workout of Nov 13" when it has no name.
+nonisolated func workoutLabel(_ name: String, _ date: Date) -> String {
+    let day = date.formatted(.dateTime.month(.abbreviated).day())
+    let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+    return trimmed.isEmpty ? "the workout of \(day)" : "\(trimmed) of \(day)"
+}
+
 nonisolated extension SyncDocument {
     /// Nil for a record that is not in here, and for the order of the shelf,
     /// which has no name. What was measured goes by its workout's.

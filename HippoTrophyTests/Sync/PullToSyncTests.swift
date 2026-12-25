@@ -17,7 +17,7 @@ struct PullToSyncTests {
         let password = Locked<String?>(nil)
         let backup = SyncCenter(
             defaults: phone.defaults, secrets: SyncSecrets(read: { password.value }, write: { password.value = $0; return true }),
-            session: webDAV.session, workoutRunning: { phone.isTraining }, health: phone.health, now: { phone.now }
+            session: webDAV.session, workoutRunning: { phone.isTraining }, now: { phone.now }
         )
         self.phone = phone
         self.backup = backup

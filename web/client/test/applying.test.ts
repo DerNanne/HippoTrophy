@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
 import { edited, EditError, type Making } from '../src/lib/applying'
 import { backupView } from '../src/lib/backupView'
@@ -6,11 +5,11 @@ import type { SyncDocument } from '../src/lib/document'
 import {
   addEntry, addSet, exerciseOf, moveEntry, newEntry, newTemplate, newWorkout, removeEntry, removeSet, setDone, setValue,
 } from '../src/lib/editing'
-import { stateOf } from '../src/lib/inbox'
+import { contentsOf } from '../src/lib/contents'
 import { plannedCopy } from '../src/lib/planning'
-import { inboxFile, type SyncEntry, type SyncOperation, type SyncTemplate, type SyncWorkout } from '../src/lib/sync'
+import type { SyncEntry, SyncOperation, SyncTemplate, SyncWorkout } from '../src/lib/sync'
 import { restored } from '../src/lib/trash'
-import { emptyDocument, sample } from './documents'
+import { emptyDocument, merges, sample } from './documents'
 
 /** The way back from the view: what the editors make of it, in the document again. */
 
@@ -18,7 +17,7 @@ const at = new Date('2026-12-20T10:00:00Z')
 const now = '2026-12-20T10:00:00Z'
 const seen = (document: SyncDocument) => {
   const file = backupView(document, at, 'utc')
-  return { file, ...stateOf(file) }
+  return { file, ...contentsOf(file) }
 }
 const save = (document: SyncDocument, operations: SyncOperation[], making: Making = {}) => edited(document, operations, { at, zone: 'utc', ...making })
 const document = sample()
@@ -69,7 +68,7 @@ describe('there and back', () => {
   })
 
   test('a planned day is the day it was, wherever the reader is at home', () => {
-    const here = stateOf(backupView(document, at, 'local'))
+    const here = contentsOf(backupView(document, at, 'local'))
     const templates = [...here.templates.values()].filter((t) => t.plannedFor)
     expect(templates.length).toBeGreaterThan(0)
     const after = edited(document, templates.map((template) => ({ op: 'putTemplate', template, base: template })), { at })
@@ -296,9 +295,7 @@ describe('gyms, machines and exercises', () => {
 })
 
 describe('merging exercises', () => {
-  type Merge = Extract<SyncOperation, { op: 'mergeExercise' }>
-  const cases = JSON.parse(readFileSync(new URL('../../../export/coverage-document-merges.json', import.meta.url), 'utf8')) as
-    (Pick<SyncDocument, 'exercises' | 'templates' | 'workouts'> & { operation: Merge })[]
+  const cases = merges()
   const titled = cases.map((c) => [`${c.operation.base.name} into ${c.operation.into.exercise.name}`, c] as const)
   const idOf = (name: string) => Object.keys(document.exercises).find((id) => document.exercises[id]!.name === name)!
 
@@ -356,15 +353,4 @@ describe('merging exercises', () => {
     expect(() => save(without, [operation])).toThrowError(EditError)
     expect(() => save(document, [{ ...operation, into: { exercise: operation.base } }])).toThrowError(EditError)
   })
-})
-
-test('the inbox hears nothing of the ids', () => {
-  const id = workoutId('Push A')
-  const { body } = inboxFile([{ op: 'putWorkout', workout: shown(id) as SyncWorkout, base: shown(id) as SyncWorkout }], at)
-  const { operations: [operation] } = JSON.parse(body) as { operations: { workout: SyncWorkout; base: SyncWorkout }[] }
-  for (const workout of [operation!.workout, operation!.base]) {
-    expect(workout.id).toBe(id.toUpperCase())
-    expect(workout.exercises.length).toBeGreaterThan(0)
-    expect(workout.exercises.flatMap((e) => [e, ...e.sets]).filter((part) => 'id' in part || 'own' in part)).toEqual([])
-  }
 })

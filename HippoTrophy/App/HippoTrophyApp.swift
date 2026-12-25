@@ -68,8 +68,8 @@ struct HippoTrophyApp: App {
     }
 
     /// Whether this launch only hosts the unit tests. Then the app leaves
-    /// the server alone: a simulator connected to one would otherwise take
-    /// what waits in its inbox in the middle of a test run, and never upload.
+    /// the server alone: a simulator connected to one would otherwise bring
+    /// in what is there in the middle of a test run.
     static let hostsTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
 
     /// Between workouts: the watch measures calories since an update.
@@ -81,7 +81,8 @@ struct HippoTrophyApp: App {
     }
 
     /// Going away, the sync puts up what changed. Coming back, it tries again
-    /// if the last upload failed, or takes what the web app left in the inbox.
+    /// if the last upload failed, and takes what other devices left on the
+    /// server.
     private func sync(on phase: ScenePhase, in context: ModelContext) {
         guard !Self.hostsTests else { return }
         switch phase {
@@ -93,7 +94,6 @@ struct HippoTrophyApp: App {
         switch phase {
         case .background: center.syncInBackground(.automatic, in: context)
         case .active where center.owesUpload: center.syncInBackground(.automatic, in: context)
-        case .active: center.syncIfInboxHasMail(in: context)
         default: break
         }
     }

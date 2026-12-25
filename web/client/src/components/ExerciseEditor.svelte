@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onDestroy, untrack } from 'svelte'
   import type { SyncExercise } from '../lib/sync'
-  import { same, type InboxState } from '../lib/inbox'
+  import { same, type Contents } from '../lib/contents'
+  import { afterSaving } from '../lib/saving.svelte'
   import {
     addField, addableTypes, categories, fieldTypeNames, maxFields, moveField, muscleGroups, problem, removeField, sidesNames, toggleMuscle,
   } from '../lib/exercises'
@@ -15,16 +16,14 @@
    * the iPhone the editor carries logged sets along, and the web app does not.
    */
   let {
-    exercise, isNew, inbox, inUse, busy, hint, dirty = $bindable(false), onsave, ondelete,
+    exercise, isNew, contents, inUse, busy, dirty = $bindable(false), onsave, ondelete,
   }: {
     exercise: SyncExercise
     isNew: boolean
-    /** Everything once what waits is taken: where a name is checked. */
-    inbox: InboxState
+    /** Everything there is: where a name is checked. */
+    contents: Contents
     inUse: boolean
     busy: boolean
-    /** What becomes of a save. */
-    hint: string
     dirty?: boolean
     onsave: (exercise: SyncExercise) => void
     ondelete: () => void
@@ -44,7 +43,7 @@
   })
   onDestroy(() => (dirty = false))
 
-  const blocked = $derived(problem(draft, inbox, isNew ? undefined : exercise))
+  const blocked = $derived(problem(draft, contents, isNew ? undefined : exercise))
   const shapeFree = $derived(isNew || !inUse)
   const hasWeight = $derived(draft.fields.some((f) => f.type === 'weight'))
   let adding = $state('')
@@ -168,7 +167,7 @@
       {busy ? 'Saving…' : isNew ? 'Add Exercise' : 'Save'}
     </button>
     <button onclick={() => (draft = structuredClone($state.snapshot(exercise)))} disabled={busy || !dirty || isNew}>Discard Changes</button>
-    <span class="muted small">{dirty && blocked ? blocked : hint}</span>
+    <span class="muted small">{dirty && blocked ? blocked : afterSaving}</span>
   </div>
 </article>
 

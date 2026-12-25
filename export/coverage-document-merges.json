@@ -1,5 +1,6 @@
 [
   {
+    "catalogKey" : "push-up",
     "exercises" : {
       "00000001-0000-4000-8000-000000000002" : {
         "category" : "Strength",
@@ -293,66 +294,14 @@
         "tracksSets" : true
       }
     },
-    "operation" : {
-      "base" : {
-        "category" : "Strength",
-        "fields" : [
-          {
-            "key" : "reps",
-            "label" : "Reps",
-            "type" : "reps"
-          }
-        ],
-        "muscleGroupNames" : [
-          "chest",
-          "triceps"
-        ],
-        "name" : "Push-Up",
-        "offersAssistance" : false,
-        "secondaryMuscleGroupNames" : [
-
-        ],
-        "sides" : "both",
-        "tracksSets" : true
-      },
-      "fields" : [
-        {
-          "from" : "reps",
-          "to" : "reps"
-        }
-      ],
-      "into" : {
-        "catalogKey" : "push-up",
-        "exercise" : {
-          "category" : "Strength",
-          "fields" : [
-            {
-              "key" : "weight",
-              "label" : "Weight",
-              "type" : "weight"
-            },
-            {
-              "key" : "reps",
-              "label" : "Reps",
-              "type" : "reps"
-            }
-          ],
-          "muscleGroupNames" : [
-            "chest"
-          ],
-          "name" : "Push-Up",
-          "offersAssistance" : false,
-          "secondaryMuscleGroupNames" : [
-            "triceps",
-            "shoulders",
-            "core"
-          ],
-          "sides" : "both",
-          "tracksSets" : true
-        }
-      },
-      "op" : "mergeExercise"
-    },
+    "fields" : [
+      {
+        "from" : "reps",
+        "to" : "reps"
+      }
+    ],
+    "source" : "Push-Up",
+    "target" : "Push-Up",
     "templates" : {
       "5e1a0001-0000-4000-8000-000000000001" : {
         "exercises" : [
@@ -1730,78 +1679,18 @@
         "tracksSets" : true
       }
     },
-    "operation" : {
-      "base" : {
-        "category" : "Strength",
-        "fields" : [
-          {
-            "key" : "weight",
-            "label" : "Weight",
-            "type" : "weight"
-          },
-          {
-            "key" : "reps",
-            "label" : "Reps",
-            "type" : "reps"
-          }
-        ],
-        "muscleGroupNames" : [
-          "quads"
-        ],
-        "name" : "Leg Extension",
-        "offersAssistance" : false,
-        "secondaryMuscleGroupNames" : [
-
-        ],
-        "sides" : "both",
-        "tracksSets" : true
+    "fields" : [
+      {
+        "from" : "weight",
+        "to" : "weight"
       },
-      "fields" : [
-        {
-          "from" : "weight",
-          "to" : "weight"
-        },
-        {
-          "from" : "reps",
-          "to" : "reps"
-        }
-      ],
-      "into" : {
-        "exercise" : {
-          "category" : "Strength",
-          "fields" : [
-            {
-              "key" : "weight",
-              "label" : "Weight",
-              "type" : "weight"
-            },
-            {
-              "key" : "reps",
-              "label" : "Reps",
-              "type" : "reps"
-            },
-            {
-              "key" : "f1",
-              "label" : "Tempo",
-              "type" : "text"
-            }
-          ],
-          "muscleGroupNames" : [
-            "back",
-            "glutes",
-            "hamstrings"
-          ],
-          "name" : "Rückenstrecker",
-          "offersAssistance" : false,
-          "secondaryMuscleGroupNames" : [
-
-          ],
-          "sides" : "either",
-          "tracksSets" : true
-        }
-      },
-      "op" : "mergeExercise"
-    },
+      {
+        "from" : "reps",
+        "to" : "reps"
+      }
+    ],
+    "source" : "Leg Extension",
+    "target" : "Rückenstrecker",
     "templates" : {
       "5e1a0001-0000-4000-8000-000000000002" : {
         "exercises" : [
@@ -2982,57 +2871,13 @@
         "tracksSets" : true
       }
     },
-    "operation" : {
-      "base" : {
-        "category" : "Mobility",
-        "fields" : [
-          {
-            "key" : "f1",
-            "label" : "Hold",
-            "type" : "time"
-          }
-        ],
-        "muscleGroupNames" : [
-          "forearms",
-          "back"
-        ],
-        "name" : "Dead Hang",
-        "offersAssistance" : false,
-        "secondaryMuscleGroupNames" : [
-
-        ],
-        "sides" : "both",
-        "tracksSets" : true
-      },
-      "fields" : [
-        {
-          "from" : "f1"
-        }
-      ],
-      "into" : {
-        "exercise" : {
-          "category" : "Strength",
-          "fields" : [
-            {
-              "key" : "reps",
-              "label" : "Reps",
-              "type" : "reps"
-            }
-          ],
-          "muscleGroupNames" : [
-            "hamstrings"
-          ],
-          "name" : "Nordic Curl",
-          "offersAssistance" : false,
-          "secondaryMuscleGroupNames" : [
-
-          ],
-          "sides" : "both",
-          "tracksSets" : true
-        }
-      },
-      "op" : "mergeExercise"
-    },
+    "fields" : [
+      {
+        "from" : "f1"
+      }
+    ],
+    "source" : "Dead Hang",
+    "target" : "Nordic Curl",
     "templates" : {
       "5e1a0001-0000-4000-8000-000000000004" : {
         "deletedAt" : "2026-10-01T17:30:00Z",
@@ -3618,73 +3463,19 @@
         "tracksSets" : true
       }
     },
-    "operation" : {
-      "base" : {
-        "category" : "",
-        "fields" : [
-          {
-            "key" : "f1",
-            "label" : "Hardest Grade",
-            "type" : "text"
-          },
-          {
-            "key" : "f2",
-            "label" : "Tops",
-            "type" : "number"
-          },
-          {
-            "key" : "f3",
-            "label" : "Session",
-            "type" : "time"
-          }
-        ],
-        "muscleGroupNames" : [
-          "forearms",
-          "back"
-        ],
-        "name" : "Bouldering",
-        "offersAssistance" : false,
-        "secondaryMuscleGroupNames" : [
-
-        ],
-        "sides" : "both",
-        "tracksSets" : false
+    "fields" : [
+      {
+        "from" : "f1"
       },
-      "fields" : [
-        {
-          "from" : "f1"
-        },
-        {
-          "from" : "f2"
-        },
-        {
-          "from" : "f3"
-        }
-      ],
-      "into" : {
-        "exercise" : {
-          "category" : "",
-          "fields" : [
-            {
-              "key" : "f1",
-              "label" : "Areas",
-              "type" : "text"
-            }
-          ],
-          "muscleGroupNames" : [
-
-          ],
-          "name" : "Foam Rolling",
-          "offersAssistance" : false,
-          "secondaryMuscleGroupNames" : [
-
-          ],
-          "sides" : "both",
-          "tracksSets" : false
-        }
+      {
+        "from" : "f2"
       },
-      "op" : "mergeExercise"
-    },
+      {
+        "from" : "f3"
+      }
+    ],
+    "source" : "Bouldering",
+    "target" : "Foam Rolling",
     "templates" : {
       "5e1a0001-0000-4000-8000-000000000004" : {
         "deletedAt" : "2026-10-01T17:30:00Z",

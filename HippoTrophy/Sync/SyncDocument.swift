@@ -1,7 +1,8 @@
 import Foundation
 
 /// The document: everything one person's devices share, as one file on the
-/// server. Sync format 3, the successor of the inbox (`SyncFormat`, 2).
+/// server. Sync format 3: 1 and 2 were files of changes the web app once left
+/// for an iPhone to take, and nothing reads them any more.
 ///
 /// Unlike a backup it mirrors the store. A backup travels between people and
 /// installations and so names things; the document travels between the

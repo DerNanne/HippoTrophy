@@ -4,8 +4,11 @@ import type { SyncOperation } from './sync'
 /** What a page that edits calls with one save; false when it did not get through. */
 export type Save = (operations: SyncOperation[]) => Promise<boolean>
 
+/** What becomes of a save, for beside the button. */
+export const afterSaving = 'Your other devices have it the next time they sync.'
+
 /**
- * Saving from a page that edits, whichever server it goes to, and the guard
+ * Saving from a page that edits, and the guard
  * for what is typed and not saved — one editor is open at a time, so one flag.
  */
 export const saving = $state({ busy: false, problem: undefined as string | undefined, dirty: false })

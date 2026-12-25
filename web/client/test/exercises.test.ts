@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest'
 import { addField, addableTypes, newExercise, problem, removeField, toggleMuscle } from '../src/lib/exercises'
-import type { InboxState } from '../src/lib/inbox'
+import type { Contents } from '../src/lib/contents'
 
-const state = (names: string[]): InboxState => ({
+const contents = (names: string[]): Contents => ({
   templates: new Map(), order: [], workouts: new Map(), gyms: new Map(), machines: new Map(), catalog: new Map(),
   exercises: new Map(names.map((n) => [n.toLocaleLowerCase(), { ...newExercise(n) }])),
 })
@@ -53,8 +53,8 @@ test('a muscle is main or along the way, not both', () => {
 })
 
 test('a name free among the own ones, its own allowed', () => {
-  expect(problem(newExercise(' '), state([]), undefined)).toMatch(/name/)
-  expect(problem(newExercise('dip'), state(['Dip']), undefined)).toMatch(/already/)
-  expect(problem(newExercise('DIP'), state(['Dip']), newExercise('Dip'))).toBeUndefined()
-  expect(problem({ ...newExercise('Y'), fields: [] }, state([]), undefined)).toMatch(/field/)
+  expect(problem(newExercise(' '), contents([]), undefined)).toMatch(/name/)
+  expect(problem(newExercise('dip'), contents(['Dip']), undefined)).toMatch(/already/)
+  expect(problem(newExercise('DIP'), contents(['Dip']), newExercise('Dip'))).toBeUndefined()
+  expect(problem({ ...newExercise('Y'), fields: [] }, contents([]), undefined)).toMatch(/field/)
 })

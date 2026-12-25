@@ -1,53 +1,105 @@
 <script lang="ts">
-  import type { Loaded } from '../lib/load'
-  import { dailyCopies, folderOf } from '../lib/dav'
-  import { download, everything, exportBackup, isEmpty, summary, type Selection } from '../lib/exporting'
-  import { bytes, date, time } from '../lib/format'
+  import { untrack, type Snippet } from 'svelte'
+  import type { BackupFile } from '../lib/backup'
+  import { download, everything, exportBackup, isEmpty, photosIn, summary, type Selection } from '../lib/exporting'
+  import { count, date, time } from '../lib/format'
+  import type { Page } from '../lib/page.svelte'
+  import { problemLine } from '../lib/problem'
+  import type { Day } from '../lib/server'
 
   /**
-   * Backup → Export, as in the app: which parts go into the file, then the
-   * file to save. Made from the backup the iPhone uploaded last; the day's
-   * copies the app keeps on the server are there to take as they are.
+   * Backup → Export: how everything is now, or how it was
+   * at the end of a day the server keeps a copy of. Either way it is a
+   * backup as the iPhone writes one, for the iPhone and the import here to
+   * read.
    */
-  let { data, open = $bindable(false) }: { data: Loaded; open?: boolean } = $props()
+  let { page, signInAgain, open = $bindable(false) }: {
+    page: Page
+    /** Asks for the password once more: the dialog covers the page's own. */
+    signInAgain: Snippet
+    open?: boolean
+  } = $props()
 
   let dialog = $state<HTMLDialogElement>()
   let selection = $state<Selection>({ ...everything })
-  let copies = $state<string[] | undefined>()
+  let days = $state.raw<Day[] | undefined>()
+  let from = $state('')
+  /** Of the day picked; nothing while it is on its way. */
+  let copy = $state.raw<BackupFile | undefined>()
+  let busy = $state(false)
   let problem = $state<string | undefined>()
 
-  const file = $derived($state.snapshot(data.file))
-  const counted = $derived(summary(file, data.photos))
-  const photos = $derived([...(selection.exercises ? counted.exercisePhotos : []), ...counted.machinePhotos])
-  const hasPhotos = $derived(counted.exercisePhotos.length + counted.machinePhotos.length > 0)
-  const waiting = $derived(data.inbox.waiting.length)
+  const day = $derived(days?.find((d) => d.day === from))
+  const now = $derived(page.data?.file)
+  const shown = $derived(day ? copy : now)
+  const counts = (file: BackupFile) => summary(file, selection)
+  const counted = $derived(shown && counts(shown))
+  const today = $derived(day && now ? counts(now) : undefined)
+  const hasPhotos = $derived(!!shown && photosIn(shown, everything).length > 0)
+
+  /** One thing at a time, with what went wrong said here. Nothing when it did, or when somebody has to sign in first. */
+  async function doing<T>(work: () => Promise<T | undefined>): Promise<T | undefined> {
+    busy = true
+    problem = undefined
+    try {
+      return await work()
+    } catch (error) {
+      problem = problemLine(error)
+      return undefined
+    } finally {
+      busy = false
+    }
+  }
+
+  async function lookAtDays() {
+    days = await doing(() => page.days())
+  }
 
   $effect(() => {
     if (!dialog) return
     if (open && !dialog.open) {
       selection = { ...everything }
-      problem = undefined
+      from = ''
+      copy = undefined
+      days = undefined
       dialog.showModal()
-      dailyCopies(data.user).then((names) => (copies = names), () => (copies = []))
     } else if (!open && dialog.open) {
       dialog.close()
     }
   })
 
-  function save() {
-    try {
-      const out = exportBackup(file, data.photos, selection)
-      download(out.name, out.type, out.bytes)
-      open = false
-    } catch (error) {
-      problem = error instanceof Error ? error.message : String(error)
-    }
+  // On opening, and once somebody signed in again who had to.
+  $effect(() => {
+    if (open && !page.signInAgain && untrack(() => !days && !busy)) lookAtDays()
+  })
+
+  async function pick(next: string) {
+    from = next
+    copy = undefined
+    const picked = day
+    if (picked) copy = await doing(() => page.backup(picked))
+    // Not that day after all: back to what there is.
+    if (picked && !copy) from = ''
   }
 
-  function copyName(name: string): string {
-    return `hippotrophy-backup-${name}`
+  async function save() {
+    const [picked, made] = [day, copy]
+    await doing(async () => {
+      const file = picked ? made : await page.backup()
+      const photos = file && (await page.photos(photosIn(file, selection)))
+      if (!file || !photos) return
+      const out = exportBackup(file, photos, selection, new Date(file.exportedAt))
+      download(out.name, out.type, out.bytes)
+      open = false
+    })
   }
+
+  const moment = (day: Day) => `${date(day.updatedAt)}, ${time(day.updatedAt)}`
 </script>
+
+{#snippet number(value: number | undefined, now: number | undefined)}
+  <span class="muted">{value ?? '…'}{#if value !== undefined && now !== undefined && now !== value}&nbsp;· {now} now{/if}</span>
+{/snippet}
 
 <dialog bind:this={dialog} onclose={() => (open = false)} aria-labelledby="export-title">
   <div class="stack">
@@ -55,52 +107,43 @@
       <h2 id="export-title">Export Backup</h2>
       <button onclick={() => (open = false)}>Cancel</button>
     </div>
-    <p class="muted small">
-      From the backup the iPhone uploaded on {date(file.exportedAt)}, {time(file.exportedAt)}.
-      {#if waiting}
-        ⚠️ {waiting === 1 ? 'One change' : `${waiting} changes`} saved here {waiting === 1 ? 'is' : 'are'} not in it yet: {waiting === 1 ? 'it comes' : 'they come'} once the iPhone has taken {waiting === 1 ? 'it' : 'them'} and uploaded.
-      {/if}
-    </p>
+    {#if open && page.signInAgain}<div class="again">{@render signInAgain()}</div>{/if}
+    <label class="from">
+      <span class="muted small">As of</span>
+      <select value={from} onchange={(event) => pick(event.currentTarget.value)} disabled={busy}>
+        <option value="">Now</option>
+        {#each days ?? [] as d (d.day)}<option value={d.day}>{moment(d)}</option>{/each}
+      </select>
+    </label>
 
     <ul class="choices">
-      <li><label><input type="checkbox" bind:checked={selection.exercises} /> My Exercises <span class="muted">{counted.ownExercises}</span></label></li>
+      <li><label><input type="checkbox" bind:checked={selection.exercises} /> My Exercises {@render number(counted?.ownExercises, today?.ownExercises)}</label></li>
       {#if hasPhotos}
         <li class="inset">
-          <label class:off={photos.length === 0}>
-            <input type="checkbox" bind:checked={selection.photos} disabled={photos.length === 0} /> Photos
-            <span class="muted">{photos.length} · {bytes(photos.reduce((a, b) => a + b, 0))}</span>
+          <label class:off={!counted?.photos}>
+            <input type="checkbox" bind:checked={selection.photos} disabled={!counted?.photos} /> Photos {@render number(counted?.photos, today?.photos)}
           </label>
         </li>
       {/if}
-      <li><label><input type="checkbox" bind:checked={selection.workouts} /> Workouts <span class="muted">{counted.workouts}</span></label></li>
-      <li><label><input type="checkbox" bind:checked={selection.templates} /> Templates <span class="muted">{counted.templates}</span></label></li>
+      <li><label><input type="checkbox" bind:checked={selection.workouts} /> Workouts {@render number(counted?.workouts, today?.workouts)}</label></li>
+      <li><label><input type="checkbox" bind:checked={selection.templates} /> Templates {@render number(counted?.templates, today?.templates)}</label></li>
     </ul>
     <p class="muted small">
       Everything you leave on lands in one file. Turn parts off to share just those — your exercise list without your training history, for example.
       {#if hasPhotos}With photos, the file is a ZIP. Without them it is much smaller, but an import brings no photos back.{/if}
     </p>
-    {#if problem}<p class="small">⚠️ {problem}</p>{/if}
+    <p class="muted small">
+      {#if days?.length}
+        The server keeps a copy of {count(days.length, 'earlier day')}, taken after the day’s last change. To bring something back,
+        export that day and import the file: an import adds what is missing and leaves the rest.
+      {:else if days}
+        The server keeps a copy of each day with changes, for the last 14 of them. There is none yet.
+      {/if}
+    </p>
+    {#if problem}<p class="small" role="alert">⚠️ {problem}</p>{/if}
     <div class="row">
-      <button class="primary" onclick={save} disabled={isEmpty(selection)}>Export</button>
+      <button class="primary" onclick={save} disabled={busy || !shown || isEmpty(selection)}>{busy ? 'One Moment…' : 'Export'}</button>
     </div>
-
-    <h3>Earlier Copies</h3>
-    <p class="muted small">The iPhone keeps one copy a day on the server, of everything, for the last two weeks.</p>
-    {#if copies === undefined}
-      <p class="muted small">Looking…</p>
-    {:else}
-      <ul class="copies">
-        {#each copies as name (name)}
-          <li>
-            <a href={`${folderOf(data.user)}history/${encodeURIComponent(name)}`} download={copyName(name)}>
-              {date(`${name.slice(0, 10)}T12:00:00`)}
-            </a>
-          </li>
-        {:else}
-          <li class="muted small">None yet.</li>
-        {/each}
-      </ul>
-    {/if}
   </div>
 </dialog>
 
@@ -109,14 +152,16 @@
     border: 0; border-radius: 14px; padding: 1.25rem 1.5rem; width: min(32rem, calc(100vw - 2rem));
     background: var(--card); color: var(--text);
   }
+  .again > :global(*) { margin: 0; border: 1px solid var(--line); }
   dialog::backdrop { background: rgb(0 0 0 / 0.4); }
-  .choices, .copies { list-style: none; margin: 0; padding: 0; }
+  .from { display: flex; align-items: baseline; gap: 0.5rem; flex-wrap: wrap; }
+  select { font: inherit; color: inherit; background: var(--fill); border: 1px solid transparent; border-radius: 6px; padding: 0.35rem 0.5rem; max-width: 100%; }
+  .choices { list-style: none; margin: 0; padding: 0; }
   .choices li { padding: 0.4rem 0; border-bottom: 1px solid var(--line); }
   .choices label { display: flex; align-items: center; gap: 0.5rem; }
   .choices label span { margin-left: auto; }
   .inset { padding-left: 1.5rem !important; }
   .off { opacity: 0.5; }
-  .copies { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; }
   p { margin: 0; }
   .primary { background: var(--accent); color: #fff; font-weight: 600; }
   button:disabled { opacity: 0.45; cursor: default; }

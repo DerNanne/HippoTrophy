@@ -28,24 +28,12 @@ here and tests its own code against them (`npm test` in `web/client/`).
   the progress points of every exercise for every metric it offers and its
   personal records. Weights
   are in kilograms.
-- `coverage-sync-templates.json` — the templates of `coverage-backup.json` in
-  the sync format, in their order, as this app compares them: what the web app has
-  to make of a backup's templates, so that the `base` of a change it sends
-  matches. See `HippoTrophy/Sync/SyncFormat.swift`.
-- `coverage-sync-workouts.json` — its workouts the same way, by date: what
-  the web app has to make of a backup's workouts for the same reason.
-- `coverage-sync-exercises.json` — its own exercises the same way, by name.
-- `coverage-sync-gyms.json` — its gyms the same way, by name, each with its
-  machines.
-- `coverage-sync-merges.json` — merges of own exercises from the web app, each on
-  `coverage-backup.json` as it is: the `mergeExercise` operation and the own
-  exercises, templates and workouts after it, as this app plans them. Into a
-  catalog exercise, into an own one with a field more, and into one that
-  takes a field over.
-- `coverage-document-merges.json` — the same merges, and one of an exercise
-  with a photo, on the document: the own exercises after it, and the templates
-  and workouts that are not as in `coverage-document.json` any more. The web
-  app writes a merge into the document itself.
+- `coverage-document-merges.json` — merges of own exercises: into a catalog
+  exercise, into an own one with a field more, into one that takes a field
+  over, and one of an exercise with a photo. Each names the two, says where
+  the app suggests each field goes, and holds the own exercises after it and
+  the templates and workouts that are not as in `coverage-document.json` any
+  more. The web app writes a merge into the document itself.
 - `coverage-document-imports.json` — a backup brought into the document, before
   and after: `coverage-backup.json` with its photos into a store that has some
   of its names already, with the exercises of the file and without, and into an

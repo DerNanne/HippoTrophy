@@ -1,32 +1,32 @@
 # HippoTrophy Web
 
-The big-screen companion of [HippoTrophy](../README.md),
-self-hosted: one container that keeps the iPhone app's backups over WebDAV
-and shows them in the browser. Nothing goes anywhere but your own server.
+The big-screen companion of [HippoTrophy](../README.md), self-hosted: one
+container that keeps the same data on all your devices and shows it in the
+browser. Nothing goes anywhere but your own server.
 
-It shows what the iPhone app uploads: the workouts with every set, the
-activity of every year, each exercise's progress — with the catalog's
-pictograms and the photos of the user's own, narrowed as in the app by
-search, category, muscle and own —, and under Statistics the muscles
-trained on a heat map, each muscle group with its sets week by week and
-the workouts that trained it. Templates are kept here too — added, changed,
-deleted, restored and put in order, or planned for a day —, workouts logged afterwards, corrected or
-deleted, the user's own exercises made, changed, deleted or merged into
-another — what was logged with one moves over, field by field —, and gyms
-and machines kept in order. The web app never writes the backup itself; each save is a
-small file in `HippoTrophy/inbox/`, and the iPhone app takes it the next time
-it opens. A change the iPhone cannot apply, because the same thing was changed
-there meanwhile, comes back to the web app to be applied anyway or dropped.
+It shows the workouts with every set, the activity of every year, each
+exercise's progress — with the catalog's pictograms and the photos of the
+user's own, narrowed as in the app by search, category, muscle and own —, and
+under Statistics the muscles trained on a heat map, each muscle group with its
+sets week by week and the workouts that trained it.
 
-Export makes a backup file the way the app's Backup → Export does — the
-parts you pick, with photos as a ZIP, without them as JSON — from the backup
-the iPhone uploaded last. The app's daily copies on the server are there to
-download too.
+What you can change on the iPhone you can change here: templates are added,
+changed, deleted, restored and put in order, or planned for a day; workouts
+logged afterwards, corrected or deleted; the user's own exercises made,
+changed, deleted or merged into another — what was logged with one moves over,
+field by field —, and gyms and machines kept in order. A save is on the server
+at once, and an iPhone has it the next time it syncs. If a device changed the
+same thing meanwhile, the page asks which of the two stands. How an exercise
+logs its sets changes on the iPhone once something is logged with it, and so
+do the photos.
 
-Import takes a backup file (formats 26 to 31) and compares it with what the iPhone
-will have: what is new — workouts, templates, own exercises, gyms and
-machines — goes to the inbox as one change, which the iPhone applies whole,
-with Undo. What is there already stays as it is there; photos and what was measured stay out.
+Export makes a backup file the way the app's Backup → Export does — the parts
+you pick, with photos as a ZIP, without them as JSON — from how everything is
+now, or how it was on one of the last 14 days with changes.
+
+Import takes a backup file (formats 26 to 31) and adds what is not there yet:
+workouts, templates, own exercises, gyms and machines, photos and
+measurements. What is there already stays as it is.
 
 ## Run it
 
@@ -63,41 +63,46 @@ With an email address in `HIPPOTROPHY_TLS` and a public name in
 
 ## Connect the iPhone app
 
-Settings → Sync, address `https://<your host>/dav/<user>/`, with the user
-and password from `.env`. The app keeps its backup in
-`/dav/<user>/HippoTrophy/`.
+Settings → Server, address `https://<your host>`, with the user and password
+from `.env`. The first iPhone brings its data along; one that connects later
+asks which of the two stands if both have some. It has to be HTTPS, with a
+certificate the iPhone trusts.
+
+The user in `.env` is the first one, made when the server starts and there is
+none. More of them, each with data of their own, and new passwords:
+
+```
+docker compose exec web hippotrophy user add sam
+docker compose exec web hippotrophy user password alex
+```
+
+The container before this one kept the iPhone's backups over WebDAV and left
+changes in an inbox. This one does not read its volume and does not start on
+it: give it a new one, and connect the iPhone. Backups over WebDAV still go to
+any WebDAV server, under Settings → WebDAV Backup.
 
 ## What is where
 
-- `server/httpd.conf` — Apache: the web app under `/`, WebDAV under
-  `/dav/`, one login for both. Each user only reaches `/dav/<user>/`.
-- `server/entrypoint.sh` — writes the login from `.env` at every start.
-- `server/src` — the server the apps will sync with, in the making: sign-in,
-  and each account's document, photos and daily copies under `/api`. The image
-  above does not run it yet; see `server/README.md`. Served by it, the web app
-  asks for the sign-in on the page, shows what the devices share, and changes
-  that directly instead of through the inbox (`client/src/lib/writing.ts`).
-  An import adds to the document at once, photos included
-  (`client/src/lib/bringing.ts`); an export is made from what the page shows,
-  or from one of the days the server keeps a copy of. It finds out by
-  itself which of the two servers it is on (`client/src/lib/page.svelte.ts`).
+- `server/` — the server: sign-in, and each account's document, photos and
+  daily copies under `/api`; see `server/README.md`.
 - `caddy/Caddyfile` — the optional HTTPS in front.
 - `client/` — the web app: Svelte 5, Vite and TypeScript, built into the image.
-  `client/src/lib` reads the backup and counts like the app does, and foresees
-  what the app makes of the inbox (`inbox.ts`, the app's `InboxPlanner`);
-  `client/test` checks that against the app's own numbers for the same backup.
+  `client/src/lib` reads the document and counts like the app does
+  (`backupView.ts`, `stats.ts`), brings a change into it (`applying.ts`), an
+  import (`bringing.ts`) and what other devices wrote meanwhile (`merge.ts`);
+  `client/test` checks that against the app's own numbers for the same data.
 - The data lives in the volume `hippotrophy-web_data`; backing it up is yours
   to do.
 
 ## Work on the web app
 
-With the container running (`docker compose up -d`), `npm run dev` in
-`client/` serves the page from Vite and passes `/dav` and `/whoami` on to the
-container, signed in with the login from `.env`. For the sync server instead,
-run it (`server/README.md`) and say where it is:
-`WEB_DEV_TARGET=http://127.0.0.1:8080 npm run dev`. `npm test` runs the tests,
-`npm run check` the type check. Some tests start the sync server from its
-sources, on a port of its own; they need nothing installed there.
+With the container running (`docker compose up -d`) or the server run from its
+sources (`server/README.md`), `npm run dev` in `client/` serves the page from
+Vite and passes `/api` on to `http://127.0.0.1:8080`, or to where
+`WEB_DEV_TARGET` says. Over plain HTTP the sign-in is only kept with
+`HIPPOTROPHY_INSECURE_COOKIE=1` set for the server. `npm test` runs the tests,
+`npm run check` the type check. Some tests start the server from its sources,
+on a port of its own; they need nothing installed there.
 
 The iPhone app writes `export/` at the root of the repository — its body
 outlines, a backup, and what it counts from that backup. The web app reads

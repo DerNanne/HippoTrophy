@@ -1,5 +1,5 @@
 import type { Entry, SyncDocument } from './document'
-import { workoutLabel } from './inbox'
+import { workoutLabel } from './contents'
 import { isLater, same, type MergeReport } from './merge'
 
 /**

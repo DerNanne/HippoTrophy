@@ -7,9 +7,8 @@ import { unpack } from '../src/lib/bringing'
 import type { SyncDocument } from '../src/lib/document'
 import { everything, photosIn } from '../src/lib/exporting'
 import { problemLine } from '../src/lib/problem'
-import type { SyncOperation } from '../src/lib/sync'
 import { bench, nobodyAsks, type Send } from './bench'
-import { emptyDocument, sample, withoutPhotos } from './documents'
+import { emptyDocument, merges, sample, withoutPhotos } from './documents'
 
 /** Importing, exporting and merging exercises on the page, against the sync server itself. */
 
@@ -183,9 +182,7 @@ describe('an export', () => {
 })
 
 describe('exercises merged', () => {
-  type Merge = Extract<SyncOperation, { op: 'mergeExercise' }>
-  const cases = JSON.parse(exported('coverage-document-merges.json')) as (Pick<SyncDocument, 'exercises' | 'templates' | 'workouts'> & { operation: Merge })[]
-  const { operation, exercises, workouts, templates } = cases.find((c) => c.operation.base.name === 'Leg Extension')!
+  const { operation, exercises, workouts, templates } = merges().find((c) => c.source === 'Leg Extension')!
   const idIn = (document: SyncDocument, name: string) => Object.keys(document.exercises).find((id) => document.exercises[id]!.name === name)
   const { name } = operation.base
 

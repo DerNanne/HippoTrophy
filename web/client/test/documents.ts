@@ -1,8 +1,34 @@
 import { readFileSync } from 'node:fs'
+import { backupView } from '../src/lib/backupView'
+import { contentsOf } from '../src/lib/contents'
 import { documentFormat, type SyncDocument } from '../src/lib/document'
+import type { SyncFieldMove, SyncOperation } from '../src/lib/sync'
+import { exerciseKey } from '../src/lib/training'
 
 /** The document the app reads from the store behind `coverage-backup.json`: with everything the app knows. */
 export const sample = () => JSON.parse(readFileSync(new URL('../../../export/coverage-document.json', import.meta.url), 'utf8')) as SyncDocument
+
+export type Merge = Extract<SyncOperation, { op: 'mergeExercise' }>
+
+/** What the app did in `coverage-document-merges.json`: two exercises by name, and what of the document is another then. */
+interface AppMerge extends Pick<SyncDocument, 'exercises' | 'templates' | 'workouts'> {
+  source: string
+  target: string
+  catalogKey?: string
+  fields: SyncFieldMove[]
+}
+
+/** The merges the app made of the sample, each with the change the page would save for it. */
+export function merges(): (AppMerge & { operation: Merge })[] {
+  const cases = JSON.parse(readFileSync(new URL('../../../export/coverage-document-merges.json', import.meta.url), 'utf8')) as AppMerge[]
+  const { exercises, catalog } = contentsOf(backupView(sample()))
+  return cases.map((merge) => {
+    const { catalogKey, fields } = merge
+    const target = catalogKey === undefined ? exercises.get(exerciseKey(merge.target))! : catalog.get(catalogKey)!
+    const into = { ...(catalogKey !== undefined && { catalogKey }), exercise: target }
+    return { ...merge, operation: { op: 'mergeExercise', base: exercises.get(exerciseKey(merge.source))!, into, fields } }
+  })
+}
 
 export const emptyDocument = (): SyncDocument => ({
   syncFormat: documentFormat,

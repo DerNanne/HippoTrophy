@@ -7,10 +7,8 @@
    * A template in Recently Deleted, with the two ways out: it is restored
    * before it is changed.
    */
-  let { template, waiting, busy, onrestore, ondelete }: {
+  let { template, busy, onrestore, ondelete }: {
     template: SyncTemplate
-    /** Changed by a save that waits for the iPhone. */
-    waiting: boolean
     busy: boolean
     onrestore: () => void
     ondelete: () => void
@@ -25,9 +23,6 @@
       <button class="danger" onclick={ondelete} disabled={busy}>Delete Now</button>
     </div>
   </div>
-  {#if waiting}
-    <p class="small waiting">Changed here — waiting for the iPhone to take it.</p>
-  {/if}
   {#if template.deletedAt}
     <p class="muted small">
       Deleted on {date(template.deletedAt)}, {count(daysLeft(template.deletedAt), 'day')} left. After that it is deleted for good.
@@ -52,6 +47,5 @@
   ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
   .notes { white-space: pre-line; }
   .danger { color: #ff3b30; }
-  .waiting { color: var(--accent-text); }
   button:disabled { opacity: 0.45; cursor: default; }
 </style>

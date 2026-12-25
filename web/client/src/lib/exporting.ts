@@ -5,9 +5,8 @@ import type { BackupFile } from './backup'
  * A backup to keep or share, made in the browser the way the app's
  * Backup → Export makes one (`BackupFlow.swift`, `ExportBackupView.swift`):
  * the parts left on, gyms and machines always along; with photos a ZIP of
- * `backup.json` and `photos/`, without them the JSON alone. It is made from
- * the backup the iPhone uploaded last, key for key, so the app reads it as
- * one of its own.
+ * `backup.json` and `photos/`, without them the JSON alone. It has the
+ * app's keys and nothing else, so the app reads it as one of its own.
  */
 export interface Selection {
   exercises: boolean
@@ -23,16 +22,13 @@ export function isEmpty(selection: Selection): boolean {
   return !selection.exercises && !selection.workouts && !selection.templates
 }
 
-/** What the dialog counts: the user's own exercises, and the size of each photo that would go. */
-export function summary(file: BackupFile, photos: Map<string, Uint8Array>) {
-  const sizes = (paths: (string | undefined)[]) =>
-    paths.filter((p): p is string => p != null && photos.has(p)).map((p) => photos.get(p)!.length)
+/** What the dialog counts: the user's own exercises, the workouts and templates, and the photos there are to go. */
+export function summary(file: BackupFile, selection: Selection) {
   return {
     ownExercises: (file.exercises ?? []).filter((e) => e.catalogKey == null).length,
     workouts: file.workouts?.length ?? 0,
     templates: file.templates?.length ?? 0,
-    exercisePhotos: sizes((file.exercises ?? []).map((e) => e.photo)),
-    machinePhotos: sizes((file.machines ?? []).map((m) => m.photo)),
+    photos: photosIn(file, { ...selection, photos: true }).length,
   }
 }
 

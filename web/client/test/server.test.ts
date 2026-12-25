@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'vitest'
 import { backupView, photoName } from '../src/lib/backupView'
-import { photoOf, type Loaded } from '../src/lib/load'
 import { Page } from '../src/lib/page.svelte'
 import { tidied } from '../src/lib/planning'
 import { Server } from '../src/lib/server'
@@ -8,12 +7,10 @@ import { sample } from './documents'
 import { browser, syncServer } from './syncServer'
 
 /** The page on the sync server, from the sign-in to what the tabs show — against the server itself. */
-const noBackup = () => Promise.reject(new Error('looked for a backup'))
-
 async function bench(change: Parameters<typeof syncServer>[0] = {}) {
   const server = await syncServer(change)
   const tab = browser(server.origin)
-  return { server, tab, page: new Page(new Server(server.origin, tab.send), noBackup) }
+  return { server, tab, page: new Page(new Server(server.origin, tab.send)) }
 }
 
 /** With a document there and somebody signed in. */
@@ -38,13 +35,13 @@ describe('signing in', () => {
     const { page } = await signedIn()
     const { file } = page.data!
     expect(file).toEqual(backupView(tidied(sample()), new Date(file.exportedAt)))
-    expect(page.data).toMatchObject({ user: 'alex', inbox: { waiting: [], conflicts: [] } })
+    expect(page.data).toMatchObject({ user: 'alex' })
     expect(page).toMatchObject({ asksToSignIn: false, user: 'alex', problem: undefined })
   })
 
   test('goes on with the session the browser kept', async () => {
     const { server, tab } = await signedIn()
-    const later = new Page(new Server(server.origin, tab.send), noBackup)
+    const later = new Page(new Server(server.origin, tab.send))
     await later.refresh()
     expect(later.asksToSignIn).toBe(false)
     expect(later.data?.user).toBe('alex')
@@ -66,14 +63,14 @@ describe('signing in', () => {
   test('says so when the server is known under another name than the page', async () => {
     const { server } = await bench()
     const elsewhere = browser('https://training.example.com')
-    const page = new Page(new Server(server.origin, elsewhere.send), noBackup)
+    const page = new Page(new Server(server.origin, elsewhere.send))
     await page.refresh()
     expect(await page.signIn('alex', server.password)).toMatch(/reverse proxy/)
   })
 
   test('says so when the browser does not keep the cookie', async () => {
     const { server } = await bench()
-    const page = new Page(new Server(server.origin, browser(server.origin, { keepsCookies: false }).send), noBackup)
+    const page = new Page(new Server(server.origin, browser(server.origin, { keepsCookies: false }).send))
     await page.refresh()
     expect(await page.signIn('alex', server.password)).toMatch(/https:\/\//)
     expect(page.asksToSignIn).toBe(true)
@@ -86,7 +83,7 @@ describe('signing in', () => {
       if (request?.method === 'POST') await server.stop()
       return response
     }
-    const page = new Page(new Server(server.origin, send), noBackup)
+    const page = new Page(new Server(server.origin, send))
     await page.refresh()
     expect(await page.signIn('alex', server.password)).toBeUndefined()
     expect(page.problem?.message).toBe('The server could not be reached.')
@@ -130,7 +127,7 @@ describe('signing out', () => {
     const { server, tab } = await signedIn()
     const send: typeof tab.send = async (address, request) =>
       request?.method === 'DELETE' ? new Response('', { status: 500 }) : tab.send(address, request)
-    const page = new Page(new Server(server.origin, send), noBackup)
+    const page = new Page(new Server(server.origin, send))
     await page.refresh()
     await page.signOut()
     expect(page.problem?.message).toBe('The server answered with error 500.')
@@ -151,7 +148,7 @@ describe('signing out', () => {
       if (new URL(address).pathname === '/api/session') await server.app.accounts.setPassword('alex', 'another horse')
       return response
     }
-    const page = new Page(new Server(server.origin, send), noBackup)
+    const page = new Page(new Server(server.origin, send))
     await page.refresh()
     expect(page).toMatchObject({ asksToSignIn: true, user: undefined, data: undefined, problem: undefined })
   })
@@ -182,7 +179,7 @@ describe('coming back to the page', () => {
     const revision = await phone.write(next)
     await page.comeBack()
     expect(page.data!.file.workouts!.map((w) => w.name)).toContain('Changed on the iPhone')
-    expect(page.data!.synced).toMatchObject({ revision, changedAt: '2027-01-02T03:04:05Z' })
+    expect(page.data).toMatchObject({ revision, changedAt: '2027-01-02T03:04:05Z' })
   })
 
   test('asks nothing while nobody is signed in', async () => {
@@ -198,6 +195,22 @@ describe('coming back to the page', () => {
     const before = tab.asked.length
     await Promise.all([page.comeBack(), page.comeBack()])
     expect(tab.asked.slice(before)).toEqual(['GET /api/session', 'GET /api/data'])
+  })
+
+  test('loads what could not be loaded at first', async () => {
+    const { server, tab } = await signedIn()
+    let away = true
+    const page = new Page(new Server(server.origin, async (address, request) => {
+      if (away) throw new TypeError('Failed to fetch')
+      return tab.send(address, request)
+    }))
+    await page.refresh()
+    expect(page).toMatchObject({ data: undefined, asksToSignIn: false })
+    expect(page.problem?.message).toBe('The server could not be reached.')
+    away = false
+    await page.comeBack()
+    expect(page.data?.user).toBe('alex')
+    expect(page.problem).toBeUndefined()
   })
 
   test('keeps what was loaded when the server is gone, and says so', async () => {
@@ -218,7 +231,7 @@ describe('coming back to the page', () => {
     let failing = false
     const send: typeof tab.send = async (address, request) =>
       failing && new URL(address).pathname === '/api/data' ? new Response('', { status: 500 }) : tab.send(address, request)
-    const page = new Page(new Server(server.origin, send), noBackup)
+    const page = new Page(new Server(server.origin, send))
     await page.refresh()
     const before = page.data
     expect(before).toBeDefined()
@@ -252,7 +265,7 @@ describe('coming back to the page', () => {
     page.data = before
     await elsewhere.signIn('kim', server.password)
     await page.comeBack()
-    expect(page.data).toMatchObject({ user: 'kim', synced: { revision: before.synced!.revision } })
+    expect(page.data).toMatchObject({ user: 'kim', revision: before.revision })
   })
 })
 
@@ -291,58 +304,9 @@ describe('what there is to read', () => {
     const { page, phone, tab } = await signedIn()
     const bytes = new Uint8Array([0xff, 0xd8, 0xff, 1, 2, 3])
     const hash = await phone.addPhoto(bytes)
-    const address = photoOf(page.data!, photoName(hash)) as string
+    const address = page.data!.photoAddress(photoName(hash))
     const response = await tab.send(address)
     expect(new Uint8Array(await response.arrayBuffer())).toEqual(bytes)
     expect((await fetch(address)).status).toBe(401)
-  })
-})
-
-describe('on Apache', () => {
-  const backup: Loaded = { user: 'alex', file: { formatVersion: 31, exportedAt: '2026-01-01T00:00:00Z' }, photos: new Map(), inbox: { waiting: [], conflicts: [] } }
-  /** What stands in for Apache: it knows nothing under /api. */
-  const answering = (status: number, body = '') => {
-    const asked: string[] = []
-    const send = async (address: URL) => {
-      asked.push(address.pathname)
-      return new Response(body, { status })
-    }
-    return { asked, server: new Server('http://127.0.0.1:1', send) }
-  }
-
-  test.each([[404, 'Not Found'], [200, '<!doctype html>'], [200, '{"name":"something else"}']])(
-    'the backup is read, and nobody asked to sign in (%i %s)',
-    async (status, body) => {
-      const { asked, server } = answering(status, body)
-      const page = new Page(server, async () => backup)
-      await page.refresh()
-      expect(page).toMatchObject({ data: backup, asksToSignIn: false, user: undefined, problem: undefined })
-      await page.refresh()
-      expect(asked).toEqual(['/api/version'])
-    },
-  )
-
-  test('coming back loads nothing: it would be the whole backup each time', async () => {
-    let loaded = 0
-    const page = new Page(answering(404).server, async () => (loaded++, backup))
-    await page.refresh()
-    await page.comeBack()
-    expect(loaded).toBe(1)
-  })
-
-  test('a server that fails is not taken for it, and asked again', async () => {
-    let status = 502
-    const page = new Page(new Server('http://127.0.0.1:1', async () => new Response('', { status })), async () => backup)
-    await page.refresh()
-    expect(page.problem?.message).toBe('The server answered with error 502.')
-    expect(page.data).toBeUndefined()
-    status = 404
-    await page.refresh()
-    expect(page).toMatchObject({ data: backup, problem: undefined })
-  })
-
-  test('a photo is the bytes that came with the backup', () => {
-    const bytes = new Uint8Array([1])
-    expect(photoOf({ ...backup, photos: new Map([['photos/1.jpg', bytes]]) }, 'photos/1.jpg')).toBe(bytes)
   })
 })

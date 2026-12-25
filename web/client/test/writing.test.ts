@@ -4,7 +4,7 @@ import type { Choice, Clash } from '../src/lib/clashes'
 import type { SyncDocument } from '../src/lib/document'
 import { newTemplate, newWorkout } from '../src/lib/editing'
 import { newExercise } from '../src/lib/exercises'
-import { stateOf } from '../src/lib/inbox'
+import { contentsOf } from '../src/lib/contents'
 import { Page } from '../src/lib/page.svelte'
 import { problemLine } from '../src/lib/problem'
 import { Server } from '../src/lib/server'
@@ -30,7 +30,7 @@ describe('a save', () => {
     const after = await phone.read()
     expect(after.workouts).toEqual({ ...before.workouts, [key(base.id)]: { ...before.workouts[key(base.id)], notes: 'Went well' } })
     expect(byName(shown().workouts, 'Push A').notes).toBe('Went well')
-    expect(page.data!.synced!.changedAt).toBe(after.stamps.workouts[key(base.id)])
+    expect(page.data!.changedAt).toBe(after.stamps.workouts[key(base.id)])
     // The page knows the revision it wrote: coming back finds nothing new, and the next save goes straight through.
     const data = page.data
     await page.comeBack()

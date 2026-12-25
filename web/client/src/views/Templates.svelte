@@ -1,41 +1,27 @@
 <script lang="ts">
   import type { BackupFile } from '../lib/backup'
-  import { afterSaving, type Loaded } from '../lib/load'
   import type { SyncTemplate } from '../lib/sync'
-  import { idKey, inOrder, touched, type InboxState, type Plan } from '../lib/inbox'
+  import { idKey, inOrder, type Contents } from '../lib/contents'
   import { newTemplate } from '../lib/editing'
   import { leave, saving, type Save } from '../lib/saving.svelte'
   import { count } from '../lib/format'
   import { go, href } from '../lib/route.svelte'
-  import InboxPanel from '../components/InboxPanel.svelte'
   import SessionEditor from '../components/SessionEditor.svelte'
   import TemplateCard from '../components/TemplateCard.svelte'
   import SaveProblem from '../components/SaveProblem.svelte'
   import { dayLabel, plannedByDay, plannedCopy } from '../lib/planning'
   import { daysLeft, deleted, restored, trashDays } from '../lib/trash'
 
-  /**
-   * On Apache the backup is what the iPhone had at its last upload; what the
-   * web app saved since waits in the inbox. The page shows the templates as
-   * the iPhone will have them once it takes those, and every new change
-   * builds on that. On the sync server nothing waits.
-   */
-  let { data, file, planned, backup, selected, save, reload, refreshInbox }: {
-    data: Loaded
-    /** The backup with what waits applied. */
+  /** The templates, planned and deleted ones too: each to change, delete or restore, and their order. */
+  let { file, contents, selected, save }: {
     file: BackupFile
-    planned: Plan
-    /** The backup's own state, before what waits. */
-    backup: InboxState
+    /** The same, to look up and to change. */
+    contents: Contents
     selected?: string
     save: Save
-    reload: () => Promise<void>
-    refreshInbox: () => Promise<void>
   } = $props()
 
-  const effective = $derived(planned.result)
-  const changed = $derived(touched(backup, effective).ids)
-  const all = $derived(inOrder(effective))
+  const all = $derived(inOrder(contents))
   const kept = $derived(all.filter((t) => !t.deletedAt && !t.plannedFor))
   /** For one day, the earliest first: they stand before the others, as in the app. */
   const upcoming = $derived(plannedByDay(all.filter((t) => !t.deletedAt)))
@@ -61,21 +47,21 @@
 
   /** A copy for one day, opened as a new one; the template stays as it is. */
   function onplan() {
-    const base = template && effective.templates.get(idKey(template.id))
+    const base = template && contents.templates.get(idKey(template.id))
     if (!base || (saving.dirty && !confirm('Leave without saving your changes?'))) return
     fresh = plannedCopy(base)
     go({ page: 'templates', id: 'new' })
   }
 
   async function onsave(next: SyncTemplate) {
-    const base = effective.templates.get(idKey(next.id))
+    const base = contents.templates.get(idKey(next.id))
     if (!(await save([base ? { op: 'putTemplate', template: next, base } : { op: 'putTemplate', template: next }])) || !isNew) return
     saving.dirty = false
     go({ page: 'templates', id: next.id })
   }
 
   async function ondelete() {
-    const base = template && effective.templates.get(idKey(template.id))
+    const base = template && contents.templates.get(idKey(template.id))
     if (!base || !confirm(`Delete "${base.name || 'Template'}"? You can restore it for ${trashDays} days. After that it is deleted for good.`)) return
     if (!(await save([{ op: 'putTemplate', template: deleted(base), base }]))) return
     saving.dirty = false
@@ -94,12 +80,12 @@
 
   /** Back on the shelf, first in line as in the app. */
   async function onrestore() {
-    const base = template && effective.templates.get(idKey(template.id))
+    const base = template && contents.templates.get(idKey(template.id))
     if (!base) return
     const id = idKey(base.id)
     const saved = await save([
       { op: 'putTemplate', template: restored(base), base },
-      { op: 'orderTemplates', ids: [id, ...effective.order.filter((other) => other !== id)] },
+      { op: 'orderTemplates', ids: [id, ...contents.order.filter((other) => other !== id)] },
     ])
     if (!saved) return
     trashOpen = false
@@ -133,7 +119,7 @@
     const moved = ordering.map((t) => idKey(t.id))
     const places = new Set(moved)
     let k = 0
-    const ids = effective.order.map((id) => (places.has(id) ? moved[k++]! : id))
+    const ids = contents.order.map((id) => (places.has(id) ? moved[k++]! : id))
     if (await save([{ op: 'orderTemplates', ids }])) ordering = undefined
   }
 
@@ -144,8 +130,6 @@
 
 <div class="split">
   <aside class="stack">
-    <InboxPanel {data} {planned} {effective} {reload} {refreshInbox} bind:busy={saving.busy} />
-
     <div class="card">
       <div class="spread heading">
         <h3>{inTrash ? 'Recently Deleted' : 'Templates'}</h3>
@@ -196,7 +180,6 @@
                   >
                     <span>
                       {t.name || 'Template'}
-                      {#if changed.has(idKey(t.id))}<span class="dot" title="Waiting for the iPhone">●</span>{/if}
                     </span>
                     <span class="muted small">{t.deletedAt ? `${count(daysLeft(t.deletedAt), 'day')} left` : t.plannedFor ? dayLabel(t.plannedFor) : exercises(t)}</span>
                   </a>
@@ -215,7 +198,6 @@
     {#if template?.deletedAt}
       <TemplateCard
         {template}
-        waiting={changed.has(idKey(template.id))}
         {busy}
         {onrestore}
         ondelete={() => deleteForGood([template])}
@@ -226,9 +208,7 @@
         session={template}
         {isNew}
         {file}
-        waiting={changed.has(idKey(template.id))}
         {busy}
-        hint={afterSaving(data)}
         bind:dirty={saving.dirty}
         onsave={(next) => onsave(next as SyncTemplate)}
         {onplan}
@@ -252,7 +232,6 @@
   }
   a.item:hover, .item[aria-current='true'] { background: var(--fill); }
   .item[aria-current='true'] { font-weight: 600; }
-  .dot { color: var(--accent-text); font-size: 0.7rem; margin-left: 0.3rem; vertical-align: middle; }
   .button {
     background: var(--fill); border-radius: 8px; padding: 0.35rem 0.75rem; text-decoration: none;
   }

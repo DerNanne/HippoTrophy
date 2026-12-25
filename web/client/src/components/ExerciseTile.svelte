@@ -9,8 +9,8 @@
    */
   let { catalogKey, photo, framing, name, category, width = 48 }: {
     catalogKey?: string
-    /** The photo's bytes from the backup, or its address on the server. */
-    photo?: Uint8Array | string
+    /** The photo's address on the server. */
+    photo?: string
     framing?: Framing
     name: string
     category?: string
@@ -18,19 +18,9 @@
   } = $props()
 
   const height = $derived(Math.round((width * 2) / 3))
-  let made = $state<string | undefined>()
-  $effect(() => {
-    if (!photo || typeof photo === 'string') return
-    const address = URL.createObjectURL(new Blob([photo as BlobPart]))
-    made = address
-    return () => {
-      URL.revokeObjectURL(address)
-      made = undefined
-    }
-  })
   /** An address that gave no picture: the initial stands in for it. */
   let failed = $state<string | undefined>()
-  const url = $derived(typeof photo === 'string' ? (photo === failed ? undefined : photo) : made)
+  const url = $derived(photo === failed ? undefined : photo)
   let aspect = $state<number | undefined>()
   const rect = $derived(aspect ? visibleRect(framing ?? centered, aspect, 3 / 2) : undefined)
   /** A catalog exercise the app has no pictogram for is drawn like an own one. */

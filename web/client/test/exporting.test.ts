@@ -55,10 +55,12 @@ test('without photos no record points at one', () => {
 })
 
 test('the dialog counts what the app counts', () => {
-  const counted = summary(withPhotos, photos)
+  const counted = summary(withPhotos, everything)
   expect(counted.ownExercises).toBe(file.exercises!.filter((e) => e.catalogKey == null).length)
-  expect(counted.exercisePhotos).toEqual([3])
-  expect(counted.machinePhotos).toEqual([2])
+  expect(counted.photos).toBe(2)
+  // How many there would be, also while they are off; an exercise's only with the exercises.
+  expect(summary(withPhotos, { ...everything, photos: false }).photos).toBe(2)
+  expect(summary(withPhotos, { ...everything, exercises: false }).photos).toBe(1)
   expect(isEmpty({ exercises: false, workouts: false, templates: false, photos: true })).toBe(true)
   expect(fileName(new Date(2026, 0, 5))).toBe('hippotrophy-backup-2026-01-05')
 })

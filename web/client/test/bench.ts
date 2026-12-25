@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import type { Choice, Clash } from '../src/lib/clashes'
 import type { SyncDocument } from '../src/lib/document'
-import { stateOf } from '../src/lib/inbox'
+import { contentsOf } from '../src/lib/contents'
 import { Page } from '../src/lib/page.svelte'
 import { Server } from '../src/lib/server'
 import type { SyncOperation } from '../src/lib/sync'
@@ -18,7 +18,7 @@ export async function bench({ document = withoutPhotos(sample()), through = (sen
   await phone.write(document)
   const tab = browser(server.origin)
   const state = { dirty: false }
-  const page = new Page(new Server(server.origin, through(tab.send)), () => Promise.reject(new Error('looked for a backup')), () => state.dirty)
+  const page = new Page(new Server(server.origin, through(tab.send)), () => state.dirty)
   await page.refresh()
   expect(await page.signIn('alex', server.password)).toBeUndefined()
   tab.asked.length = 0
@@ -29,7 +29,7 @@ export async function bench({ document = withoutPhotos(sample()), through = (sen
     await phone.write(next)
   }
   /** What the page shows, as its editors have it. */
-  const shown = () => stateOf(page.data!.file)
+  const shown = () => contentsOf(page.data!.file)
   const writes = () => tab.asked.filter((line) => line === 'PUT /api/data').length
   return { server, phone, tab, page, state, elsewhere, shown, writes }
 }

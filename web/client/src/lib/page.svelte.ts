@@ -1,11 +1,10 @@
 import { edited, type Making } from './applying'
 import type { BackupFile } from './backup'
 import { backupOf, photoHash } from './backupView'
-import { broughtIn, type Brought, type Unpacked } from './bringing'
+import { broughtIn, type Brought, type ImportChoice, type Unpacked } from './bringing'
 import type { Choice, Clash } from './clashes'
 import type { SyncDocument } from './document'
-import type { ImportChoice } from './importing'
-import { fromDocument, loadBackup, type Loaded } from './load'
+import { fromDocument, type Loaded } from './load'
 import { tidied } from './planning'
 import { problemOf, type Problem } from './problem'
 import type { Day, Server } from './server'
@@ -31,8 +30,8 @@ export interface Question {
 const signedOut: Shown = { asksToSignIn: true }
 
 /**
- * What the page is about before any of its tabs: which server it is on, who
- * is signed in, what there is to show and what is wrong. What was loaded
+ * What the page is about before any of its tabs: who is signed in, what
+ * there is to show and what is wrong. What was loaded
  * stays when loading it anew fails, with the problem above it; it goes when
  * nobody is signed in any more — but not from under somebody who is saving.
  */
@@ -40,7 +39,6 @@ export class Page {
   data = $state.raw<Loaded | undefined>()
   problem = $state<Problem | undefined>()
   loading = $state(false)
-  /** Signed in at the sync server. Apache asks for the login itself, before there is a page. */
   user = $state<string | undefined>()
   asksToSignIn = $state(false)
   /** The session ended with something typed on the page: the same person signs in again, and saves. */
@@ -49,37 +47,31 @@ export class Page {
   /** Something a save did that nobody asked for. */
   note = $state<string | undefined>()
 
-  /** Asked once: the server does not change under a page. */
-  private synced: boolean | undefined
   /** Counts what was begun, so that an answer to something older is dropped. */
   private turn = 0
   private saving = false
-  /** The document `data` shows, on the sync server: what a change is made on. */
+  /** The document `data` shows: what a change is made on. */
   private held: Held | undefined
   /** The ids of what was made here and may not have arrived: the same again when it is saved again. */
   private readonly made = new Map<string, string>()
 
   constructor(
     private readonly server: Server,
-    private readonly uploaded: () => Promise<Loaded> = loadBackup,
     /** Whether something on the page is changed and not saved. */
     private readonly isDirty: () => boolean = () => false,
   ) {}
 
   async refresh(): Promise<void> {
-    await this.begin(async () => {
-      this.synced ??= await this.server.isHere()
-      return this.synced ? this.askServer() : { data: await this.uploaded() }
-    })
+    await this.begin(() => this.askServer())
   }
 
   /**
    * Somebody is back at the page. Whether there is anything new costs the
-   * sync server next to nothing. Not while something is typed: what comes
+   * server next to nothing. Not while something is typed: what comes
    * would take its place, and the save brings the two together anyway.
    */
   async comeBack(): Promise<void> {
-    if (!this.synced || this.asksToSignIn || this.loading || this.saving || this.isDirty()) return
+    if (this.asksToSignIn || this.loading || this.saving || this.isDirty()) return
     await this.begin(() => this.askServer(), () => !this.isDirty())
   }
 
@@ -107,8 +99,8 @@ export class Page {
   }
 
   /**
-   * On the sync server: brings a save into the document there, and shows
-   * what that is then, with what others did meanwhile. False when somebody
+   * Brings a save into the document on the server, and shows what that is
+   * then, with what others did meanwhile. False when somebody
    * called it off or has to sign in again first; throws what went wrong.
    * Either way the page stays as it was.
    */

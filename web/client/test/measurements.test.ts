@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { parseBackup } from '../src/lib/backup'
-import { applied, idKey, stateOf } from '../src/lib/inbox'
 import { courseLines, courseMarks, courseRange, energyText, healthImportText, isBareStrengthTraining } from '../src/lib/measurements'
 import { activityByDay, bareStrengthDays } from '../src/lib/stats'
 
@@ -28,17 +27,6 @@ test('strength training nobody logged a set of still colours its day', () => {
   const day = bare.date.slice(0, 10)
   expect([...bareStrengthDays(file, 'utc')]).toEqual([[day, 1]])
   expect(activityByDay(file, 'utc', 'Strength').has(day)).toBe(false)
-})
-
-test('what was measured is shown with a workout changed here too', () => {
-  const state = stateOf(file)
-  const push = [...state.workouts.values()].find((w) => w.durationSeconds === 4140)!
-  state.workouts.set(idKey(push.id), { ...push, name: 'Renamed' })
-  const shown = applied(file, state).workouts!.find((w) => w.durationSeconds === 4140)!
-  const before = file.workouts!.find((w) => w.durationSeconds === 4140)!
-  expect(before.heartRate && before.energy).toBeTruthy()
-  expect(shown.name).toBe('Renamed')
-  expect([shown.heartRate, shown.energy]).toEqual([before.heartRate, before.energy])
 })
 
 test('a long break is a short one in the curve', () => {

@@ -182,7 +182,7 @@ export function parseBackup(json: string): BackupFile {
   }
   if (version < oldestFormat) {
     throw new BackupError(
-      `This backup is in format ${version}, older than HippoTrophy Web reads. Open the app on your iPhone once: it uploads in the current format.`,
+      `This backup is in format ${version}, older than HippoTrophy Web reads.`,
       'tooOld',
     )
   }
