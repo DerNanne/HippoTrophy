@@ -105,12 +105,10 @@ struct EditorSettingsSections: View {
                 label("Start with One Set", "A new exercise comes with its first set.")
             }
             if showsTickOff {
-                Picker(selection: $tickOff) {
+                Picker("Tick Off Sets", selection: $tickOff) {
                     ForEach(TickOff.allCases) { choice in
                         Text(choice.title).tag(choice)
                     }
-                } label: {
-                    label("Tick Off Sets", LocalizedStringKey(tickOff.explanation))
                 }
             }
             if showsTraining {
@@ -132,10 +130,15 @@ struct EditorSettingsSections: View {
         } header: {
             Text("Sets")
         } footer: {
-            // Not under its name as with the others: next to a line of its
-            // own, the picker's long values wrap below it.
+            // Not under their names as with the others: next to a long line
+            // of its own, a picker's value wraps below it.
             if explains {
-                Text("Rate Effort is for exercises you add from now on.")
+                VStack(alignment: .leading, spacing: 6) {
+                    if showsTickOff {
+                        Text(tickOff.explanation)
+                    }
+                    Text("Rate Effort is for exercises you add from now on.")
+                }
             }
         }
 
