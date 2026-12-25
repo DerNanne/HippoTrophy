@@ -79,11 +79,12 @@ final class PullToSync {
 
     private(set) var stage = PullStage.idle
 
-    /// A server at home answers before the wheel has turned once: it would be
-    /// gone before anybody saw that something happened.
-    static let leastTurning = Duration.seconds(0.8)
-    /// How long "Synced" can be read before the list goes back up.
-    static let readingTime = Duration.seconds(0.8)
+    /// How long a sync goes on before the list says so. A server at home
+    /// answers sooner, and then "Synced" is all there is to say.
+    static let patience = Duration.seconds(0.3)
+    /// How long "Synced" stands before the list goes back up: a glance, so
+    /// that a quick sync feels quick.
+    static let readingTime = Duration.seconds(0.25)
     /// Until the list is back up and its words are out of sight.
     static let goingUp = Duration.seconds(0.6)
 
@@ -119,10 +120,13 @@ final class PullToSync {
             return
         }
         clearing?.cancel()
-        stage = .syncing
-        async let turned: Void = pause(Self.leastTurning)
+        stage = .idle
+        let telling = Task {
+            await pause(Self.patience)
+            if !Task.isCancelled { stage = .syncing }
+        }
         let gotThrough = await sync(in: context)
-        await turned
+        telling.cancel()
         if gotThrough {
             stage = .synced
             AccessibilityNotification.Announcement(stage.title).post()
