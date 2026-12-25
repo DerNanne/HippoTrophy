@@ -26,9 +26,9 @@ nonisolated enum TickOff: String, CaseIterable, Identifiable, Codable {
 
     var explanation: String {
         switch self {
-        case .automatic: return "Sets have a tick in planned workouts, and in others while the rest timer is on."
-        case .always: return "Sets have a tick in every workout, with or without the rest timer."
-        case .never: return "Without ticks, every set with a value counts, planned ones too, and there is no rest timer."
+        case .automatic: return "Tick a set to mark it as done. Workouts you start empty have no ticks while the rest timer is off: every set you enter counts as done."
+        case .always: return "Tick a set to mark it as done, in every workout."
+        case .never: return "No ticks and no rest timer. When you finish, every set with a value counts as done. In a planned workout, delete the sets you skipped."
         }
     }
 
