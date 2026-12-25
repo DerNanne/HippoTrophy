@@ -84,7 +84,7 @@ final class PullToSync {
     static let patience = Duration.seconds(0.3)
     /// How long "Synced" stands before the list goes back up: a glance, so
     /// that a quick sync feels quick.
-    static let readingTime = Duration.seconds(0.35)
+    static let readingTime = Duration.seconds(0.25)
     /// Until the list is back up and its words are out of sight.
     static let goingUp = Duration.seconds(0.6)
 
