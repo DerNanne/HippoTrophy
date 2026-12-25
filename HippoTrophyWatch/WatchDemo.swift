@@ -50,6 +50,12 @@ extension WatchLog {
             log.select(set.id)
             if state == "siderest" { log.tick(set.id, at: .now) }
         }
+        // Everything done, on an exercise that is rated.
+        if state.hasPrefix("alldone") {
+            for set in (log.workout?.sets ?? []).reversed() {
+                while log.workout?.sets.first(where: { $0.id == set.id })?.isDone == false { log.tick(set.id, at: .now) }
+            }
+        }
         // On the way to an exercise with a long name, before the goal and past it.
         if state.hasPrefix("restlong") {
             let doneAt = Date.now.addingTimeInterval(state == "restlongover" ? -140 : -93)

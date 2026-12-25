@@ -103,6 +103,92 @@ struct WatchLogTests {
         #expect(log.currentSetID == only)
     }
 
+    // MARK: - All sets done
+
+    @Test func finishIsOfferedOnceTheLastSetIsDone() throws {
+        var log = simple()
+        let sets = try #require(log.workout?.sets)
+        log.tick(sets[0].id, at: now)
+        log.tick(sets[1].id, at: now)
+        #expect(!log.offersFinish)
+        #expect(log.rest != nil)
+
+        log.tick(sets[2].id, at: now)
+        #expect(log.offersFinish)
+        #expect(log.rest == nil)
+    }
+
+    /// A set passed over is still to do, whichever was done last.
+    @Test func finishIsNotOfferedWithASetPassedOver() throws {
+        var log = simple()
+        let sets = try #require(log.workout?.sets)
+        log.select(sets[2].id)
+        log.tick(sets[2].id, at: now)
+        #expect(!log.offersFinish)
+        #expect(log.rest != nil)
+    }
+
+    @Test func oneSideOfTheLastSetDoesNotOfferFinish() throws {
+        let row = exercise(mode: .oneSided)
+        var log = started(template([row], [set(1, of: row)]))
+        let only = try #require(log.currentSetID)
+        log.tick(only, at: now)
+        #expect(!log.offersFinish)
+        #expect(log.rest?.kind == .betweenSides)
+        log.tick(only, at: now)
+        #expect(log.offersFinish)
+    }
+
+    @Test func aSetGoneBackToShowsInsteadOfFinishUntilItIsLeft() throws {
+        var log = simple()
+        let sets = try #require(log.workout?.sets)
+        for set in sets { log.tick(set.id, at: now) }
+
+        log.select(sets[0].id)
+        #expect(!log.offersFinish)
+        #expect(log.isLookingBack)
+        log.stopLookingBack()
+        #expect(log.offersFinish)
+    }
+
+    @Test func aTickTakenBackAndSetAgainOffersFinishAgain() throws {
+        var log = simple()
+        let sets = try #require(log.workout?.sets)
+        for set in sets { log.tick(set.id, at: now) }
+
+        log.select(sets[2].id)
+        log.tick(sets[2].id, at: now)
+        #expect(!log.offersFinish)
+        log.tick(sets[2].id, at: now)
+        #expect(log.offersFinish)
+    }
+
+    @Test func aSetAddedAfterTheLastIsToDoFirst() throws {
+        var log = simple()
+        let workout = try #require(log.workout)
+        for set in workout.sets { log.tick(set.id, at: now) }
+        log.addSet(to: workout.exercises[0].id)
+        #expect(!log.offersFinish)
+        log.tick(try #require(log.currentSetID), at: now)
+        #expect(log.offersFinish)
+    }
+
+    @Test func theLastSetDoneOnTheIPhoneOffersFinishAndEndsTheRest() throws {
+        var log = simple()
+        let sets = try #require(log.workout?.sets)
+        log.tick(sets[0].id, at: now)
+        log.tick(sets[1].id, at: now)
+        var there = try #require(log.workout)
+        there.sets[2].isDone = true
+        log.receive(context(watchWorkout: there, applied: [there.id: 100]), at: now)
+        #expect(log.offersFinish)
+        #expect(log.rest == nil)
+    }
+
+    @Test func aWorkoutWithoutSetsDoesNotOfferFinish() {
+        #expect(!started(template([], [])).offersFinish)
+    }
+
     @Test func doneAgainTakesTheTickBack() throws {
         var log = simple()
         let first = try #require(log.currentSetID)
@@ -216,10 +302,10 @@ struct WatchLogTests {
         #expect(log.rest?.kind == .afterSet)
     }
 
-    @Test func theLastSetOfTheWorkoutLeadsNowhere() throws {
+    @Test func theLastSetOfTheWorkoutIsNotRestedFrom() throws {
         var log = twoExercises()
         for set in try #require(log.workout?.sets) { log.tick(set.id, at: now) }
-        #expect(log.rest?.kind == .afterSet)
+        #expect(log.rest == nil)
     }
 
     /// A set passed over earlier is what comes after the last one.
