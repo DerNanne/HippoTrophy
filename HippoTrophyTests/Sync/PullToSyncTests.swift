@@ -11,6 +11,13 @@ struct PullToSyncTests {
     private let webDAV = FakeWebDAV()
     private let backup: SyncCenter
     private let pull: PullToSync
+    /// What the list said each time it gave the user a while to see it.
+    private let waits = Waits()
+
+    @MainActor private final class Waits {
+        var stages: [PullStage] = []
+        var stage: () -> PullStage = { .idle }
+    }
 
     init() throws {
         let phone = try ServerCenterTests.Phone()
@@ -21,7 +28,10 @@ struct PullToSyncTests {
         )
         self.phone = phone
         self.backup = backup
-        pull = PullToSync(server: phone.center, backup: backup, isTraining: { phone.isTraining })
+        pull = PullToSync(server: phone.center, backup: backup, isTraining: { phone.isTraining }, pause: { [waits] duration in
+            if duration != PullToSync.goingUp { waits.stages.append(waits.stage()) }
+        })
+        waits.stage = { [unowned pull] in pull.stage }
         try phone.addWorkout("Morning")
     }
 
@@ -87,6 +97,49 @@ struct PullToSyncTests {
         await pull.pull(in: phone.context)
         #expect(webDAV.log.count { $0.hasPrefix("PUT") } == puts)
         #expect(pull.note == nil)
+    }
+
+    // MARK: What the list says under its wheel
+
+    @Test func aPullSaysThatItSyncsAndThenThatItDid() async throws {
+        try await connectServer()
+        phone.now += 60
+        await pull.pull(in: phone.context)
+        #expect(waits.stages == [.syncing, .synced])
+        while pull.stage != .idle { await Task.yield() }
+    }
+
+    @Test func withABackupAloneItSaysSoToo() async throws {
+        try await connectBackup()
+        await pull.pull(in: phone.context)
+        #expect(waits.stages == [.syncing, .synced])
+    }
+
+    @Test func aPullThatDoesNotGetThroughNeverSaysSynced() async throws {
+        try await connectServer()
+        server.instead = { _ in throw URLError(.notConnectedToInternet) }
+        phone.now += 60
+        await pull.pull(in: phone.context)
+        #expect(waits.stages == [.syncing])
+    }
+
+    /// Nothing failed, but nothing is synced either.
+    @Test func aPullThatWaitsForAnOpenPageNeverSaysSynced() async throws {
+        try await connectServer()
+        phone.isEditing = true
+        phone.now += 60
+        await pull.pull(in: phone.context)
+        #expect(waits.stages == [.syncing])
+        phone.isEditing = false
+        let before = phone.center.state.lastSync
+        while phone.center.state.lastSync == before || phone.center.isSyncing { await Task.yield() }
+    }
+
+    @Test func duringAWorkoutTheListDoesNotSaySyncing() async throws {
+        try await connectServer()
+        phone.isTraining = true
+        await pull.pull(in: phone.context)
+        #expect(waits.stages.isEmpty && pull.stage == .idle)
     }
 
     // MARK: What it says
