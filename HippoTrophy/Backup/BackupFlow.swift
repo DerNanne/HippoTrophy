@@ -45,7 +45,7 @@ private struct BackupFlow: ViewModifier {
                             showImporter = true
                         }
                         if SyncCenter.shared.isOn {
-                            Button("Import from Server") {
+                            Button("Import from WebDAV") {
                                 Task { await importFromServer() }
                             }
                             .disabled(isDownloading)

@@ -18,14 +18,6 @@ final class ServerCenter {
         folder: .applicationSupportDirectory.appending(path: "Sync", directoryHint: .isDirectory)
     )
 
-    /// Whether the settings offer it. Only in development builds, until the
-    /// rest of it is there: the server and its web app are not published yet.
-    #if DEBUG
-    static let isOffered = true
-    #else
-    static let isOffered = false
-    #endif
-
     struct Connection: Equatable {
         let address: ServerAddress
         let user: String
@@ -100,10 +92,7 @@ final class ServerCenter {
     /// Not a `SettingsKey`: this is state, not a setting.
     static let stateKey = "serverState"
 
-    /// - Parameter isOffered: where it is not, it rests, whatever an earlier
-    ///   build left: its page is not there to answer it or turn it off.
     init(
-        isOffered: Bool = ServerCenter.isOffered,
         defaults: UserDefaults,
         token: KeychainEntry,
         device: KeychainEntry,
@@ -130,7 +119,7 @@ final class ServerCenter {
         self.now = now
         self.pause = pause
         state = defaults.data(forKey: Self.stateKey).flatMap { try? JSONDecoder().decode(State.self, from: $0) } ?? State()
-        if isOffered, let text = defaults.string(forKey: SettingsKey.server), let user = defaults.string(forKey: SettingsKey.serverUser),
+        if let text = defaults.string(forKey: SettingsKey.server), let user = defaults.string(forKey: SettingsKey.serverUser),
            case .success(let address) = ServerAddress.parse(text, allowsLoopback: true) {
             connection = Connection(address: address, user: user)
         }

@@ -23,7 +23,7 @@ struct WatchSettingsView: View {
                         HealthRefusedLabel(text: "Apple Health does not let HippoTrophy save workouts, so the watch does not measure.")
                     }
                 } footer: {
-                    Text("It stays with the workout and goes into your backups, and to your own server unless you turn that off under Sync.")
+                    Text("It stays with the workout and goes into your backups, and to a server of your own unless you turn that off there.")
                 }
             }
             Section {

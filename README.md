@@ -47,15 +47,15 @@
 - Exercises of your own, with up to six fields and a photo
 
 **Your data stays yours**
-- Everything is stored on the device; the app makes no network requests
+- Everything is stored on the device; the app makes no network requests unless you connect a server of your own
 - Backups are files you export and import yourself
 - Free, with no subscription, no in-app purchases and no ads
 
 ## HippoTrophy Web
 
 The same data on the big screen, self-hosted: a container for your own
-server that keeps the iPhone app's backups and shows them in the browser.
-It lives in [`web/`](web/README.md).
+server that keeps your devices the same and shows and changes everything in
+the browser. It lives in [`web/`](web/README.md).
 
 ## Links
 

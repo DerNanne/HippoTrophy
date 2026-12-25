@@ -100,8 +100,8 @@ nonisolated enum SettingsKey {
     static let sidesSettled = "sidesSettled"
     /// Set once `SidesSettlement.dropUnusedOnce` has run, with build 22.
     static let unusedDropped = "unusedDropped"
-    /// The WebDAV address the sync writes to, as `SyncLayout` cleaned it up.
-    /// Unset means sync is off. The password is in the keychain.
+    /// The WebDAV address the backup goes to, as `SyncLayout` cleaned it up.
+    /// Unset means there is none. The password is in the keychain.
     static let syncServer = "syncServer"
     static let syncUser = "syncUser"
     /// The address of the user's HippoTrophy server. Unset means there is
@@ -129,7 +129,7 @@ struct SettingsView: View {
 
     /// Off, On, or waiting for the user over a backup that is not this
     /// device's.
-    private var syncStatus: String {
+    private var backupStatus: String {
         let center = SyncCenter.shared
         guard center.isOn else { return "Off" }
         return center.state.foreignBackupOnServer ? "Waiting for You" : "On"
@@ -190,17 +190,15 @@ struct SettingsView: View {
                             )
                         }
                     }
-                    if ServerCenter.isOffered {
-                        NavigationLink {
-                            ServerSettingsView()
-                        } label: {
-                            connection("Server", systemImage: "server.rack", status: serverStatus)
-                        }
+                    NavigationLink {
+                        ServerSettingsView()
+                    } label: {
+                        connection("Server", systemImage: "server.rack", status: serverStatus)
                     }
                     NavigationLink {
                         SyncSettingsView()
                     } label: {
-                        connection(SyncSettingsView.title, systemImage: "arrow.triangle.2.circlepath", status: syncStatus)
+                        connection("WebDAV Backup", systemImage: "externaldrive", status: backupStatus)
                     }
                 }
 
