@@ -43,10 +43,10 @@ struct ServerCenterTests {
         }
 
         /// The app is opened, or opened again.
-        func launch(isOffered: Bool = true) {
+        func launch() {
             health = HealthKeeper(shelf: shelf, defaults: defaults)
             center = ServerCenter(
-                isOffered: isOffered, defaults: defaults, token: entry(token), device: entry(device), folder: folder, session: FakeSyncHTTP.session,
+                defaults: defaults, token: entry(token), device: entry(device), folder: folder, session: FakeSyncHTTP.session,
                 health: health,
                 isTraining: { [unowned self] in isTraining }, isEditing: { [unowned self] in isEditing },
                 isHeld: { [unowned self] in isHeld }, build: 40,
@@ -415,21 +415,6 @@ struct ServerCenterTests {
         await phone.center.sync()
         #expect(!phone.center.isSyncing && phone.center.state.lastSync != nil)
         await first.value
-    }
-
-    /// Connected with a build that offers it, and then another one installed
-    /// over it: nobody could answer it, or turn it off.
-    @Test func whereItIsNotOfferedItRests() async throws {
-        let phone = try Phone()
-        try await phone.connect(to: server)
-        phone.launch(isOffered: false)
-        #expect(!phone.center.isOn)
-        server.forgetRequests()
-        phone.center.syncAfterChanges()
-        await phone.center.sync()
-        #expect(server.asked.isEmpty)
-        phone.launch()
-        #expect(phone.center.isOn)
     }
 
     @Test func offlineItSaysSoAndTriesAgain() async throws {

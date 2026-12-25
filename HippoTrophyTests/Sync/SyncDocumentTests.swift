@@ -146,8 +146,7 @@ struct SyncDocumentTests {
         #expect(throws: SyncDocument.ReadError.tooNew(4)) { try SyncDocument.read(from: newer.encoded()) }
     }
 
-    /// Format 2 was the inbox, read by `InboxFile`: nothing here reads it as
-    /// a document.
+    /// Format 2 was a file of changes, no document.
     @Test func anOlderFormatIsNoDocument() throws {
         var older = Self.sample
         older.syncFormat = 2

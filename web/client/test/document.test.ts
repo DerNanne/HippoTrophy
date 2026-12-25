@@ -105,7 +105,7 @@ describe('a document', () => {
     expect(() => parseDocument(newer)).toThrowError(expect.objectContaining({ kind: 'tooNew' }))
   })
 
-  test('is nothing else: no backup, no inbox file, none with a section missing', () => {
+  test('is nothing else: no backup, no file of changes as it was once sent, none with a section missing', () => {
     const { measurements: _, ...partial } = document
     for (const other of [exported('coverage-backup.json'), '{"syncFormat":2,"operations":[]}', JSON.stringify(partial), '[]', 'null', 'backup']) {
       expect(() => parseDocument(other)).toThrowError(expect.objectContaining({ kind: 'notADocument' }))

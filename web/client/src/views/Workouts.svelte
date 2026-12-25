@@ -2,36 +2,27 @@
   import Measurements from '../components/Measurements.svelte'
   import EffortBadge from '../components/EffortBadge.svelte'
   import type { BackupFile, EntryRecord, SetRecord } from '../lib/backup'
-  import { afterSaving, type Loaded } from '../lib/load'
   import type { SyncWorkout } from '../lib/sync'
   import { counts, entrySetCount, identity, workoutSetCount } from '../lib/training'
   import { count, date, duration, time, value, sideLabel } from '../lib/format'
   import { healthImportText, isBareStrengthTraining } from '../lib/measurements'
-  import { idKey, touched, type InboxState, type Plan } from '../lib/inbox'
+  import { idKey, type Contents } from '../lib/contents'
   import { newWorkout } from '../lib/editing'
   import { leave, saving, type Save } from '../lib/saving.svelte'
   import { go, href } from '../lib/route.svelte'
   import { settings } from '../lib/settings.svelte'
-  import InboxPanel from '../components/InboxPanel.svelte'
   import SessionEditor from '../components/SessionEditor.svelte'
   import SaveProblem from '../components/SaveProblem.svelte'
 
-  /** The workouts, with what still waits for the iPhone, each to read, change or delete; new ones logged afterwards. */
-  let { data, file, planned, backup, selected, save, reload, refreshInbox }: {
-    data: Loaded
-    /** The backup with what waits applied. */
+  /** The workouts, each to read, change or delete; new ones logged afterwards. */
+  let { file, contents, selected, save }: {
     file: BackupFile
-    planned: Plan
-    /** The backup's own state, before what waits. */
-    backup: InboxState
+    /** The same, to look up and to change. */
+    contents: Contents
     selected?: string
     save: Save
-    reload: () => Promise<void>
-    refreshInbox: () => Promise<void>
   } = $props()
 
-  const effective = $derived(planned.result)
-  const changed = $derived(touched(backup, effective).workouts)
   const busy = $derived(saving.busy)
   const isNew = $derived(selected === 'new')
   let fresh = $state.raw<SyncWorkout | undefined>()
@@ -53,7 +44,7 @@
   }
 
   async function onsave(next: SyncWorkout) {
-    const base = effective.workouts.get(idKey(next.id))
+    const base = contents.workouts.get(idKey(next.id))
     if (!(await save([base ? { op: 'putWorkout', workout: next, base } : { op: 'putWorkout', workout: next }]))) return
     saving.dirty = false
     editing = undefined
@@ -61,9 +52,8 @@
   }
 
   async function ondelete() {
-    const base = workout && effective.workouts.get(idKey(workout.id))
-    const what = data.synced ? 'It goes from your other devices too.' : 'The iPhone deletes it when it takes the change.'
-    if (!base || !confirm(`Delete ${base.name.trim() || 'this workout'} of ${date(base.date)}? ${what}`)) return
+    const base = workout && contents.workouts.get(idKey(workout.id))
+    if (!base || !confirm(`Delete ${base.name.trim() || 'this workout'} of ${date(base.date)}? It goes from your other devices too.`)) return
     if (!(await save([{ op: 'deleteWorkout', id: base.id, base }]))) return
     saving.dirty = false
     editing = undefined
@@ -110,7 +100,6 @@
 
 <div class="split">
   <aside class="stack">
-  <InboxPanel {data} {planned} {effective} {reload} {refreshInbox} bind:busy={saving.busy} />
   <div class="card">
     <div class="spread heading">
       <h3>Workouts</h3>
@@ -124,7 +113,6 @@
             <a class="item" href={href({ page: 'workouts', id: w.id })} onclick={leave} aria-current={!isNew && w.id === workout?.id ? 'true' : undefined}>
               <span>
                 {w.name.trim() || 'Workout'}
-                {#if changed.has(idKey(w.id))}<span class="dot" title="Waiting for the iPhone">●</span>{/if}
               </span>
               <span class="muted small">{date(w.date, 'short')}{isBareStrengthTraining(w) ? '' : ` · ${workoutSetCount(w)}`}</span>
             </a>
@@ -146,12 +134,10 @@
       {:else}
         <SessionEditor
           kind="workout"
-          session={isNew ? fresh! : effective.workouts.get(idKey(workout!.id))!}
+          session={isNew ? fresh! : contents.workouts.get(idKey(workout!.id))!}
           {isNew}
           {file}
-          waiting={!isNew && changed.has(idKey(workout!.id))}
           {busy}
-          hint={afterSaving(data)}
           bind:dirty={saving.dirty}
           onsave={(next) => onsave(next as SyncWorkout)}
           {ondelete}
@@ -168,7 +154,6 @@
             <button class="danger" onclick={ondelete} disabled={busy}>Delete</button>
           </div>
         </div>
-        {#if changed.has(idKey(workout.id))}<p class="small waiting">Changed here — waiting for the iPhone to take it.</p>{/if}
         <p class="muted">
           {date(workout.date)}, {time(workout.date)}
           {#if workout.durationSeconds}· {duration(workout.durationSeconds)}{/if}
@@ -220,9 +205,7 @@
   .split { display: grid; grid-template-columns: minmax(16rem, 22rem) 1fr; gap: 1rem; align-items: start; }
   .heading { align-items: center; margin-bottom: 0.5rem; }
   .button { background: var(--fill); border-radius: 8px; padding: 0.35rem 0.75rem; text-decoration: none; }
-  .dot { color: var(--accent-text); font-size: 0.7rem; margin-left: 0.3rem; vertical-align: middle; }
   .danger { color: #ff3b30; }
-  .waiting { margin: 0.25rem 0 0; color: var(--accent-text); }
   .back { text-decoration: none; color: var(--muted); }
   button:disabled { opacity: 0.45; cursor: default; }
   aside { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow-y: auto; }

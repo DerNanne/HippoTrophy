@@ -9,7 +9,7 @@ import {
   addEntry, addSet, choosableExercises, exerciseOf, moveEntry, newEntry, newTemplate, newWorkout, removeEntry, removeSet, setDone, setValue,
 } from '../src/lib/editing'
 import { newExercise } from '../src/lib/exercises'
-import { idKey, stateOf } from '../src/lib/inbox'
+import { contentsOf, idKey } from '../src/lib/contents'
 import { mergeDocuments } from '../src/lib/merge'
 import { plannedCopy, tidied } from '../src/lib/planning'
 import { sound } from '../src/lib/soundBackup'
@@ -17,7 +17,7 @@ import type { SyncEntry, SyncOperation, SyncTemplate, SyncWorkout } from '../src
 import { measured } from '../src/lib/timedSets'
 import { exerciseKey } from '../src/lib/training'
 import { deleted, restored } from '../src/lib/trash'
-import { emptyDocument, sample } from './documents'
+import { emptyDocument, merges, sample } from './documents'
 
 /** What the app and the web app both work out for a document: held together by files in `export/`. */
 
@@ -107,7 +107,7 @@ function everyEdit(): SyncDocument {
     document = mergeDocuments(document, change, document).result
   }
   const file = () => backupView(document, at, 'utc')
-  const state = () => stateOf(file())
+  const state = () => contentsOf(file())
   const workout = (name: string) => [...state().workouts.values()].find((w) => w.name === name)!
   const template = (name: string) => [...state().templates.values()].find((t) => t.name === name && !t.deletedAt && !t.plannedFor)!
   const exercise = (name: string) => choosableExercises(file()).find((e) => e.name === name)!
@@ -165,8 +165,7 @@ function everyEdit(): SyncDocument {
   save({ op: 'putGym', gym: { name: 'Beach', machines: ['Sled'] } })
 
   // What a merge of two exercises and an import write themselves, not by way of an editor.
-  const merges = exported('coverage-document-merges.json') as { operation: Extract<SyncOperation, { op: 'mergeExercise' }> }[]
-  const merge = merges.find(({ operation: { base, into } }) =>
+  const merge = merges().find(({ operation: { base, into } }) =>
     [base, ...(into.catalogKey === undefined ? [into.exercise] : [])].every(({ name }) => state().exercises.has(exerciseKey(name))))!
   save(merge.operation)
   document = broughtIn(document, { file: arriving(), photos: new Map() }, { exercises: true, workouts: true, templates: true }, { at, zone: 'utc' }).document

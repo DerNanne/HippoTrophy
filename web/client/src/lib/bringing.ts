@@ -3,7 +3,6 @@ import { dayKey } from './calendar'
 import type { Entry, ExerciseRef, Field, LoggedSet, Photo, SyncDocument } from './document'
 import { Draft, inReadingOrder, type Making, type Named } from './draft'
 import { effortLabel } from './effort'
-import type { ImportChoice } from './importing'
 import { count } from './format'
 import { same } from './merge'
 import { aligned } from './merging'
@@ -21,6 +20,13 @@ import { category, exerciseKey, identity, muscle } from './training'
  */
 export function broughtIn(document: SyncDocument, { file, photos }: Arriving, choice: ImportChoice, making: Making = {}): Brought {
   return new Arrival(document, file, photos, choice, making).unpacked()
+}
+
+/** What to bring; gyms and machines always come along, as in the app's import. */
+export interface ImportChoice {
+  exercises: boolean
+  workouts: boolean
+  templates: boolean
 }
 
 export interface Arriving {

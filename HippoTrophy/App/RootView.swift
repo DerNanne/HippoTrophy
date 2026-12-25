@@ -57,13 +57,11 @@ struct RootView: View {
         // What came from elsewhere shows over whichever tab is open.
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 0) {
-                InboxNoticeBanner()
                 ServerNoticeBanner()
                 PullNoteBanner()
             }
             .padding(.bottom, 49)
         }
-        .animation(.default, value: SyncCenter.shared.inboxNotice != nil)
         .animation(.default, value: ServerCenter.shared.notice?.isClosed == false)
         .animation(.default, value: ServerCenter.shared.reminder != nil)
         .animation(.default, value: PullToSync.shared.note)

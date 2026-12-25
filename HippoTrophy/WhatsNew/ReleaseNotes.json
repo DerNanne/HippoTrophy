@@ -23,14 +23,26 @@
             "Tap Ready when you are there. Between the sets of an exercise the rest counts down as before.",
             "On your iPhone, Apple Watch, the lock screen and in the Dynamic Island."
           ]
+        },
+        {
+          "symbol": "server.rack",
+          "title": "The Same on All Your Devices",
+          "text": "Keep your iPhones the same over a server of your own, and see and change everything in the browser, too.",
+          "points": [
+            "Connect it under Settings → Server. It stays off until you do.",
+            "What you do on one device is on the others the next time they sync.",
+            "If two of them changed the same thing, the app says which version stands, and you can take it back.",
+            "You run the server yourself, in Docker. The FAQ says where to start."
+          ]
         }
       ],
       "changes": [
+        "Sync is called WebDAV Backup now, because that is what it does. It works as before, beside a server or without one.",
         "The last time under an exercise starts with the weight now: 60 kg × 8, 8 instead of 2×8 @ 60 kg. A muscle group's history reads the same.",
         "On Apple Watch, the set's page only says which set it is. The last times have the page beside it.",
         "On Apple Watch, the Digital Crown changes the number again after you swiped to another page and back.",
         "A planned workout you changed on your iPhone while your watch still had the old one stays after you trained the old one there.",
-        "With Sync turned on, pull down the list on any tab to sync right away. If it does not get through, the app says why."
+        "With a server or WebDAV Backup connected, pull down the list on any tab to sync right away. If it does not get through, the app says why."
       ]
     },
     {

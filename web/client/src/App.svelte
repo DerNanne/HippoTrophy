@@ -13,33 +13,18 @@
   import Gyms from './views/Gyms.svelte'
   import ExportDialog from './components/ExportDialog.svelte'
   import ImportDialog from './components/ImportDialog.svelte'
-  import ServerExport from './components/ServerExport.svelte'
-  import ServerImport from './components/ServerImport.svelte'
   import SignIn from './components/SignIn.svelte'
   import ClashDialog from './components/ClashDialog.svelte'
-  import { loadInbox, send } from './lib/dav'
-  import { applied, plan, stateOf } from './lib/inbox'
+  import { contentsOf } from './lib/contents'
 
-  const page = new Page(new Server(location.origin), undefined, () => saving.dirty)
+  const page = new Page(new Server(location.origin), () => saving.dirty)
   const data = $derived(page.data)
   const refresh = () => page.refresh()
   const comeBack = () => page.comeBack()
   let exporting = $state(false)
   let importing = $state(false)
 
-  /** After a save here: the backup is the same, only the inbox moved. */
-  async function refreshInbox() {
-    if (page.data) page.data = { ...page.data, inbox: await loadInbox(page.data.user) }
-  }
-
-  /** One save: into the document on the sync server, or as one file into the inbox, for the iPhone to take. */
-  const save: Save = (operations) =>
-    saved(async () => {
-      if (!page.data || page.data.synced) return page.save(operations)
-      await send(page.data.user, operations)
-      await refreshInbox()
-      return true
-    })
+  const save: Save = (operations) => saved(() => page.save(operations))
 
   function signOut() {
     if (saving.dirty && !confirm('Sign out without saving your changes?')) return
@@ -48,11 +33,7 @@
 
   refresh()
 
-  // What the iPhone will have once it takes what waits — every page shows
-  // that, so a change saved here shows at once, marked as waiting.
-  const backup = $derived(data ? stateOf(data.file) : undefined)
-  const planned = $derived(data && backup ? plan(data.inbox.waiting, backup) : undefined)
-  const shown = $derived(data && planned ? applied(data.file, planned.result) : undefined)
+  const contents = $derived(data && contentsOf(data.file))
 
   const tabs = [
     { page: 'overview', title: 'Overview' },
@@ -71,15 +52,9 @@
   <div class="spread top">
     <h1>HippoTrophy <span class="muted">Web</span></h1>
     <div class="row">
-      {#if data?.synced}
-        {#if data.synced.changedAt}
-          <span class="muted small" title="On any of your devices, as far as the server has it">
-            Last change {date(data.synced.changedAt)}, {time(data.synced.changedAt)}
-          </span>
-        {/if}
-      {:else if data}
-        <span class="muted small" title="When the iPhone app last uploaded">
-          Backup from {date(data.file.exportedAt)}, {time(data.file.exportedAt)}
+      {#if data?.changedAt}
+        <span class="muted small" title="On any of your devices, as far as the server has it">
+          Last change {date(data.changedAt)}, {time(data.changedAt)}
         </span>
       {/if}
       {#if !page.asksToSignIn}
@@ -89,11 +64,11 @@
           title={saving.dirty ? 'Save or discard your changes first' : undefined}
         >{page.loading ? 'Loading…' : 'Reload'}</button>
         {#if data}
-          <!-- What comes takes the place of what is typed, as with Reload. The inbox leaves the page as it is. -->
+          <!-- What comes takes the place of what is typed, as with Reload. -->
           <button
             onclick={() => (importing = true)}
-            disabled={!!data.synced && (saving.busy || saving.dirty)}
-            title={data.synced && saving.dirty ? 'Save or discard your changes first' : undefined}
+            disabled={saving.busy || saving.dirty}
+            title={saving.dirty ? 'Save or discard your changes first' : undefined}
           >Import</button>
           <button onclick={() => (exporting = true)}>Export</button>
         {/if}
@@ -121,12 +96,9 @@
   <SignIn again={page.user} signIn={(user, password) => page.signIn(user, password)} />
 {/snippet}
 
-{#if data?.synced}
-  <ServerExport {page} {signInAgain} bind:open={exporting} />
-  <ServerImport {page} {signInAgain} bind:open={importing} />
-{:else if data && planned}
-  <ExportDialog {data} bind:open={exporting} />
-  <ImportDialog {data} effective={planned.result} {save} bind:open={importing} />
+{#if data}
+  <ExportDialog {page} {signInAgain} bind:open={exporting} />
+  <ImportDialog {page} {signInAgain} bind:open={importing} />
 {/if}
 
 {#if page.question}<ClashDialog question={page.question} />{/if}
@@ -149,20 +121,20 @@
   {/if}
   {#if page.asksToSignIn}
     <SignIn signIn={(user, password) => page.signIn(user, password)} />
-  {:else if !data || !shown || !planned || !backup}
+  {:else if !data || !contents}
     {#if !page.problem}<p class="muted">Loading…</p>{/if}
   {:else if router.route.page === 'overview'}
-    <Overview file={shown} />
+    <Overview file={data.file} />
   {:else if router.route.page === 'workouts'}
-    <Workouts {data} file={shown} {planned} {backup} selected={router.route.id} {save} reload={refresh} {refreshInbox} />
+    <Workouts file={data.file} {contents} selected={router.route.id} {save} />
   {:else if router.route.page === 'exercises'}
-    <Exercises {data} file={shown} {planned} {backup} selected={router.route.identity} {save} reload={refresh} {refreshInbox} />
+    <Exercises {data} {contents} selected={router.route.identity} {save} />
   {:else if router.route.page === 'templates'}
-    <Templates {data} file={shown} {planned} {backup} selected={router.route.id} {save} reload={refresh} {refreshInbox} />
+    <Templates file={data.file} {contents} selected={router.route.id} {save} />
   {:else if router.route.page === 'gyms'}
-    <Gyms {data} {planned} {backup} selected={router.route.id} {save} reload={refresh} {refreshInbox} />
+    <Gyms {contents} selected={router.route.id} {save} />
   {:else}
-    <Statistics file={shown} muscle={router.route.page === 'statistics' ? router.route.muscle : undefined} />
+    <Statistics file={data.file} muscle={router.route.page === 'statistics' ? router.route.muscle : undefined} />
   {/if}
 </main>
 

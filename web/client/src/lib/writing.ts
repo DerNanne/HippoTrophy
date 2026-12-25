@@ -1,7 +1,7 @@
 import { EditError } from './applying'
 import { clashes, decided, type Choice, type Clash } from './clashes'
 import { photosOf, type SyncDocument } from './document'
-import { shapeOf } from './inbox'
+import { shapeOf } from './contents'
 import { mergeDocuments, same } from './merge'
 import { LoadError } from './problem'
 import { replaced, type Server } from './server'

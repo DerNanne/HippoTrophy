@@ -74,7 +74,7 @@ extension SyncProblem: LocalizedError {
         case .notAFolder:
             "The address does not lead to a WebDAV folder you can write to. Check it in your server's web interface; with Nextcloud it ends in /remote.php/dav/files/ and your user name."
         case .foreignBackup:
-            "The backup on the server was written by another device, or before this iPhone was connected. Sync waits until you decide which one counts."
+            "The backup on the server was written by another device, or before this iPhone was connected. Nothing is uploaded until you decide which one counts."
         case .noBackupOnServer:
             "There is no backup on the server yet. It gets one the first time a device connected to it uploads."
         case .address(let problem):

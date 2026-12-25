@@ -4,8 +4,8 @@
 #   docker compose up -d --build                    # behind your own reverse proxy
 #   docker compose --profile caddy up -d --build    # with HTTPS from Caddy
 #
-# The iPhone app connects to https://<your host>/dav/<user>/ under
-# Settings → Sync; the web app is at https://<your host>/.
+# The web app is at https://<your host>/, and the iPhone app connects to the
+# same address under Settings → Server.
 
 # Named here, not after the folder: "web" is what other projects are called too.
 name: hippotrophy-web

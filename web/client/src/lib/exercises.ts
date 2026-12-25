@@ -1,4 +1,4 @@
-import type { InboxState } from './inbox'
+import type { Contents } from './contents'
 import type { SyncExercise, SyncField } from './sync'
 import { categories, exerciseKey, muscleGroups } from './training'
 
@@ -89,10 +89,10 @@ export function toggleMuscle(exercise: SyncExercise, muscle: string, as: 'main' 
  * What keeps a draft from being saved, or nothing: a name, free among the
  * own exercises but its own; at least one field, each custom one named.
  */
-export function problem(draft: SyncExercise, state: InboxState, base: SyncExercise | undefined): string | undefined {
+export function problem(draft: SyncExercise, contents: Contents, base: SyncExercise | undefined): string | undefined {
   const name = draft.name.trim()
   if (!name) return 'It needs a name.'
-  const taken = state.exercises.get(exerciseKey(name))
+  const taken = contents.exercises.get(exerciseKey(name))
   if (taken && (!base || exerciseKey(base.name) !== exerciseKey(name))) return `An exercise named “${name}” already exists.`
   if (draft.fields.length === 0) return 'It needs a field to log.'
   if (draft.fields.some((f) => !f.label.trim())) return 'Every field needs a title.'

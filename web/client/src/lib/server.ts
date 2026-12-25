@@ -7,7 +7,7 @@ type Fetch = (address: URL, request?: RequestInit) => Promise<Response>
 /** What the server has for whoever is signed in. */
 export type Answer =
   | { kind: 'signedOut' }
-  /** Nobody has uploaded yet. */
+  /** No iPhone has connected yet. */
   | { kind: 'empty' }
   /** Still the revision the page has. */
   | { kind: 'unchanged' }
@@ -40,18 +40,6 @@ export class Server {
     readonly origin: string,
     private readonly send: Fetch = (address, request) => fetch(address, request),
   ) {}
-
-  /**
-   * Whether it is this server that serves the page. The other one, Apache
-   * with the iPhone's backup under `/dav`, has nothing at this path. One
-   * that fails is neither: taking it for Apache would look for a backup.
-   */
-  async isHere(): Promise<boolean> {
-    const response = await this.ask('/api/version')
-    if (response.status >= 500) throw refused(response)
-    const version = (await response.json().catch(() => undefined)) as { api?: unknown } | undefined
-    return typeof version?.api === 'number'
-  }
 
   /** Signs in, or says why not. */
   async signIn(user: string, password: string): Promise<string | undefined> {

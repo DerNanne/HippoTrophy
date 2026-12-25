@@ -1,30 +1,34 @@
 import type { EntryRecord, ExerciseRecord, TemplateRecord, WorkoutRecord } from './backup'
 
+/**
+ * A change as the page describes it: the record as it shall be, and the one
+ * it was made on (`base`), both as the page shows them. `applying.ts` brings
+ * it into the document. None of this leaves the page.
+ */
+export type SyncOperation =
+  | { op: 'putTemplate'; template: SyncTemplate; base?: SyncTemplate }
+  | { op: 'deleteTemplate'; id: string; base: SyncTemplate }
+  | { op: 'orderTemplates'; ids: string[] }
+  | { op: 'putWorkout'; workout: SyncWorkout; base?: SyncWorkout }
+  | { op: 'deleteWorkout'; id: string; base: SyncWorkout }
+  | { op: 'putExercise'; exercise: SyncExercise; base?: SyncExercise }
+  | { op: 'deleteExercise'; base: SyncExercise }
+  | { op: 'putGym'; gym: SyncGym; base?: SyncGym }
+  | { op: 'deleteGym'; base: SyncGym }
+  | { op: 'putMachine'; machine: SyncMachine; base?: SyncMachine }
+  | { op: 'deleteMachine'; base: SyncMachine }
+  | { op: 'mergeExercise'; base: SyncExercise; into: SyncMergeTarget; fields: SyncFieldMove[] }
+
 /** A gym and the names of the machines standing in it. */
 export interface SyncGym {
   name: string
   machines: string[]
 }
 
-/** A machine, without its photo, which stays the iPhone's. */
+/** A machine, without its photo, which no editor here touches. */
 export interface SyncMachine {
   name: string
 }
-
-/**
- * The sync format, version 2: what the web app sends the app — changes, not a
- * backup. Described in the app's repository
- * (`HippoTrophy/Sync/SyncFormat.swift`); kept apart from the backup format
- * on purpose, so the two change apart.
- *
- * One file in `HippoTrophy/inbox/` is one save here, applied by the app
- * whole or not at all. Each change carries the record as the web app saw it
- * (`base`); the app applies it only while its record is still that, and
- * otherwise moves the file to `inbox/conflicts/`.
- *
- * Version 2 gives templates a trash, `deletedAt`, in place of the archive.
- */
-export const syncFormat = 2
 
 export interface SyncValue {
   key: string
@@ -35,7 +39,7 @@ export interface SyncValue {
 }
 
 export interface SyncSet {
-  /** Which set of the document it is; for the page alone, never sent to the inbox. */
+  /** Which set of the document it is; none for a new one. */
   id?: string
   side: string
   effort?: number
@@ -46,7 +50,7 @@ export interface SyncSet {
 }
 
 export interface SyncEntry {
-  /** Which entry of the document it is, and which own exercise that is of; for the page alone, as with a set. */
+  /** Which entry of the document it is, and which own exercise that is of. */
   id?: string
   own?: string
   exercise: string
@@ -89,7 +93,7 @@ export interface SyncField {
   type: string
 }
 
-/** One of the user's own exercises, without its photo, which stays the iPhone's. */
+/** One of the user's own exercises, without its photo, which no editor here touches. */
 export interface SyncExercise {
   name: string
   category: string
@@ -102,7 +106,7 @@ export interface SyncExercise {
   restSeconds?: number
 }
 
-/** What an own exercise is merged into: another own one, or the catalog's under `catalogKey`; `exercise` as the web app saw it. */
+/** What an own exercise is merged into: another own one, or the catalog's under `catalogKey`; `exercise` as the page shows it. */
 export interface SyncMergeTarget {
   catalogKey?: string
   exercise: SyncExercise
@@ -114,27 +118,7 @@ export interface SyncFieldMove {
   to?: string
 }
 
-export type SyncOperation =
-  | { op: 'putTemplate'; template: SyncTemplate; base?: SyncTemplate }
-  | { op: 'deleteTemplate'; id: string; base: SyncTemplate }
-  | { op: 'orderTemplates'; ids: string[] }
-  | { op: 'putWorkout'; workout: SyncWorkout; base?: SyncWorkout }
-  | { op: 'deleteWorkout'; id: string; base: SyncWorkout }
-  | { op: 'putExercise'; exercise: SyncExercise; base?: SyncExercise }
-  | { op: 'deleteExercise'; base: SyncExercise }
-  | { op: 'putGym'; gym: SyncGym; base?: SyncGym }
-  | { op: 'deleteGym'; base: SyncGym }
-  | { op: 'putMachine'; machine: SyncMachine; base?: SyncMachine }
-  | { op: 'deleteMachine'; base: SyncMachine }
-  | { op: 'mergeExercise'; base: SyncExercise; into: SyncMergeTarget; fields: SyncFieldMove[] }
-
-export interface InboxFile {
-  syncFormat: number
-  createdAt: string
-  operations: SyncOperation[]
-}
-
-/** Only the keys that are set: the app writes an absent value as no key at all. */
+/** Only the keys that are set, so that two are compared by what they say. */
 function defined<T extends object>(value: T): T {
   return Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined && v !== null)) as T
 }
@@ -167,7 +151,7 @@ function syncEntry(entry: EntryRecord): SyncEntry {
   })
 }
 
-/** A backup's template as the sync format carries it — what a change's `base` is made of. */
+/** A template as its editor has it — what a change's `base` is made of. */
 export function syncTemplate(template: TemplateRecord): SyncTemplate {
   return defined({
     id: template.id,
@@ -180,7 +164,7 @@ export function syncTemplate(template: TemplateRecord): SyncTemplate {
   })
 }
 
-/** A backup's workout as the sync format carries it. */
+/** The same for a workout. */
 export function syncWorkout(workout: WorkoutRecord): SyncWorkout {
   return defined({
     id: workout.id,
@@ -193,7 +177,7 @@ export function syncWorkout(workout: WorkoutRecord): SyncWorkout {
   })
 }
 
-/** A backup's own exercise as the sync format carries it. */
+/** The same for an own exercise. */
 export function syncExercise(exercise: ExerciseRecord): SyncExercise {
   return defined({
     name: exercise.name,
@@ -208,24 +192,7 @@ export function syncExercise(exercise: ExerciseRecord): SyncExercise {
   })
 }
 
-/** A date as the format writes it: to the second, in UTC. */
+/** A date as the document writes it: to the second, in UTC. */
 export function syncDate(date: Date): string {
   return date.toISOString().replace(/\.\d+Z$/, 'Z')
-}
-
-/** What the page knows of an entry or a set and the format does not. */
-function withoutIds(key: string, value: unknown): unknown {
-  if (key !== 'exercises' && key !== 'sets') return value
-  return (value as (SyncEntry | SyncSet)[]).map(({ id: _, ...rest }) => {
-    if ('own' in rest) delete rest.own
-    return rest
-  })
-}
-
-/** A file for the inbox: named by the time it was made, so the app takes them in order. */
-export function inboxFile(operations: SyncOperation[], now = new Date()): { name: string; body: string } {
-  const stamp = syncDate(now)
-  const file: InboxFile = { syncFormat, createdAt: stamp, operations }
-  const id = crypto.randomUUID().slice(0, 8)
-  return { name: `${stamp.replace(/:/g, '-')}-${id}.json`, body: JSON.stringify(file, withoutIds) }
 }

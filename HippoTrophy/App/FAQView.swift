@@ -235,23 +235,31 @@ struct FAQView: View {
             ]
         ),
         FAQTopic(
-            title: "Sync",
+            title: "Your Own Server",
             entries: [
                 FAQEntry(
-                    question: "What does Sync do?",
-                    answer: "It keeps a backup of everything on a WebDAV server of your own: when you finish a workout, when you leave the app after changing something, and when you pull down the list on a tab, never while a workout is running. The server holds backup.zip, the newest, and a copy for each of the last 14 days in history/. Nothing goes anywhere else, and with Sync off the app never uses the network."
+                    question: "How do I keep two iPhones the same?",
+                    answer: "With a HippoTrophy server of your own. Connect each iPhone to it under Settings → Server with the same user name, and what you do on one is on the other the next time it syncs: when you open or leave the app, when you finish a workout, and when you pull down the list on a tab. The server shows the same data in the browser, where you can change it too. Nothing goes anywhere else, and with no server and no WebDAV Backup connected the app never uses the network."
                 ),
                 FAQEntry(
-                    question: "Which server can I use?",
+                    question: "How do I get such a server?",
+                    answer: "You run it yourself, in Docker, on a computer at home or one you rent. It comes with HippoTrophy's source code, which you find under Settings → About; the folder web says how to start it and how to make a user. The app reaches it over HTTPS only."
+                ),
+                FAQEntry(
+                    question: "What if I change the same thing on two devices?",
+                    answer: "Different workouts, templates and exercises simply come together. Where both changed the same one, the later change stands, and the app says so. Show Details in that notice lists what came from other devices, and you can take any of it back."
+                ),
+                FAQEntry(
+                    question: "What does WebDAV Backup do?",
+                    answer: "It keeps a backup of everything on a WebDAV server of your own: when you finish a workout, when you leave the app after changing something, and when you pull down the list on a tab, never while a workout is running. The server holds backup.zip, the newest, and a copy for each of the last 14 days in history/. It is a backup and goes one way, so only one iPhone writes to it. Another one finds a backup it did not write and asks whether to import or to replace it. Backup → Import from WebDAV on the main screen brings it in at any time. You can use it beside a HippoTrophy server."
+                ),
+                FAQEntry(
+                    question: "Which server can I use for WebDAV Backup?",
                     answer: "Any WebDAV server reached over HTTPS. With Nextcloud, the address is https://your-cloud/remote.php/dav/files/your-user-name/, and instead of your password you make an app password under Personal Settings → Security. A small WebDAV server in Docker works too. The app makes a folder called HippoTrophy at the address and writes only there."
                 ),
                 FAQEntry(
                     question: "My server has a certificate I made myself. How does the iPhone trust it?",
                     answer: "Send the certificate of your own certificate authority to the iPhone — the .pem or .crt file, by AirDrop or mail — and install it under Settings → General → VPN & Device Management. Then turn it on under Settings → General → About → Certificate Trust Settings. The app has no way around this on purpose: a certificate the iPhone does not trust is exactly what someone in the middle would show."
-                ),
-                FAQEntry(
-                    question: "Can I sync two iPhones?",
-                    answer: "Only one device writes to the server. Connect another one, and it finds a backup it did not write: it stops and asks whether to import that backup or to replace it. Import it, and from then on that device is the one that writes. Backup → Import from Server on the main screen brings the server's backup in at any time — onto a new iPhone, for example."
                 )
             ]
         )

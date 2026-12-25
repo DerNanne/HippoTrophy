@@ -110,14 +110,13 @@ struct SyncCenterTests {
         #expect(Array(writes.prefix(2)) == ["PUT /dav/HippoTrophy/backup.zip.uploading", "MOVE /dav/HippoTrophy/backup.zip.uploading"])
     }
 
-    /// A look into the inbox, for what the web app left, and nothing else.
     @Test func sendsNothingWhenNothingChanged() async throws {
         let center = center()
         try await connected(center)
         await center.sync(.automatic, in: context)
         server.clearLog()
         #expect(await center.sync(.automatic, in: context) == .unchanged)
-        #expect(server.log == ["PROPFIND /dav/HippoTrophy/inbox"])
+        #expect(server.log.isEmpty)
     }
 
     @Test func knowsItsOwnBackupWhenTheServerMarksTheEtagWeak() async throws {
@@ -154,7 +153,7 @@ struct SyncCenterTests {
             server.place(Data("old".utf8), at: String(format: "/dav/HippoTrophy/history/2026-10-%02d.zip", day))
         }
         server.place(Data("mine".utf8), at: "/dav/HippoTrophy/history/notes.txt")
-        server.place(Data("later".utf8), at: "/dav/HippoTrophy/inbox/template.json")
+        server.place(Data("theirs".utf8), at: "/dav/HippoTrophy/inbox/template.json")
         let center = center()
         try await connected(center)
         await center.sync(.manual, in: context)

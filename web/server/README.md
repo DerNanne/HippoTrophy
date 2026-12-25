@@ -1,16 +1,8 @@
 # The sync server
 
-The server the apps will sync with: one Node process that serves the web app
-and keeps, under `/api`, what an account's devices share — its document, its
-photos and a copy for each of the last 14 days with changes.
-
-**Nothing released talks to it yet.** The iPhone app uploads its backup over
-WebDAV and the web app reads that backup; Apache serves both
-(`httpd.conf`, `entrypoint.sh`, the last stage of `../Dockerfile`). This
-server takes Apache's place once the apps sync with it. Served by it, the web
-app already does all it does through the inbox today: it signs in here, reads
-the document and writes it, imports and exports backups, and shows the days
-kept here.
+One Node process that serves the web app and keeps, under `/api`, what an
+account's devices share — its document, its photos and a copy for each of the
+last 14 days with changes. The iPhone app and the web app both sync with it.
 
 It keeps the document without reading it. It knows accounts and sessions,
 which dataset a write is for, which revision it builds on, that its format is
@@ -36,12 +28,12 @@ HIPPOTROPHY_USER=alex HIPPOTROPHY_PASSWORD=change-me HIPPOTROPHY_INSECURE_COOKIE
 ```
 
 serves `http://127.0.0.1:8080` from the sources and keeps its data in
-`data/` here. As the image it will be, from the root of the repository:
+`data/` here. As the image, from the root of the repository:
 
 ```
-docker build -f web/Dockerfile --target sync -t hippotrophy-sync .
-docker run --rm -p 127.0.0.1:8081:8080 -v hippotrophy-sync-data:/data \
-  -e HIPPOTROPHY_USER=alex -e HIPPOTROPHY_PASSWORD=change-me hippotrophy-sync
+docker build -f web/Dockerfile -t hippotrophy-web .
+docker run --rm -p 127.0.0.1:8081:8080 -v hippotrophy-try:/data \
+  -e HIPPOTROPHY_USER=alex -e HIPPOTROPHY_PASSWORD=change-me hippotrophy-web
 ```
 
 ## Users

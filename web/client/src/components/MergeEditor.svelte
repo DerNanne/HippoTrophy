@@ -4,23 +4,21 @@
   import { merge, moves, suggested, type Mapping } from '../lib/merging'
   import { exerciseKey } from '../lib/training'
   import { count } from '../lib/format'
-  import type { InboxState } from '../lib/inbox'
+  import type { Contents } from '../lib/contents'
 
   /**
    * Folding one own exercise into another, as Merge Exercises on the iPhone:
-   * pick what it goes into, say where each of its fields goes, and send it.
-   * On the sync server what was logged with it moves at once; otherwise the
-   * iPhone moves it when it takes the change.
+   * pick what it goes into and say where each of its fields goes. What was
+   * logged with it moves at once.
    */
-  let { source, inbox, workouts, sourceHasPhoto, targetHasPhoto, synced, busy, onmerge, oncancel }: {
+  let { source, contents, workouts, sourceHasPhoto, targetHasPhoto, busy, onmerge, oncancel }: {
     source: SyncExercise
-    /** Everything once what waits is taken: what there is to merge into. */
-    inbox: InboxState
+    /** Everything there is: what it can be merged into. */
+    contents: Contents
     /** How many workouts are logged with it. */
     workouts: number
     sourceHasPhoto: boolean
     targetHasPhoto: (target: SyncMergeTarget) => boolean
-    synced: boolean
     busy: boolean
     onmerge: (into: SyncMergeTarget, fields: SyncFieldMove[]) => void
     oncancel: () => void
@@ -29,13 +27,13 @@
   type Choice = { id: string; target: SyncMergeTarget }
   const byName = (a: Choice, b: Choice) => a.target.exercise.name.localeCompare(b.target.exercise.name)
   const own = $derived(
-    [...inbox.exercises.values()]
+    [...contents.exercises.values()]
       .filter((e) => exerciseKey(e.name) !== exerciseKey(source.name))
       .map((exercise): Choice => ({ id: `own:${exerciseKey(exercise.name)}`, target: { exercise } }))
       .sort(byName),
   )
   const catalog = $derived(
-    [...inbox.catalog.entries()].map(([catalogKey, exercise]): Choice => ({ id: `catalog:${catalogKey}`, target: { catalogKey, exercise } })).sort(byName),
+    [...contents.catalog.entries()].map(([catalogKey, exercise]): Choice => ({ id: `catalog:${catalogKey}`, target: { catalogKey, exercise } })).sort(byName),
   )
 
   let chosen = $state('')
@@ -65,7 +63,7 @@
     if (!choice || !target) return
     const moved = workouts === 1 ? 'The 1 workout logged with it moves over and keeps every value.' : `The ${count(workouts, 'workout')} logged with it move over and keep every value.`
     const photo = photoGoes ? ' Its photo is removed with it.' : ''
-    if (!confirm(`Merge “${source.name}” into “${target.name}”? “${source.name}” leaves your list ${synced ? 'here and on your other devices' : 'when the iPhone takes the change'}. ${moved}${photo}`)) return
+    if (!confirm(`Merge “${source.name}” into “${target.name}”? “${source.name}” leaves your list here and on your other devices. ${moved}${photo}`)) return
     onmerge(choice.target, moves(mapping, source))
   }
 </script>
@@ -128,11 +126,7 @@
     <button onclick={oncancel} disabled={busy}>Cancel</button>
     <span class="muted small">
       {#if photoGoes}⚠️ Its photo is removed with it. {/if}
-      {#if synced}
-        Sync your iPhone first: a workout it has not sent yet would stay under the old name.
-      {:else}
-        The merge waits on the server until the iPhone takes it, with Undo there.
-      {/if}
+      Sync your iPhone first: a workout it has not sent yet would stay under the old name.
     </span>
   </div>
 </article>

@@ -1,17 +1,16 @@
 <script lang="ts">
   import type { BackupFile } from '../lib/backup'
-  import { afterSaving, photoOf, type Loaded } from '../lib/load'
+  import type { Loaded } from '../lib/load'
   import type { SyncExercise, SyncFieldMove, SyncMergeTarget } from '../lib/sync'
   import { Progress, exerciseHistories } from '../lib/stats'
   import { category, exerciseKey, exercisesByIdentity, identity } from '../lib/training'
   import { count } from '../lib/format'
-  import { isInUse, touched, type InboxState, type Plan } from '../lib/inbox'
+  import { isInUse, type Contents } from '../lib/contents'
   import { newExercise } from '../lib/exercises'
   import { leave, saving, type Save } from '../lib/saving.svelte'
   import { go, href } from '../lib/route.svelte'
   import { settings } from '../lib/settings.svelte'
   import ExerciseHistory from '../components/ExerciseHistory.svelte'
-  import InboxPanel from '../components/InboxPanel.svelte'
   import ExerciseEditor from '../components/ExerciseEditor.svelte'
   import MergeEditor from '../components/MergeEditor.svelte'
   import ExerciseTile from '../components/ExerciseTile.svelte'
@@ -22,23 +21,18 @@
   import { muscleNames } from '../lib/training'
 
   /** Every exercise with its progress; the user's own ones to make, change or delete. */
-  let { data, file, planned, backup, selected, save, reload, refreshInbox }: {
+  let { data, contents, selected, save }: {
     data: Loaded
-    /** The backup with what waits applied. */
-    file: BackupFile
-    planned: Plan
-    backup: InboxState
+    /** The same, to look up and to change. */
+    contents: Contents
     selected?: string
     save: Save
-    reload: () => Promise<void>
-    refreshInbox: () => Promise<void>
   } = $props()
 
   /** Kept while the page is open, like the app's list. */
   let filter = $state<Filter>({ query: '', onlyOwn: false })
 
-  const effective = $derived(planned.result)
-  const changed = $derived(touched(backup, effective).exercises)
+  const file = $derived(data.file)
   const busy = $derived(saving.busy)
   const records = $derived(exercisesByIdentity(file))
   const histories = $derived(exerciseHistories(file))
@@ -55,7 +49,7 @@
         muscleGroupNames: record?.muscleGroupNames ?? [],
         secondaryMuscleGroupNames: record?.secondaryMuscleGroupNames ?? [],
         catalogKey: record?.catalogKey,
-        photo: record?.photo != null ? photoOf(data, record.photo) : undefined,
+        photo: record?.photo != null ? data.photoAddress(record.photo) : undefined,
         framing: record?.photoFraming,
         own: record != null && record.catalogKey == null,
         entries,
@@ -66,7 +60,7 @@
   const isNew = $derived(selected === 'new')
   const exercise = $derived(exercises.find((e) => e.id === selected) ?? shown.find((e) => e.entries.length) ?? shown[0])
   const progress = $derived(exercise && new Progress(exercise.entries))
-  const ownRecord = $derived(exercise?.own ? effective.exercises.get(exerciseKey(exercise.name)) : undefined)
+  const ownRecord = $derived(exercise?.own ? contents.exercises.get(exerciseKey(exercise.name)) : undefined)
   let fresh = $state.raw<SyncExercise | undefined>()
   let editing = $state<string | undefined>()
   let merging = $state<string | undefined>()
@@ -103,14 +97,13 @@
     if (!base) return
     const logged = exercise?.entries.length ?? 0
     const what = logged ? ` The ${count(logged, 'workout')} logged with it keep their values.` : ''
-    const when = data.synced ? 'It leaves the list on your other devices too.' : 'It leaves your list when the iPhone takes the change.'
-    if (!confirm(`Delete ${base.name}? ${when}${what}`)) return
+    if (!confirm(`Delete ${base.name}? It leaves the list on your other devices too.${what}`)) return
     if (!(await save([{ op: 'deleteExercise', base }]))) return
     saving.dirty = false
     editing = undefined
     go({ page: 'exercises' })
   }
-  /** Whether the backup has a photo for the exercise — the web app only shows it, the iPhone keeps it. */
+  /** Whether there is a photo for the exercise. */
   function hasPhoto(name: string, catalogKey?: string) {
     return (file.exercises ?? []).some((e) => e.photo != null && (catalogKey != null ? e.catalogKey === catalogKey : e.catalogKey == null && exerciseKey(e.name) === exerciseKey(name)))
   }
@@ -127,7 +120,6 @@
 
 <div class="split">
   <aside class="stack">
-  <InboxPanel {data} {planned} {effective} {reload} {refreshInbox} bind:busy={saving.busy} />
   <div class="card">
     <div class="spread heading">
       <h3>Exercises</h3>
@@ -170,7 +162,6 @@
             <span class="what">
               <span>
                 {e.name}
-                {#if e.own && changed.has(exerciseKey(e.name))}<span class="dot" title="Waiting for the iPhone">●</span>{/if}
               </span>
               <span class="muted small line">{mainMuscles(e).map((m) => muscleNames[m]).join(' · ')}</span>
             </span>
@@ -194,10 +185,9 @@
         <ExerciseEditor
           exercise={isNew ? fresh! : ownRecord!}
           {isNew}
-          inbox={effective}
-          inUse={!isNew && isInUse(effective, ownRecord!.name)}
+          {contents}
+          inUse={!isNew && isInUse(contents, ownRecord!.name)}
           {busy}
-          hint={afterSaving(data)}
           bind:dirty={saving.dirty}
           {onsave}
           {ondelete}
@@ -209,11 +199,10 @@
       <SaveProblem />
       <MergeEditor
         source={ownRecord}
-        inbox={effective}
+        {contents}
         workouts={exercise!.entries.length}
         sourceHasPhoto={hasPhoto(ownRecord.name)}
         targetHasPhoto={(t) => hasPhoto(t.exercise.name, t.catalogKey)}
-        synced={!!data.synced}
         {busy}
         {onmerge}
         oncancel={() => (merging = undefined)}
@@ -244,7 +233,6 @@
             {/if}
           </span>
         </div>
-        {#if exercise.own && changed.has(exerciseKey(exercise.name))}<p class="small waiting">Changed here — waiting for the iPhone to take it.</p>{/if}
         {#if !exercise.own}<p class="muted small">{exercise.entries.length && !records.get(exercise.id) ? 'No longer in the list; what was logged stays.' : 'From the catalog: it changes with the app.'}</p>{/if}
         {#if !exercise.entries.length}
           <p class="muted">Nothing logged with it yet.</p>
@@ -261,9 +249,7 @@
   .split { display: grid; grid-template-columns: minmax(16rem, 22rem) 1fr; gap: 1rem; align-items: start; }
   .heading { align-items: center; margin-bottom: 0.5rem; }
   .button { background: var(--fill); border-radius: 8px; padding: 0.35rem 0.75rem; text-decoration: none; }
-  .dot { color: var(--accent-text); font-size: 0.7rem; margin-left: 0.3rem; vertical-align: middle; }
   .danger { color: #ff3b30; }
-  .waiting { margin: 0.25rem 0 0; color: var(--accent-text); }
   .back { text-decoration: none; color: var(--muted); }
   button:disabled { opacity: 0.45; cursor: default; }
   aside { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow-y: auto; }

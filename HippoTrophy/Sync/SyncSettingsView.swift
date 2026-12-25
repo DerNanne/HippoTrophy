@@ -1,13 +1,10 @@
 import SwiftUI
 import SwiftData
 
-/// Settings → Sync: connecting a WebDAV server of the user's own, what the
-/// last upload did, and turning it off again.
+/// Settings → WebDAV Backup: connecting a WebDAV server of the user's own,
+/// what the last upload did, and turning it off again. The page was called
+/// Sync until there was a server that syncs.
 struct SyncSettingsView: View {
-    /// Beside the server it is the backup it always was. Alone it keeps the
-    /// name people know.
-    static let title: LocalizedStringKey = ServerCenter.isOffered ? "WebDAV Backup" : "Sync"
-
     @Environment(\.modelContext) private var modelContext
     private let center = SyncCenter.shared
 
@@ -21,7 +18,7 @@ struct SyncSettingsView: View {
     @State private var password = ""
     @State private var isConnecting = false
     @State private var connectProblem: SyncProblem?
-    /// What Sync Now came to, until the next run.
+    /// What Back Up Now came to, until the next run.
     @State private var syncNote: String?
     @State private var confirmReplace = false
     @State private var confirmTurnOff = false
@@ -37,7 +34,7 @@ struct SyncSettingsView: View {
                 setup
             }
         }
-        .navigationTitle(Self.title)
+        .navigationTitle("WebDAV Backup")
         .navigationBarTitleDisplayMode(.inline)
         // A warning about what was typed goes once it is typed anew.
         .onChange(of: [address, user, password]) { connectProblem = nil }
@@ -66,7 +63,7 @@ struct SyncSettingsView: View {
         } header: {
             Text("Your WebDAV Server")
         } footer: {
-            Text("Keeps a backup of everything on a server of your own, and sends nothing anywhere else. The address has to be HTTPS. The FAQ says which servers work and what to do with a certificate of your own.")
+            Text("Keeps a backup of everything on a server of your own, and sends nothing anywhere else. To keep devices the same, connect a HippoTrophy server instead, under Server. The address has to be HTTPS. The FAQ says which servers work and what to do with a certificate of your own.")
         }
 
         Section {
@@ -165,7 +162,7 @@ struct SyncSettingsView: View {
                 Task { await run(.manual) }
             } label: {
                 HStack {
-                    Text("Sync Now")
+                    Text("Back Up Now")
                     if center.isSyncing {
                         Spacer()
                         ProgressView()
@@ -191,10 +188,10 @@ struct SyncSettingsView: View {
         }
 
         Section {
-            Button("Turn Off Sync", role: .destructive) {
+            Button("Turn Off WebDAV Backup", role: .destructive) {
                 confirmTurnOff = true
             }
-            .confirmationDialog("Turn off sync?", isPresented: $confirmTurnOff, titleVisibility: .visible) {
+            .confirmationDialog("Turn off WebDAV Backup?", isPresented: $confirmTurnOff, titleVisibility: .visible) {
                 Button("Turn Off", role: .destructive) {
                     center.disconnect()
                     syncNote = nil
