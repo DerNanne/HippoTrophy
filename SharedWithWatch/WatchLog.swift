@@ -41,6 +41,10 @@ struct WatchLog: Codable, Equatable {
     private(set) var effortLayout = WatchEffortLayout.standard
     private(set) var workout: WatchWorkout?
     private(set) var currentSetID: UUID?
+    /// The set last chosen from the list. One gone back to with everything done
+    /// shows itself, not that all is done. Optional, so a log kept by an
+    /// earlier build reads.
+    private var chosenSetID: UUID?
     private(set) var rest: RestTimer?
     /// The sets with one side ticked off; see `SetTick`. Like on the iPhone
     /// only a step on the way to done, and never sent.
@@ -252,6 +256,24 @@ struct WatchLog: Codable, Equatable {
 
     mutating func select(_ setID: UUID) {
         currentSetID = setID
+        chosenSetID = setID
+    }
+
+    private var hasAllSetsDone: Bool {
+        guard let sets = workout?.sets, !sets.isEmpty else { return false }
+        return sets.allSatisfy(\.isDone)
+    }
+
+    /// Nothing left but to finish: no set to do, and none gone back to.
+    var offersFinish: Bool {
+        hasAllSetsDone && (chosenSetID == nil || chosenSetID != currentSetID)
+    }
+
+    /// Whether a set done is on screen because it was gone back to.
+    var isLookingBack: Bool { hasAllSetsDone && !offersFinish }
+
+    mutating func stopLookingBack() {
+        chosenSetID = nil
     }
 
     /// A tap on Done, or on it again to take it back: `SetTick` decides. What
@@ -290,7 +312,9 @@ struct WatchLog: Codable, Equatable {
         }
     }
 
+    /// None after the last set of all: there is nothing to rest for.
     private mutating func startRest(after setID: UUID, at now: Date) {
+        guard !hasAllSetsDone else { return rest = nil }
         guard let workout, let done = workout.sets.first(where: { $0.id == setID }), let exercise = workout.exercise(of: done) else { return }
         startRest(workout.rest(after: done), for: done, of: exercise, at: now)
     }
@@ -394,10 +418,12 @@ struct WatchLog: Codable, Equatable {
 
     private mutating func moveOn(after setID: UUID) {
         guard let workout else { return }
+        chosenSetID = nil
         let done = workout.sets.map(\.isDone)
         let index = workout.sets.firstIndex { $0.id == setID }
         let next = index.map { WorkoutGuide.next(after: $0, done: done) } ?? WorkoutGuide.current(done: done)
-        // With all done the last one stays on screen, to take back or to see.
+        // With all done the last one stays, to rate and to go back to; see
+        // `offersFinish`.
         if let next { currentSetID = workout.sets[next].id }
     }
 
@@ -532,6 +558,7 @@ struct WatchLog: Codable, Equatable {
     private mutating func clearWorkout() {
         workout = nil
         currentSetID = nil
+        chosenSetID = nil
         rest = nil
         askedByTickOn = nil
         oneSideDone = []
@@ -584,6 +611,7 @@ struct WatchLog: Codable, Equatable {
                     // Counting up it would go on without end.
                     if rest?.countsUp == true { rest = nil }
                 }
+                if hasAllSetsDone { rest = nil }
             } else if iPhoneKnowsWorkout || context.applied[workout.id] != nil {
                 // Without a word on how it ended it was finished, just now.
                 let ending = context.endings?.last { $0.workoutID == workout.id } ?? WorkoutEnding(workoutID: workout.id, endedAt: now)

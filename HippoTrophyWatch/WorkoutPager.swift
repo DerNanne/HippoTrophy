@@ -34,6 +34,8 @@ struct WorkoutPager: View {
                         RestPage()
                     } else if let set = store.log.currentSet, let timing = set.clocked.clock {
                         ClockPage(set: set, timing: timing)
+                    } else if store.log.offersFinish {
+                        AllSetsDonePage()
                     } else {
                         SetPage(isShown: page == .set)
                     }
@@ -47,6 +49,12 @@ struct WorkoutPager: View {
                 .tag(Page.list)
         }
         .tabViewStyle(.page)
+        // A set gone back to is left by leaving for the controls or the list.
+        // The last times beside it are still about it.
+        .onChange(of: page) { _, page in
+            guard page == .controls || page == .list, store.log.isLookingBack else { return }
+            store.update { $0.stopLookingBack() }
+        }
         .alert("Still Training?", isPresented: Binding(get: { store.isAskingWhetherItGoesOn }, set: { _ in })) {
             Button("Still Training") { store.goOn() }
             Button("Finish") { store.update { $0.finishForgotten(at: .now) } }

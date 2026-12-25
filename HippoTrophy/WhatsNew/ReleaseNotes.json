@@ -1,6 +1,13 @@
 {
   "builds": [
     {
+      "build": 38,
+      "highlights": [],
+      "changes": [
+        "On Apple Watch, All Sets Done shows after your last set, with Finish right there. Before, only Not Done was left to tap."
+      ]
+    },
+    {
       "build": 37,
       "highlights": [
         {
