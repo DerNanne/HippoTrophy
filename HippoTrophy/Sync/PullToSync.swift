@@ -84,7 +84,7 @@ final class PullToSync {
     /// `readingTime` it stays under a second: a quick sync is to feel quick.
     static let leastTurning = Duration.seconds(0.3)
     /// How long "Synced" can be read before the list goes back up.
-    static let readingTime = Duration.seconds(0.5)
+    static let readingTime = Duration.seconds(0.3)
     /// Until the list is back up and its words are out of sight.
     static let goingUp = Duration.seconds(0.6)
 
