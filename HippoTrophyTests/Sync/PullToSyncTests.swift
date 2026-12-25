@@ -11,12 +11,30 @@ struct PullToSyncTests {
     private let webDAV = FakeWebDAV()
     private let backup: SyncCenter
     private let pull: PullToSync
-    /// What the list said each time it gave the user a while to see it.
-    private let waits = Waits()
+    private let words = Words()
 
-    @MainActor private final class Waits {
-        var stages: [PullStage] = []
+    /// What the list said under its wheel.
+    @MainActor private final class Words {
+        /// Whether the sync outlasts the list's patience.
+        var syncIsSlow = false
+        /// While it was held down to be read.
+        var read: [PullStage] = []
+        /// As it went back up.
+        var last: PullStage?
         var stage: () -> PullStage = { .idle }
+
+        func pause(_ duration: Duration) async {
+            switch duration {
+            case PullToSync.patience: while !syncIsSlow, !Task.isCancelled { await Task.yield() }
+            case PullToSync.goingUp: last = stage()
+            default: read.append(stage())
+            }
+        }
+
+        func atTheEnd() async -> PullStage? {
+            while last == nil { await Task.yield() }
+            return last
+        }
     }
 
     init() throws {
@@ -28,10 +46,8 @@ struct PullToSyncTests {
         )
         self.phone = phone
         self.backup = backup
-        pull = PullToSync(server: phone.center, backup: backup, isTraining: { phone.isTraining }, pause: { [waits] duration in
-            if duration != PullToSync.goingUp { waits.stages.append(waits.stage()) }
-        })
-        waits.stage = { [unowned pull] in pull.stage }
+        pull = PullToSync(server: phone.center, backup: backup, isTraining: { phone.isTraining }, pause: { [words] in await words.pause($0) })
+        words.stage = { [unowned pull] in pull.stage }
         try phone.addWorkout("Morning")
     }
 
@@ -101,26 +117,31 @@ struct PullToSyncTests {
 
     // MARK: What the list says under its wheel
 
-    @Test func aPullSaysThatItSyncsAndThenThatItDid() async throws {
+    @Test(arguments: [true, false]) func aPullThatGotThroughSaysSynced(slowly: Bool) async throws {
         try await connectServer()
+        words.syncIsSlow = slowly
         phone.now += 60
         await pull.pull(in: phone.context)
-        #expect(waits.stages == [.syncing, .synced])
+        #expect(words.read == [.synced])
+        #expect(await words.atTheEnd() == .synced)
         while pull.stage != .idle { await Task.yield() }
     }
 
     @Test func withABackupAloneItSaysSoToo() async throws {
         try await connectBackup()
         await pull.pull(in: phone.context)
-        #expect(waits.stages == [.syncing, .synced])
+        #expect(words.read == [.synced])
     }
 
-    @Test func aPullThatDoesNotGetThroughNeverSaysSynced() async throws {
+    /// A quick one says nothing on the way: the card says why it was in vain.
+    @Test(arguments: [true, false]) func onlyASlowPullSaysSyncingAndAFailedOneNeverSynced(slowly: Bool) async throws {
         try await connectServer()
+        words.syncIsSlow = slowly
         server.instead = { _ in throw URLError(.notConnectedToInternet) }
         phone.now += 60
         await pull.pull(in: phone.context)
-        #expect(waits.stages == [.syncing])
+        #expect(words.read.isEmpty && pull.note != nil)
+        #expect(await words.atTheEnd() == (slowly ? .syncing : .idle))
     }
 
     /// Nothing failed, but nothing is synced either.
@@ -129,17 +150,18 @@ struct PullToSyncTests {
         phone.isEditing = true
         phone.now += 60
         await pull.pull(in: phone.context)
-        #expect(waits.stages == [.syncing])
+        #expect(words.read.isEmpty)
+        #expect(await words.atTheEnd() != .synced)
         phone.isEditing = false
         let before = phone.center.state.lastSync
         while phone.center.state.lastSync == before || phone.center.isSyncing { await Task.yield() }
     }
 
-    @Test func duringAWorkoutTheListDoesNotSaySyncing() async throws {
+    @Test func duringAWorkoutTheListSaysNothing() async throws {
         try await connectServer()
         phone.isTraining = true
         await pull.pull(in: phone.context)
-        #expect(waits.stages.isEmpty && pull.stage == .idle)
+        #expect(words.read.isEmpty && words.last == nil && pull.stage == .idle)
     }
 
     // MARK: What it says
