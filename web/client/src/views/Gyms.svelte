@@ -9,11 +9,10 @@
 
   /**
    * The gyms and the machines standing in them: each to add, rename or
-   * delete, and which machines stand where. A rename reaches every workout trained there; a delete leaves the
-   * workouts, without the gym or machine.
+   * delete, and which machines stand where. A rename reaches every workout
+   * trained there; a delete leaves the workouts, without the gym or machine.
    */
   let { contents, selected, save }: {
-    /** The same, to look up and to change. */
     contents: Contents
     /** `gym:<name>`, `machine:<name>`, `new-gym` or `new-machine`. */
     selected?: string
