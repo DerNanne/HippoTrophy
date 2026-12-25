@@ -247,7 +247,7 @@ struct FAQView: View {
                 ),
                 FAQEntry(
                     question: "What if I change the same thing on two devices?",
-                    answer: "Different workouts, templates and exercises simply come together. Where both changed the same one, the later change stands, and the app says so: tap the notice to see what came from other devices and to take it back."
+                    answer: "Different workouts, templates and exercises simply come together. Where both changed the same one, the later change stands, and the app says so. Show Details in that notice lists what came from other devices, and you can take any of it back."
                 ),
                 FAQEntry(
                     question: "What does WebDAV Backup do?",
