@@ -2,8 +2,21 @@ import Observation
 import SwiftData
 import SwiftUI
 
-/// What a pull on a list came to, where the list does not show it. That it
-/// got through goes without saying.
+/// Where a pull on a list is, for the words under its wheel.
+enum PullStage: Equatable {
+    case idle, syncing, synced
+
+    var title: String {
+        switch self {
+        case .idle: "Pull to sync"
+        case .syncing: "Syncing…"
+        case .synced: "Synced"
+        }
+    }
+}
+
+/// What kept a pull on a list from getting through. That it did, the list
+/// says itself, under its wheel.
 enum PullNote: Equatable {
     /// Nothing is synced during a workout.
     case workoutRuns
@@ -64,38 +77,76 @@ final class PullToSync {
         }
     }
 
+    private(set) var stage = PullStage.idle
+
+    /// A server at home answers before the wheel has turned once: it would be
+    /// gone before anybody saw that something happened.
+    static let leastTurning = Duration.seconds(0.8)
+    /// How long "Synced" can be read before the list goes back up.
+    static let readingTime = Duration.seconds(0.8)
+    /// Until the list is back up and its words are out of sight.
+    static let goingUp = Duration.seconds(0.6)
+
     private var said: PullNote?
+    @ObservationIgnored private var clearing: Task<Void, Never>?
     @ObservationIgnored private let server: ServerCenter
     @ObservationIgnored private let backup: SyncCenter
     @ObservationIgnored private let isTraining: @MainActor () -> Bool
+    @ObservationIgnored private let pause: @MainActor (Duration) async -> Void
 
     init(
         server: ServerCenter, backup: SyncCenter,
-        isTraining: @escaping @MainActor () -> Bool = { RunningWorkoutCenter.shared.running != nil }
+        isTraining: @escaping @MainActor () -> Bool = { RunningWorkoutCenter.shared.running != nil },
+        pause: @escaping @MainActor (Duration) async -> Void = { try? await Task.sleep(for: $0) }
     ) {
         self.server = server
         self.backup = backup
         self.isTraining = isTraining
+        self.pause = pause
     }
 
-    /// Back once both are through, in a task of its own: SwiftUI ends the one
-    /// of a pull when the list is drawn anew, and an upload would end with it.
+    /// Back once both are through and that could be seen, in a task of its own:
+    /// SwiftUI ends the one of a pull when the list is drawn anew, and an
+    /// upload would end with it.
     func pull(in context: ModelContext) async {
         await Task { await run(in: context) }.value
     }
 
-    /// The server first: what came from there is then in the backup.
     private func run(in context: ModelContext) async {
         said = nil
         guard !isTraining() else {
             said = .workoutRuns
             return
         }
+        clearing?.cancel()
+        stage = .syncing
+        async let turned: Void = pause(Self.leastTurning)
+        let gotThrough = await sync(in: context)
+        await turned
+        if gotThrough {
+            stage = .synced
+            AccessibilityNotification.Announcement(stage.title).post()
+            await pause(Self.readingTime)
+        }
+        // Not at once: the words would change while the list goes up.
+        clearing = Task {
+            await pause(Self.goingUp)
+            if !Task.isCancelled { stage = .idle }
+        }
+    }
+
+    /// The server first: what came from there is then in the backup.
+    /// - Returns: whether all there is has been synced. A run that waits for
+    ///   the user, or for a page to be closed, has not failed, but has not
+    ///   synced either.
+    private func sync(in context: ModelContext) async -> Bool {
+        let before = server.state.lastSync
         if server.isOn { await server.sync() }
         let outcome = backup.isOn ? await backup.sync(.automatic, in: context) : nil
         said = PullNote(server: server.lastProblem, backup: outcome)
         // Closed before, it is what the pull was in vain for.
         if server.waitsForUser { server.remindAgain() }
+        return said == nil && !server.waitsForUser && (!server.isOn || server.state.lastSync != before)
     }
 
     func close() { said = nil }
@@ -118,7 +169,9 @@ private struct PullsToSync: ViewModifier {
 
     func body(content: Content) -> some View {
         if isOn, PullToSync.shared.isOffered {
-            content.refreshable { await PullToSync.shared.pull(in: modelContext) }
+            content
+                .refreshable { await PullToSync.shared.pull(in: modelContext) }
+                .background { PullTitle(text: PullToSync.shared.stage.title) }
         } else {
             content
         }
