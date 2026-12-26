@@ -27,6 +27,9 @@ struct RunningWorkout: Codable, Equatable {
     /// The gaps between its ends and its being taken up again, for an entry
     /// in Apple Health that is as long as the training was.
     var pauses: [DateInterval]?
+    /// True for one started without a plan, from neither a template nor
+    /// another workout; see `TickOff`.
+    var startedEmpty: Bool?
 }
 
 /// The workout finished last, as long as it is the last: what Resume needs
@@ -45,6 +48,8 @@ struct FinishedWorkout: Codable, Equatable {
     var noticeClosed = false
     /// See `RunningWorkout.pauses`.
     var pauses: [DateInterval]?
+    /// See `RunningWorkout.startedEmpty`.
+    var startedEmpty: Bool?
 
     /// Resume is for a Finish tapped by mistake or a workout that ended too
     /// early, not for yesterday's: on the same day, or past midnight while
@@ -120,8 +125,8 @@ final class RunningWorkoutCenter {
         return now
     }
 
-    func start(_ sessionID: UUID, at date: Date, usesUpID: UUID?, initialSnapshot: WorkoutSnapshot?) {
-        begin(RunningWorkout(sessionID: sessionID, startedAt: date, usesUpID: usesUpID, lastActivityAt: date, lastActivityOnWatch: false))
+    func start(_ sessionID: UUID, at date: Date, usesUpID: UUID?, startedEmpty: Bool = false, initialSnapshot: WorkoutSnapshot?) {
+        begin(RunningWorkout(sessionID: sessionID, startedAt: date, usesUpID: usesUpID, lastActivityAt: date, lastActivityOnWatch: false, startedEmpty: startedEmpty ? true : nil))
         self.initialSnapshot = initialSnapshot
     }
 
@@ -159,7 +164,7 @@ final class RunningWorkoutCenter {
         guard let startedAt = finished.startedAt else { return }
         lastFinished = FinishedWorkout(
             sessionID: finished.sessionID, startedAt: startedAt, endedAt: endedAt, automatically: automatically,
-            pauses: finished.pauses
+            pauses: finished.pauses, startedEmpty: finished.startedEmpty
         )
     }
 
@@ -174,7 +179,8 @@ final class RunningWorkoutCenter {
         let gap = DateInterval(start: min(lastFinished.endedAt, now), end: now)
         begin(RunningWorkout(
             sessionID: sessionID, startedAt: now.addingTimeInterval(-TimeInterval(durationSeconds ?? 0)), usesUpID: nil,
-            lastActivityAt: now, lastActivityOnWatch: false, resumedAt: now, pauses: (lastFinished.pauses ?? []) + [gap]
+            lastActivityAt: now, lastActivityOnWatch: false, resumedAt: now, pauses: (lastFinished.pauses ?? []) + [gap],
+            startedEmpty: lastFinished.startedEmpty
         ))
     }
 
@@ -186,7 +192,7 @@ final class RunningWorkoutCenter {
         else { return }
         begin(RunningWorkout(
             sessionID: sessionID, startedAt: lastFinished.startedAt, usesUpID: nil, lastActivityAt: date, lastActivityOnWatch: true,
-            pauses: lastFinished.pauses
+            pauses: lastFinished.pauses, startedEmpty: lastFinished.startedEmpty
         ))
     }
 

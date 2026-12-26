@@ -16,8 +16,8 @@ struct WatchContextBuilder {
         let allHistory = ExerciseHistory.fetch(in: context, excludingSession: running?.sessionID)
         let history = allHistory.latestLogged
 
-        func workout(_ session: WorkoutSession, startedAt: Date?, overrides: EditorSettingsOverrides?) -> WatchWorkout {
-            build(session, startedAt: startedAt, overrides: overrides, definitions: definitionsByID, ownNames: ownNames, history: history)
+        func workout(_ session: WorkoutSession, startedAt: Date?, overrides: EditorSettingsOverrides?, countsEntered: Bool = false) -> WatchWorkout {
+            build(session, startedAt: startedAt, overrides: overrides, countsEntered: countsEntered, definitions: definitionsByID, ownNames: ownNames, history: history)
         }
 
         let runningSession = running.flatMap { running in sessions.first { $0.id == running.sessionID } }
@@ -26,7 +26,7 @@ struct WatchContextBuilder {
             weightUnitRawValue: defaults.string(forKey: SettingsKey.weightUnit) ?? WeightUnit.kilograms.rawValue,
             effortLayout: defaults.string(forKey: SettingsKey.watchEffortLayout).flatMap(WatchEffortLayout.init(rawValue:)) ?? .standard,
             templates: TemplateShelf(sessions).templates.map { workout($0, startedAt: nil, overrides: nil) },
-            running: runningSession.map { workout($0, startedAt: running?.startedAt, overrides: running?.editorOverrides) },
+            running: runningSession.map { workout($0, startedAt: running?.startedAt, overrides: running?.editorOverrides, countsEntered: running?.countsEnteredSets(defaults: defaults) == true) },
             watchWorkout: watchSession.map { workout($0, startedAt: $0.date, overrides: nil) },
             applied: applied,
             measuresHeartRate: defaults.object(forKey: SettingsKey.measuresHeartRate) as? Bool,
@@ -57,6 +57,7 @@ struct WatchContextBuilder {
         _ session: WorkoutSession,
         startedAt: Date?,
         overrides: EditorSettingsOverrides?,
+        countsEntered: Bool,
         definitions: [UUID: ExerciseDefinition],
         ownNames: [UUID: String],
         history: [ExerciseIdentity: ExerciseEntry]
@@ -123,7 +124,8 @@ struct WatchContextBuilder {
                     sideRawValue: set.sideRawValue,
                     sideOrder: set.sideOrder,
                     supersetPosition: set.supersetPosition,
-                    isDone: set.isDone,
+                    // Entered on an iPhone without ticks, it is not left to do.
+                    isDone: set.isDone || countsEntered && set.hasValues && set.clocked.clock == nil,
                     doneAt: set.doneAt,
                     timing: set.timing,
                     effortValue: set.effortValue,

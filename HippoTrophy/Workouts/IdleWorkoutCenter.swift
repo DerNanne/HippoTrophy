@@ -160,7 +160,7 @@ final class IdleWorkoutCenter {
         guard let session = try? context.fetch(FetchDescriptor<WorkoutSession>(predicate: #Predicate { $0.id == id })).first else { return }
         // A clock left standing still: the set is what was trained until then.
         session.clockedSets.forEach { $0.clocked.giveUp(at: .now) }
-        guard let endedAt = TrainingEnd.end(of: session, idleSince: idleSince) ?? fallback
+        guard let endedAt = TrainingEnd.end(of: session, idleSince: idleSince, countsEntered: training.countsEnteredSets(defaults: .standard)) ?? fallback
         else { return }
         TrainingEnd.finishForgotten(session, at: endedAt, automatically: fallback == nil, running: running, in: context)
         try? context.save()

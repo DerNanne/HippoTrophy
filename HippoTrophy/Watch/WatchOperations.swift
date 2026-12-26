@@ -174,6 +174,10 @@ struct WatchOperations {
         guard let session = session(withID: workoutID) else { return }
         // One started here the watch had not heard of when it finished.
         session.clockedSets.forEach { $0.clocked.finish(at: .now) }
+        // Without ticks and a plan the watch showed what was entered as done.
+        if let training = running.running, training.sessionID == workoutID, training.countsEnteredSets(defaults: defaults) {
+            TrainingEnd.settleWithoutTicks(session, in: context)
+        }
         switch openSets {
         case .keep:
             break
@@ -182,14 +186,7 @@ struct WatchOperations {
         case .remove:
             for set in session.plannedSets {
                 guard let entry = set.exercise else { continue }
-                let pair = entry.supersetID.flatMap { id in
-                    SupersetPair(session.exercises.filter { $0.supersetID == id })
-                }
-                if let pair {
-                    pair.deleteSet(set, in: context)
-                } else {
-                    entry.deleteSet(set, in: context)
-                }
+                TrainingEnd.delete(set, from: entry, of: session, in: context)
             }
         }
         session.durationSeconds = durationSeconds
@@ -213,7 +210,7 @@ struct WatchOperations {
             return
         }
         if training.lastActivityOnWatch != true, let here = training.lastActivityAt, here > idleSince { return }
-        TrainingEnd.finishForgotten(session, at: endedAt, running: running, in: context)
+        TrainingEnd.finishForgotten(session, at: endedAt, running: running, defaults: defaults, in: context)
     }
 
     /// The end of one the iPhone was not training: nothing there to stop.

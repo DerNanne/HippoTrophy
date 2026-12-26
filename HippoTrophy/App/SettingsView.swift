@@ -23,6 +23,9 @@ nonisolated enum SettingsKey {
     /// nothing of them; the rests themselves stay as they were set. On until
     /// it is turned off.
     static let usesRestTimer = "usesRestTimer"
+    /// A `TickOff` raw value: which workouts have a tick on their sets. Unset
+    /// means `TickOff.standard`.
+    static let tickOff = "tickOff"
     /// Whether sets of cardio and isometrics offer Start. On until it is turned
     /// off. The key is from when only cardio was timed.
     static let timesSets = "timesCardio"

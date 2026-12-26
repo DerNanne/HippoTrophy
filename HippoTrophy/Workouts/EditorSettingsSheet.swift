@@ -7,6 +7,8 @@ struct EditorSettingsSheet: View {
     @Binding var overrides: EditorSettingsOverrides
     let defaults: EditorSettings
     let isBeingTrained: Bool
+    /// A template's sets have no tick to begin with.
+    let isTemplate: Bool
     @Environment(\.dismiss) private var dismiss
 
     private var settings: EditorSettings {
@@ -23,12 +25,14 @@ struct EditorSettingsSheet: View {
                     startWithOneSet: binding(\.startWithOneSet, \.startWithOneSet),
                     guideThroughWorkout: binding(\.guideThroughWorkout, \.guideThroughWorkout),
                     usesRestTimer: binding(\.usesRestTimer, \.usesRestTimer),
+                    tickOff: binding(\.tickOff, \.tickOff),
                     timesSets: binding(\.timesSets, \.timesSets),
                     defaultRestSeconds: binding(\.defaultRestSeconds, \.defaultRestSeconds),
                     betweenSidesRestSeconds: binding(\.betweenSidesRestSeconds, \.betweenSidesRestSeconds),
                     effortScale: binding(\.effortScale, \.effortScale),
                     sideLayout: binding(\.sideLayout, \.sideLayout),
                     showsTraining: isBeingTrained,
+                    showsTickOff: !isTemplate,
                     explains: false
                 )
 

@@ -2,7 +2,19 @@
   "builds": [
     {
       "build": 38,
-      "highlights": [],
+      "highlights": [
+        {
+          "symbol": "checkmark.circle",
+          "title": "Ticks Only Where You Want Them",
+          "text": "Decide whether you tick your sets off: Tick Off Sets, under Settings → Workout Editor.",
+          "points": [
+            "Automatic shows ticks in planned workouts, and in one you start empty while the rest timer is on.",
+            "Always shows them everywhere, with or without the rest timer.",
+            "Never leaves them out: Finish counts every set with a value, and there is no rest timer.",
+            "Editor Settings inside a workout changes it for that one alone."
+          ]
+        }
+      ],
       "changes": [
         "On Apple Watch, All Sets Done shows after your last set, with Finish right there. Before, only Not Done was left to tap."
       ]
