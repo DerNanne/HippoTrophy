@@ -1,9 +1,11 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
 import { parseBackup } from '../src/lib/backup'
-import { syncTemplate, type SyncEntry, type SyncTemplate } from '../src/lib/sync'
+import { same } from '../src/lib/contents'
+import { syncTemplate, syncWorkout, type SyncEntry, type SyncTemplate, type SyncWorkout } from '../src/lib/sync'
 import {
-  addSet, blocks, choosableExercises, exerciseOf, inputText, moveEntry, newEntry, parseValue, removeEntry, removeSet, setValue,
+  addSet, blocks, choosableExercises, exerciseOf, inputText, moveEntry, newEntry, parseDuration, parseValue, removeEntry, removeSet,
+  setDone, setDuration, setValue, unreadable,
 } from '../src/lib/editing'
 
 const file = parseBackup(readFileSync(new URL('../../../export/coverage-backup.json', import.meta.url), 'utf8'))
@@ -112,6 +114,53 @@ describe('a new entry', () => {
       expect(entry.sets[0]!.values.some((v) => v.type === 'assistance')).toBe(false)
     }
   })
+})
+
+describe('what cannot be read', () => {
+  const bench = push.exercises[0]!
+  const typo = setValue(bench, 0, 0, { typed: '1O2,5' })
+  const withEntry = (entry: SyncEntry): SyncTemplate => ({ ...push, exercises: [entry, ...push.exercises.slice(1)] })
+  const workout = (file.workouts ?? []).map(syncWorkout).find((w) => w.durationSeconds != null)!
+
+  test('is shown as it was typed, in either unit, and outlasts every other change', () => {
+    const changed = setDone(setValue(typo, 0, 1, { number: 8 }), 0, true)
+    expect(inputText(changed.sets[0]!.values[0]!, 'kg')).toBe('1O2,5')
+    expect(inputText(changed.sets[0]!.values[0]!, 'lb')).toBe('1O2,5')
+    expect(inputText(changed.sets[0]!.values[1]!, 'kg')).toBe('8')
+  })
+
+  test('is a change like any other, and goes with its set', () => {
+    expect(same(withEntry(typo), push)).toBe(false)
+    expect(same(withEntry(setValue(typo, 0, 0, bench.sets[0]!.values[0]!)), push)).toBe(true)
+    expect(unreadable(withEntry(removeSet(typo, 0)))).toBeUndefined()
+  })
+
+  test('keeps the draft from being saved, and says where it is', () => {
+    expect(unreadable(push)).toBeUndefined()
+    expect(unreadable(withEntry(typo))).toBe('⚠️ Barbell Bench Press: “1O2,5” cannot be read. Type a number.')
+    expect(unreadable(withEntry(setValue(typo, 0, 0, { number: 102.5 })))).toBeUndefined()
+    expect(unreadable(withEntry(setValue(typo, 0, 0, {})))).toBeUndefined()
+  })
+
+  test('a duration, too', () => {
+    const typed = setDuration(workout, '1h30')
+    expect(typed.durationTyped).toBe('1h30')
+    expect(unreadable(typed)).toBe('⚠️ Duration: “1h30” cannot be read. Type minutes or h:mm:ss.')
+    const later: SyncWorkout = { ...typed, notes: 'And on' }
+    expect(unreadable(later)).toBe(unreadable(typed))
+    const corrected = setDuration(typed, '1:30:00')
+    expect(corrected).toEqual({ ...workout, durationSeconds: 5400 })
+    const { durationSeconds: _, ...untimed } = workout
+    expect(setDuration(typed, ' ')).toEqual(untimed)
+  })
+})
+
+test('a duration is minutes, or a time with colons', () => {
+  expect(parseDuration('90')).toEqual({ seconds: 5400 })
+  expect(parseDuration('1:30')).toEqual({ seconds: 90 })
+  expect(parseDuration('1:30:00')).toEqual({ seconds: 5400 })
+  expect(parseDuration('')).toEqual({})
+  for (const typed of ['1h30', '90 min', '1.30h', '-5']) expect(parseDuration(typed)).toBeUndefined()
 })
 
 test('nothing changes the template it was given', () => {

@@ -5,7 +5,7 @@
   import { same } from '../lib/contents'
   import { afterSaving } from '../lib/saving.svelte'
   import {
-    addEntry, blocks, choosableExercises, exerciseOf, fromLocalInput, localInput, moveEntry, newEntry, parseDuration, removeEntry,
+    addEntry, blocks, choosableExercises, exerciseOf, fromLocalInput, localInput, moveEntry, newEntry, removeEntry, setDuration, unreadable,
   } from '../lib/editing'
   import { duration } from '../lib/format'
   import { dayKey, startOfDay } from '../lib/calendar'
@@ -67,11 +67,9 @@
   const catalogNames = $derived(new Set(exercises.filter((e) => e.catalogKey != null).map((e) => e.name)))
   const sharesName = (e: ExerciseRecord) => e.catalogKey == null && catalogNames.has(e.name)
   let durationText = $state('')
-  let durationInvalid = $state(false)
   $effect(() => {
-    const seconds = (draft as SyncWorkout).durationSeconds
-    durationText = seconds != null ? duration(seconds) : ''
-    durationInvalid = false
+    const { durationSeconds: seconds, durationTyped: typed } = draft as SyncWorkout
+    durationText = typed ?? (seconds != null ? duration(seconds) : '')
   })
 
   /** "A" and "B" for the two of a superset. */
@@ -92,21 +90,14 @@
       ? logging ? 'New Workout' : template?.plannedFor ? 'Plan Workout' : 'New Template'
       : session.name.trim() || (logging ? 'Workout' : 'Template'),
   )
-  const canSave = $derived(!busy && dirty && (logging || draft.name.trim() !== ''))
+  const blocked = $derived(unreadable(draft))
+  const canSave = $derived(!busy && dirty && !blocked && (logging || draft.name.trim() !== ''))
 
   function add() {
     const exercise = exercises.find((e) => identity(e.name, e.catalogKey) === adding)
     if (!exercise) return
     draft = addEntry(draft, newEntry(exercise, file, logging))
     adding = ''
-  }
-
-  function setDuration() {
-    const parsed = parseDuration(durationText)
-    durationInvalid = parsed === undefined
-    if (!parsed) return
-    const { durationSeconds: _, ...rest } = draft as SyncWorkout
-    draft = parsed.seconds != null ? { ...rest, durationSeconds: parsed.seconds } : rest
   }
 </script>
 
@@ -166,9 +157,15 @@
             }}
           />
         </label>
-        <label class:invalid={durationInvalid}>
+        <label class:invalid={workout.durationTyped != null}>
           <span class="muted small">Duration</span>
-          <input class="short" bind:value={durationText} onchange={setDuration} placeholder="min or h:mm:ss" aria-invalid={durationInvalid} />
+          <input
+            class="short"
+            bind:value={durationText}
+            onchange={() => (draft = setDuration(workout, durationText))}
+            placeholder="min or h:mm:ss"
+            aria-invalid={workout.durationTyped != null}
+          />
         </label>
       </div>
     {/if}
@@ -225,7 +222,7 @@
       {busy ? 'Saving…' : isNew ? (logging ? 'Add Workout' : template?.plannedFor ? 'Add Planned Workout' : 'Add Template') : 'Save'}
     </button>
     <button onclick={() => (draft = structuredClone($state.snapshot(session)))} disabled={busy || !dirty || isNew}>Discard Changes</button>
-    <span class="muted small">{afterSaving}</span>
+    <span class="muted small">{blocked ?? afterSaving}</span>
   </div>
 </article>
 

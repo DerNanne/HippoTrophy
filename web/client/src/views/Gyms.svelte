@@ -3,7 +3,7 @@
   import type { SyncGym, SyncMachine, SyncOperation } from '../lib/sync'
   import { sameGym, type Contents } from '../lib/contents'
   import { exerciseKey } from '../lib/training'
-  import { afterSaving, leave, saving, type Save } from '../lib/saving.svelte'
+  import { afterSaving, saving, type Save } from '../lib/saving.svelte'
   import { go, href } from '../lib/route.svelte'
   import SaveProblem from '../components/SaveProblem.svelte'
 
@@ -30,10 +30,11 @@
   const gym = $derived(kind === 'gym' && !isNew ? (contents.gyms.get(exerciseKey(name)) ?? (selected ? undefined : gyms[0])) : undefined)
   const machine = $derived(kind === 'machine' && !isNew ? contents.machines.get(exerciseKey(name)) : undefined)
 
-  // The draft of whatever is open, replaced when another is picked or it changes.
+  // The draft of whatever is open, begun again with another address or when what is there changes.
   let draftName = $state('')
   let draftMachines = $state<string[]>([])
   $effect(() => {
+    void selected
     draftName = isNew ? '' : (gym?.name ?? machine?.name ?? '')
     draftMachines = gym ? [...gym.machines] : []
   })
@@ -51,14 +52,6 @@
     const names = kind === 'gym' ? contents.gyms : contents.machines
     return key !== '' && key !== own && names.has(key)
   })
-
-  function link(event: MouseEvent, to: string) {
-    leave(event)
-    if (event.defaultPrevented) return
-    event.preventDefault()
-    saving.dirty = false
-    go({ page: 'gyms', id: to })
-  }
 
   async function change(operations: SyncOperation[], to?: string) {
     if (!(await save(operations))) return
@@ -103,13 +96,13 @@
       <div class="card">
         <div class="spread heading">
           <h3>{title}</h3>
-          <a class="button" href={href({ page: 'gyms', id: `new-${k}` })} onclick={(e) => link(e, `new-${k}`)}>New</a>
+          <a class="button" href={href({ page: 'gyms', id: `new-${k}` })}>New</a>
         </div>
         <ul class="plain">
           {#each list as item (item.name)}
             {@const current = !isNew && kind === k && exerciseKey(item.name) === exerciseKey((gym ?? machine)?.name ?? '')}
             <li>
-              <a class="item" href={href({ page: 'gyms', id: `${k}:${item.name}` })} onclick={(e) => link(e, `${k}:${item.name}`)} aria-current={current ? 'true' : undefined}>
+              <a class="item" href={href({ page: 'gyms', id: `${k}:${item.name}` })} aria-current={current ? 'true' : undefined}>
                 <span>
                   {item.name}
                 </span>

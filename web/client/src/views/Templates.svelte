@@ -175,7 +175,6 @@
                   <a
                     class="item"
                     href={href({ page: 'templates', id: t.id })}
-                    onclick={leave}
                     aria-current={!isNew && template && idKey(t.id) === idKey(template.id) ? 'true' : undefined}
                   >
                     <span>
@@ -203,17 +202,20 @@
         ondelete={() => deleteForGood([template])}
       />
     {:else if template}
-      <SessionEditor
-        kind="template"
-        session={template}
-        {isNew}
-        {file}
-        {busy}
-        bind:dirty={saving.dirty}
-        onsave={(next) => onsave(next as SyncTemplate)}
-        {onplan}
-        {ondelete}
-      />
+      <!-- Another address begins again, also where it shows the same template. -->
+      {#key selected}
+        <SessionEditor
+          kind="template"
+          session={template}
+          {isNew}
+          {file}
+          {busy}
+          bind:dirty={saving.dirty}
+          onsave={(next) => onsave(next as SyncTemplate)}
+          {onplan}
+          {ondelete}
+        />
+      {/key}
     {:else if isNew}
       <p class="muted">Pick <a href={href({ page: 'templates', id: 'new' })} onclick={startNew}>New</a> again to start a template.</p>
     {/if}

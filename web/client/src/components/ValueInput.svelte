@@ -1,16 +1,15 @@
 <script lang="ts">
   import type { SyncValue } from '../lib/sync'
-  import { inputText, parseValue } from '../lib/editing'
+  import { inputText, parseValue, type Typed } from '../lib/editing'
   import { settings } from '../lib/settings.svelte'
 
-  /** One value of a set, typed in; given back only once it reads. */
-  let { value, onvalue }: { value: SyncValue; onvalue: (parsed: { number?: number; text?: string }) => void } = $props()
+  /** One value of a set, typed in; given back as it was typed if it cannot be read. */
+  let { value, onvalue }: { value: SyncValue; onvalue: (typed: Typed) => void } = $props()
 
   let text = $state('')
-  let invalid = $state(false)
+  const invalid = $derived(value.typed != null)
   $effect(() => {
     text = inputText(value, settings.unit)
-    invalid = false
   })
 
   const suffix = $derived(
@@ -18,9 +17,7 @@
   )
 
   function commit() {
-    const parsed = parseValue(value.type, text, settings.unit)
-    invalid = parsed === undefined
-    if (parsed) onvalue(parsed)
+    onvalue(parseValue(value.type, text, settings.unit) ?? { typed: text })
   }
 </script>
 

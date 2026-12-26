@@ -207,8 +207,9 @@ function round(kg: number): number {
   return Math.round(kg * 1000) / 1000
 }
 
-/** A value as the field shows it for typing: what `parseValue` reads back. */
+/** A value as the field shows it for typing: what `parseValue` reads back, or what it could not read. */
 export function inputText(value: SyncValue, unit: 'kg' | 'lb'): string {
+  if (value.typed != null) return value.typed
   if (value.type === 'text') return value.text ?? ''
   if (value.number == null) return ''
   if (value.type === 'time') {
@@ -222,14 +223,19 @@ export function inputText(value: SyncValue, unit: 'kg' | 'lb'): string {
   return String(value.number)
 }
 
-export function setValue(entry: SyncEntry, setIndex: number, valueIndex: number, parsed: { number?: number; text?: string }): SyncEntry {
+/** What a field gives back: what it was read as, or, if it cannot be read, what was typed. */
+export type Typed = Pick<SyncValue, 'number' | 'text' | 'typed'>
+
+export function setValue(entry: SyncEntry, setIndex: number, valueIndex: number, given: Typed): SyncEntry {
   const next = clone(entry)
   const value = next.sets[setIndex]?.values[valueIndex]
   if (!value) return entry
   delete value.number
   delete value.text
-  if (parsed.number != null) value.number = parsed.number
-  if (parsed.text != null) value.text = parsed.text
+  delete value.typed
+  if (given.number != null) value.number = given.number
+  if (given.text != null) value.text = given.text
+  if (given.typed != null) value.typed = given.typed
   return next
 }
 
@@ -253,6 +259,29 @@ export function parseDuration(input: string): { seconds?: number } | undefined {
   if (/^\d+$/.test(trimmed)) return { seconds: Number(trimmed) * 60 }
   const parsed = parseValue('time', trimmed, 'kg')
   return parsed?.number != null ? { seconds: Math.round(parsed.number) } : undefined
+}
+
+/** How long a workout took, as typed in. */
+export function setDuration(workout: SyncWorkout, input: string): SyncWorkout {
+  const { durationSeconds: _, durationTyped: __, ...rest } = workout
+  const parsed = parseDuration(input)
+  if (!parsed) return { ...rest, durationTyped: input }
+  return parsed.seconds != null ? { ...rest, durationSeconds: parsed.seconds } : rest
+}
+
+/** What keeps a draft from being saved: the first thing typed into it that cannot be read. */
+export function unreadable(session: Session & { durationTyped?: string }): string | undefined {
+  if (session.durationTyped != null) return cannotRead('Duration', session.durationTyped, 'minutes or h:mm:ss')
+  for (const { exercise, sets } of session.exercises) {
+    for (const { typed, type } of sets.flatMap((set) => set.values)) {
+      if (typed != null) return cannotRead(exercise, typed, type === 'time' ? 'seconds or m:ss' : 'a number')
+    }
+  }
+  return undefined
+}
+
+export function cannotRead(where: string, typed: string, readable: string): string {
+  return `⚠️ ${where}: “${typed}” cannot be read. Type ${readable}.`
 }
 
 /** A date for a `datetime-local` field, in this browser's time zone, to the minute. */

@@ -1,3 +1,4 @@
+import { flushSync } from 'svelte'
 import { problemLine } from './problem'
 import type { SyncOperation } from './sync'
 
@@ -27,11 +28,30 @@ export async function save(work: () => Promise<boolean>): Promise<boolean> {
   }
 }
 
-/** For a link away from the editor: asks before what is typed is lost, and stops the link if the answer is no. */
+/**
+ * Whether something is typed and not saved. A field with a number in it says
+ * what that is only once it is left, so the one being typed into is left first.
+ */
+function unsaved(): boolean {
+  const field = document.activeElement
+  if (field instanceof HTMLInputElement) field.blur()
+  flushSync()
+  return saving.dirty
+}
+
+/** Asks before what is typed is lost; true when the page may go on. */
+export function mayLeave(): boolean {
+  return !unsaved() || confirm('Leave without saving your changes?')
+}
+
+/**
+ * For a link that does more than lead to an address: asks at once, and stops
+ * it if the answer is no. For every other link the router asks.
+ */
 export function leave(event: MouseEvent) {
-  if (saving.dirty && !confirm('Leave without saving your changes?')) event.preventDefault()
+  if (!mayLeave()) event.preventDefault()
 }
 
 addEventListener('beforeunload', (event) => {
-  if (saving.dirty) event.preventDefault()
+  if (unsaved()) event.preventDefault()
 })

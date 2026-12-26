@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Page } from './lib/page.svelte'
-  import { leave, save as saved, saving, type Save } from './lib/saving.svelte'
+  import { save as saved, saving, type Save } from './lib/saving.svelte'
   import { Server } from './lib/server'
   import { router, href } from './lib/route.svelte'
   import { settings, save as keep } from './lib/settings.svelte'
@@ -19,7 +19,11 @@
 
   const page = new Page(new Server(location.origin), () => saving.dirty)
   const data = $derived(page.data)
-  const refresh = () => page.refresh()
+  function refresh() {
+    // What went wrong with a save may be what said to reload.
+    saving.problem = undefined
+    return page.refresh()
+  }
   const comeBack = () => page.comeBack()
   let exporting = $state(false)
   let importing = $state(false)
@@ -86,7 +90,7 @@
   {#if !page.asksToSignIn}
     <nav class="row">
       {#each tabs as tab (tab.page)}
-        <a href={href({ page: tab.page })} onclick={leave} aria-current={router.route.page === tab.page ? 'page' : undefined}>{tab.title}</a>
+        <a href={href({ page: tab.page })} aria-current={router.route.page === tab.page ? 'page' : undefined}>{tab.title}</a>
       {/each}
     </nav>
   {/if}
