@@ -17,7 +17,8 @@
       ],
       "changes": [
         "On Apple Watch, All Sets Done shows after your last set, with Finish right there. Before, only Not Done was left to tap.",
-        "Changing the date of an earlier workout no longer stops the clock of the one you are training."
+        "Changing the date of an earlier workout no longer stops the clock of the one you are training.",
+        "Rest Timer off now goes for Apple Watch, too: ticking a set off there starts no rest."
       ]
     },
     {

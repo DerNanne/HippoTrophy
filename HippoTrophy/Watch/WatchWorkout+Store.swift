@@ -75,6 +75,8 @@ struct WatchContextBuilder {
                 ?? .left
         }
 
+        // With none timed, an exercise's own goes too; 0 stands for no rest.
+        let timesRests = timesRests(overrides)
         let groups = ExerciseGrouping.groups(entries)
         let exercises = groups.flatMap { group -> [WatchExercise] in
             let restDefinition = definitions[(SupersetPair(group)?.b ?? group[0]).definitionID]
@@ -94,7 +96,7 @@ struct WatchContextBuilder {
                     machineID: entry.machine?.id,
                     machineName: entry.machine?.name,
                     tracksSets: entry.tracksSets(among: Array(definitions.values)),
-                    restSeconds: restDefinition?.restSeconds,
+                    restSeconds: timesRests ? restDefinition?.restSeconds : nil,
                     categoryRawValue: definitions[entry.definitionID]?.category?.rawValue
                 )
             }
@@ -112,8 +114,8 @@ struct WatchContextBuilder {
             startedAt: startedAt,
             usesUpID: isPlan ? session.id : nil,
             usesUpMark: isPlan ? PlanMark.of(session, ownNames: ownNames) : nil,
-            defaultRestSeconds: overrides?.defaultRestSeconds ?? defaults.object(forKey: SettingsKey.defaultRestSeconds) as? Int ?? RestDuration.defaultSeconds,
-            betweenSidesRestSeconds: overrides?.betweenSidesRestSeconds ?? defaults.object(forKey: SettingsKey.betweenSidesRestSeconds) as? Int ?? RestDuration.defaultBetweenSidesSeconds,
+            defaultRestSeconds: timesRests ? overrides?.defaultRestSeconds ?? defaults.object(forKey: SettingsKey.defaultRestSeconds) as? Int ?? RestDuration.defaultSeconds : 0,
+            betweenSidesRestSeconds: timesRests ? overrides?.betweenSidesRestSeconds ?? defaults.object(forKey: SettingsKey.betweenSidesRestSeconds) as? Int ?? RestDuration.defaultBetweenSidesSeconds : 0,
             timesSets: overrides?.timesSets ?? defaults.object(forKey: SettingsKey.timesSets) as? Bool ?? true,
             exercises: exercises,
             sets: sets.map { set in
@@ -143,6 +145,15 @@ struct WatchContextBuilder {
                 )
             }
         )
+    }
+
+    /// Whether a tick starts a rest, by Settings and what the workout changed:
+    /// as in `EditorSettings.inEffect`, not with the rest timer off, nor where
+    /// there are no ticks to start one.
+    private func timesRests(_ overrides: EditorSettingsOverrides?) -> Bool {
+        let usesRestTimer = overrides?.usesRestTimer ?? defaults.object(forKey: SettingsKey.usesRestTimer) as? Bool ?? true
+        let tickOff = overrides?.tickOff ?? defaults.string(forKey: SettingsKey.tickOff).flatMap(TickOff.init(rawValue:)) ?? .standard
+        return usesRestTimer && tickOff != .never
     }
 
     /// What the field held in the same set the last time, or in the last set
