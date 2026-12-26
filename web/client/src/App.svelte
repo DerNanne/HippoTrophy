@@ -19,7 +19,11 @@
 
   const page = new Page(new Server(location.origin), () => saving.dirty)
   const data = $derived(page.data)
-  const refresh = () => page.refresh()
+  function refresh() {
+    // What went wrong with a save may be what said to reload.
+    saving.problem = undefined
+    return page.refresh()
+  }
   const comeBack = () => page.comeBack()
   let exporting = $state(false)
   let importing = $state(false)

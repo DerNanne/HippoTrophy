@@ -181,3 +181,13 @@ test('where the page goes by itself it has asked already', async () => {
   expect(tab.addresses()).toEqual(['#/workouts', '#/workouts/A', '>#/workouts/B'])
   expect(tab.asked).toEqual([])
 })
+
+test('what went wrong with a save stays while the page does, and is gone with it', async () => {
+  const { saving } = await typing()
+  saving.problem = 'The server could not be reached.'
+  await tab.go(-1)
+  expect(saving.problem).toBe('The server could not be reached.')
+  tab.answer = true
+  await tab.go(-1)
+  expect(saving.problem).toBeUndefined()
+})

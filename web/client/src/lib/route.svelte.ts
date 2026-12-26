@@ -1,4 +1,4 @@
-import { mayLeave } from './saving.svelte'
+import { mayLeave, saving } from './saving.svelte'
 
 /** Where the page is, in the hash: `#/workouts/<id>`, `#/exercises/<identity>`, `#/statistics/<muscle>`, `#/templates/<id>`. */
 export type Route =
@@ -48,6 +48,8 @@ function arrive(hash: string) {
   address = hash
   entry = currentEntry()
   router.route = parse(hash)
+  // What went wrong with a save was about what stood here before.
+  saving.problem = undefined
 }
 
 // A link, Back, Forward, an address typed in: the browser is there already when it says so.

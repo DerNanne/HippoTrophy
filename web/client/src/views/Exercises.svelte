@@ -93,7 +93,13 @@
     leave(event)
     if (event.defaultPrevented) return
     saving.dirty = false
+    saving.problem = undefined
     editing = undefined
+  }
+
+  function stopMerging() {
+    saving.problem = undefined
+    merging = undefined
   }
 
   async function onsave(next: SyncExercise) {
@@ -217,11 +223,12 @@
         targetHasPhoto={(t) => hasPhoto(t.exercise.name, t.catalogKey)}
         {busy}
         {onmerge}
-        oncancel={() => (merging = undefined)}
+        oncancel={stopMerging}
       />
     </div>
   {:else if exercise && progress}
     <article class="stack">
+      <SaveProblem />
       <div class="card">
         <div class="spread head">
           <span class="row title">

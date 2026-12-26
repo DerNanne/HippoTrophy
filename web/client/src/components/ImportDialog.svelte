@@ -70,7 +70,7 @@
   <span class="muted">{added} new{known ? ` · ${known} here already` : ''}</span>
 {/snippet}
 
-<dialog bind:this={dialog} oncancel={(event) => saving.busy && event.preventDefault()} onclose={() => (open = false)} aria-labelledby="import-title">
+<dialog bind:this={dialog} oncancel={(event) => saving.busy && event.preventDefault()} onclose={() => { open = false; saving.problem = undefined }} aria-labelledby="import-title">
   <div class="stack">
     <div class="spread">
       <h2 id="import-title">Import Backup</h2>

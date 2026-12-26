@@ -46,6 +46,7 @@
     leave(event)
     if (event.defaultPrevented) return
     saving.dirty = false
+    saving.problem = undefined
     editing = undefined
   }
 
@@ -152,6 +153,7 @@
     </div>
   {:else if workout}
     <article class="stack">
+      <SaveProblem />
       <div class="card">
         <div class="spread">
           <h2>{workout.name.trim() || 'Workout'}</h2>
