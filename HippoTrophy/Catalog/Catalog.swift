@@ -43,7 +43,7 @@ nonisolated struct CatalogExercise: Codable, Hashable {
     /// What an exercise of the user's own must log to be taken for this one —
     /// the same comparison a backup's import makes, see `ExerciseRecord.shape`.
     var shape: ExerciseShape {
-        ExerciseShape(tracksSets: logsSets, fields: Set(fieldRecords.map { FieldShape(labelKey: $0.label.exerciseKey, type: $0.type) }))
+        ExerciseShape(tracksSets: logsSets, fields: fieldRecords.map { FieldShape(labelKey: $0.label.exerciseKey, type: $0.type) })
     }
 }
 

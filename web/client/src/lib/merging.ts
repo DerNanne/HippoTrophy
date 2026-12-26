@@ -14,7 +14,7 @@ import { exerciseKey } from './training'
 export type Mapping = Map<string, string | undefined>
 
 /** Every field paired with a target field of the same title and type, the rest carried over — the app's suggestion. */
-export function suggested(source: SyncExercise, target: SyncExercise): Mapping {
+export function suggested(source: Pick<SyncExercise, 'fields'>, target: Pick<SyncExercise, 'fields'>): Mapping {
   const mapping: Mapping = new Map()
   const taken = new Set<string>()
   for (const field of source.fields) {

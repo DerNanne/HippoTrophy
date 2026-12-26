@@ -482,7 +482,7 @@ struct CatalogSyncTests {
         func candidate(category: String, fields: [FieldShape]) -> CatalogCandidate {
             CatalogCandidate(
                 id: UUID(), name: "isometric leg extension", catalogKey: nil, muscleGroupNames: [],
-                category: category, shape: ExerciseShape(tracksSets: true, fields: Set(fields)), sides: .either
+                category: category, shape: ExerciseShape(tracksSets: true, fields: fields), sides: .either
             )
         }
         let weight = FieldShape(labelKey: "weight", type: "weight")

@@ -103,11 +103,7 @@ describe('what is brought in', () => {
     expect(only.added.workouts).toBe(0)
     expect(only.document.measurements).toEqual({})
     expect(only.added.templates).toBe(file.templates!.length)
-    // An own one of a name the catalog has is the catalog's where nothing was.
-    const catalogued = new Set(Object.values(catalog.exercises).map((e) => e.name))
-    const needed = new Set(
-      file.templates!.flatMap((t) => t.exercises).filter((e) => e.catalogKey === undefined && !catalogued.has(e.exercise)).map((e) => e.exercise),
-    )
+    const needed = new Set(file.templates!.flatMap((t) => t.exercises).filter((e) => e.catalogKey === undefined).map((e) => e.exercise))
     expect(new Set(Object.values(only.document.exercises).map((e) => e.name))).toEqual(needed)
     // With the file's own fields, not made up from a set.
     for (const { name, fields } of Object.values(only.document.exercises)) {
@@ -175,6 +171,74 @@ describe('an exercise', () => {
   test('without a name is none, and twice the same is one', () => {
     const { document } = bring(nothing(), { file: small({ exercises: [{ ...own!, name: ' ' }, own!, { ...own!, name: own!.name.toUpperCase() }] }) })
     expect(Object.values(document.exercises).map((e) => e.name)).toEqual([own!.name])
+  })
+})
+
+describe('an own exercise beside the catalog\'s of its name', () => {
+  const [key, bench] = Object.entries(catalog.exercises).find(([, e]) => e.name === 'Barbell Bench Press')!
+  const tempo = { key: 'f1', label: 'Tempo', type: 'text' }
+  const theirs = { ...bench, catalogKey: key }
+  const own = { ...bench, muscleGroupNames: ['chest'], fields: [...bench.fields, tempo] }
+  const values = [{ key: 'weight', label: 'Weight', type: 'weight', number: 80 }, { key: 'reps', label: 'Reps', type: 'reps', number: 8 }, { ...tempo, text: '3-1-1' }]
+  const entry = {
+    exercise: bench.name, notes: '', instructions: '', mode: 'bilateral', assistance: 'unassisted', effortScale: 'off',
+    sets: [{ side: 'both', done: true, values }],
+  }
+  const workout = { id: crypto.randomUUID(), name: 'Push', date: now, notes: '', exercises: [entry] }
+
+  test.each([['after', [theirs, own]], ['before', [own, theirs]]])('comes along with its workout, listed %s it', (_, exercises) => {
+    const { document, added, differing } = bring(nothing(), { file: small({ exercises, workouts: [workout] }) })
+    const [id, ...more] = Object.keys(document.exercises)
+    expect(more).toEqual([])
+    expect(document.exercises[id!]).toMatchObject({ name: bench.name, fields: own.fields })
+    expect(document.workouts[workout.id]!.exercises).toMatchObject([{ exercise: { own: id }, sets: [{ values }] }])
+    expect(added.exercises).toBe(1)
+    expect(differing).toEqual([])
+  })
+
+  test('comes along with its workout where the exercises stay behind', () => {
+    const { document } = bring(nothing(), { file: small({ exercises: [theirs, own], workouts: [workout] }) }, { ...all, exercises: false })
+    expect(document.workouts[workout.id]!.exercises[0]!.exercise).toEqual({ own: Object.keys(document.exercises)[0] })
+  })
+
+  test('is the catalog\'s where the file has it alone', () => {
+    const { document } = bring(nothing(), { file: small({ exercises: [own], workouts: [workout] }) })
+    expect(document.exercises).toEqual({})
+    expect(document.workouts[workout.id]!.exercises[0]!.exercise).toEqual({ catalog: key })
+  })
+})
+
+describe('two fields of one title', () => {
+  const load = (key: string) => ({ key, label: 'Load', type: 'number' })
+  const reps = { key: 'reps', label: 'Reps', type: 'reps' }
+  const row = (...fields: { key: string; label: string; type: string }[]) => ({
+    name: 'Drop Row', category: 'Strength', muscleGroupNames: ['back'], tracksSets: true, sides: 'both', fields,
+  })
+  const workout = (...values: { key: string; label: string; type: string; number: number }[]) => ({
+    id: crypto.randomUUID(), name: 'Pull', date: now, notes: '',
+    exercises: [{
+      exercise: 'Drop Row', notes: '', instructions: '', mode: 'bilateral', assistance: 'unassisted', effortScale: 'off',
+      sets: [{ side: 'both', done: true, values }],
+    }],
+  })
+  const here = () => bring(nothing(), { file: small({ exercises: [row(load('f1'), load('f2'), reps)] }) }).document
+  const brought = (file: BackupFile) => bring(here(), { file }).document.workouts[file.workouts![0]!.id]!.exercises[0]!.sets[0]!.values
+
+  test('keep their values apart, whatever their keys are', () => {
+    for (const [first, second] of [['f1', 'f2'], ['f7', 'f8']] as const) {
+      const file = small({
+        exercises: [row(load(first), load(second), reps)],
+        workouts: [workout({ ...load(first), number: 10 }, { ...load(second), number: 20 }, { ...reps, number: 8 })],
+      })
+      expect(brought(file)).toEqual([{ ...load('f1'), number: 10 }, { ...load('f2'), number: 20 }, { ...reps, number: 8 }])
+    }
+  })
+
+  test('are two: with one more of them, it is another exercise, and its values stay as they were logged', () => {
+    const values = [{ ...load('f1'), number: 10 }, { ...load('f2'), number: 20 }, { ...load('f3'), number: 30 }, { ...reps, number: 8 }]
+    const file = small({ exercises: [row(load('f1'), load('f2'), load('f3'), reps)], workouts: [workout(...values)] })
+    expect(brought(file)).toEqual(values)
+    expect(bring(here(), { file }).differing).toEqual(['Drop Row'])
   })
 })
 

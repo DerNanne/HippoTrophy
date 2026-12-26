@@ -134,7 +134,7 @@ nonisolated struct ExerciseRecord: Codable, Hashable {
 
     /// What two exercises found to be the same one — by `identity`, or failing
     /// that by name — must also agree on to be taken as one: whether they log
-    /// sets, and which fields they log, as a set, because the order of fields
+    /// sets, and which fields they log, in whatever order, because the order
     /// is a layout, not a meaning. Category and muscles are attributes of one
     /// exercise that two devices may disagree on, which is a question for the
     /// user rather than a reason to see two exercises. Neither name nor key is
@@ -142,7 +142,7 @@ nonisolated struct ExerciseRecord: Codable, Hashable {
     var shape: ExerciseShape {
         ExerciseShape(
             tracksSets: tracksSets,
-            fields: Set(fields.map { FieldShape(labelKey: $0.label.exerciseKey, type: $0.type) })
+            fields: fields.map { FieldShape(labelKey: $0.label.exerciseKey, type: $0.type) }
         )
     }
 }
@@ -166,7 +166,13 @@ nonisolated struct MuscleFiling: Hashable {
 
 nonisolated struct ExerciseShape: Hashable {
     var tracksSets: Bool
-    var fields: Set<FieldShape>
+    /// How many there are of each: two fields of one title are two.
+    var fields: [FieldShape: Int]
+
+    init(tracksSets: Bool, fields: [FieldShape]) {
+        self.tracksSets = tracksSets
+        self.fields = Dictionary(fields.map { ($0, 1) }, uniquingKeysWith: +)
+    }
 }
 
 nonisolated struct FieldShape: Hashable {

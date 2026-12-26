@@ -27,12 +27,7 @@ struct ImportBackupView: View {
     private var workoutCount: Int { file.workouts?.count ?? 0 }
     private var templateCount: Int { file.templates?.count ?? 0 }
 
-    /// The exercises with a question attached, in file order.
-    private var openItems: [ImportPlanner.ExerciseItem] {
-        plan.exercises.filter { $0.outcome.needsDecision }
-    }
-
-    private var needsReview: Bool { selection.exercises && !openItems.isEmpty }
+    private var needsReview: Bool { selection.exercises && plan.needsReview }
 
     var body: some View {
         NavigationStack {
@@ -57,7 +52,7 @@ struct ImportBackupView: View {
             }
             .navigationTitle("Import Backup")
             .navigationDestination(isPresented: $reviewing) {
-                ImportReviewView(items: openItems, decisions: $decisions) {
+                ImportReviewView(plan: plan, decisions: $decisions) {
                     finish()
                 }
             }
@@ -123,7 +118,7 @@ struct ImportBackupView: View {
             text = "Workouts and templates already on this device are skipped. Exercises you already have stay as they are.\n\n"
         }
         if needsReview {
-            let differing = CountFormat.text(openItems.count, "exercise in the file differs", "exercises in the file differ")
+            let differing = CountFormat.text(plan.openItems.count, "exercise in the file differs", "exercises in the file differ")
             text += "\(differing) from the one of the same name on this device, yours or the catalog's. You decide what happens next.\n\n"
         }
         if missingPhotoCount > 0 {

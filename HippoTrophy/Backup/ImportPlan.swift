@@ -15,26 +15,40 @@ enum ImportPlanner {
         file: BackupFile,
         existing: [Existing],
         knownWorkoutIDs: Set<UUID>,
-        knownTemplateIDs: Set<UUID> = []
+        knownTemplateIDs: Set<UUID> = [],
+        catalog: [CatalogExercise] = Catalog.exercises
     ) -> ImportPlan {
         let candidates = existing.map { (identity: $0.record.identity, name: $0.record.name) }
+        let records = (file.exercises ?? []).filter { !$0.name.exerciseKey.isEmpty }
+        let identitiesInFile = Set(records.map(\.identity))
+        let catalogKeys = Set(catalog.map(\.key))
 
         var items: [ExerciseItem] = []
-        var seenInFile = Set<String>()
-        for record in file.exercises ?? [] {
-            let key = record.name.exerciseKey
-            // A file that lists one name twice means one exercise; the first
+        var seenInFile = Set<ExerciseIdentity>()
+        for record in records {
+            // A file that lists one exercise twice means one; the first
             // spelling wins, as it does everywhere else.
-            guard !key.isEmpty, seenInFile.insert(key).inserted else { continue }
+            guard seenInFile.insert(record.identity).inserted else { continue }
+            // One the catalog no longer has, or not yet, is the user's own
+            // here (`CatalogSync`), and one name is one own exercise: where
+            // the file has that too, it is the one, and entries of both find
+            // it by the name.
+            if let key = record.catalogKey, !catalogKeys.contains(key),
+               identitiesInFile.contains(.own(record.name.exerciseKey)) { continue }
 
             // A catalog exercise is found by its key, whatever it is called
             // on either side; failing that by name, an own exercise's own
             // kind first — see `ExerciseNaming.match`.
-            guard let found = ExerciseNaming.match(identity: record.identity, name: record.name, among: candidates) else {
+            var found = ExerciseNaming.match(identity: record.identity, name: record.name, among: candidates).map { existing[$0] }
+            // In a file that has both, an own exercise is not the catalog's
+            // of its name but the user's version of it, and new here.
+            if record.catalogKey == nil, let here = found?.record, here.catalogKey != nil, identitiesInFile.contains(here.identity) {
+                found = nil
+            }
+            guard let local = found else {
                 items.append(ExerciseItem(record: record, outcome: .add))
                 continue
             }
-            let local = existing[found]
             guard local.record.shape == record.shape else {
                 items.append(ExerciseItem(record: record, outcome: .conflict(local)))
                 continue
@@ -108,21 +122,24 @@ struct ImportPlan {
     var gyms: [GymRecord] = []
     var machines: [MachineRecord] = []
 
-    /// Whether the review step has anything to ask.
-    var needsReview: Bool {
-        exercises.contains { $0.outcome.needsDecision }
+    /// The exercises the review step asks about, in the file's order.
+    var openItems: [ImportPlanner.ExerciseItem] {
+        exercises.filter(\.outcome.needsDecision)
     }
+
+    /// Whether the review step has anything to ask.
+    var needsReview: Bool { !openItems.isEmpty }
 }
 
 extension ImportPlanner {
     struct ExerciseItem: Identifiable {
-        var id: String { record.name.exerciseKey }
+        var id: ExerciseIdentity { record.identity }
         var record: ExerciseRecord
         var outcome: Outcome
     }
 
     enum Outcome {
-        /// Nothing on the device under this name.
+        /// Nothing on the device is this exercise.
         case add
         /// The same exercise, attribute for attribute. Nothing to do.
         case same(Existing)
@@ -137,6 +154,10 @@ extension ImportPlanner {
             case .add, .same: return false
             case .review, .conflict: return true
             }
+        }
+
+        var isNew: Bool {
+            if case .add = self { true } else { false }
         }
     }
 
@@ -165,12 +186,14 @@ extension ImportPlanner {
 
 // MARK: - Decisions
 
-/// What the user answered in the review step, keyed by the exercise's name.
+/// What the user answered in the review step, keyed by which of the file's
+/// exercises it is about: a name can be two of them, the catalog's and one of
+/// the user's own.
 struct ImportDecisions {
     /// For every `.review` item: which side wins, per difference.
-    var attributes: [String: [ImportPlanner.Difference: Side]] = [:]
+    var attributes: [ExerciseIdentity: [ImportPlanner.Difference: Side]] = [:]
     /// For every `.conflict` item.
-    var conflicts: [String: ConflictResolution] = [:]
+    var conflicts: [ExerciseIdentity: ConflictResolution] = [:]
 
     enum Side: Hashable {
         case mine
@@ -187,11 +210,11 @@ struct ImportDecisions {
         case merge(FieldMapping)
     }
 
-    func side(for name: String, _ difference: ImportPlanner.Difference) -> Side {
-        attributes[name.exerciseKey]?[difference] ?? .mine
+    func side(for exercise: ExerciseIdentity, _ difference: ImportPlanner.Difference) -> Side {
+        attributes[exercise]?[difference] ?? .mine
     }
 
-    func resolution(for name: String) -> ConflictResolution? {
-        conflicts[name.exerciseKey]
+    func resolution(for exercise: ExerciseIdentity) -> ConflictResolution? {
+        conflicts[exercise]
     }
 }

@@ -5,7 +5,7 @@ import { Draft, inReadingOrder, type Making, type Named } from './draft'
 import { effortLabel } from './effort'
 import { count } from './format'
 import { same } from './merge'
-import { aligned } from './merging'
+import { aligned, suggested } from './merging'
 import { sound } from './soundBackup'
 import { category, exerciseKey, identity, muscle } from './training'
 
@@ -13,7 +13,8 @@ import { category, exerciseKey, identity, muscle } from './training'
  * A backup brought into the document all devices share, as the app's import
  * brings one into its store (`ImportPlanner`, `BackupImporter`): what is
  * there stays, what is not is added. A workout or a template is known by its
- * id; an exercise, a gym and a machine by their name.
+ * id, a catalog exercise by its key; an own exercise, a gym and a machine by
+ * their name.
  *
  * Where the app would ask — the file says something else about an exercise
  * that is here —, the answer is always the one it suggests: mine.
@@ -113,13 +114,10 @@ class Arrival extends Draft {
     making: Making,
   ) {
     super(before, making)
-    const names = new Set<string>()
     for (const record of file.exercises ?? []) {
-      const key = exerciseKey(record.name)
-      // Twice under one name is one exercise, and the first spelling stands.
-      if (key === '' || names.has(key)) continue
-      names.add(key)
-      this.records.set(identity(record.name, record.catalogKey), record)
+      const key = identity(record.name, record.catalogKey)
+      // The same one twice is one exercise, and the first spelling stands.
+      if (exerciseKey(record.name) !== '' && !this.records.has(key)) this.records.set(key, record)
     }
   }
 
@@ -183,6 +181,8 @@ class Arrival extends Draft {
   /**
    * The exercise a name or a catalog key means here (`ExerciseNaming.match`):
    * a catalog exercise by its key; failing that by name, its own kind first.
+   * In a file that has both, an own exercise is not the catalog's of its name
+   * (`ImportPlanner.plan`).
    */
   private match(name: string, catalogKey: string | undefined): ExerciseRef | undefined {
     const { exercises } = this.next.catalog
@@ -192,7 +192,9 @@ class Arrival extends Draft {
     const own: ExerciseRef | undefined = id === undefined ? undefined : { own: id }
     const named = Object.keys(exercises).sort().find((catalog) => exerciseKey(exercises[catalog]!.name) === key)
     const catalog: ExerciseRef | undefined = named === undefined ? undefined : { catalog: named }
-    return catalogKey === undefined ? own ?? catalog : catalog ?? own
+    if (catalogKey !== undefined) return catalog ?? own
+    const hasBoth = named !== undefined && this.records.has(identity(name, undefined)) && this.records.has(identity(name, named))
+    return own ?? (hasBoth ? undefined : catalog)
   }
 
   private exerciseAt(ref: ExerciseRef) {
@@ -230,12 +232,12 @@ class Arrival extends Draft {
 
   /**
    * Whether the file's exercise and the one here are one: they log the same
-   * things, in whatever order. A catalog exercise is as the catalog has it;
-   * one that says something else is another.
+   * things, in whatever order, as many of each. A catalog exercise is as the
+   * catalog has it; one that says something else is another.
    */
   private isSame(record: ExerciseRecord, found: ExerciseRef): boolean {
     const here = this.exerciseAt(found)
-    const shape = (fields: Field[]) => [...new Set(fields.map(({ label, type }) => `${type}/${exerciseKey(label)}`))].sort().join('\n')
+    const shape = (fields: Field[]) => fields.map(({ label, type }) => `${type}/${exerciseKey(label)}`).sort().join('\n')
     if (here.tracksSets !== record.tracksSets || shape(here.fields) !== shape(record.fields)) return false
     return found.own !== undefined || !this.differs(record, found)
   }
@@ -364,13 +366,14 @@ function brought(set: SetRecord, { effortScale, supersetGroup }: EntryRecord, { 
   }
 }
 
-/** Two devices key the same field differently, so a value finds its field here by title and type. */
+/**
+ * Two devices key the same field differently, so a value finds its field here
+ * by title and type, each field of the file one of its own, as a merge pairs
+ * them.
+ */
 function byTitle(theirs: Field[], here: Field[]): Target['lined'] {
   const keyRewrite = new Map<string, string>()
-  for (const field of theirs) {
-    const match = here.find((own) => exerciseKey(own.label) === exerciseKey(field.label) && own.type === field.type)
-    if (match) keyRewrite.set(field.key, match.key)
-  }
+  for (const [from, to] of suggested({ fields: theirs }, { fields: here })) if (to !== undefined) keyRewrite.set(from, to)
   return { fields: here, keyRewrite }
 }
 
