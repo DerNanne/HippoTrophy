@@ -8,7 +8,7 @@
   import { isInUse, type Contents } from '../lib/contents'
   import { newExercise } from '../lib/exercises'
   import { leave, saving, type Save } from '../lib/saving.svelte'
-  import { go, href } from '../lib/route.svelte'
+  import { go, href, stay } from '../lib/route.svelte'
   import { settings } from '../lib/settings.svelte'
   import ExerciseHistory from '../components/ExerciseHistory.svelte'
   import ExerciseEditor from '../components/ExerciseEditor.svelte'
@@ -64,10 +64,22 @@
   let fresh = $state.raw<SyncExercise | undefined>()
   let editing = $state<string | undefined>()
   let merging = $state<string | undefined>()
+  // Another address: not editing or merging the last one any more.
   $effect(() => {
-    if (exercise?.id !== editing) editing = undefined
-    if (exercise?.id !== merging) merging = undefined
+    if (selected !== editing) editing = undefined
+    if (selected !== merging) merging = undefined
   })
+
+  /** With the exercise in the address: without it, the filter says which one is shown. */
+  function edit(id: string) {
+    editing = id
+    stay({ page: 'exercises', identity: id })
+  }
+
+  function startMerging(id: string) {
+    merging = id
+    stay({ page: 'exercises', identity: id })
+  }
 
   function startNew(event: MouseEvent) {
     leave(event)
@@ -227,8 +239,8 @@
           <span class="row">
             <span class="muted small">{exercise.category ?? 'No Category'} · {count(exercise.entries.length, 'workout')}</span>
             {#if ownRecord}
-              <button onclick={() => (editing = exercise.id)} disabled={busy}>Edit</button>
-              <button onclick={() => (merging = exercise.id)} disabled={busy}>Merge…</button>
+              <button onclick={() => edit(exercise.id)} disabled={busy}>Edit</button>
+              <button onclick={() => startMerging(exercise.id)} disabled={busy}>Merge…</button>
               <button class="danger" onclick={ondelete} disabled={busy}>Delete</button>
             {/if}
           </span>
