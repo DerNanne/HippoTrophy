@@ -76,7 +76,8 @@ enum ImportPlanner {
         }
         return ImportPlan(
             exercises: items, workouts: workouts, templates: templates,
-            gyms: file.gyms ?? [], machines: file.machines ?? []
+            gyms: file.gyms ?? [], machines: file.machines ?? [],
+            ownNames: existing.filter { $0.record.catalogKey == nil }.map(\.record.name)
         )
     }
 
@@ -121,6 +122,8 @@ struct ImportPlan {
     /// here is that one, and gains the file's machines.
     var gyms: [GymRecord] = []
     var machines: [MachineRecord] = []
+    /// What the user's own exercises on the device are called.
+    var ownNames: [String]
 
     /// The exercises the review step asks about, in the file's order.
     var openItems: [ImportPlanner.ExerciseItem] {
@@ -129,6 +132,47 @@ struct ImportPlan {
 
     /// Whether the review step has anything to ask.
     var needsReview: Bool { !openItems.isEmpty }
+}
+
+// MARK: - Another name
+
+extension ImportPlan {
+    /// Why an exercise of the file cannot come in as `name`, for the line
+    /// under the field it was typed in: nil when it can. One name is one own
+    /// exercise, those that come in with this one counted.
+    func refusal(of name: String, for item: ImportPlanner.ExerciseItem, given decisions: ImportDecisions) -> String? {
+        if name.exerciseKey.isEmpty { return "The exercise needs a name." }
+        return isFree(name, for: item, given: decisions) ? nil : "There is an exercise of this name already."
+    }
+
+    /// The name the field starts with: the first that is free.
+    func suggestedName(for item: ImportPlanner.ExerciseItem, given decisions: ImportDecisions) -> String {
+        let name = item.record.name
+        if case .conflict(let local) = item.outcome, local.record.catalogKey != nil,
+           isFree("\(name) (Mine)", for: item, given: decisions) {
+            return "\(name) (Mine)"
+        }
+        var number = 2
+        while !isFree("\(name) (\(number))", for: item, given: decisions) { number += 1 }
+        return "\(name) (\(number))"
+    }
+
+    private func isFree(_ name: String, for item: ImportPlanner.ExerciseItem, given decisions: ImportDecisions) -> Bool {
+        let arriving = exercises.compactMap { other -> String? in
+            guard other.id != item.id else { return nil }
+            switch other.outcome {
+            case .add:
+                // The user's own here even with a key: one the catalog lacks.
+                return other.record.name
+            case .conflict:
+                guard case .rename(let name) = decisions.resolution(for: other.id) else { return nil }
+                return name
+            case .same, .review:
+                return nil
+            }
+        }
+        return ExerciseNaming.isFree(name, amongOwn: (ownNames + arriving).map { ($0, nil) })
+    }
 }
 
 extension ImportPlanner {
@@ -201,7 +245,8 @@ struct ImportDecisions {
     }
 
     enum ConflictResolution: Equatable {
-        /// Import the file's exercise under another name; both exist afterwards.
+        /// Import the file's exercise under another name; both exist
+        /// afterwards. Only a name that is free — see `ImportPlan.refusal`.
         case rename(String)
         /// Leave the file's exercise out. Its logged entries attach to the
         /// exercise of that name already here, by name.

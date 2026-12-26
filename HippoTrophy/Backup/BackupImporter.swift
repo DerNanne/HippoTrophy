@@ -232,10 +232,10 @@ struct BackupImporter {
 
                 case .conflict(let local):
                     guard let definition = existing(local.id) else { continue }
-                    switch decisions.resolution(for: key) ?? .skip {
-                    case .skip:
-                        // The file's values keep their own titles and keys:
-                        // they belong to an exercise that was not brought in.
+                    /// The file's values keep their own titles and keys: they
+                    /// belong to an exercise that was not brought in. Also
+                    /// what an answer that cannot be carried out comes to.
+                    func skip() {
                         resolved[key] = Target(definition: definition, keyRewrite: [:], aligns: false)
                         if definition.isCatalog {
                             // The catalog's own exercise, only described
@@ -245,8 +245,16 @@ struct BackupImporter {
                         } else {
                             summary.exercisesSkipped += 1
                         }
+                    }
+                    switch decisions.resolution(for: key) ?? .skip {
+                    case .skip:
+                        skip()
                     case .rename(let name):
-                        let renamed = insert(item.record, named: name)
+                        guard plan.refusal(of: name, for: item, given: decisions) == nil else {
+                            skip()
+                            continue
+                        }
+                        let renamed = insert(item.record, named: name.trimmingCharacters(in: .whitespacesAndNewlines))
                         adoptPhoto(of: item.record, into: renamed)
                         resolved[key] = Target(definition: renamed, keyRewrite: [:], aligns: true)
                         summary.exercisesRenamed += 1
@@ -254,8 +262,7 @@ struct BackupImporter {
                         guard case .success(let result) = DefinitionMerge.merge(
                             source: item.record, into: BackupExporter.record(definition), mapping: mapping
                         ) else {
-                            resolved[key] = Target(definition: definition, keyRewrite: [:], aligns: false)
-                            summary.exercisesSkipped += 1
+                            skip()
                             continue
                         }
                         ExerciseMerging.addCarriedFields(result, to: definition, in: context)

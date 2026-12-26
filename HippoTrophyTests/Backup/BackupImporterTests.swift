@@ -650,6 +650,41 @@ struct BackupImporterTests {
         #expect(try logged(in: context) == ["f1": 10, "f2": 20, "reps": 8])
     }
 
+    // MARK: - Another name
+
+    private let rowingInSets = ExerciseRecord(name: "Rowing", category: "Strength", muscleGroupNames: [], tracksSets: true, sides: "either", fields: [
+        FieldRecord(key: "weight", label: "Weight", type: "weight"), FieldRecord(key: "reps", label: "Reps", type: "reps")
+    ])
+
+    /// One name is one own exercise: another name that is taken, in whatever
+    /// case, makes no second one of it.
+    @Test func aRenameToATakenNameMakesNoSecondExerciseOfIt() throws {
+        let context = try context()
+        var other = rowing
+        other.name = "Rowing (2)"
+        _ = try run(file(exercises: [rowing, other], workouts: []), in: context)
+        var decisions = ImportDecisions()
+        decisions.conflicts[.own("rowing")] = .rename("rowing (2) ")
+        let summary = try run(file(exercises: [rowingInSets], workouts: []), in: context, decisions: decisions)
+
+        #expect(try definitions(in: context).map(\.name).sorted() == ["Rowing", "Rowing (2)"])
+        #expect(summary.exercisesRenamed == 0)
+        #expect(summary.exercisesSkipped == 1)
+    }
+
+    /// Nor one that an exercise of the same file comes with.
+    @Test func aRenameToANameTheFileBringsMakesNoSecondExerciseOfIt() throws {
+        let context = try context()
+        _ = try run(file(exercises: [rowing], workouts: []), in: context)
+        var coming = rowing
+        coming.name = "Rowing (2)"
+        var decisions = ImportDecisions()
+        decisions.conflicts[.own("rowing")] = .rename("Rowing (2)")
+        _ = try run(file(exercises: [rowingInSets, coming], workouts: []), in: context, decisions: decisions)
+
+        #expect(try definitions(in: context).map(\.name).sorted() == ["Rowing", "Rowing (2)"])
+    }
+
     /// An assisted entry whose exercise the file does not bring makes one
     /// with a weight field — the help stood in for it — that offers help.
     @Test func anAssistedEntryWithoutItsExerciseMakesOneThatCanBeAssisted() throws {

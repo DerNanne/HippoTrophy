@@ -11,16 +11,17 @@ struct ImportReviewView: View {
 
     /// What is on screen is what happens: an untouched conflict shows its
     /// first answer ticked, and the importer takes it (`?? .skip`), so it
-    /// counts as answered. Only a rename without a name holds the import up.
+    /// counts as answered. Only a rename to a name that is empty or taken
+    /// holds the import up.
     private var isComplete: Bool {
-        plan.openItems.allSatisfy { item in
-            guard case .conflict = item.outcome else { return true }
-            let resolution = decisions.resolution(for: item.id) ?? .skip
-            if case .rename(let name) = resolution {
-                return !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            }
-            return true
-        }
+        plan.openItems.allSatisfy { refusal(for: $0) == nil }
+    }
+
+    /// Why the name typed for an exercise does not do, nil when there is none
+    /// or it does.
+    private func refusal(for item: ImportPlanner.ExerciseItem) -> String? {
+        guard case .rename(let name) = decisions.resolution(for: item.id) else { return nil }
+        return plan.refusal(of: name, for: item, given: decisions)
     }
 
     var body: some View {
@@ -203,7 +204,13 @@ struct ImportReviewView: View {
         } header: {
             Text(item.record.name)
         } footer: {
-            Text(conflictFooter(for: key, catalog: local.record.catalogKey != nil))
+            VStack(alignment: .leading, spacing: 4) {
+                Text(conflictFooter(for: key, catalog: local.record.catalogKey != nil))
+                if let refusal = refusal(for: item) {
+                    Text(refusal)
+                        .foregroundStyle(.red)
+                }
+            }
         }
     }
 
@@ -230,10 +237,7 @@ struct ImportReviewView: View {
                 case .skip:
                     decisions.conflicts[key] = .skip
                 case .rename:
-                    // One name, one exercise: the user's own needs a name of
-                    // its own beside the catalog's.
-                    let isCatalog: Bool = if case .conflict(let local) = item.outcome { local.record.catalogKey != nil } else { false }
-                    decisions.conflicts[key] = .rename(isCatalog ? "\(item.record.name) (Mine)" : "\(item.record.name) (2)")
+                    decisions.conflicts[key] = .rename(plan.suggestedName(for: item, given: decisions))
                 case .merge:
                     guard case .conflict(let local) = item.outcome else { return }
                     decisions.conflicts[key] = .merge(.suggested(from: item.record, into: local.record))
