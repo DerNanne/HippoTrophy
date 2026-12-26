@@ -33,21 +33,23 @@
   })
 </script>
 
-<div class="stack">
-  <div class="row stats">
-    <div class="card stat"><span class="big">{totals.workouts}</span><span class="muted">workouts</span></div>
-    <div class="card stat"><span class="big">{totals.sets}</span><span class="muted">sets</span></div>
-    <div class="card stat"><span class="big">{totals.templates}</span><span class="muted">templates</span></div>
+<div class="layout">
+  <div class="stack">
+    <div class="card stats">
+      <span><strong>{totals.workouts}</strong> <span class="muted">{totals.workouts === 1 ? 'workout' : 'workouts'}</span></span>
+      <span><strong>{totals.sets}</strong> <span class="muted">{totals.sets === 1 ? 'set' : 'sets'}</span></span>
+      <span><strong>{totals.templates}</strong> <span class="muted">{totals.templates === 1 ? 'template' : 'templates'}</span></span>
+    </div>
+
+    {#each graphs as graph (graph.category)}
+      <ActivityGraph title={graph.category} tint={graph.tint} days={activityByDay(file, 'local', graph.category)}
+        workouts={workoutsByDay(file, 'local', graph.category)} {earliest}
+        bare={graph.category === 'Strength' ? bareStrengthDays(file, 'local') : undefined} />
+    {/each}
   </div>
 
-  {#each graphs as graph (graph.category)}
-    <ActivityGraph title={graph.category} tint={graph.tint} days={activityByDay(file, 'local', graph.category)}
-      workouts={workoutsByDay(file, 'local', graph.category)} {earliest}
-      bare={graph.category === 'Strength' ? bareStrengthDays(file, 'local') : undefined} />
-  {/each}
-
   <section class="card">
-    <div class="spread"><h2>Recent Workouts</h2><a class="small muted" href={href({ page: 'workouts' })}>All workouts</a></div>
+    <div class="spread"><h3>Recent Workouts</h3><a class="small muted" href={href({ page: 'workouts' })} aria-label="All workouts">All</a></div>
     <ul class="list">
       {#each recent as workout (workout.id)}
         <li>
@@ -68,13 +70,16 @@
 </div>
 
 <style>
-  .stats { gap: 1rem; }
-  .stat { display: flex; flex-direction: column; min-width: 9rem; }
-  .big { font-size: 1.8rem; font-weight: 600; }
-  .item {
-    display: flex; justify-content: space-between; gap: 1rem; padding: 0.55rem 0.75rem;
-    border-radius: 10px; text-decoration: none;
+  /* Beside the graphs of a year, where there is room for both. */
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; align-items: start; }
+  @media (min-width: 1260px) { .layout { grid-template-columns: minmax(0, 1fr) 19rem; } }
+  .stats { display: flex; flex-wrap: wrap; gap: 0.25rem 2.5rem; padding-block: 0.75rem; }
+  .stats strong { font-size: 1.6rem; font-weight: 600; }
+  @media (max-width: 480px) {
+    .stats { flex-wrap: nowrap; justify-content: space-between; gap: 1rem; }
+    .stats strong { display: block; line-height: 1.2; }
   }
+  .item { display: flex; flex-direction: column; padding: 0.5rem 0.75rem; border-radius: 10px; text-decoration: none; }
   .item:hover { background: var(--fill); }
-  section ul { margin-top: 0.5rem; }
+  section ul { margin: 0.5rem -0.75rem 0; }
 </style>

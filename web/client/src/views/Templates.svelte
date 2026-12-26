@@ -142,7 +142,7 @@
             <button class="primary" onclick={saveOrder} disabled={busy}>Save Order</button>
           {:else}
             <button onclick={() => (ordering = kept)} disabled={busy || kept.length < 2 || saving.dirty}>Reorder</button>
-            <a class="button" href={href({ page: 'templates', id: 'new' })} onclick={startNew}>New</a>
+            <a class="button primary" href={href({ page: 'templates', id: 'new' })} onclick={startNew}>New</a>
             {#if trash.length}
               <button class="icon" onclick={() => openTrash(true)} title="Recently Deleted" aria-label="Recently Deleted">
                 <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -234,11 +234,6 @@
   }
   a.item:hover, .item[aria-current='true'] { background: var(--fill); }
   .item[aria-current='true'] { font-weight: 600; }
-  .button {
-    background: var(--fill); border-radius: 8px; padding: 0.35rem 0.75rem; text-decoration: none;
-  }
-  .primary { background: var(--accent); color: #fff; font-weight: 600; }
-  .danger { color: #ff3b30; }
   .icon { display: inline-flex; align-items: center; color: var(--accent-text); }
   button:disabled { opacity: 0.45; cursor: default; }
   @media (max-width: 760px) {

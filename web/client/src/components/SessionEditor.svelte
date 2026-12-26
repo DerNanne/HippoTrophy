@@ -236,8 +236,6 @@
   .invalid input { border-color: #ff9f0a; }
   textarea { resize: vertical; field-sizing: content; min-height: 2.5rem; }
   .head > label > input { font-size: 1.05rem; }
-  .danger { color: #ff3b30; }
-  .primary { background: var(--accent); color: #fff; font-weight: 600; }
   .primary:disabled, button:disabled { opacity: 0.45; cursor: default; }
   .hint { margin: 0; }
   .bar {

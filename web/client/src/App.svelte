@@ -3,7 +3,6 @@
   import { save as saved, saving, type Save } from './lib/saving.svelte'
   import { Server } from './lib/server'
   import { router, href } from './lib/route.svelte'
-  import { settings, save as keep } from './lib/settings.svelte'
   import { date, time } from './lib/format'
   import Overview from './views/Overview.svelte'
   import Workouts from './views/Workouts.svelte'
@@ -13,6 +12,7 @@
   import Gyms from './views/Gyms.svelte'
   import ExportDialog from './components/ExportDialog.svelte'
   import ImportDialog from './components/ImportDialog.svelte'
+  import SettingsMenu from './components/SettingsMenu.svelte'
   import SignIn from './components/SignIn.svelte'
   import ClashDialog from './components/ClashDialog.svelte'
   import { contentsOf } from './lib/contents'
@@ -47,48 +47,46 @@
     { page: 'templates', title: 'Templates' },
     { page: 'gyms', title: 'Gyms' },
   ] as const
+
+  /** Where the tabs do not fit, the one that is open is in sight. */
+  let nav = $state<HTMLElement>()
+  $effect(() => {
+    void router.route.page
+    const tab = nav?.querySelector<HTMLElement>('[aria-current]')
+    if (nav && tab) nav.scrollLeft = tab.offsetLeft - (nav.clientWidth - tab.offsetWidth) / 2
+  })
+
+  /** Short, with the year only when it is another one. */
+  function changed(at: string): string {
+    const day = date(at, new Date(at).getFullYear() === new Date().getFullYear() ? 'short' : 'long')
+    return `Last change ${day}, ${time(at)}`
+  }
 </script>
 
 <svelte:window onfocus={comeBack} ononline={comeBack} />
 <svelte:document onvisibilitychange={() => { if (document.visibilityState === 'visible') comeBack() }} />
 
 <header>
-  <div class="spread top">
-    <h1>HippoTrophy <span class="muted">Web</span></h1>
-    <div class="row">
-      {#if data?.changedAt}
-        <span class="muted small" title="On any of your devices, as far as the server has it">
-          Last change {date(data.changedAt)}, {time(data.changedAt)}
-        </span>
-      {/if}
-      {#if !page.asksToSignIn}
-        <button
-          onclick={refresh}
-          disabled={page.loading || saving.busy || saving.dirty}
-          title={saving.dirty ? 'Save or discard your changes first' : undefined}
-        >{page.loading ? 'Loading…' : 'Reload'}</button>
-        {#if data}
-          <!-- What comes takes the place of what is typed, as with Reload. -->
-          <button
-            onclick={() => (importing = true)}
-            disabled={saving.busy || saving.dirty}
-            title={saving.dirty ? 'Save or discard your changes first' : undefined}
-          >Import</button>
-          <button onclick={() => (exporting = true)}>Export</button>
-        {/if}
-        <div class="row" role="group" aria-label="Weight unit">
-          {#each ['kg', 'lb'] as const as unit (unit)}
-            <button aria-pressed={settings.unit === unit} onclick={() => { settings.unit = unit; keep('unit') }}>{unit}</button>
-          {/each}
-        </div>
-      {/if}
-      {#if page.user !== undefined}
-        <button onclick={signOut} disabled={saving.busy} title="Signed in as {page.user}">Sign Out</button>
-      {/if}
-    </div>
-  </div>
+  <h1>HippoTrophy <span class="muted">Web</span></h1>
   {#if !page.asksToSignIn}
-    <nav class="row">
+    <div class="tools">
+      {#if data?.changedAt}
+        <span class="muted small changed" title="On any of your devices, as far as the server has it">{changed(data.changedAt)}</span>
+      {/if}
+      <button
+        class="icon"
+        onclick={refresh}
+        disabled={page.loading || saving.busy || saving.dirty}
+        aria-label={page.loading ? 'Loading…' : 'Reload'}
+        title={saving.dirty ? 'Reload: save or discard your changes first' : 'Reload'}
+      >
+        <svg class:loading={page.loading} aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" stroke-width="2">
+          <path d="M20 11a8 8 0 1 0-.7 4.5" /><path d="M20.5 5v6h-6" />
+        </svg>
+      </button>
+      <SettingsMenu {page} onimport={() => (importing = true)} onexport={() => (exporting = true)} onsignout={signOut} />
+    </div>
+    <nav bind:this={nav}>
       {#each tabs as tab (tab.page)}
         <a href={href({ page: tab.page })} aria-current={router.route.page === tab.page ? 'page' : undefined}>{tab.title}</a>
       {/each}
@@ -143,15 +141,30 @@
 </main>
 
 <style>
-  header { padding: 1rem 1.5rem 0; max-width: 1280px; margin: 0 auto; }
-  .top { align-items: center; flex-wrap: wrap; }
-  h1 { font-size: 1.4rem; }
-  nav { margin-top: 0.75rem; gap: 0.25rem; }
-  nav a {
-    text-decoration: none; padding: 0.4rem 0.9rem; border-radius: 999px; color: var(--muted);
+  /* One line where it fits; the tabs take a second one where it does not. */
+  header {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1.25rem;
+    padding: 0.75rem 1.5rem 0; max-width: 1280px; margin: 0 auto;
   }
+  h1 { font-size: 1.4rem; margin-right: auto; }
+  .tools { display: flex; align-items: center; min-height: 2.9rem; margin-right: -0.6rem; }
+  .changed { margin-right: 0.5rem; }
+  nav { position: relative; display: flex; gap: 0.15rem; width: 100%; overflow-x: auto; scrollbar-width: none; }
+  nav a {
+    flex: none; text-decoration: none; padding: 0.5rem 0.9rem; border-radius: 999px; color: var(--muted);
+  }
+  nav a:focus-visible { outline-offset: -2px; }
   nav a:hover { color: var(--text); }
   nav a[aria-current='page'] { background: var(--card); color: var(--text); font-weight: 600; }
+  .loading { animation: turn 0.8s linear infinite; }
+  @keyframes turn { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .loading { animation: none; } }
+  @media (min-width: 1100px) {
+    h1 { margin-right: 0; }
+    nav { order: 1; width: auto; flex: 1; }
+    .tools { order: 2; }
+  }
+  @media (max-width: 760px) { .changed { display: none; } }
   main { padding: 1rem 1.5rem 3rem; max-width: 1280px; margin: 0 auto; }
   .problem, .note { max-width: 40rem; margin-bottom: 1rem; }
   .note { align-items: center; }

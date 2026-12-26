@@ -46,6 +46,5 @@
   p { margin: 0; }
   ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
   .notes { white-space: pre-line; }
-  .danger { color: #ff3b30; }
   button:disabled { opacity: 0.45; cursor: default; }
 </style>

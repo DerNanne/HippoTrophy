@@ -133,6 +133,5 @@
   .always { padding-left: 1.6rem !important; }
   .notes p, p { margin: 0; }
   .notes { display: flex; flex-direction: column; gap: 0.3rem; }
-  .primary { background: var(--accent); color: #fff; font-weight: 600; }
   button:disabled, input:disabled { opacity: 0.45; cursor: default; }
 </style>

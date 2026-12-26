@@ -28,6 +28,8 @@ Import takes a backup file (formats 26 to 31) and adds what is not there yet:
 workouts, templates, own exercises, gyms and machines, photos and
 measurements. What is there already stays as it is.
 
+Both are behind the gear at the top right, with the weight unit and Sign Out.
+
 ## Run it
 
 In this folder:

@@ -73,14 +73,19 @@
     selected = selected === key ? undefined : key
   }
 
+  /** Where the last year does not fit, its latest weeks are in sight. A calendar year starts with January. */
+  function latest(node: HTMLElement, isLastYear: boolean) {
+    if (isLastYear) node.scrollLeft = node.scrollWidth
+  }
+
   const opacity = [0, 0.25, 0.45, 0.7, 1]
   const height = top + 7 * (cell + gap)
   const todayKey = dayKey(today, 'local')
 </script>
 
-{#snippet cells(grid: ActivityColumns, label: string)}
+{#snippet cells(grid: ActivityColumns & { year?: number }, label: string)}
   {@const width = left + grid.columns.length * (cell + gap) + right}
-  <div class="scroll">
+  <div class="scroll" use:latest={!grid.year}>
     <svg viewBox="0 0 {width} {height}" {width} {height} role="group" aria-label={label}>
       {#each grid.months as month (month.column)}
         <text x={left + month.column * (cell + gap)} y="10" class="label">{month.first.toLocaleDateString(undefined, { month: 'short' })}</text>
@@ -158,7 +163,10 @@
 <style>
   figure { margin: 0; }
   figcaption { margin-bottom: 0.5rem; }
-  figcaption span { margin-left: auto; }
+  figcaption span { margin-left: auto; text-align: right; }
+  figcaption button { flex: none; }
+  figcaption button[aria-pressed='false'] { background: none; color: var(--muted); }
+  figcaption button[aria-pressed='false']:hover { color: var(--text); }
   .year { margin: 1rem 0 0.25rem; }
   .scroll { overflow-x: auto; }
   svg { display: block; }
