@@ -163,6 +163,5 @@
   .inset { padding-left: 1.5rem !important; }
   .off { opacity: 0.5; }
   p { margin: 0; }
-  .primary { background: var(--accent); color: #fff; font-weight: 600; }
   button:disabled { opacity: 0.45; cursor: default; }
 </style>

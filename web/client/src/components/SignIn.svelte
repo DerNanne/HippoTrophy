@@ -53,6 +53,6 @@
   input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   p { margin: 0; }
   .hidden { display: none; }
-  .primary { background: var(--accent); color: #fff; font-weight: 600; padding: 0.5rem 0.75rem; }
+  .primary { padding: 0.5rem 0.75rem; }
   .primary:disabled { opacity: 0.45; cursor: default; }
 </style>

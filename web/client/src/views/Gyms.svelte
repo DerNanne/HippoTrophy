@@ -96,7 +96,7 @@
       <div class="card">
         <div class="spread heading">
           <h3>{title}</h3>
-          <a class="button" href={href({ page: 'gyms', id: `new-${k}` })}>New</a>
+          <a class="button primary" href={href({ page: 'gyms', id: `new-${k}` })}>New</a>
         </div>
         <ul class="plain">
           {#each list as item (item.name)}
@@ -171,14 +171,11 @@
   .item { display: flex; justify-content: space-between; gap: 1rem; padding: 0.45rem 0.75rem; border-radius: 10px; text-decoration: none; }
   .item:hover, .item[aria-current='true'] { background: var(--fill); }
   .item[aria-current='true'] { font-weight: 600; }
-  .button { background: var(--fill); border-radius: 8px; padding: 0.35rem 0.75rem; text-decoration: none; }
   label { display: flex; flex-direction: column; gap: 0.15rem; }
   label.check { flex-direction: row; align-items: center; gap: 0.5rem; padding: 0.2rem 0; }
   input:not([type='checkbox']) {
     font: inherit; color: inherit; background: var(--fill); border: 0; border-radius: 6px; padding: 0.35rem 0.5rem; font-size: 1.05rem;
   }
-  .danger { color: #ff3b30; }
-  .primary { background: var(--accent); color: #fff; font-weight: 600; }
   button:disabled { opacity: 0.45; cursor: default; }
   @media (max-width: 760px) { .split { grid-template-columns: 1fr; } }
 </style>

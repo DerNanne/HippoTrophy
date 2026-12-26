@@ -1,12 +1,14 @@
 :root {
   --bg: #f2f2f7;
   --card: #ffffff;
+  --raised: #ffffff;
   --text: #1c1c1e;
   --muted: #6e6e73;
   --line: #e5e5ea;
   --fill: #e9e9ee;
   --accent: #34c759;
   --accent-text: #248a3d;
+  --on-accent: #08240f;
   --untrained: #d1d1d6;
   --hair: #3a3a3c;
   --body: #ececf0;
@@ -23,6 +25,7 @@
   :root {
     --bg: #000000;
     --card: #1c1c1e;
+    --raised: #2c2c2e;
     --text: #f2f2f7;
     --muted: #98989f;
     --line: #38383a;
@@ -48,6 +51,17 @@ button {
   padding: 0.35rem 0.75rem; cursor: pointer;
 }
 button[aria-pressed='true'] { background: var(--text); color: var(--card); }
+/* What a page is there for, in green; what takes something away stands back, in red. */
+.primary { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.danger { background: none; color: var(--sys-red); }
+a.button { border-radius: 8px; padding: 0.35rem 0.75rem; text-decoration: none; }
+/* A button that is a picture alone, in the header. */
+.icon {
+  display: grid; place-items: center; width: 2.9rem; height: 2.9rem; padding: 0; border-radius: 999px; background: none;
+}
+.icon:hover:not(:disabled) { background: var(--fill); }
+.icon:disabled { opacity: 0.45; cursor: default; }
+button svg { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
 button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 a { color: inherit; }
 .card { background: var(--card); border-radius: 14px; padding: 1rem 1.25rem; }

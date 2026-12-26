@@ -110,7 +110,7 @@
   <div class="card">
     <div class="spread heading">
       <h3>Workouts</h3>
-      <a class="button" href={href({ page: 'workouts', id: 'new' })} onclick={startNew}>New</a>
+      <a class="button primary" href={href({ page: 'workouts', id: 'new' })} onclick={startNew}>New</a>
     </div>
     {#each months as month (month.label)}
       <h3 class="muted month">{month.label}</h3>
@@ -212,8 +212,6 @@
 <style>
   .split { display: grid; grid-template-columns: minmax(16rem, 22rem) 1fr; gap: 1rem; align-items: start; }
   .heading { align-items: center; margin-bottom: 0.5rem; }
-  .button { background: var(--fill); border-radius: 8px; padding: 0.35rem 0.75rem; text-decoration: none; }
-  .danger { color: #ff3b30; }
   .back { text-decoration: none; color: var(--muted); }
   button:disabled { opacity: 0.45; cursor: default; }
   aside { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow-y: auto; }
@@ -223,6 +221,7 @@
     display: flex; justify-content: space-between; gap: 1rem; padding: 0.45rem 0.75rem;
     border-radius: 10px; text-decoration: none;
   }
+  .item .small { flex: none; }
   .item:hover, .item[aria-current='true'] { background: var(--fill); }
   .item[aria-current='true'] { font-weight: 600; }
   h3 a { text-decoration: none; }

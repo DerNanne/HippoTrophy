@@ -141,7 +141,7 @@
   <div class="card">
     <div class="spread heading">
       <h3>Exercises</h3>
-      <a class="button" href={href({ page: 'exercises', identity: 'new' })} onclick={startNew}>New</a>
+      <a class="button primary" href={href({ page: 'exercises', identity: 'new' })} onclick={startNew}>New</a>
     </div>
     <div class="row filters">
       <input type="search" placeholder="Search" bind:value={filter.query} aria-label="Search exercises" />
@@ -267,8 +267,6 @@
 <style>
   .split { display: grid; grid-template-columns: minmax(16rem, 22rem) 1fr; gap: 1rem; align-items: start; }
   .heading { align-items: center; margin-bottom: 0.5rem; }
-  .button { background: var(--fill); border-radius: 8px; padding: 0.35rem 0.75rem; text-decoration: none; }
-  .danger { color: #ff3b30; }
   .back { text-decoration: none; color: var(--muted); }
   button:disabled { opacity: 0.45; cursor: default; }
   aside { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow-y: auto; }

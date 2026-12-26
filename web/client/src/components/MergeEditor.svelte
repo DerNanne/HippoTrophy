@@ -140,7 +140,6 @@
   .problem { color: #ff3b30; margin: 0; }
   p { margin: 0; }
   td { padding: 0.25rem 0.5rem 0.25rem 0; }
-  .primary { background: var(--accent); color: #fff; font-weight: 600; }
   button:disabled { opacity: 0.45; cursor: default; }
   .bar { position: sticky; bottom: 0; background: var(--bg); padding: 0.75rem 0; border-top: 1px solid var(--line); }
 </style>

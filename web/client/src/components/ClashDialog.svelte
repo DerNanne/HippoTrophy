@@ -33,6 +33,5 @@
   }
   dialog::backdrop { background: rgb(0 0 0 / 0.4); }
   p { margin: 0; }
-  .primary { background: var(--accent); color: #fff; font-weight: 600; }
   .cancel { margin-left: auto; }
 </style>

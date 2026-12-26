@@ -176,8 +176,6 @@
   .chip { border-radius: 999px; padding: 0.25rem 0.7rem; font-size: 0.9rem; }
   .type { width: 6rem; }
   .end { text-align: right; white-space: nowrap; }
-  .danger { color: #ff3b30; }
-  .primary { background: var(--accent); color: #fff; font-weight: 600; }
   button:disabled { opacity: 0.45; cursor: default; }
   .bar { position: sticky; bottom: 0; background: var(--bg); padding: 0.75rem 0; border-top: 1px solid var(--line); }
 </style>
