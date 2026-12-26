@@ -3,7 +3,7 @@ import SwiftUI
 /// One row per exercise the planner could not settle: same exercise with a
 /// detail that differs, or another exercise under a taken name.
 struct ImportReviewView: View {
-    let items: [ImportPlanner.ExerciseItem]
+    let plan: ImportPlan
     @Binding var decisions: ImportDecisions
     let onImport: () -> Void
 
@@ -11,21 +11,22 @@ struct ImportReviewView: View {
 
     /// What is on screen is what happens: an untouched conflict shows its
     /// first answer ticked, and the importer takes it (`?? .skip`), so it
-    /// counts as answered. Only a rename without a name holds the import up.
+    /// counts as answered. Only a rename to a name that is empty or taken
+    /// holds the import up.
     private var isComplete: Bool {
-        items.allSatisfy { item in
-            guard case .conflict = item.outcome else { return true }
-            let resolution = decisions.resolution(for: item.record.name) ?? .skip
-            if case .rename(let name) = resolution {
-                return !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            }
-            return true
-        }
+        plan.openItems.allSatisfy { refusal(for: $0) == nil }
+    }
+
+    /// Why the name typed for an exercise does not do, nil when there is none
+    /// or it does.
+    private func refusal(for item: ImportPlanner.ExerciseItem) -> String? {
+        guard case .rename(let name) = decisions.resolution(for: item.id) else { return nil }
+        return plan.refusal(of: name, for: item, given: decisions)
     }
 
     var body: some View {
         List {
-            ForEach(items) { item in
+            ForEach(plan.openItems) { item in
                 switch item.outcome {
                 case .review(let local, let differences):
                     reviewSection(item, local: local, differences: differences)
@@ -47,7 +48,7 @@ struct ImportReviewView: View {
         .sheet(item: $mappingItem) { item in
             if case .conflict(let local) = item.outcome {
                 MergeMappingSheet(source: item.record, target: local.record) { mapping in
-                    decisions.conflicts[item.record.name.exerciseKey] = .merge(mapping)
+                    decisions.conflicts[item.id] = .merge(mapping)
                 }
             }
         }
@@ -62,8 +63,8 @@ struct ImportReviewView: View {
             Section {
                 // A row each, so either can be tapped back to: one picker
                 // spread over a single row took every tap as the same choice.
-                choice("\(mineLabel): \(mine(difference))", side: .mine, item.record.name, difference)
-                choice("File: \(theirs(difference))", side: .file, item.record.name, difference)
+                choice("\(mineLabel): \(mine(difference))", side: .mine, item.id, difference)
+                choice("File: \(theirs(difference))", side: .file, item.id, difference)
             } header: {
                 Text("\(item.record.name) · \(title(for: difference))")
             } footer: {
@@ -74,8 +75,8 @@ struct ImportReviewView: View {
         }
     }
 
-    private func choice(_ text: String, side: ImportDecisions.Side, _ name: String, _ difference: ImportPlanner.Difference) -> some View {
-        let binding = sideBinding(name, difference)
+    private func choice(_ text: String, side: ImportDecisions.Side, _ exercise: ExerciseIdentity, _ difference: ImportPlanner.Difference) -> some View {
+        let binding = sideBinding(exercise, difference)
         return Button {
             binding.wrappedValue = side
         } label: {
@@ -144,10 +145,10 @@ struct ImportReviewView: View {
         return (main.isEmpty ? "" : main + "; ") + "secondary: " + secondary.joined(separator: ", ")
     }
 
-    private func sideBinding(_ name: String, _ difference: ImportPlanner.Difference) -> Binding<ImportDecisions.Side> {
+    private func sideBinding(_ exercise: ExerciseIdentity, _ difference: ImportPlanner.Difference) -> Binding<ImportDecisions.Side> {
         Binding(
-            get: { decisions.side(for: name, difference) },
-            set: { decisions.attributes[name.exerciseKey, default: [:]][difference] = $0 }
+            get: { decisions.side(for: exercise, difference) },
+            set: { decisions.attributes[exercise, default: [:]][difference] = $0 }
         )
     }
 
@@ -155,7 +156,7 @@ struct ImportReviewView: View {
 
     @ViewBuilder
     private func conflictSection(_ item: ImportPlanner.ExerciseItem, local: ImportPlanner.Existing) -> some View {
-        let key = item.record.name.exerciseKey
+        let key = item.id
         Section {
             let isCatalog = local.record.catalogKey != nil
             LabeledContent(Self.ownSide(of: local), value: describe(local.record))
@@ -203,7 +204,13 @@ struct ImportReviewView: View {
         } header: {
             Text(item.record.name)
         } footer: {
-            Text(conflictFooter(for: key, catalog: local.record.catalogKey != nil))
+            VStack(alignment: .leading, spacing: 4) {
+                Text(conflictFooter(for: key, catalog: local.record.catalogKey != nil))
+                if let refusal = refusal(for: item) {
+                    Text(refusal)
+                        .foregroundStyle(.red)
+                }
+            }
         }
     }
 
@@ -216,7 +223,7 @@ struct ImportReviewView: View {
     private enum ConflictKind: Hashable { case skip, rename, merge }
 
     private func kindBinding(_ item: ImportPlanner.ExerciseItem) -> Binding<ConflictKind> {
-        let key = item.record.name.exerciseKey
+        let key = item.id
         return Binding(
             get: {
                 switch decisions.conflicts[key] {
@@ -230,10 +237,7 @@ struct ImportReviewView: View {
                 case .skip:
                     decisions.conflicts[key] = .skip
                 case .rename:
-                    // One name, one exercise: the user's own needs a name of
-                    // its own beside the catalog's.
-                    let isCatalog: Bool = if case .conflict(let local) = item.outcome { local.record.catalogKey != nil } else { false }
-                    decisions.conflicts[key] = .rename(isCatalog ? "\(item.record.name) (Mine)" : "\(item.record.name) (2)")
+                    decisions.conflicts[key] = .rename(plan.suggestedName(for: item, given: decisions))
                 case .merge:
                     guard case .conflict(let local) = item.outcome else { return }
                     decisions.conflicts[key] = .merge(.suggested(from: item.record, into: local.record))
@@ -243,7 +247,7 @@ struct ImportReviewView: View {
     }
 
     private func renameBinding(_ item: ImportPlanner.ExerciseItem) -> Binding<String> {
-        let key = item.record.name.exerciseKey
+        let key = item.id
         return Binding(
             get: {
                 if case .rename(let name) = decisions.conflicts[key] { return name }
@@ -262,7 +266,7 @@ struct ImportReviewView: View {
         return "\(mapped) matched, \(carried) new"
     }
 
-    private func conflictFooter(for key: String, catalog: Bool) -> String {
+    private func conflictFooter(for key: ExerciseIdentity, catalog: Bool) -> String {
         if catalog {
             switch decisions.conflicts[key] {
             case .rename:

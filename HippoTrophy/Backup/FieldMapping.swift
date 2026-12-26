@@ -23,6 +23,13 @@ nonisolated struct FieldMapping: Equatable {
         self.destinations = destinations
     }
 
+    /// Source field key → target field key, for the fields the target has.
+    var keyRewrite: [String: String] {
+        destinations.compactMapValues { destination in
+            if case .field(let targetKey) = destination { targetKey } else { nil }
+        }
+    }
+
     /// A mapping that pairs every source field with a target field of the
     /// same title and type, and carries the rest over — the answer a user
     /// would give in most cases, offered as the starting point.

@@ -144,7 +144,7 @@ struct BackupImporterTests {
         ])
         let entry = single("Rowing", values: [ValueRecord(key: "f1", label: "Heart Rate", type: "number", text: nil, number: 150)])
         var decisions = ImportDecisions()
-        decisions.conflicts["rowing"] = .skip
+        decisions.conflicts[.own("rowing")] = .skip
         let summary = try run(file(exercises: [other], workouts: [workout([entry])]), in: context, decisions: decisions)
 
         #expect(summary.exercisesSkipped == 1)
@@ -166,7 +166,7 @@ struct BackupImporterTests {
             ValueRecord(key: "f2", label: "Heart Rate", type: "number", text: nil, number: 150)
         ])
         var decisions = ImportDecisions()
-        decisions.conflicts["rowing"] = .merge(FieldMapping(destinations: ["f1": .field(targetKey: "f1"), "f2": .newField]))
+        decisions.conflicts[.own("rowing")] = .merge(FieldMapping(destinations: ["f1": .field(targetKey: "f1"), "f2": .newField]))
         let summary = try run(file(exercises: [other], workouts: [workout([entry])]), in: context, decisions: decisions)
 
         #expect(summary.exercisesMerged == 1)
@@ -184,7 +184,7 @@ struct BackupImporterTests {
             FieldRecord(key: "weight", label: "Weight", type: "weight"), FieldRecord(key: "reps", label: "Reps", type: "reps")
         ])
         var decisions = ImportDecisions()
-        decisions.conflicts["rowing"] = .rename("Rowing Machine")
+        decisions.conflicts[.own("rowing")] = .rename("Rowing Machine")
         let entry = single("Rowing", values: [
             ValueRecord(key: "weight", label: "Weight", type: "weight", text: nil, number: 40),
             ValueRecord(key: "reps", label: "Reps", type: "reps", text: nil, number: 10)
@@ -219,7 +219,7 @@ struct BackupImporterTests {
         theirs.category = "Mobility"
         theirs.muscleGroupNames = ["core"]
         var decisions = ImportDecisions()
-        decisions.attributes["rowing"] = [.category(local: "Cardio", file: "Mobility"): .file]
+        decisions.attributes[.own("rowing")] = [.category(local: "Cardio", file: "Mobility"): .file]
         let summary = try run(file(exercises: [theirs], workouts: []), in: context, decisions: decisions)
 
         #expect(summary.exercisesUpdated == 1)
@@ -454,7 +454,7 @@ struct BackupImporterTests {
         theirs.muscleGroupNames = ["chest", "shoulders"]
         let entry = single("Barbell Bench Press", values: [ValueRecord(key: "weight", label: "Weight", type: "weight", text: nil, number: 80)])
         var decisions = ImportDecisions()
-        decisions.conflicts["barbell bench press"] = .rename("Barbell Bench Press (Mine)")
+        decisions.conflicts[.own("barbell bench press")] = .rename("Barbell Bench Press (Mine)")
         _ = try run(file(exercises: [theirs], workouts: [workout([entry])]), in: context, decisions: decisions)
 
         #expect(bench.muscleGroupNames == ["chest", "triceps"])
@@ -513,6 +513,176 @@ struct BackupImporterTests {
         for entry in logged {
             #expect(entry.catalogKey == (entry.definitionID == catalog.id ? "barbell-bench-press" : nil))
         }
+    }
+
+    /// Barbell Bench Press as the catalog has it and the user's own version
+    /// of it, with a field more and a workout logged with it: the backup of
+    /// the iPhone that has both.
+    private func backupWithAnOwnVersionOfACatalogExercise() throws -> BackupFile {
+        let context = try context()
+        try CatalogSync.run(in: context)
+        let own = ExerciseDefinition.insertPlainSetsAndReps(name: "Barbell Bench Press", orderIndex: 1000, muscleGroupNames: ["chest"], in: context)
+        let tempo = FieldDefinition(key: "f1", label: "Tempo", typeRawValue: "text", orderIndex: 2, definition: own)
+        own.fields.append(tempo)
+        context.insert(tempo)
+        let session = WorkoutSession(name: "Push", date: .now)
+        context.insert(session)
+        let entry = ExerciseEntry(name: own.name, orderIndex: 0, definitionID: own.id, effortScale: .levels, session: session)
+        context.insert(entry)
+        session.exercises.append(entry)
+        let set = entry.addSet(on: .both, definition: own, in: context)
+        set.values.first { $0.fieldKey == "weight" }?.numberValue = 80
+        set.isDone = true
+        try context.save()
+        // A launch in between, as in the app: it stays the user's own.
+        try CatalogSync.run(in: context)
+        return try BackupExporter.everything(in: context).file
+    }
+
+    /// On a new iPhone, which has the catalog alone, both are there after the
+    /// import, and what was logged with the own one is still logged with it.
+    @Test func anOwnVersionOfACatalogExerciseArrivesWithItsWorkout() throws {
+        let context = try context()
+        try CatalogSync.run(in: context)
+        let summary = try run(backupWithAnOwnVersionOfACatalogExercise(), in: context)
+        try CatalogSync.run(in: context)
+
+        let named = try definitions(in: context).filter { $0.name == "Barbell Bench Press" }
+        #expect(named.count == 2)
+        let own = try #require(named.first { !$0.isCatalog })
+        #expect(own.sortedFields.map(\.label) == ["Weight", "Reps", "Tempo"])
+        let logged = try #require(try entries(in: context).first)
+        #expect(logged.definitionID == own.id)
+        #expect(logged.catalogKey == nil)
+        #expect(logged.sets.first?.weightKg == 80)
+        #expect(summary.message == "Added 1 exercise and 1 workout.")
+    }
+
+    /// Without the exercises, the workout still is not the catalog
+    /// exercise's: it gets one of its own, as any other the device lacks.
+    @Test func withoutTheExercisesAnOwnVersionsWorkoutIsNotTheCatalogs() throws {
+        let context = try context()
+        try CatalogSync.run(in: context)
+        _ = try run(backupWithAnOwnVersionOfACatalogExercise(), in: context, selection: ImportSelection(exercises: false))
+
+        let logged = try #require(try entries(in: context).first)
+        #expect(logged.catalogKey == nil)
+        #expect(try definitions(in: context).first { $0.id == logged.definitionID }?.isCatalog == false)
+    }
+
+    /// An exercise the catalog here does not have, beside the user's own of
+    /// its name: the own one comes in, and what was logged with either is
+    /// logged with it.
+    @Test func entriesOfAnExerciseTheCatalogLacksGoToTheOwnOneOfItsName() throws {
+        let context = try context()
+        var gone = rowing
+        gone.name = "Future Lift"
+        gone.catalogKey = "future-lift"
+        var own = gone
+        own.catalogKey = nil
+        own.fields = [FieldRecord(key: "f1", label: "Time", type: "time"), FieldRecord(key: "f2", label: "Laps", type: "number")]
+        let time = [ValueRecord(key: "f1", label: "Time", type: "time", text: nil, number: 60)]
+        var ofTheCatalog = single("Future Lift", values: time)
+        ofTheCatalog.catalogKey = "future-lift"
+        _ = try run(file(exercises: [gone, own], workouts: [workout([ofTheCatalog, single("Future Lift", values: time)])]), in: context)
+
+        #expect(try definitions(in: context).map { $0.sortedFields.map(\.label) } == [["Time", "Laps"]])
+        let definition = try #require(try definitions(in: context).first)
+        #expect(!definition.isCatalog)
+        #expect(try entries(in: context).map(\.definitionID) == [definition.id, definition.id])
+        #expect(try entries(in: context).allSatisfy { $0.catalogKey == nil })
+    }
+
+    // MARK: - Two fields of one title
+
+    /// An own exercise with two fields called Load, which the editor allows,
+    /// and Reps, in the order of `keys`.
+    private func dropRow(_ keys: [String]) -> ExerciseRecord {
+        ExerciseRecord(name: "Drop Row", category: "Strength", muscleGroupNames: ["back"], tracksSets: true, sides: "both", fields: keys.map { key in
+            key == "reps" ? FieldRecord(key: key, label: "Reps", type: "reps") : FieldRecord(key: key, label: "Load", type: "number")
+        })
+    }
+
+    private func dropRowEntry(_ values: [String: Double]) -> EntryRecord {
+        single("Drop Row", values: values.sorted { $0.key < $1.key }.map { key, number in
+            ValueRecord(key: key, label: key == "reps" ? "Reps" : "Load", type: key == "reps" ? "reps" : "number", text: nil, number: number)
+        })
+    }
+
+    private func logged(in context: ModelContext) throws -> [String: Double?] {
+        let values = try #require(try entries(in: context).first?.sets.first).values
+        #expect(Set(values.map(\.fieldKey)).count == values.count, "one value a field")
+        return Dictionary(values.map { ($0.fieldKey, $0.numberValue) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    /// The device's own backup, brought back in: each value under its field.
+    @Test func twoFieldsOfOneTitleKeepTheirValuesApart() throws {
+        let context = try context()
+        _ = try run(file(exercises: [dropRow(["f1", "f2", "reps"])], workouts: []), in: context)
+        _ = try run(file(exercises: [dropRow(["f1", "f2", "reps"])], workouts: [workout([dropRowEntry(["f1": 10, "f2": 20, "reps": 8])])]), in: context)
+
+        #expect(try logged(in: context) == ["f1": 10, "f2": 20, "reps": 8])
+    }
+
+    /// Another device keyed them differently: the first Load there is the
+    /// first one here.
+    @Test func twoFieldsOfOneTitleUnderOtherKeysArePairedInTheirOrder() throws {
+        let context = try context()
+        _ = try run(file(exercises: [dropRow(["f1", "f2", "reps"])], workouts: []), in: context)
+        _ = try run(file(exercises: [dropRow(["f7", "f8", "reps"])], workouts: [workout([dropRowEntry(["f7": 10, "f8": 20, "reps": 8])])]), in: context)
+
+        #expect(try logged(in: context) == ["f1": 10, "f2": 20, "reps": 8])
+    }
+
+    /// The file's order of fields, taken over in the review.
+    @Test func theFilesOrderIsTakenOverWithTwoFieldsOfOneTitle() throws {
+        let context = try context()
+        _ = try run(file(exercises: [dropRow(["f1", "f2", "reps"])], workouts: []), in: context)
+        var decisions = ImportDecisions()
+        decisions.attributes[.own("drop row")] = [.fieldOrder(local: ["Load", "Load", "Reps"], file: ["Reps", "Load", "Load"]): .file]
+        let summary = try run(
+            file(exercises: [dropRow(["reps", "f1", "f2"])], workouts: [workout([dropRowEntry(["f1": 10, "f2": 20, "reps": 8])])]),
+            in: context, decisions: decisions
+        )
+
+        #expect(summary.exercisesUpdated == 1)
+        #expect(try definitions(in: context).first?.sortedFields.map(\.key) == ["reps", "f1", "f2"])
+        #expect(try logged(in: context) == ["f1": 10, "f2": 20, "reps": 8])
+    }
+
+    // MARK: - Another name
+
+    private let rowingInSets = ExerciseRecord(name: "Rowing", category: "Strength", muscleGroupNames: [], tracksSets: true, sides: "either", fields: [
+        FieldRecord(key: "weight", label: "Weight", type: "weight"), FieldRecord(key: "reps", label: "Reps", type: "reps")
+    ])
+
+    /// One name is one own exercise: another name that is taken, in whatever
+    /// case, makes no second one of it.
+    @Test func aRenameToATakenNameMakesNoSecondExerciseOfIt() throws {
+        let context = try context()
+        var other = rowing
+        other.name = "Rowing (2)"
+        _ = try run(file(exercises: [rowing, other], workouts: []), in: context)
+        var decisions = ImportDecisions()
+        decisions.conflicts[.own("rowing")] = .rename("rowing (2) ")
+        let summary = try run(file(exercises: [rowingInSets], workouts: []), in: context, decisions: decisions)
+
+        #expect(try definitions(in: context).map(\.name).sorted() == ["Rowing", "Rowing (2)"])
+        #expect(summary.exercisesRenamed == 0)
+        #expect(summary.exercisesSkipped == 1)
+    }
+
+    /// Nor one that an exercise of the same file comes with.
+    @Test func aRenameToANameTheFileBringsMakesNoSecondExerciseOfIt() throws {
+        let context = try context()
+        _ = try run(file(exercises: [rowing], workouts: []), in: context)
+        var coming = rowing
+        coming.name = "Rowing (2)"
+        var decisions = ImportDecisions()
+        decisions.conflicts[.own("rowing")] = .rename("Rowing (2)")
+        _ = try run(file(exercises: [rowingInSets, coming], workouts: []), in: context, decisions: decisions)
+
+        #expect(try definitions(in: context).map(\.name).sorted() == ["Rowing", "Rowing (2)"])
     }
 
     /// An assisted entry whose exercise the file does not bring makes one

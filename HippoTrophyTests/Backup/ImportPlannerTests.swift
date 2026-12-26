@@ -117,6 +117,67 @@ struct ImportPlannerTests {
         #expect(plan.exercises.count == 1)
     }
 
+    /// The catalog's exercise and one of the user's own under its name are
+    /// two in the file, and stay two: the own one is new here, whichever of
+    /// them comes first, and there is nothing to ask.
+    @Test(arguments: [false, true])
+    func anOwnExerciseBesideTheCatalogsOfItsNameInTheFileIsNew(ownFirst: Bool) {
+        var catalog = exercise("Barbell Bench Press", fields: [("Weight", "weight"), ("Reps", "reps")])
+        catalog.catalogKey = "barbell-bench-press"
+        let own = exercise("Barbell Bench Press", fields: [("Weight", "weight"), ("Reps", "reps"), ("Tempo", "text")])
+        let plan = plan(file: ownFirst ? [own, catalog] : [catalog, own], existing: [catalog])
+
+        #expect(plan.exercises.count == 2)
+        #expect(!plan.needsReview)
+        for item in plan.exercises {
+            if item.record.catalogKey == nil {
+                guard case .add = item.outcome else { Issue.record("expected add"); continue }
+            } else {
+                guard case .same = item.outcome else { Issue.record("expected same"); continue }
+            }
+        }
+    }
+
+    /// Which exercise of the catalog the file has, its key says: also where
+    /// the catalog calls it something else.
+    @Test func anOwnExerciseIsNotTheCatalogsTheFileHasUnderAnotherName() {
+        var here = exercise("Barbell Bench Press", fields: [("Weight", "weight"), ("Reps", "reps")])
+        here.catalogKey = "barbell-bench-press"
+        var there = here
+        there.name = "Bankdrücken (Langhantel)"
+        let own = exercise("Barbell Bench Press", fields: [("Weight", "weight"), ("Reps", "reps")])
+        let plan = plan(file: [there, own], existing: [here])
+
+        #expect(plan.exercises.map(\.id) == [.catalog("barbell-bench-press"), .own("barbell bench press")])
+        #expect(plan.exercises.map(\.outcome.isNew) == [false, true])
+    }
+
+    /// An exercise the catalog here does not have becomes the user's own, and
+    /// one name is one own exercise: beside the file's own one it does not
+    /// come in, nor is it held against the one here.
+    @Test(arguments: [false, true])
+    func anExerciseTheCatalogLacksGivesWayToTheOwnOneOfItsName(isHere: Bool) {
+        var gone = exercise("Future Lift", muscles: ["core"], fields: [("Weight", "weight"), ("Reps", "reps")])
+        gone.catalogKey = "future-lift"
+        let own = exercise("Future Lift", muscles: ["back"], fields: [("Weight", "weight"), ("Reps", "reps")])
+        for file in [[gone, own], [own, gone]] {
+            let plan = plan(file: file, existing: isHere ? [own] : [])
+            #expect(plan.exercises.map(\.id) == [.own("future lift")])
+            #expect(plan.exercises.map(\.outcome.isNew) == [!isHere])
+            #expect(!plan.needsReview)
+        }
+    }
+
+    /// Two fields of one title are two fields: with one more of them, it logs
+    /// something else.
+    @Test func aSecondFieldOfTheSameTitleMakesADifferentExercise() {
+        let plan = plan(
+            file: [exercise("Drop Row", fields: [("Load", "number"), ("Load", "number"), ("Reps", "reps")])],
+            existing: [exercise("Drop Row", fields: [("Load", "number"), ("Reps", "reps")])]
+        )
+        guard case .conflict = plan.exercises.first?.outcome else { Issue.record("expected conflict"); return }
+    }
+
     @Test func aKnownWorkoutIsSkippedAndAnUnknownOneAdded() {
         let known = UUID()
         let workouts = [
@@ -151,10 +212,83 @@ struct ImportPlannerTests {
         guard case .same = plan.exercises.first?.outcome else { Issue.record("expected same"); return }
     }
 
+    /// The catalog's exercise and the user's own of its name can both raise a
+    /// question; an answer is to one of them.
+    @Test func twoOfOneNameAreAnsweredApart() {
+        var catalog = exercise("Barbell Bench Press", muscles: ["chest", "triceps"], fields: [("Weight", "weight"), ("Reps", "reps")])
+        catalog.catalogKey = "barbell-bench-press"
+        var older = catalog
+        older.muscleGroupNames = ["chest"]
+        let own = exercise("Barbell Bench Press", fields: [("Weight", "weight"), ("Reps", "reps"), ("Tempo", "text")])
+        let theirs = exercise("Barbell Bench Press", fields: [("Weight", "weight"), ("Reps", "reps"), ("Pause", "time")])
+        let plan = plan(file: [older, theirs], existing: [catalog, own])
+
+        #expect(plan.openItems.map(\.id) == [.catalog("barbell-bench-press"), .own("barbell bench press")])
+        var decisions = ImportDecisions()
+        decisions.conflicts[plan.openItems[1].id] = .rename("Paused Bench Press")
+        #expect(decisions.resolution(for: plan.openItems[0].id) == nil)
+        #expect(decisions.resolution(for: plan.openItems[1].id) == .rename("Paused Bench Press"))
+    }
+
+    // MARK: - Another name
+
+    /// Rowing here logs a time, the file's logs sets. Rowing (2) is here
+    /// too, and Sled Push comes with the file.
+    private func planWithATakenName() -> ImportPlan {
+        var bench = exercise("Barbell Bench Press")
+        bench.catalogKey = "barbell-bench-press"
+        return plan(
+            file: [exercise("Rowing"), exercise("Sled Push")],
+            existing: [exercise("Rowing", tracksSets: false, fields: [("Time", "time")]), exercise("Rowing (2)"), bench]
+        )
+    }
+
+    /// One name is one own exercise: those here count, and those that come in
+    /// with this one. The catalog's name an own exercise may have.
+    @Test(arguments: [
+        ("Rowing Machine", true), ("Barbell Bench Press", true),
+        ("Rowing", false), ("rowing (2) ", false), ("sled push", false), (" ", false), ("", false),
+    ])
+    func anotherNameHasToBeFree(name: String, isFree: Bool) throws {
+        let plan = planWithATakenName()
+        let rowing = try #require(plan.openItems.first)
+        #expect((plan.refusal(of: name, for: rowing, given: ImportDecisions()) == nil) == isFree)
+    }
+
+    @Test func twoExercisesCannotHaveTheSameNewName() throws {
+        let timed = [("Time", "time")]
+        let plan = plan(
+            file: [exercise("Rowing"), exercise("Sled Push")],
+            existing: [exercise("Rowing", tracksSets: false, fields: timed), exercise("Sled Push", tracksSets: false, fields: timed)]
+        )
+        let (rowing, sled) = (try #require(plan.openItems.first), try #require(plan.openItems.last))
+        var decisions = ImportDecisions()
+        decisions.conflicts[rowing.id] = .rename("In Sets")
+        #expect(plan.refusal(of: "In Sets", for: rowing, given: decisions) == nil)
+        #expect(plan.refusal(of: "in sets", for: sled, given: decisions) != nil)
+    }
+
+    @Test func theNameSuggestedIsFree() throws {
+        let plan = planWithATakenName()
+        let rowing = try #require(plan.openItems.first)
+        #expect(plan.suggestedName(for: rowing, given: ImportDecisions()) == "Rowing (3)")
+    }
+
+    /// Beside the catalog's exercise it is mine, a second time the next number.
+    @Test func besideTheCatalogsExerciseTheNameSuggestedSaysMine() throws {
+        var bench = exercise("Barbell Bench Press", muscles: ["chest", "triceps"])
+        bench.catalogKey = "barbell-bench-press"
+        let theirs = exercise("Barbell Bench Press", muscles: ["chest"])
+        let first = plan(file: [theirs], existing: [bench])
+        #expect(first.suggestedName(for: try #require(first.openItems.first), given: ImportDecisions()) == "Barbell Bench Press (Mine)")
+        let second = plan(file: [theirs], existing: [bench, exercise("Barbell Bench Press (Mine)")])
+        #expect(second.suggestedName(for: try #require(second.openItems.first), given: ImportDecisions()) == "Barbell Bench Press (2)")
+    }
+
     @Test func decisionsDefaultToMine() {
         let decisions = ImportDecisions()
-        #expect(decisions.side(for: "Deadlift", .category(local: "a", file: "b")) == .mine)
-        #expect(decisions.resolution(for: "Deadlift") == nil)
+        #expect(decisions.side(for: .own("deadlift"), .category(local: "a", file: "b")) == .mine)
+        #expect(decisions.resolution(for: .own("deadlift")) == nil)
     }
 
     /// The testers' case: a format-8 file names an exercise the device now

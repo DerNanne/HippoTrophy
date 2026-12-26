@@ -174,22 +174,16 @@ struct BackupImporter {
         }
 
         /// Two devices key the same field differently, so a value coming in
-        /// finds its field by title and type, not by key.
+        /// finds its field by title and type, not by key — each field of the
+        /// file one of its own, as a merge pairs them.
         func byTitle(_ record: ExerciseRecord, _ definition: ExerciseDefinition) -> Target {
-            var rewrite: [String: String] = [:]
-            for field in record.fields {
-                if let match = definition.fields.first(where: {
-                    $0.label.exerciseKey == field.label.exerciseKey && $0.typeRawValue == field.type
-                }) {
-                    rewrite[field.key] = match.key
-                }
-            }
-            return Target(definition: definition, keyRewrite: rewrite, aligns: true)
+            let mapping = FieldMapping.suggested(from: record, into: BackupExporter.record(definition))
+            return Target(definition: definition, keyRewrite: mapping.keyRewrite, aligns: true)
         }
 
         if selection.exercises {
             for item in plan.exercises {
-                let key = item.record.identity
+                let key = item.id
                 switch item.outcome {
                 case .add:
                     let added = insert(item.record, named: item.record.name)
@@ -210,8 +204,9 @@ struct BackupImporter {
                     guard let definition = existing(local.id) else { continue }
                     adoptRest(of: item.record, into: definition)
                     adoptPhoto(of: item.record, into: definition)
+                    let target = byTitle(item.record, definition)
                     var changed = false
-                    for difference in differences where decisions.side(for: item.record.name, difference) == .file {
+                    for difference in differences where decisions.side(for: key, difference) == .file {
                         changed = true
                         switch difference {
                         case .category(_, let file):
@@ -223,24 +218,24 @@ struct BackupImporter {
                             definition.sides = file
                         case .assistance(_, let file):
                             definition.offersAssistance = file
-                        case .fieldOrder(_, let file):
-                            // The file's order, matched by title; a field the
-                            // file does not name keeps its place at the end.
-                            let order = Dictionary(uniqueKeysWithValues: file.enumerated().map { ($1.exerciseKey, $0) })
+                        case .fieldOrder:
+                            // The file's order; a field the file does not
+                            // name keeps its place at the end.
+                            let order = item.record.fields.compactMap { target.keyRewrite[$0.key] }
                             for field in definition.fields {
-                                field.orderIndex = order[field.label.exerciseKey] ?? file.count
+                                field.orderIndex = order.firstIndex(of: field.key) ?? order.count
                             }
                         }
                     }
-                    resolved[key] = byTitle(item.record, definition)
+                    resolved[key] = target
                     if changed { summary.exercisesUpdated += 1 } else { summary.exercisesUnchanged += 1 }
 
                 case .conflict(let local):
                     guard let definition = existing(local.id) else { continue }
-                    switch decisions.resolution(for: item.record.name) ?? .skip {
-                    case .skip:
-                        // The file's values keep their own titles and keys:
-                        // they belong to an exercise that was not brought in.
+                    /// The file's values keep their own titles and keys: they
+                    /// belong to an exercise that was not brought in. Also
+                    /// what an answer that cannot be carried out comes to.
+                    func skip() {
                         resolved[key] = Target(definition: definition, keyRewrite: [:], aligns: false)
                         if definition.isCatalog {
                             // The catalog's own exercise, only described
@@ -250,8 +245,16 @@ struct BackupImporter {
                         } else {
                             summary.exercisesSkipped += 1
                         }
+                    }
+                    switch decisions.resolution(for: key) ?? .skip {
+                    case .skip:
+                        skip()
                     case .rename(let name):
-                        let renamed = insert(item.record, named: name)
+                        guard plan.refusal(of: name, for: item, given: decisions) == nil else {
+                            skip()
+                            continue
+                        }
+                        let renamed = insert(item.record, named: name.trimmingCharacters(in: .whitespacesAndNewlines))
                         adoptPhoto(of: item.record, into: renamed)
                         resolved[key] = Target(definition: renamed, keyRewrite: [:], aligns: true)
                         summary.exercisesRenamed += 1
@@ -259,8 +262,7 @@ struct BackupImporter {
                         guard case .success(let result) = DefinitionMerge.merge(
                             source: item.record, into: BackupExporter.record(definition), mapping: mapping
                         ) else {
-                            resolved[key] = Target(definition: definition, keyRewrite: [:], aligns: false)
-                            summary.exercisesSkipped += 1
+                            skip()
                             continue
                         }
                         ExerciseMerging.addCarriedFields(result, to: definition, in: context)
@@ -283,13 +285,16 @@ struct BackupImporter {
             }
         }
 
+        let newHere = Set(plan.exercises.filter(\.outcome.isNew).map(\.id))
+
         /// The definition an entry hangs on when the file's exercise section
-        /// did not settle it: one already here under that name, or else one
-        /// made from the entry's first set, so no entry is left without one.
+        /// did not settle it: one already here under that name — unless the
+        /// plan has found that it is another one —, or else one made from the
+        /// entry's first set, so no entry is left without one.
         func target(for entry: EntryRecord) -> Target {
             let key = entry.identity
             if let known = resolved[key] { return known }
-            if let index = ExerciseNaming.match(
+            if !newHere.contains(key), let index = ExerciseNaming.match(
                 identity: key, name: entry.exercise,
                 among: definitions.map { (identity: $0.identity, name: $0.name) }
             ) {

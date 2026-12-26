@@ -284,7 +284,6 @@ enum WebExport {
         try CatalogSync.run(in: context)
         let package = try odd ?? BackupExporter.everything(in: store(), at: now)
         if let first = try there(package.file) { try bring(first, photos: package.photos, into: context) }
-        if odd != nil { try OddImport.rename(in: context) }
         let before = try documentWithoutCatalog(in: context)
         var file = package.file
         if !withExercises { file.exercises = nil }

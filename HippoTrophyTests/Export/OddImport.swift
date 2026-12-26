@@ -1,5 +1,4 @@
 import Foundation
-import SwiftData
 @testable import HippoTrophy
 
 /// A small backup made of the corners of an import that `CoverageBackup.json`
@@ -9,23 +8,19 @@ import SwiftData
 enum OddImport {
     private static let date = ISO8601DateFormatter().date(from: "2026-09-20T08:00:00Z")!
 
-    private static let ownName = "Push-Up, my way"
-
-    /// An own exercise beside the catalog's of the same name: an import does
-    /// not make one, renaming does.
-    @MainActor static func rename(in context: ModelContext) throws {
-        let own = try context.fetch(FetchDescriptor<ExerciseDefinition>()).first { $0.name == ownName }
-        own?.name = "Push-Up"
-    }
-
     static var before: BackupFile {
         BackupFile(exportedAt: date, exercises: [
             // Has a rest already: the file's does not take its place.
             exercise("Plank", rest: 30, fields: [field("f4", "Hold", "time")]),
             // Logs something else than the file's of that name.
             exercise("Sled Push", fields: [field("f1", "Distance", "number")]),
-            exercise(ownName, fields: [field("f1", "Reps", "reps")]),
+            // Beside the catalog's of the same name.
+            exercise("Push-Up", fields: [field("f1", "Reps", "reps")]),
+            catalogued("Push-Up", "push-up"),
             catalogued("Back Squat", "back-squat", rest: 100),
+            // Two fields of one title, and one of it.
+            exercise("Drop Row", fields: [field("f1", "Load", "number"), field("f2", "Load", "number")]),
+            exercise("Sled Pull", fields: [field("f1", "Load", "number"), field("f2", "Reps", "reps")]),
         ])
     }
 
@@ -37,6 +32,12 @@ enum OddImport {
                 exercise("Sled Push", rest: 90, fields: [field("f1", "Weight", "weight")]),
                 exercise("Push-Up", fields: [field("reps", "Reps", "reps")]),
                 catalogued("Back Squat", "back-squat", rest: 200),
+                // The user's own version of a catalog exercise, which is not there yet.
+                catalogued("Pull-Up", "pull-up"),
+                exercise("Pull-Up", rest: 150, fields: [field("f1", "Reps", "reps"), field("f2", "Tempo", "text")]),
+                // The same two fields of one title under other keys, and one more of them.
+                exercise("Drop Row", fields: [field("f7", "Load", "number"), field("f8", "Load", "number")]),
+                exercise("Sled Pull", fields: [field("f1", "Load", "number"), field("f2", "Load", "number"), field("f3", "Reps", "reps")]),
                 // Known by its key, whatever it was called, and its muscles are not said: the same one, under other keys.
                 catalogued("Bench, as it was called", "barbell-bench-press", muscles: [], fields: [field("a", "Weight", "weight"), field("b", "Reps", "reps")]),
                 // Filed otherwise than the catalog has it: its values stay under their own keys.
@@ -56,6 +57,10 @@ enum OddImport {
                     entry("Bench, as it was called", key: "barbell-bench-press", [set([value("a", "Weight", "weight", 60), value("b", "Reps", "reps", 8)])]),
                     entry("Deadlift", key: "deadlift", [set([value("a", "Weight", "weight", 120), value("b", "Reps", "reps", 5)])]),
                     entry("Future Lift", key: "future-lift", [set([value("weight", "Weight", "weight", 40)])]),
+                    entry("Pull-Up", [set([value("f1", "Reps", "reps", 9)])]),
+                    entry("Pull-Up", key: "pull-up", [set([value("weight", "Weight", "weight", 10), value("reps", "Reps", "reps", 6)])]),
+                    entry("Drop Row", [set([value("f7", "Load", "number", 10), value("f8", "Load", "number", 20)])]),
+                    entry("Sled Pull", [set([value("f1", "Load", "number", 30), value("f2", "Load", "number", 40), value("f3", "Reps", "reps", 8)])]),
                     // All of one side before the other, ratings the scale does not have, and a place in no superset.
                     entry("Plank", mode: "perSide", scale: "levels", ["left", "left", "right", "right"].enumerated().map { index, side in
                         set([value("f1", "Hold", "time", Double(20 + index))], side: side, effort: index == 0 ? 2 : 9, position: index + 1)
