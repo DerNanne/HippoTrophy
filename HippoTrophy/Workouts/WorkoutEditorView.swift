@@ -1161,10 +1161,11 @@ struct WorkoutEditorView: View {
             get: { session.date },
             set: {
                 session.date = $0
-                setClock.cancel()
-                // A workout dated by hand is logged afterwards: the clock
-                // would time the logging.
-                runningWorkout.stopClock()
+                // Dated by hand, the workout being trained is logged afterwards:
+                // its clocks would time the logging. Another's date, set from
+                // the history, leaves them running.
+                if runningWorkout.isRunning(session.id) { setClock.cancel() }
+                runningWorkout.stopClock(of: session.id)
             }
         )
     }
