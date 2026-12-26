@@ -143,8 +143,10 @@ final class RunningWorkoutCenter {
         running?.editorOverrides = overrides.isEmpty ? nil : overrides
     }
 
-    /// The workout's date was set by hand: it is logged, no longer timed.
-    func stopClock() {
+    /// A workout's date was set by hand: the one running is logged from here
+    /// on, no longer timed. Another's date, from the history, stops nothing.
+    func stopClock(of sessionID: UUID) {
+        guard isRunning(sessionID) else { return }
         running?.startedAt = nil
     }
 

@@ -240,6 +240,61 @@ struct WatchPayloadTests {
         #expect(made.exercises[0].restSeconds == 200)
     }
 
+    /// What a tick on the watch starts in the workout being trained: after a
+    /// set with a rest of its own, after one without, and between two sides.
+    private func restsOnTheWatch(_ defaults: UserDefaults, _ overrides: EditorSettingsOverrides) throws -> [Int?] {
+        let context = try context()
+        let session = WorkoutSession(name: "Today")
+        context.insert(session)
+        let own = addEntry("Bench", to: session, in: context, sets: [(60, 8, .both, false), (60, 8, .both, false)])
+        let definition = ExerciseDefinition(name: "Bench", orderIndex: 0)
+        definition.restSeconds = 200
+        context.insert(definition)
+        own.definitionID = definition.id
+        addEntry("Curl", to: session, in: context, order: 1, sets: [(10, 12, .both, false), (10, 12, .both, false)])
+        addEntry("Row", to: session, in: context, order: 2, mode: .perSide, sets: [(30, 8, .left, false), (30, 8, .right, false)])
+        var running = RunningWorkout(sessionID: session.id, startedAt: .now, usesUpID: nil)
+        running.editorOverrides = overrides
+        var log = WatchLog()
+        log.receive(try make(in: context, running: running, defaults: defaults))
+        let sets = try #require(log.workout?.sets)
+        return [0, 2, 4].map { index in
+            log.tick(sets[index].id, at: .now)
+            return log.rest?.totalSeconds
+        }
+    }
+
+    /// As in the editor: with the timer off, or no ticks to start it, not even
+    /// an exercise's own rest is timed. What the workout changed comes first.
+    @Test(arguments: [
+        (true, TickOff.automatic, EditorSettingsOverrides(), true),
+        (false, .automatic, EditorSettingsOverrides(), false),
+        (true, .never, EditorSettingsOverrides(), false),
+        (true, .automatic, EditorSettingsOverrides(usesRestTimer: false), false),
+        (true, .automatic, EditorSettingsOverrides(tickOff: .never), false),
+        (false, .automatic, EditorSettingsOverrides(usesRestTimer: true), true),
+        (true, .never, EditorSettingsOverrides(tickOff: .always), true),
+    ])
+    func theWatchRestsOnlyWhereTheIPhoneWould(usesRestTimer: Bool, tickOff: TickOff, changed: EditorSettingsOverrides, rests: Bool) throws {
+        let defaults = defaults()
+        defaults.set(usesRestTimer, forKey: SettingsKey.usesRestTimer)
+        defaults.set(tickOff.rawValue, forKey: SettingsKey.tickOff)
+        #expect(try restsOnTheWatch(defaults, changed) == (rests ? [200, 120, 30] : [nil, nil, nil]))
+    }
+
+    /// One started on the watch rests by what came with its template.
+    @Test func aTemplateGoesOverWithoutRestsWhileTheTimerIsOff() throws {
+        let context = try context()
+        addEntry("Bench", to: template(in: context), in: context, sets: [(60, 8, .both, false), (60, 8, .both, false)])
+        let defaults = defaults()
+        defaults.set(false, forKey: SettingsKey.usesRestTimer)
+        var log = WatchLog()
+        log.receive(try make(in: context, defaults: defaults))
+        log.start(try #require(log.templates.first), at: .now)
+        log.tick(try #require(log.currentSetID), at: .now)
+        #expect(log.rest == nil)
+    }
+
     @Test func aWorkoutRunningGoesOverWithItsClockAndItsSets() throws {
         let context = try context()
         let session = WorkoutSession(name: "Today")

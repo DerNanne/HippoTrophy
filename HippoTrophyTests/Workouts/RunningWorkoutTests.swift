@@ -63,11 +63,19 @@ struct RunningWorkoutTests {
     @Test func aStoppedClockStaysStopped() {
         let center = RunningWorkoutCenter(defaults: defaults)
         let id = start(center)
-        center.stopClock()
+        center.stopClock(of: id)
 
         let relaunched = RunningWorkoutCenter(defaults: defaults)
         #expect(relaunched.isRunning(id))
         #expect(relaunched.running?.startedAt == nil)
+    }
+
+    /// One from the history is corrected while another is being trained.
+    @Test func theDateOfAnotherWorkoutLeavesTheClockRunning() {
+        let center = RunningWorkoutCenter(defaults: defaults)
+        _ = start(center)
+        center.stopClock(of: UUID())
+        #expect(center.running?.startedAt == Date(timeIntervalSinceReferenceDate: 1000))
     }
 
     @Test func aWorkoutNoLongerThereIsForgotten() {
@@ -168,8 +176,8 @@ struct RunningWorkoutTests {
         center.end()
         #expect(center.lastFinished == nil)
 
-        _ = start(center)
-        center.stopClock()
+        let logged = start(center)
+        center.stopClock(of: logged)
         center.finish(at: at(100))
         #expect(center.lastFinished == nil)
     }

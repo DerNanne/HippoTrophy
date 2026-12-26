@@ -133,7 +133,7 @@ struct SetDoneTests {
         #expect(center.tickTime(in: id, at: now) == now)
         #expect(center.tickTime(in: UUID(), at: now) == nil)
         #expect(center.tickTime(in: nil, at: now) == nil)
-        center.stopClock()
+        center.stopClock(of: id)
         #expect(center.tickTime(in: id, at: now) == nil)
     }
 }

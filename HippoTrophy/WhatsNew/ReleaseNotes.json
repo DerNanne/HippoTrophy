@@ -19,7 +19,10 @@
         "On Apple Watch, All Sets Done shows after your last set, with Finish right there. Before, only Not Done was left to tap.",
         "Import Backup brings an exercise of your own along when a catalog exercise has the same name, and its workouts stay with it. Before, they ended up under the catalog's.",
         "Import Backup puts every value under its own field when two fields of an exercise have the same title, and no longer closes the app when you take the file's order of fields.",
-        "Import under another name says when you already have an exercise of that name."
+        "Import under another name says when you already have an exercise of that name.",
+        "Changing the date of an earlier workout no longer stops the clock of the one you are training.",
+        "Rest Timer off now goes for Apple Watch, too: ticking a set off there starts no rest.",
+        "On Apple Watch, the notification at the end of a rest now says what comes next, as on your iPhone: in a superset, the exercise that starts the next round."
       ]
     },
     {
