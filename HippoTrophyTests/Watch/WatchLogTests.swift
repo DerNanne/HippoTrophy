@@ -266,6 +266,23 @@ struct WatchLogTests {
         #expect(log.rest?.totalSeconds == 90)
     }
 
+    /// The round starts again with the other exercise, and that is what the
+    /// notification at the end of the rest says.
+    @Test func theRestAfterARoundLeadsToTheOtherExercise() throws {
+        let id = UUID()
+        let a = exercise(supersetID: id)
+        var b = exercise(supersetID: id)
+        b.name = "Row"
+        var log = started(template([a, b], [set(1, of: a), set(1, of: b), set(2, of: a), set(2, of: b)]))
+        let sets = try #require(log.workout?.sets)
+        log.tick(sets[0].id, at: now)
+        log.tick(sets[1].id, at: now)
+
+        let rest = try #require(log.rest)
+        #expect(rest.kind == .afterSet)
+        #expect(RestEndMessage(for: rest).body == "Next up: Curl.")
+    }
+
     @Test func aRestSetToNoneDoesNotStart() throws {
         let curl = exercise()
         var log = started(template([curl], [set(1, of: curl)], defaultRest: 0))

@@ -345,13 +345,10 @@ final class WatchStore: NSObject {
         guard let rest = log.rest else { return }
         let content = UNMutableNotificationContent()
         switch rest.kind {
-        case .afterSet:
-            content.title = "Rest Over"
-            content.body = rest.exerciseName
         case .betweenSides:
             content.title = "Other Side"
             content.body = rest.exerciseName
-        case .nextExercise:
+        case .afterSet, .nextExercise:
             let message = RestEndMessage(for: rest)
             content.title = message.title
             content.body = message.body
