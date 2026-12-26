@@ -9,7 +9,7 @@
   import { idKey, type Contents } from '../lib/contents'
   import { newWorkout } from '../lib/editing'
   import { leave, saving, type Save } from '../lib/saving.svelte'
-  import { go, href } from '../lib/route.svelte'
+  import { go, href, stay } from '../lib/route.svelte'
   import { settings } from '../lib/settings.svelte'
   import SessionEditor from '../components/SessionEditor.svelte'
   import SaveProblem from '../components/SaveProblem.svelte'
@@ -34,6 +34,12 @@
     event.preventDefault()
     fresh = newWorkout()
     go({ page: 'workouts', id: 'new' })
+  }
+
+  /** With the workout in the address, so that whoever leaves the one leaves the other. */
+  function edit(id: string) {
+    editing = id
+    stay({ page: 'workouts', id })
   }
 
   function stopEditing(event: MouseEvent) {
@@ -72,9 +78,9 @@
     return groups
   })
   const workout = $derived(workouts.find((w) => idKey(w.id) === idKey(selected ?? '')) ?? workouts[0])
-  // Another workout picked: not editing the last one any more.
+  // Another address: not editing the last one any more.
   $effect(() => {
-    if (workout?.id !== editing) editing = undefined
+    if (selected !== editing) editing = undefined
   })
 
   /** A set's number among its side's, as the app counts them. */
@@ -110,7 +116,7 @@
       <ul class="list">
         {#each month.workouts as w (w.id)}
           <li>
-            <a class="item" href={href({ page: 'workouts', id: w.id })} onclick={leave} aria-current={!isNew && w.id === workout?.id ? 'true' : undefined}>
+            <a class="item" href={href({ page: 'workouts', id: w.id })} aria-current={!isNew && w.id === workout?.id ? 'true' : undefined}>
               <span>
                 {w.name.trim() || 'Workout'}
               </span>
@@ -150,7 +156,7 @@
         <div class="spread">
           <h2>{workout.name.trim() || 'Workout'}</h2>
           <div class="row">
-            <button onclick={() => (editing = workout.id)} disabled={busy}>Edit</button>
+            <button onclick={() => edit(workout.id)} disabled={busy}>Edit</button>
             <button class="danger" onclick={ondelete} disabled={busy}>Delete</button>
           </div>
         </div>

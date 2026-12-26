@@ -1,3 +1,5 @@
+import { mayLeave } from './saving.svelte'
+
 /** Where the page is, in the hash: `#/workouts/<id>`, `#/exercises/<identity>`, `#/statistics/<muscle>`, `#/templates/<id>`. */
 export type Route =
   | { page: 'overview' }
@@ -32,9 +34,46 @@ export function href(route: Route): string {
   }
 }
 
-export const router = $state({ route: parse(location.hash) })
-addEventListener('hashchange', () => { router.route = parse(location.hash) })
+/** The address the page is at, and which entry of the browser's history that is, where the browser says so. */
+let address = location.hash
+let entry = currentEntry()
 
+function currentEntry(): number | undefined {
+  return globalThis.navigation?.currentEntry?.index
+}
+
+export const router = $state({ route: parse(address) })
+
+function arrive(hash: string) {
+  address = hash
+  entry = currentEntry()
+  router.route = parse(hash)
+}
+
+// A link, Back, Forward, an address typed in: the browser is there already when it says so.
+addEventListener('popstate', () => {
+  if (location.hash === address) entry = currentEntry()
+  else if (mayLeave()) arrive(location.hash)
+  else takeBack()
+})
+
+/** Back to the address the page is still at: as many steps as it took, or else as a new entry. */
+function takeBack() {
+  const steps = Number(entry) - Number(currentEntry())
+  if (steps) history.go(steps)
+  else history.pushState(null, '', address)
+}
+
+/** Where the page goes by itself. Whoever calls this has asked, if there was something to ask. */
 export function go(route: Route) {
-  location.hash = href(route)
+  const hash = href(route)
+  if (hash === address) return
+  history.pushState(null, '', hash)
+  arrive(hash)
+}
+
+/** Puts what is shown already into the address, in place of the one it was shown under. */
+export function stay(route: Route) {
+  history.replaceState(null, '', href(route))
+  arrive(href(route))
 }

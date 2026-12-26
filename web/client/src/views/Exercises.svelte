@@ -157,7 +157,7 @@
     <ul class="list">
       {#each shown as e (e.id)}
         <li>
-          <a class="item" href={href({ page: 'exercises', identity: e.id })} onclick={leave} aria-current={!isNew && e.id === exercise?.id ? 'true' : undefined}>
+          <a class="item" href={href({ page: 'exercises', identity: e.id })} aria-current={!isNew && e.id === exercise?.id ? 'true' : undefined}>
             <ExerciseTile catalogKey={e.catalogKey} photo={e.photo} framing={e.framing} name={e.name} category={e.category} />
             <span class="what">
               <span>
