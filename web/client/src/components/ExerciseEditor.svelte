@@ -4,11 +4,11 @@
   import { same, type Contents } from '../lib/contents'
   import { afterSaving } from '../lib/saving.svelte'
   import {
-    addField, addableTypes, categories, fieldTypeNames, maxFields, moveField, muscleGroups, problem, removeField, sidesNames, toggleMuscle,
+    addField, addableTypes, categories, fieldTypeNames, maxFields, moveField, muscleGroups, problem, removeField, setRest, sidesNames,
+    toggleMuscle,
   } from '../lib/exercises'
   import { muscleNames, type MuscleGroup } from '../lib/training'
   import { duration } from '../lib/format'
-  import { parseDuration } from '../lib/editing'
 
   /**
    * One of the user's own exercises: its name, category, muscles and rest
@@ -48,21 +48,10 @@
   const hasWeight = $derived(draft.fields.some((f) => f.type === 'weight'))
   let adding = $state('')
   let restText = $state('')
-  let restInvalid = $state(false)
+  const restInvalid = $derived(draft.restTyped != null)
   $effect(() => {
-    restText = draft.restSeconds != null ? duration(draft.restSeconds) : ''
-    restInvalid = false
+    restText = draft.restTyped ?? (draft.restSeconds != null ? duration(draft.restSeconds) : '')
   })
-
-  function setRest() {
-    // Rest is in seconds, typed as m:ss; plain numbers are seconds here.
-    const plain = /^\d+$/.test(restText.trim())
-    const parsed = plain ? { seconds: Number(restText.trim()) } : parseDuration(restText)
-    restInvalid = parsed === undefined
-    if (!parsed) return
-    const { restSeconds: _, ...rest } = draft
-    draft = parsed.seconds != null ? { ...rest, restSeconds: parsed.seconds } : rest
-  }
 </script>
 
 <article class="stack">
@@ -85,7 +74,7 @@
       </label>
       <label class:invalid={restInvalid}>
         <span class="muted small">Rest after a set</span>
-        <input class="short" bind:value={restText} onchange={setRest} placeholder="as in Settings" aria-invalid={restInvalid} />
+        <input class="short" bind:value={restText} onchange={() => (draft = setRest(draft, restText))} placeholder="as in Settings" aria-invalid={restInvalid} />
       </label>
     </div>
   </div>

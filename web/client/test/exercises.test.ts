@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { addField, addableTypes, newExercise, problem, removeField, toggleMuscle } from '../src/lib/exercises'
+import { addField, addableTypes, newExercise, problem, removeField, setRest, toggleMuscle } from '../src/lib/exercises'
 import type { Contents } from '../src/lib/contents'
 
 const contents = (names: string[]): Contents => ({
@@ -50,6 +50,22 @@ test('a muscle is main or along the way, not both', () => {
   e = toggleMuscle(e, 'triceps', 'main')
   expect(e.muscleGroupNames).toEqual(['chest', 'triceps'])
   expect(e.secondaryMuscleGroupNames).toEqual([])
+})
+
+test('a rest is seconds, or a time with a colon', () => {
+  expect(setRest(newExercise('X'), '90').restSeconds).toBe(90)
+  expect(setRest(newExercise('X'), '1:30').restSeconds).toBe(90)
+  expect(setRest(newExercise('X'), '0').restSeconds).toBe(0)
+  expect('restSeconds' in setRest({ ...newExercise('X'), restSeconds: 90 }, '')).toBe(false)
+})
+
+test('one that cannot be read stays as typed, and nothing is saved until it can', () => {
+  const typed = setRest({ ...newExercise('X'), restSeconds: 60 }, '2 min')
+  expect(typed.restTyped).toBe('2 min')
+  expect(problem(typed, contents([]), undefined)).toBe('⚠️ Rest: “2 min” cannot be read. Type seconds or m:ss.')
+  expect(problem(toggleMuscle(typed, 'quads', 'main'), contents([]), undefined)).toMatch(/2 min/)
+  expect(setRest(typed, '2:00')).toEqual({ ...newExercise('X'), restSeconds: 120 })
+  expect(problem(setRest(typed, ''), contents([]), undefined)).toBeUndefined()
 })
 
 test('a name free among the own ones, its own allowed', () => {

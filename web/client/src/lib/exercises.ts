@@ -1,4 +1,5 @@
 import type { Contents } from './contents'
+import { cannotRead, parseDuration } from './editing'
 import type { SyncExercise, SyncField } from './sync'
 import { categories, exerciseKey, muscleGroups } from './training'
 
@@ -85,9 +86,19 @@ export function toggleMuscle(exercise: SyncExercise, muscle: string, as: 'main' 
   return { ...exercise, muscleGroupNames: ordered(main), secondaryMuscleGroupNames: ordered(secondary) }
 }
 
+/** The rest after a set, as typed in: `m:ss`, or plain seconds. */
+export function setRest(exercise: SyncExercise, input: string): SyncExercise {
+  const { restSeconds: _, restTyped: __, ...others } = exercise
+  const plain = /^\d+$/.test(input.trim())
+  const parsed = plain ? { seconds: Number(input.trim()) } : parseDuration(input)
+  if (!parsed) return { ...others, restTyped: input }
+  return parsed.seconds != null ? { ...others, restSeconds: parsed.seconds } : others
+}
+
 /**
  * What keeps a draft from being saved, or nothing: a name, free among the
- * own exercises but its own; at least one field, each custom one named.
+ * own exercises but its own; at least one field, each custom one named; a
+ * rest that can be read.
  */
 export function problem(draft: SyncExercise, contents: Contents, base: SyncExercise | undefined): string | undefined {
   const name = draft.name.trim()
@@ -96,5 +107,6 @@ export function problem(draft: SyncExercise, contents: Contents, base: SyncExerc
   if (taken && (!base || exerciseKey(base.name) !== exerciseKey(name))) return `An exercise named “${name}” already exists.`
   if (draft.fields.length === 0) return 'It needs a field to log.'
   if (draft.fields.some((f) => !f.label.trim())) return 'Every field needs a title.'
+  if (draft.restTyped != null) return cannotRead('Rest', draft.restTyped, 'seconds or m:ss')
   return undefined
 }

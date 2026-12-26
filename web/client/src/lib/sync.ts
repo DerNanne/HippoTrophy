@@ -36,6 +36,8 @@ export interface SyncValue {
   type: string
   text?: string
   number?: number
+  /** Only in a draft: what was typed and cannot be read, in the value's place. Nothing is saved while there is one. */
+  typed?: string
 }
 
 export interface SyncSet {
@@ -83,6 +85,8 @@ export interface SyncWorkout {
   date: string
   notes: string
   durationSeconds?: number
+  /** As `typed` is for a value. */
+  durationTyped?: string
   gym?: string
   exercises: SyncEntry[]
 }
@@ -104,6 +108,8 @@ export interface SyncExercise {
   offersAssistance: boolean
   fields: SyncField[]
   restSeconds?: number
+  /** As `typed` is for a value. */
+  restTyped?: string
 }
 
 /** What an own exercise is merged into: another own one, or the catalog's under `catalogKey`; `exercise` as the page shows it. */
