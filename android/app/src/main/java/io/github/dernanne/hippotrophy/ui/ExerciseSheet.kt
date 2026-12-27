@@ -1,0 +1,199 @@
+package io.github.dernanne.hippotrophy.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import io.github.dernanne.hippotrophy.backup.countText
+import io.github.dernanne.hippotrophy.model.Assistance
+import io.github.dernanne.hippotrophy.model.DurationText
+import io.github.dernanne.hippotrophy.model.EffortScale
+import io.github.dernanne.hippotrophy.model.Entry
+import io.github.dernanne.hippotrophy.model.Exercise
+import io.github.dernanne.hippotrophy.model.ExerciseSides
+import io.github.dernanne.hippotrophy.model.Machine
+import io.github.dernanne.hippotrophy.model.SetSide
+import io.github.dernanne.hippotrophy.model.UnilateralMode
+import io.github.dernanne.hippotrophy.training.RestSettings
+import io.github.dernanne.hippotrophy.training.choices
+import io.github.dernanne.hippotrophy.training.holdsBothSides
+import io.github.dernanne.hippotrophy.training.startingWith
+import io.github.dernanne.hippotrophy.training.startsWith
+import io.github.dernanne.hippotrophy.training.withAssistance
+import io.github.dernanne.hippotrophy.training.withEffortScale
+import io.github.dernanne.hippotrophy.training.withMode
+
+class EntryActions(
+    val change: ((Entry) -> Entry) -> Unit,
+    /** The rest after its sets, for the exercise everywhere; null follows the setting. */
+    val setRest: (Int?) -> Unit,
+    val move: (Int) -> Unit,
+    val pairWith: (Entry) -> Unit,
+    val delete: () -> Unit,
+)
+
+fun restText(seconds: Int): String = if (seconds > 0) DurationText.of(seconds) else "Off"
+
+fun EffortScale.title(): String = when (this) {
+    EffortScale.Off -> "Off"
+    EffortScale.Levels -> "Easy, Normal, Hard"
+    EffortScale.Rir -> "Reps in Reserve"
+}
+
+/** A question before something is lost. */
+private class Warning(val title: String, val text: String, val confirm: String, val action: () -> Unit)
+
+/** What can be changed about an exercise in a workout, apart from its sets. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ExerciseSheet(entry: Entry, exercise: Exercise?, machines: List<Machine>, partners: List<Entry>, rest: RestSettings, actions: EntryActions, onClose: () -> Unit) {
+    var warning by remember { mutableStateOf<Warning?>(null) }
+    val tracksSets = exercise?.tracksSets ?: (entry.sets.size > 1)
+    ModalBottomSheet(onClose, sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) {
+        Column(
+            Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(entry.name, style = MaterialTheme.typography.titleLarge)
+            OutlinedTextField(
+                entry.notes, { text -> actions.change { it.copy(notes = text) } }, Modifier.fillMaxWidth(), label = { Text("Note for This Workout") },
+            )
+            OutlinedTextField(
+                entry.instructions, { text -> actions.change { it.copy(instructions = text) } }, Modifier.fillMaxWidth(),
+                label = { Text("Instructions") }, supportingText = { Text("Come along when you train this workout again.") },
+            )
+            // Left and right do not alternate with another exercise's sets.
+            val modes = (exercise?.sides ?: ExerciseSides.Both).choices(entry.mode).filter { entry.supersetId == null || it != UnilateralMode.PerSide }
+            if (tracksSets && modes.size > 1) {
+                Choices("Trained", modes, entry.mode, { it.longTitle }) { mode ->
+                    val change = { actions.change { it.withMode(mode) } }
+                    if (entry.mode == UnilateralMode.PerSide && mode != entry.mode && entry.holdsBothSides) {
+                        warning = Warning("Merge Left and Right?", "Which side a set belongs to is lost.", "Merge", change)
+                    } else {
+                        change()
+                    }
+                }
+            }
+            if (entry.mode != UnilateralMode.Bilateral) {
+                Choices("Starts With", listOf(SetSide.Left, SetSide.Right), entry.startsWith, { it.name }) { side -> actions.change { it.startingWith(side) } }
+            }
+            if (tracksSets && (exercise?.offersAssistance == true || entry.assistance != Assistance.Unassisted)) {
+                Choices("Help", Assistance.entries, entry.assistance, { if (it == Assistance.Machine) "Machine" else "None" }) { help ->
+                    actions.change { it.withAssistance(help) }
+                }
+            }
+            Choices("Rate Effort", EffortScale.entries, entry.effortScale, EffortScale::title) { scale ->
+                val rated = entry.sets.count { it.effort != null }
+                val change = { actions.change { it.withEffortScale(scale) } }
+                if (scale != entry.effortScale && rated > 0) {
+                    warning = Warning("Change the Scale?", "This removes ${countText(rated, "rating")} from this exercise.", "Change", change)
+                } else {
+                    change()
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (tracksSets && rest.isOn && exercise != null) {
+                    Pick(
+                        "Rest", listOf<Int?>(null) + RestSettings.choices, exercise.restSeconds,
+                        { it?.let(::restText) ?: "Default (${restText(rest.afterSet)})" }, actions.setRest,
+                    )
+                }
+                if (machines.isNotEmpty()) {
+                    Pick("Machine", listOf<Machine?>(null) + machines.sortedBy { it.name }, machines.find { it.id == entry.machineId }, { it?.name ?: "None" }) { machine ->
+                        actions.change { it.copy(machineId = machine?.id) }
+                    }
+                }
+            }
+            if (partners.isNotEmpty()) {
+                Pick("Superset", listOf<Entry?>(null) + partners, null, { it?.name ?: "None" }) { partner ->
+                    if (partner != null) {
+                        actions.pairWith(partner)
+                        onClose()
+                    }
+                }
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton({ actions.move(-1) }) { Text("Move Up") }
+                OutlinedButton({ actions.move(1) }) { Text("Move Down") }
+                TextButton({
+                    val logged = entry.loggedSetCount
+                    val delete = { onClose(); actions.delete() }
+                    if (logged > 0) warning = Warning("Delete ${entry.name}?", "It has ${countText(logged, "logged set")}.", "Delete", delete) else delete()
+                }) { Text("Delete Exercise", color = MaterialTheme.colorScheme.error) }
+            }
+        }
+    }
+    warning?.let { asked ->
+        Question(asked.title, asked.text, asked.confirm, onDismiss = { warning = null }) {
+            warning = null
+            asked.action()
+        }
+    }
+}
+
+private val UnilateralMode.longTitle: String
+    get() = when (this) {
+        UnilateralMode.Bilateral -> "Both Sides"
+        UnilateralMode.OneSided -> "One Side, Same Weight"
+        UnilateralMode.PerSide -> "Left and Right"
+    }
+
+@Composable
+fun Question(title: String, text: String, confirm: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    AlertDialog(
+        onDismiss, title = { Text(title) }, text = { Text(text) },
+        confirmButton = { TextButton(onConfirm) { Text(confirm) } },
+        dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
+    )
+}
+
+@Composable
+private fun <T> Choices(title: String, choices: List<T>, selected: T, name: (T) -> String, onPick: (T) -> Unit) {
+    Column {
+        Text(title, style = MaterialTheme.typography.labelLarge)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            choices.forEach { choice -> FilterChip(choice == selected, { onPick(choice) }, { Text(name(choice)) }) }
+        }
+    }
+}
+
+/** A button with its value, which opens the others. */
+@Composable
+fun <T> Pick(title: String, choices: List<T>, selected: T, name: (T) -> String, onPick: (T) -> Unit) {
+    var isOpen by remember { mutableStateOf(false) }
+    Box {
+        OutlinedButton({ isOpen = true }) { Text("$title: ${name(selected)}") }
+        DropdownMenu(isOpen, { isOpen = false }) {
+            choices.forEach { choice ->
+                DropdownMenuItem({ Text(name(choice)) }, {
+                    isOpen = false
+                    onPick(choice)
+                })
+            }
+        }
+    }
+}

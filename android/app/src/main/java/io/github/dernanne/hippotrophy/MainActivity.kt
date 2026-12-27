@@ -11,6 +11,13 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { HippoTrophyTheme { HippoTrophyRoot((application as HippoTrophyApp).library) } }
+        setContent { HippoTrophyTheme { HippoTrophyRoot(services) } }
     }
+
+    override fun onResume() {
+        super.onResume()
+        services.training.refresh()
+    }
+
+    private val services get() = (application as HippoTrophyApp).services
 }

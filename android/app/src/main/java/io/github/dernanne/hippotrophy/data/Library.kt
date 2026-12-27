@@ -11,6 +11,12 @@ import io.github.dernanne.hippotrophy.backup.ImportState
 import io.github.dernanne.hippotrophy.backup.ImportSummary
 import io.github.dernanne.hippotrophy.catalog.Catalog
 import io.github.dernanne.hippotrophy.catalog.CatalogSync
+import io.github.dernanne.hippotrophy.model.Exercise
+import io.github.dernanne.hippotrophy.model.ExerciseCategory
+import io.github.dernanne.hippotrophy.model.ExerciseSides
+import io.github.dernanne.hippotrophy.model.WorkoutWithEntries
+import io.github.dernanne.hippotrophy.model.exerciseKey
+import io.github.dernanne.hippotrophy.training.History
 import java.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -52,6 +58,29 @@ class Library(
             dao.exercises(), dao.workouts(), dao.gyms(), dao.machines(), dao.gymMachines(),
             dao.photoOwners().mapNotNull { dao.photo(it) },
         ).run(at)
+    }
+
+    /** Stores a workout as it is: entries it no longer has are deleted. */
+    suspend fun save(workout: WorkoutWithEntries) = change {
+        dao.putWorkout(workout.workout)
+        val kept = workout.entries.map { it.id }.toSet()
+        dao.entryIds(workout.workout.id).filter { it !in kept }.forEach { dao.deleteEntry(it) }
+        dao.putEntries(workout.entries)
+    }
+
+    suspend fun deleteWorkout(id: String) = change { dao.deleteWorkout(id) }
+
+    /** What was trained before, without the workout on screen. */
+    suspend fun history(excluding: String?): History = withContext(Dispatchers.Default) { History(dao.workouts(), excluding) }
+
+    /** An exercise of the user's own with weight and reps, or the one that already has the name. */
+    suspend fun addExercise(name: String): Exercise = change {
+        val exercises = dao.exercises()
+        exercises.find { it.name.exerciseKey == name.exerciseKey } ?: Exercise(
+            name = name.trim(), orderIndex = (exercises.maxOfOrNull { it.orderIndex } ?: -1) + 1, category = ExerciseCategory.Strength.title,
+            muscles = emptyList(), secondaryMuscles = emptyList(), tracksSets = true, sides = ExerciseSides.Both, offersAssistance = false,
+            fields = Exercise.standardFields,
+        ).also { dao.putExercises(listOf(it)) }
     }
 
     private suspend fun applyCatalog() {

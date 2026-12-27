@@ -82,6 +82,13 @@ interface LibraryDao {
     @Query("SELECT * FROM Workout")
     suspend fun workouts(): List<WorkoutWithEntries>
 
+    @Transaction
+    @Query("SELECT * FROM Workout WHERE id = :id")
+    suspend fun workout(id: String): WorkoutWithEntries?
+
+    @Query("SELECT id FROM Entry WHERE workoutId = :workoutId")
+    suspend fun entryIds(workoutId: String): List<String>
+
     @Query("SELECT id FROM Workout WHERE isTemplate = :templates")
     suspend fun workoutIds(templates: Boolean): List<String>
 
@@ -109,6 +116,7 @@ interface LibraryDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun putGymMachines(gymMachines: List<GymMachine>)
     @Upsert suspend fun putPhotos(photos: List<Photo>)
     @Insert suspend fun insertWorkouts(workouts: List<Workout>)
+    @Upsert suspend fun putWorkout(workout: Workout)
     @Upsert suspend fun putEntries(entries: List<Entry>)
 
     @Query("UPDATE Workout SET templateOrder = templateOrder + :by WHERE isTemplate")
@@ -117,6 +125,13 @@ interface LibraryDao {
     // One by one: SQLite takes only so many parameters.
     @Query("DELETE FROM Exercise WHERE id = :id")
     suspend fun deleteExercise(id: String)
+
+    @Query("UPDATE Exercise SET restSeconds = :seconds WHERE id = :id")
+    suspend fun setRest(id: String, seconds: Int?)
+
+    /** Its entries go with it. */
+    @Query("DELETE FROM Workout WHERE id = :id")
+    suspend fun deleteWorkout(id: String)
 
     @Query("DELETE FROM Entry WHERE id = :id")
     suspend fun deleteEntry(id: String)

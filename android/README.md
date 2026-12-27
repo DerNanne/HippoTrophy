@@ -1,9 +1,9 @@
 # HippoTrophy for Android
 
 The native Android version, in Kotlin with Jetpack Compose and Room. It is
-being built step by step. So far it has the data model, the exercise catalog,
-the import of iPhone backups, and read-only lists of workouts and exercises.
-Logging a workout comes next.
+being built step by step. So far it logs workouts with ratings, supersets, a
+rest timer and what was done the last time, and it imports iPhone backups.
+Templates, an exercise's history and the export come next.
 
 ## Build
 
@@ -27,11 +27,19 @@ Everything is under `app/src/main/java/io/github/dernanne/hippotrophy/`:
 | `model`   | Room entities and the values of a set                         |
 | `backup`  | Reading, planning, importing and exporting backup files       |
 | `catalog` | The catalog and how it is matched with the exercises on file  |
-| `data`    | The database, and `Library`, which applies changes to it      |
+| `data`    | The database, `Library`, which applies changes to it, settings |
+| `training`| The rules of logging, and `Training`, the workout running     |
+| `rest`    | The rest on the lock screen and the alarm at its end          |
 | `ui`      | The screens                                                   |
 
 `Catalog.json` and the pictograms are not copied into this folder: the build
 takes them from the iOS app, so both apps have the same catalog.
+
+The rules in `training` are pure functions on `WorkoutWithEntries`, except for
+`Training`: it holds the one workout being trained, stores it with every
+change, and takes it up again after the app was killed. A rest needs no
+running app either: the system counts the notification down, and an exact
+alarm announces the end.
 
 `CoverageBackupTest` imports the iOS app's coverage backup and compares the
 export with the one the iOS app writes (`export/coverage-backup.json`). When
@@ -46,5 +54,12 @@ the backup format changes, both apps have to change.
   change them.
 - Templates are imported but not shown yet, and the export has no button yet.
 - Weights are shown in kg.
+- Left and right are always one list, sets cannot be dragged into another
+  order, and every workout has ticks.
+- No Start button that times a set of cardio; its duration is typed.
+- A finished workout can be edited but not resumed, and one left running does
+  not end by itself.
+- A new exercise of one's own starts with weight and reps; there is no editor
+  for exercises yet.
 - No health data and no watch. Heart rate and calories in a backup are kept,
   shown and exported again.
