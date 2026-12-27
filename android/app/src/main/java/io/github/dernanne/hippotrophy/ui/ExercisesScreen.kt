@@ -11,10 +11,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.dernanne.hippotrophy.data.Library
+import io.github.dernanne.hippotrophy.model.Exercise
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ExercisesScreen(library: Library) {
+fun ExercisesScreen(library: Library, onOpen: (Exercise) -> Unit) {
     val exercises by remember { library.dao.watchExercises() }.collectAsStateWithLifecycle(null)
-    Scaffold(topBar = { TopAppBar(title = { Text("Exercises") }) }) { padding -> ExerciseBrowser(library, exercises, Modifier.padding(padding)) }
+    Scaffold(topBar = { TopAppBar(title = { Text("Exercises") }) }) { padding -> ExerciseBrowser(library, exercises, Modifier.padding(padding), onPick = onOpen) }
 }

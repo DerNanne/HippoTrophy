@@ -56,6 +56,8 @@ abstract class LibraryDatabase : RoomDatabase() {
     abstract fun library(): LibraryDao
 }
 
+class PhotoSize(val ownerId: String, val bytes: Long)
+
 @Dao
 interface LibraryDao {
     @Query("SELECT * FROM Exercise ORDER BY orderIndex")
@@ -64,6 +66,11 @@ interface LibraryDao {
     @Transaction
     @Query("SELECT * FROM Workout WHERE NOT isTemplate ORDER BY date DESC")
     fun watchWorkouts(): Flow<List<WorkoutWithEntries>>
+
+    /** Those in Recently Deleted included. */
+    @Transaction
+    @Query("SELECT * FROM Workout WHERE isTemplate")
+    fun watchTemplates(): Flow<List<WorkoutWithEntries>>
 
     @Transaction
     @Query("SELECT * FROM Workout WHERE id = :id")
@@ -86,6 +93,9 @@ interface LibraryDao {
     @Query("SELECT * FROM Workout WHERE id = :id")
     suspend fun workout(id: String): WorkoutWithEntries?
 
+    @Query("SELECT * FROM Workout WHERE isTemplate")
+    suspend fun templates(): List<Workout>
+
     @Query("SELECT id FROM Entry WHERE workoutId = :workoutId")
     suspend fun entryIds(workoutId: String): List<String>
 
@@ -107,6 +117,9 @@ interface LibraryDao {
     @Query("SELECT ownerId FROM Photo")
     suspend fun photoOwners(): List<String>
 
+    @Query("SELECT ownerId, length(data) AS bytes FROM Photo")
+    suspend fun photoSizes(): List<PhotoSize>
+
     @Query("SELECT * FROM Photo WHERE ownerId = :ownerId")
     suspend fun photo(ownerId: String): Photo?
 
@@ -117,6 +130,7 @@ interface LibraryDao {
     @Upsert suspend fun putPhotos(photos: List<Photo>)
     @Insert suspend fun insertWorkouts(workouts: List<Workout>)
     @Upsert suspend fun putWorkout(workout: Workout)
+    @Upsert suspend fun putWorkouts(workouts: List<Workout>)
     @Upsert suspend fun putEntries(entries: List<Entry>)
 
     @Query("UPDATE Workout SET templateOrder = templateOrder + :by WHERE isTemplate")

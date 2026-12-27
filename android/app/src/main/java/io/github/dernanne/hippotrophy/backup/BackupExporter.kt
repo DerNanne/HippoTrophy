@@ -9,6 +9,7 @@ import io.github.dernanne.hippotrophy.model.Photo
 import io.github.dernanne.hippotrophy.model.WorkoutWithEntries
 import java.text.Collator
 import java.time.Instant
+import kotlinx.serialization.Serializable
 
 fun Exercise.record() = ExerciseRecord(
     name = name, category = category, muscleGroupNames = muscles, secondaryMuscleGroupNames = secondaryMuscles,
@@ -16,7 +17,26 @@ fun Exercise.record() = ExerciseRecord(
     catalogKey = catalogKey, restSeconds = restSeconds,
 )
 
-/** Everything the app holds, as a backup package the iOS app reads. */
+/** What goes into a backup. Everything unless said otherwise: a backup that silently leaves something out is none. */
+@Serializable
+data class ExportSelection(
+    val exercises: Boolean = true, val workouts: Boolean = true, val templates: Boolean = true,
+    /** Of the exercises and the machines. With them the file is a ZIP. */
+    val photos: Boolean = true,
+    /** The heart rate and the calories of the workouts. */
+    val healthData: Boolean = true,
+) {
+    val isEmpty: Boolean get() = !exercises && !workouts && !templates
+}
+
+/** How much there is to export: counts, and the photos' sizes in bytes. */
+class ExportContents(
+    /** The user's own. The catalog's go along, but are not the user's to count. */
+    val exercises: Int,
+    val workouts: Int, val measured: Int, val templates: Int, val exercisePhotos: List<Long>, val machinePhotos: List<Long>,
+)
+
+/** What the app holds, as a backup package the iOS app reads. */
 class BackupExporter(
     private val exercises: List<Exercise>,
     private val workouts: List<WorkoutWithEntries>,
@@ -24,6 +44,7 @@ class BackupExporter(
     private val machines: List<Machine>,
     private val gymMachines: Collection<GymMachine>,
     private val photos: List<Photo>,
+    private val selection: ExportSelection = ExportSelection(),
 ) {
     private val gymNames = gyms.associate { it.id to it.name }
     private val machineNames = machines.associate { it.id to it.name }
@@ -43,26 +64,29 @@ class BackupExporter(
         val file = BackupFile(
             formatVersion = BackupFile.FORMAT,
             exportedAt = at,
-            exercises = exercises.sortedBy { it.orderIndex }.map { exercise ->
+            exercises = exercises.takeIf { selection.exercises }?.sortedBy { it.orderIndex }?.map { exercise ->
                 // A catalog exercise shows the catalog's picture, also where an own one with a photo became one.
                 val photo = photoOf[exercise.id]?.takeIf { exercise.catalogKey == null }?.let(::add)
                 exercise.record().copy(photo = photo?.first, photoFraming = photo?.second)
             },
-            workouts = trained.sortedByDescending { it.workout.date }.map {
+            workouts = trained.takeIf { selection.workouts }?.sortedByDescending { it.workout.date }?.map {
                 val workout = it.workout
                 WorkoutRecord(
                     id = workout.id, name = workout.name, date = workout.date, notes = workout.notes,
                     durationSeconds = workout.durationSeconds, gym = gymNames[workout.gymId],
-                    heartRate = workout.heartRate, energy = workout.energy, healthImport = workout.healthImport,
+                    heartRate = workout.heartRate.takeIf { selection.healthData }, energy = workout.energy.takeIf { selection.healthData },
+                    // Stays, or it would be offered for import again.
+                    healthImport = workout.healthImport,
                     exercises = entries(it),
                 )
             },
-            templates = templates.sortedBy { it.workout.templateOrder }.map {
+            templates = templates.takeIf { selection.templates }?.sortedBy { it.workout.templateOrder }?.map {
                 TemplateRecord(
                     id = it.workout.id, name = it.workout.name, notes = it.workout.notes, deletedAt = it.workout.deletedAt,
                     plannedFor = it.workout.plannedFor, gym = gymNames[it.workout.gymId], exercises = entries(it),
                 )
             },
+            // The lists workouts and templates pick from always go along.
             gyms = gyms.sortedWith(compareBy(collator) { it.name }).map { gym ->
                 val standing = gymMachines.filter { it.gymId == gym.id }.mapNotNull { machineNames[it.machineId] }
                 GymRecord(gym.name, standing.sortedWith(collator))

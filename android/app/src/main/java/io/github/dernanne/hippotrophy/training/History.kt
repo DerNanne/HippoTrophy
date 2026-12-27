@@ -7,6 +7,7 @@ import io.github.dernanne.hippotrophy.model.FieldType
 import io.github.dernanne.hippotrophy.model.LoggedSet
 import io.github.dernanne.hippotrophy.model.SetSide
 import io.github.dernanne.hippotrophy.model.UnilateralMode
+import io.github.dernanne.hippotrophy.model.Workout
 import io.github.dernanne.hippotrophy.model.WorkoutWithEntries
 import io.github.dernanne.hippotrophy.model.displayText
 import java.time.Instant
@@ -19,21 +20,26 @@ val Entry.identity: ExerciseIdentity get() = ExerciseIdentity.of(name, catalogKe
 
 /** What was trained before, by exercise. [excluding] is the workout on screen, which is not its own history. */
 class History(workouts: List<WorkoutWithEntries>, excluding: String? = null) {
-    data class Logged(val date: Instant, val gymId: String?, val entry: Entry)
+    data class Logged(val workout: Workout, val entry: Entry) {
+        val date: Instant get() = workout.date
+    }
 
     /** Newest first. */
     private val logged: Map<ExerciseIdentity, List<Logged>> = workouts
         .filter { !it.workout.isTemplate && it.workout.id != excluding }
         .sortedByDescending { it.workout.date }
-        .flatMap { workout -> workout.sortedEntries.filter { it.belongsInHistory }.map { Logged(workout.workout.date, workout.workout.gymId, it) } }
+        .flatMap { workout -> workout.sortedEntries.filter { it.belongsInHistory }.map { Logged(workout.workout, it) } }
         .groupBy { it.entry.identity }
 
+    /** Every time it was trained, or a note on it was written. */
+    fun of(identity: ExerciseIdentity): List<Logged> = logged[identity].orEmpty()
+
     /** The last time something was measured; a note alone is nothing to beat. */
-    fun last(identity: ExerciseIdentity): Logged? = logged[identity]?.find { it.entry.loggedSetCount > 0 }
+    fun last(identity: ExerciseIdentity): Logged? = of(identity).find { it.entry.loggedSetCount > 0 }
 
     /** The machine last used for it at a gym. */
     fun machine(identity: ExerciseIdentity, gymId: String?): String? =
-        if (gymId == null) null else logged[identity]?.find { it.gymId == gymId && it.entry.machineId != null }?.entry?.machineId
+        if (gymId == null) null else of(identity).find { it.workout.gymId == gymId && it.entry.machineId != null }?.entry?.machineId
 }
 
 /** "3 days ago: 60 kg × 8, 8 · 62.5 kg × 6"; null when nothing was logged. */

@@ -27,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.dernanne.hippotrophy.backup.countText
@@ -41,6 +42,7 @@ import io.github.dernanne.hippotrophy.model.SetSide
 import io.github.dernanne.hippotrophy.model.UnilateralMode
 import io.github.dernanne.hippotrophy.training.RestSettings
 import io.github.dernanne.hippotrophy.training.choices
+import io.github.dernanne.hippotrophy.training.hasChosenOrder
 import io.github.dernanne.hippotrophy.training.holdsBothSides
 import io.github.dernanne.hippotrophy.training.startingWith
 import io.github.dernanne.hippotrophy.training.startsWith
@@ -54,6 +56,7 @@ class EntryActions(
     val setRest: (Int?) -> Unit,
     val move: (Int) -> Unit,
     val pairWith: (Entry) -> Unit,
+    val showHistory: () -> Unit,
     val delete: () -> Unit,
 )
 
@@ -71,20 +74,29 @@ private class Warning(val title: String, val text: String, val confirm: String, 
 /** What can be changed about an exercise in a workout, apart from its sets. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ExerciseSheet(entry: Entry, exercise: Exercise?, machines: List<Machine>, partners: List<Entry>, rest: RestSettings, actions: EntryActions, onClose: () -> Unit) {
+fun ExerciseSheet(
+    entry: Entry, exercise: Exercise?, machines: List<Machine>, partners: List<Entry>, rest: RestSettings, isTemplate: Boolean, actions: EntryActions,
+    onClose: () -> Unit,
+) {
     var warning by remember { mutableStateOf<Warning?>(null) }
     val tracksSets = exercise?.tracksSets ?: (entry.sets.size > 1)
     ModalBottomSheet(onClose, sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) {
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(entry.name, style = MaterialTheme.typography.titleLarge)
-            OutlinedTextField(
-                entry.notes, { text -> actions.change { it.copy(notes = text) } }, Modifier.fillMaxWidth(), label = { Text("Note for This Workout") },
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(entry.name, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                TextButton({ onClose(); actions.showHistory() }) { Text("History") }
+            }
+            // A template is never trained, so nothing happens in it to note.
+            if (!isTemplate) {
+                OutlinedTextField(
+                    entry.notes, { text -> actions.change { it.copy(notes = text) } }, Modifier.fillMaxWidth(), label = { Text("Note for This Workout") },
+                )
+            }
             OutlinedTextField(
                 entry.instructions, { text -> actions.change { it.copy(instructions = text) } }, Modifier.fillMaxWidth(),
-                label = { Text("Instructions") }, supportingText = { Text("Come along when you train this workout again.") },
+                label = { Text("Instructions") }, supportingText = { Text("Come along when you train this again.") },
             )
             // Left and right do not alternate with another exercise's sets.
             val modes = (exercise?.sides ?: ExerciseSides.Both).choices(entry.mode).filter { entry.supersetId == null || it != UnilateralMode.PerSide }
@@ -99,7 +111,12 @@ fun ExerciseSheet(entry: Entry, exercise: Exercise?, machines: List<Machine>, pa
                 }
             }
             if (entry.mode != UnilateralMode.Bilateral) {
-                Choices("Starts With", listOf(SetSide.Left, SetSide.Right), entry.startsWith, { it.name }) { side -> actions.change { it.startingWith(side) } }
+                // A template may leave the side to what it was the last time.
+                val sides = listOf(SetSide.Left, SetSide.Right).let { if (isTemplate && !entry.hasChosenOrder) listOf(null) + it else it }
+                val side = if (isTemplate && entry.startSide == null) null else entry.startsWith
+                Choices("Starts With", sides, side, { it?.name ?: "Last Time" }) { new ->
+                    actions.change { if (new == null) it.copy(startSide = null) else it.startingWith(new) }
+                }
             }
             if (tracksSets && (exercise?.offersAssistance == true || entry.assistance != Assistance.Unassisted)) {
                 Choices("Help", Assistance.entries, entry.assistance, { if (it == Assistance.Machine) "Machine" else "None" }) { help ->

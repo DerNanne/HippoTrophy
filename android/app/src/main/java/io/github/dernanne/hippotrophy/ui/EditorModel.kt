@@ -4,13 +4,19 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.dernanne.hippotrophy.Services
 import io.github.dernanne.hippotrophy.model.Exercise
+import io.github.dernanne.hippotrophy.model.Workout
 import io.github.dernanne.hippotrophy.model.WorkoutWithEntries
 import io.github.dernanne.hippotrophy.training.History
 import io.github.dernanne.hippotrophy.training.OpenSets
 import io.github.dernanne.hippotrophy.training.adding
 import io.github.dernanne.hippotrophy.training.marked
+import io.github.dernanne.hippotrophy.training.plannedFor
+import io.github.dernanne.hippotrophy.training.templateCopy
+import io.github.dernanne.hippotrophy.training.templateName
 import io.github.dernanne.hippotrophy.training.withSet
 import java.time.Instant
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -20,11 +26,20 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+/** What the editor opens. */
+sealed interface EditorSource {
+    /** The workout or template with this id. */
+    data class Stored(val id: String) : EditorSource
+
+    /** A template to be made: empty, or a copy of [from] for one day. */
+    data class NewTemplate(val from: String?, val day: LocalDate?) : EditorSource
+}
+
 /**
- * The workout in the editor. The one being trained is stored as it changes;
- * one from the history is a draft until Save.
+ * The workout or template in the editor. The one being trained is stored as it
+ * changes; anything else is a draft until Save.
  */
-class EditorModel(private val services: Services, private val id: String) : ViewModel() {
+class EditorModel(private val services: Services, private val source: EditorSource) : ViewModel() {
     private val training get() = services.training
 
     data class Content(
@@ -32,6 +47,8 @@ class EditorModel(private val services: Services, private val id: String) : View
         val isTraining: Boolean,
         /** Whether Back would lose something. */
         val hasChanges: Boolean = false,
+        /** A template not stored yet. */
+        val isNew: Boolean = false,
     )
 
     private val shown = MutableStateFlow<Content?>(null)
@@ -53,17 +70,28 @@ class EditorModel(private val services: Services, private val id: String) : View
     init {
         viewModelScope.launch {
             training.isRestored.first { it }
+            val id = (source as? EditorSource.Stored)?.id
             before.value = services.library.history(excluding = id)
-            if (training.running.value?.workout?.workout?.id == id) {
+            if (id != null && training.running.value?.workout?.workout?.id == id) {
                 training.running.map { it?.workout?.takeIf { workout -> workout.workout.id == id } }.collect { workout ->
                     if (workout == null) closed.value = true else shown.value = Content(workout, isTraining = true)
                 }
             } else {
-                original = services.library.dao.workout(id)
-                shown.value = original?.let { Content(it, isTraining = false) }
+                original = when (source) {
+                    is EditorSource.Stored -> services.library.dao.workout(source.id)
+                    is EditorSource.NewTemplate -> newTemplate(source)
+                }
+                shown.value = original?.let { Content(it, isTraining = false, isNew = source is EditorSource.NewTemplate) }
                 closed.value = original == null
             }
         }
+    }
+
+    private suspend fun newTemplate(source: EditorSource.NewTemplate): WorkoutWithEntries? {
+        val now = Instant.now().truncatedTo(ChronoUnit.MILLIS)
+        if (source.from == null) return WorkoutWithEntries(Workout(name = "", date = now, notes = "", isTemplate = true), emptyList())
+        val template = services.library.dao.workout(source.from) ?: return null
+        return template.templateCopy(template.workout.name, now).plannedFor(source.day)
     }
 
     private val isTraining get() = shown.value?.isTraining == true
@@ -101,9 +129,11 @@ class EditorModel(private val services: Services, private val id: String) : View
     }
 
     fun save() {
-        val workout = shown.value?.workout ?: return
+        val (draft, _, _, isNew) = shown.value ?: return
+        val name = draft.workout.name.let { if (draft.workout.isTemplate) templateName(it) else it.trim() }
+        val workout = draft.copy(workout = draft.workout.copy(name = name, notes = draft.workout.notes.trim()))
         viewModelScope.launch {
-            services.library.save(workout.copy(workout = workout.workout.copy(name = workout.workout.name.trim(), notes = workout.workout.notes.trim())))
+            if (isNew) services.library.addTemplate(workout) else services.library.save(workout)
             closed.value = true
         }
     }

@@ -38,6 +38,8 @@ data class Running(
     val rest: RestTimer? = null,
     /** The sets of one-sided exercises with one side done. */
     val halfDone: Set<String> = emptySet(),
+    /** The planned workout it was started from, gone once this one is finished. */
+    val usesUp: String? = null,
 )
 
 /** Shows a rest outside the app and announces its end; null for none. */
@@ -89,8 +91,9 @@ class Training(
         }
     }
 
-    fun start(workout: WorkoutWithEntries) {
-        if (state.value == null && restored.value) state.value = Running(workout, workout.workout.date)
+    /** [source] is the workout or template it was copied from. */
+    fun start(workout: WorkoutWithEntries, source: Workout? = null) {
+        if (state.value == null && restored.value) state.value = Running(workout, workout.workout.date, usesUp = source?.takeIf { it.plannedFor != null }?.id)
     }
 
     fun startEmpty(): String = Workout(name = "", date = now(), notes = "").also { start(WorkoutWithEntries(it, emptyList())) }.id
@@ -176,7 +179,7 @@ class Training(
         )
         // Stored first: should that fail, the workout is still running.
         writing.withLock {
-            library.save(finished)
+            library.finish(finished, running.usesUp)
             state.value = null
         }
     }
@@ -202,10 +205,10 @@ class Training(
     @Serializable
     private data class Record(
         val workoutId: String, @Serializable(MillisSerializer::class) val startedAt: Instant? = null, val rest: RestTimer? = null,
-        val halfDone: Set<String> = emptySet(),
+        val halfDone: Set<String> = emptySet(), val usesUp: String? = null,
     )
 
-    private fun Running.record() = Record(workout.workout.id, startedAt, rest, halfDone)
+    private fun Running.record() = Record(workout.workout.id, startedAt, rest, halfDone, usesUp)
 
     private fun remember(record: Record?) =
         store.edit { if (record == null) remove(KEY) else putString(KEY, Json.encodeToString(record)) }
@@ -214,7 +217,7 @@ class Training(
         val record = store.getString(KEY, null)?.let { runCatching { Json.decodeFromString<Record>(it) }.getOrNull() } ?: return
         val workout = library.dao.workout(record.workoutId) ?: return
         val rest = record.rest?.takeIf { it.countsUp || !it.isOver(now()) }
-        state.value = Running(workout, record.startedAt, rest, record.halfDone)
+        state.value = Running(workout, record.startedAt, rest, record.halfDone, record.usesUp)
     }
 
     private companion object {

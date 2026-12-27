@@ -2,8 +2,9 @@
 
 The native Android version, in Kotlin with Jetpack Compose and Room. It is
 being built step by step. So far it logs workouts with ratings, supersets, a
-rest timer and what was done the last time, and it imports iPhone backups.
-Templates, an exercise's history and the export come next.
+rest timer and what was done the last time, keeps templates and planned
+workouts, shows an exercise's history with its records, and imports and
+exports the iPhone app's backups. The graphs and the sync come later.
 
 ## Build
 
@@ -41,8 +42,13 @@ change, and takes it up again after the app was killed. A rest needs no
 running app either: the system counts the notification down, and an exact
 alarm announces the end.
 
+Templates and planned workouts are workouts with `isTemplate`. `TemplateShelf`
+says in which order they stand and what each move changes, and when a planned
+workout has had its time (`export/planned-expiry.json`).
+
 `CoverageBackupTest` imports the iOS app's coverage backup and compares the
-export with the one the iOS app writes (`export/coverage-backup.json`). When
+export with the one the iOS app writes (`export/coverage-backup.json`);
+`RecordsTest` does the same for the records (`export/coverage-expected.json`). When
 the backup format changes, both apps have to change.
 
 ## Different from the iPhone app
@@ -52,7 +58,10 @@ the backup format changes, both apps have to change.
 - An import adds to what is there; it cannot replace the workouts.
 - Merging an exercise into another uses the suggested fields, without a way to
   change them.
-- Templates are imported but not shown yet, and the export has no button yet.
+- Templates are moved with their menu, not dragged.
+- An exercise's history has no graph yet, and does not work out what one side
+  lifted of a weight shared by both.
+- No backup is made or read while a workout is being trained.
 - Weights are shown in kg.
 - Left and right are always one list, sets cannot be dragged into another
   order, and every workout has ticks.

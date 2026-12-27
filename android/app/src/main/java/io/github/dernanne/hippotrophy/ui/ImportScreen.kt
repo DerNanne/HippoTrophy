@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -56,7 +57,7 @@ fun ImportScreen(library: Library, onClose: () -> Unit, model: ImportModel = vie
         val modifier = Modifier.fillMaxSize().padding(padding)
         when (val current = state) {
             ImportModel.State.Pick -> Message(
-                modifier, "Pick a backup you exported in HippoTrophy on your iPhone, with or without photos. What is here already stays as it is.",
+                modifier, "Pick a backup exported from HippoTrophy, on an iPhone or on Android, with or without photos. What is here already stays as it is.",
                 "Choose File", ::pick,
             )
             ImportModel.State.Working -> Column(modifier, Arrangement.Center, Alignment.CenterHorizontally) {
@@ -73,7 +74,7 @@ fun ImportScreen(library: Library, onClose: () -> Unit, model: ImportModel = vie
 }
 
 @Composable
-private fun Message(modifier: Modifier, text: String, action: String, onAction: () -> Unit) {
+fun Message(modifier: Modifier, text: String, action: String, onAction: () -> Unit) {
     Column(modifier.padding(24.dp), Arrangement.spacedBy(24.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
         Text(text)
         Button(onAction) { Text(action) }
@@ -119,13 +120,13 @@ private fun Options(modifier: Modifier, state: ImportModel.State.Ready, model: I
 private fun newAndKnown(new: Int, known: Int): String = if (known == 0) "$new" else "$new new, $known already here"
 
 @Composable
-private fun Part(title: String, detail: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+fun Part(title: String, detail: String, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().toggleable(checked, role = Role.Checkbox, onValueChange = onChange).padding(vertical = 8.dp),
+        Modifier.fillMaxWidth().toggleable(checked, enabled, role = Role.Checkbox, onValueChange = onChange).padding(vertical = 8.dp),
         Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
     ) {
-        Checkbox(checked, onCheckedChange = null)
-        Text(title, Modifier.weight(1f))
+        Checkbox(checked, onCheckedChange = null, enabled = enabled)
+        Text(title, Modifier.weight(1f), color = if (enabled) Color.Unspecified else MaterialTheme.colorScheme.outline)
         Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

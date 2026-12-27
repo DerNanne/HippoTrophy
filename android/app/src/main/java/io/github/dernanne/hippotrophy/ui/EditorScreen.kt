@@ -27,8 +27,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -42,7 +40,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -75,6 +72,7 @@ import io.github.dernanne.hippotrophy.model.WorkoutWithEntries
 import io.github.dernanne.hippotrophy.rest.RestNotifications
 import io.github.dernanne.hippotrophy.training.Guide
 import io.github.dernanne.hippotrophy.training.OpenSets
+import io.github.dernanne.hippotrophy.training.PlannedDay
 import io.github.dernanne.hippotrophy.training.RestSettings
 import io.github.dernanne.hippotrophy.training.addingSet
 import io.github.dernanne.hippotrophy.training.canJoinSuperset
@@ -84,18 +82,19 @@ import io.github.dernanne.hippotrophy.training.deletingSet
 import io.github.dernanne.hippotrophy.training.firstSide
 import io.github.dernanne.hippotrophy.training.groups
 import io.github.dernanne.hippotrophy.training.identity
+import io.github.dernanne.hippotrophy.training.kindName
 import io.github.dernanne.hippotrophy.training.lastTimeText
 import io.github.dernanne.hippotrophy.training.movingGroup
 import io.github.dernanne.hippotrophy.training.openSets
 import io.github.dernanne.hippotrophy.training.pairing
+import io.github.dernanne.hippotrophy.training.plannedDay
+import io.github.dernanne.hippotrophy.training.plannedFor
 import io.github.dernanne.hippotrophy.training.setsInOrder
 import io.github.dernanne.hippotrophy.training.setsOfGroup
 import io.github.dernanne.hippotrophy.training.withEntry
 import io.github.dernanne.hippotrophy.training.withSet
-import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.ZoneOffset
 import kotlinx.coroutines.launch
 
 /** A line of the editor's list. Its key is how the list finds it again. */
@@ -123,7 +122,10 @@ private fun WorkoutWithEntries.lines(): List<Line> = buildList {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun EditorScreen(services: Services, id: String, onClose: () -> Unit, model: EditorModel = viewModel(key = id) { EditorModel(services, id) }) {
+fun EditorScreen(
+    services: Services, source: EditorSource, onClose: () -> Unit, onShowHistory: (Entry, excluding: String) -> Unit,
+    model: EditorModel = viewModel(key = source.toString()) { EditorModel(services, source) },
+) {
     val content by model.content.collectAsStateWithLifecycle()
     val isClosed by model.isClosed.collectAsStateWithLifecycle()
     val exercises by model.exercises.collectAsStateWithLifecycle()
@@ -143,6 +145,7 @@ fun EditorScreen(services: Services, id: String, onClose: () -> Unit, model: Edi
         }
         return
     }
+    val kind = shown.workout.workout.kindName
     fun leave() = if (shown.hasChanges) asked = Asked.LoseChanges else onClose()
     BackHandler(shown.hasChanges) { leave() }
     val rest = running?.rest?.takeIf { shown.isTraining }
@@ -154,7 +157,7 @@ fun EditorScreen(services: Services, id: String, onClose: () -> Unit, model: Edi
             TopAppBar(
                 title = {
                     val startedAt = running?.startedAt?.takeIf { shown.isTraining }
-                    Text(startedAt?.let { clockText(it, currentTime()) } ?: if (shown.isTraining) "Workout" else "Edit Workout")
+                    Text(startedAt?.let { clockText(it, currentTime()) } ?: if (shown.isTraining) kind else if (shown.isNew) "New $kind" else "Edit $kind", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 },
                 navigationIcon = { BackButton(::leave) },
                 actions = {
@@ -163,14 +166,14 @@ fun EditorScreen(services: Services, id: String, onClose: () -> Unit, model: Edi
                         Button({ if (shown.workout.openSets.isEmpty()) model.finish(OpenSets.Keep) else asked = Asked.OpenSets }) { Text("Finish") }
                         DiscardMenu { asked = Asked.Discard }
                     } else {
-                        TextButton(model::save, enabled = shown.hasChanges) { Text("Save") }
+                        TextButton(model::save, enabled = shown.isNew || shown.hasChanges) { Text("Save") }
                     }
                 },
             )
         },
         bottomBar = { if (rest != null) RestBar(rest, services.training, Modifier.navigationBarsPadding().padding(12.dp, 4.dp)) },
     ) { padding ->
-        EditorList(services, model, shown, exercises, list, running?.halfDone.orEmpty(), padding, onAddExercise = { isPicking = true })
+        EditorList(services, model, shown, exercises, list, running?.halfDone.orEmpty(), padding, onAddExercise = { isPicking = true }, onShowHistory = { onShowHistory(it, shown.workout.workout.id) })
     }
 
     when (asked) {
@@ -189,7 +192,7 @@ fun EditorScreen(services: Services, id: String, onClose: () -> Unit, model: Edi
                 model.discard()
             }
         }
-        Asked.LoseChanges -> Question("Discard Changes?", "What you changed in this workout is lost.", "Discard", onDismiss = { asked = null }, onConfirm = onClose)
+        Asked.LoseChanges -> Question("Discard Changes?", "What you changed in this ${kind.lowercase()} is lost.", "Discard", onDismiss = { asked = null }, onConfirm = onClose)
     }
 }
 
@@ -199,6 +202,7 @@ private enum class Asked { OpenSets, Discard, LoseChanges }
 private fun EditorList(
     services: Services, model: EditorModel, shown: EditorModel.Content, exercises: List<Exercise>,
     list: LazyListState, halfDone: Set<String>, padding: PaddingValues, onAddExercise: () -> Unit,
+    onShowHistory: (Entry) -> Unit,
 ) {
     val workout = shown.workout
     val settings by services.settings.editor.collectAsStateWithLifecycle()
@@ -266,7 +270,8 @@ private fun EditorList(
                                 lastTime = if (settings.showLastTime) history.last(line.entry.identity)?.lastTimeText(LocalDate.now()) else null,
                             ) { openEntry = line.entry.id }
                             is Line.Set -> SetRow(
-                                line.entry, line.set, line.label, byId[line.entry.exerciseId]?.tracksSets ?: true, line.set.id in halfDone,
+                                line.entry, line.set, line.label, byId[line.entry.exerciseId]?.tracksSets ?: true,
+                                hasTick = !workout.workout.isTemplate, line.set.id in halfDone,
                                 target, onTargeted = { target = null },
                                 SetActions(
                                     change = { change -> model.update { it.withSet(line.set.id, change) } },
@@ -290,12 +295,13 @@ private fun EditorList(
         ExerciseSheet(
             entry, byId[entry.exerciseId], machines,
             partners = if (entry.canJoinSuperset()) workout.sortedEntries.filter { it.id != entry.id && it.canJoinSuperset() } else emptyList(),
-            settings.rest,
+            settings.rest, workout.workout.isTemplate,
             EntryActions(
                 change = { change -> model.update { it.withEntry(entry.id, change) } },
                 setRest = { model.setRest(entry.exerciseId, it) },
                 move = { by -> model.update { it.movingGroup(entry.id, by) } },
                 pairWith = { partner -> model.update { it.pairing(entry.id, partner.id, byId) } },
+                showHistory = { onShowHistory(entry) },
                 delete = { model.update { it.deletingEntry(entry.id) } },
             ),
             onClose = { openEntry = null },
@@ -338,44 +344,47 @@ private fun AddSet(group: List<Entry>, canAdd: (Entry) -> Boolean, onAdd: (Entry
 @Composable
 private fun Top(workout: WorkoutWithEntries, gyms: List<Gym>, model: EditorModel) {
     var isPickingDate by remember { mutableStateOf(false) }
+    val isTemplate = workout.workout.isTemplate
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
             workout.workout.name, { name -> model.update { it.copy(workout = it.workout.copy(name = name)) } }, Modifier.fillMaxWidth(),
-            label = { Text("Name (optional)") }, singleLine = true,
+            label = { Text(if (isTemplate) "Name" else "Name (optional)") }, singleLine = true,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton({ isPickingDate = true }) { Text(workout.workout.date.dayText()) }
+            if (isTemplate) DayChoice(workout, model) else OutlinedButton({ isPickingDate = true }) { Text(workout.workout.date.dayText()) }
             if (gyms.isNotEmpty()) {
                 Pick("Gym", listOf<Gym?>(null) + gyms.sortedBy { it.name }, gyms.find { it.id == workout.workout.gymId }, { it?.name ?: "None" }) { gym ->
                     model.update { it.copy(workout = it.workout.copy(gymId = gym?.id)) }
                 }
             }
         }
+        if (isTemplate) {
+            Text(
+                if (workout.workout.plannedFor == null) "A template: it stays, however often you train it." else "A planned workout: once you have trained it, it is gone.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         if (workout.entries.isEmpty()) {
-            Text("Add your first exercise to start logging sets.", Modifier.padding(vertical = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(if (isTemplate) "Add the exercises you want to train." else "Add your first exercise to start logging sets.", Modifier.padding(vertical = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
-    if (isPickingDate) DateDialog(workout.workout.date, { isPickingDate = false }, model::setDate)
+    if (isPickingDate) {
+        val local = workout.workout.date.atZone(ZoneId.systemDefault())
+        // Another day; the time of day stays.
+        DayDialog(local.toLocalDate(), { isPickingDate = false }, { if (it != local.toLocalDate()) model.setDate(local.with(it).toInstant()) })
+    }
 }
 
-/** Another day; the time of day stays. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** Whether a template is for one day or kept for good. */
 @Composable
-private fun DateDialog(date: Instant, onClose: () -> Unit, onPick: (Instant) -> Unit) {
-    val local = date.atZone(ZoneId.systemDefault())
-    // The picker counts in days of UTC.
-    val state = rememberDatePickerState(local.toLocalDate().atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
-    DatePickerDialog(
-        onClose,
-        confirmButton = {
-            TextButton({
-                val day = state.selectedDateMillis?.let { Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate() }
-                if (day != null && day != local.toLocalDate()) onPick(local.with(day).toInstant())
-                onClose()
-            }) { Text("Done") }
-        },
-        dismissButton = { TextButton(onClose) { Text("Cancel") } },
-    ) { DatePicker(state) }
+private fun DayChoice(workout: WorkoutWithEntries, model: EditorModel) {
+    var isPicking by remember { mutableStateOf(false) }
+    val day = workout.workout.plannedDay()
+    val today = LocalDate.now()
+    Pick("Day", listOf(false, true), day != null, { isPlanned -> if (!isPlanned) "Any Day" else day?.let { PlannedDay.label(it, today) } ?: "One Day…" }) { isPlanned ->
+        if (isPlanned) isPicking = true else model.update { it.plannedFor(null) }
+    }
+    if (isPicking) DayDialog(day ?: today, { isPicking = false }, { picked -> model.update { it.plannedFor(picked) } }, earliest = today)
 }
 
 @Composable

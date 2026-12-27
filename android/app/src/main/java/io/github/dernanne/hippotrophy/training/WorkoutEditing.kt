@@ -9,7 +9,6 @@ import io.github.dernanne.hippotrophy.model.SetSide
 import io.github.dernanne.hippotrophy.model.UnilateralMode
 import io.github.dernanne.hippotrophy.model.WorkoutWithEntries
 import io.github.dernanne.hippotrophy.model.newId
-import java.time.Instant
 
 // What logging does to a workout as a whole.
 
@@ -104,7 +103,8 @@ fun WorkoutWithEntries.adding(exercise: Exercise, scale: EffortScale, history: H
         workoutId = workout.id, orderIndex = entries.size, exerciseId = exercise.id, name = exercise.name, catalogKey = exercise.catalogKey,
         mode = mode, effortScale = scale,
         assistance = last?.assistance?.takeIf { exercise.tracksSets && exercise.offersAssistance } ?: Assistance.Unassisted,
-        startSide = if (mode == UnilateralMode.Bilateral) null else last?.startSide ?: SetSide.Left.raw,
+        // In a template nothing is said until it is prescribed.
+        startSide = if (mode == UnilateralMode.Bilateral || workout.isTemplate) null else last?.startSide ?: SetSide.Left.raw,
         machineId = history.machine(exercise.identity, workout.gymId),
     )
     val first = if (withSet || !exercise.tracksSets) entry.addingSet(entry.firstSide, exercise) else entry
@@ -113,35 +113,6 @@ fun WorkoutWithEntries.adding(exercise: Exercise, scale: EffortScale, history: H
 
 /** Where a first set goes. */
 val Entry.firstSide: SetSide get() = if (mode == UnilateralMode.PerSide) startsWith else SetSide.Both
-
-/**
- * A new workout with this one's exercises, sets and values to train again,
- * nothing of it done. An exercise's note stays behind: it says what happened
- * then. A superset gets an id of its own.
- */
-fun WorkoutWithEntries.trainingCopy(at: Instant, history: History): WorkoutWithEntries {
-    val copy = workout.copy(
-        id = newId(), date = at, durationSeconds = null, heartRate = null, energy = null, healthImport = null,
-        isTemplate = false, templateOrder = 0, plannedFor = null, deletedAt = null,
-    )
-    val supersets = entries.mapNotNull { it.supersetId }.distinct().associateWith { newId() }
-    return WorkoutWithEntries(
-        copy,
-        sortedEntries.map { entry ->
-            val last = history.last(entry.identity)?.entry?.startSide
-            val startSide = when {
-                entry.mode == UnilateralMode.Bilateral || entry.hasChosenOrder -> entry.startSide
-                // A template prescribes a side; a workout only says what happened once.
-                workout.isTemplate -> entry.startSide ?: last ?: SetSide.Left.raw
-                else -> last ?: entry.startSide ?: SetSide.Left.raw
-            }
-            entry.copy(
-                id = newId(), workoutId = copy.id, notes = "", supersetId = entry.supersetId?.let(supersets::get), startSide = startSide,
-                sets = entry.sortedSets.map { it.copy(id = newId(), done = false, doneAt = null, timing = null) },
-            )
-        },
-    )
-}
 
 /** The sets not ticked off. */
 val WorkoutWithEntries.openSets: List<LoggedSet> get() = setsInOrder.map { it.set }.filter { !it.done }

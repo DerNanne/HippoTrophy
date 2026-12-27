@@ -85,9 +85,9 @@ class SetActions(
     val next: (String) -> Unit,
 )
 
-/** One set to log. [label] says which one it is; [hasControls] is false for an exercise logged once. */
+/** One set to log. [label] says which one it is; [hasControls] is false for an exercise logged once, [hasTick] in a template. */
 @Composable
-fun SetRow(entry: Entry, set: LoggedSet, label: String, hasControls: Boolean, isHalfDone: Boolean, target: FieldTarget?, onTargeted: () -> Unit, actions: SetActions) {
+fun SetRow(entry: Entry, set: LoggedSet, label: String, hasControls: Boolean, hasTick: Boolean, isHalfDone: Boolean, target: FieldTarget?, onTargeted: () -> Unit, actions: SetActions) {
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.Top) {
         Text(label, Modifier.width(32.dp).padding(top = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -106,7 +106,7 @@ fun SetRow(entry: Entry, set: LoggedSet, label: String, hasControls: Boolean, is
             }
         }
         if (entry.effortScale != EffortScale.Off) EffortButton(entry.effortScale, set.effort) { effort -> actions.change { it.copy(effort = effort) } }
-        IconButton(actions.tick) {
+        if (hasTick) IconButton(actions.tick) {
             val (icon, text) = when {
                 set.done -> R.drawable.ic_done to "Done"
                 isHalfDone -> (if (entry.startsWith == SetSide.Right) R.drawable.ic_half_right else R.drawable.ic_half_left) to "One Side Done"

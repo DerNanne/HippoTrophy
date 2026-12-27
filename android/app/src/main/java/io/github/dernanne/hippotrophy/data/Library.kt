@@ -4,6 +4,8 @@ import androidx.room.withTransaction
 import io.github.dernanne.hippotrophy.backup.BackupExporter
 import io.github.dernanne.hippotrophy.backup.BackupImporter
 import io.github.dernanne.hippotrophy.backup.BackupPackage
+import io.github.dernanne.hippotrophy.backup.ExportContents
+import io.github.dernanne.hippotrophy.backup.ExportSelection
 import io.github.dernanne.hippotrophy.backup.ImportDecisions
 import io.github.dernanne.hippotrophy.backup.ImportPlan
 import io.github.dernanne.hippotrophy.backup.ImportSelection
@@ -17,7 +19,11 @@ import io.github.dernanne.hippotrophy.model.ExerciseSides
 import io.github.dernanne.hippotrophy.model.WorkoutWithEntries
 import io.github.dernanne.hippotrophy.model.exerciseKey
 import io.github.dernanne.hippotrophy.training.History
+import io.github.dernanne.hippotrophy.training.TemplateShelf
 import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -38,7 +44,7 @@ class Library(
         )
     }
 
-    suspend fun import(backup: BackupPackage, plan: ImportPlan, decisions: ImportDecisions, selection: ImportSelection): ImportSummary = change {
+    suspend fun import(backup: BackupPackage, plan: ImportPlan, decisions: ImportDecisions, selection: ImportSelection, at: Instant = Instant.now()): ImportSummary = change {
         val state = ImportState(dao.exercises(), dao.gyms(), dao.machines(), dao.gymMachines().toSet(), dao.photoOwners().toSet())
         val result = BackupImporter(state, plan, decisions, selection, backup.photos, arrivingPhoto).run()
         dao.putExercises(result.exercises)
@@ -50,18 +56,74 @@ class Library(
         dao.insertWorkouts(result.workouts.map { it.workout })
         dao.putEntries(result.workouts.flatMap { it.entries })
         applyCatalog()
+        // The file may bring what has had its time.
+        tidyUp(at)
         result.summary
     }
 
-    suspend fun export(at: Instant = Instant.now()): BackupPackage = change {
+    suspend fun exportable(): ExportContents = change {
+        val own = dao.exercises().filter { it.catalogKey == null }.map { it.id }.toSet()
+        val machines = dao.machines().map { it.id }.toSet()
+        val photos = dao.photoSizes()
+        val (templates, trained) = dao.workouts().map { it.workout }.partition { it.isTemplate }
+        ExportContents(
+            exercises = own.size, workouts = trained.size, measured = trained.count { it.heartRate != null || it.energy != null }, templates = templates.size,
+            exercisePhotos = photos.filter { it.ownerId in own }.map { it.bytes }, machinePhotos = photos.filter { it.ownerId in machines }.map { it.bytes },
+        )
+    }
+
+    suspend fun export(selection: ExportSelection = ExportSelection(), at: Instant = Instant.now()): BackupPackage = change {
         BackupExporter(
             dao.exercises(), dao.workouts(), dao.gyms(), dao.machines(), dao.gymMachines(),
-            dao.photoOwners().mapNotNull { dao.photo(it) },
+            if (selection.photos) dao.photoOwners().mapNotNull { dao.photo(it) } else emptyList(), selection,
         ).run(at)
     }
 
     /** Stores a workout as it is: entries it no longer has are deleted. */
-    suspend fun save(workout: WorkoutWithEntries) = change {
+    suspend fun save(workout: WorkoutWithEntries) = change { store(workout) }
+
+    /** Stores a workout that was trained. The planned workout it came from goes for good. */
+    suspend fun finish(workout: WorkoutWithEntries, usesUp: String?) = change {
+        store(workout)
+        // Unless it was made a template kept for good in the meantime.
+        val planned = dao.templates().find { it.id == usesUp && it.plannedFor != null } ?: return@change
+        dao.putWorkouts(shelf().closingUp(setOf(planned.id)))
+        dao.deleteWorkout(planned.id)
+    }
+
+    // Templates
+
+    private suspend fun shelf() = TemplateShelf(dao.templates())
+
+    /** A new template, first on the shelf or right behind [after]. */
+    suspend fun addTemplate(template: WorkoutWithEntries, after: String? = null) = change {
+        store(template)
+        dao.putWorkouts(shelf().let { if (after == null) it.placingFirst(template.workout) else it.placing(template.workout, after) })
+    }
+
+    suspend fun renameTemplate(id: String, name: String) = change {
+        dao.templates().find { it.id == id }?.let { dao.putWorkout(it.copy(name = name)) }
+        Unit
+    }
+
+    suspend fun moveTemplate(id: String, by: Int) = change { dao.putWorkouts(shelf().moving(id, by)) }
+
+    /** Into Recently Deleted. */
+    suspend fun deleteTemplate(id: String, at: Instant = Instant.now()) = change { dao.putWorkouts(shelf().deleting(id, at.truncatedTo(ChronoUnit.MILLIS))) }
+
+    suspend fun restoreTemplate(id: String) = change { dao.putWorkouts(shelf().restoring(id, LocalDate.now())) }
+
+    suspend fun deleteForGood(ids: List<String>) = change { ids.forEach { dao.deleteWorkout(it) } }
+
+    suspend fun tidyUpTemplates(at: Instant = Instant.now()) = change { tidyUp(at) }
+
+    private suspend fun tidyUp(at: Instant) {
+        val result = shelf().tidyUp(at.atZone(ZoneId.systemDefault()).toLocalDate())
+        dao.putWorkouts(result.changed)
+        result.gone.forEach { dao.deleteWorkout(it) }
+    }
+
+    private suspend fun store(workout: WorkoutWithEntries) {
         dao.putWorkout(workout.workout)
         val kept = workout.entries.map { it.id }.toSet()
         dao.entryIds(workout.workout.id).filter { it !in kept }.forEach { dao.deleteEntry(it) }

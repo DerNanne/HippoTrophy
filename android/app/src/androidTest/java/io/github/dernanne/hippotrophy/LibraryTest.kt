@@ -37,9 +37,9 @@ class LibraryTest {
         val backup = BackupPackage(expected, photos)
         library.syncCatalog()
 
-        val summary = library.import(backup, library.plan(backup), ImportDecisions(), ImportSelection())
+        val summary = library.import(backup, library.plan(backup), ImportDecisions(), ImportSelection(), at = expected.exportedAt)
         assertEquals(0, summary.photosMissing)
-        val exported = library.export(expected.exportedAt)
+        val exported = library.export(at = expected.exportedAt)
         assertEquals(expected.workouts, exported.file.workouts)
         assertEquals(expected.templates, exported.file.templates)
         assertEquals(expected.gyms, exported.file.gyms)
@@ -48,7 +48,7 @@ class LibraryTest {
 
         // Once more brings nothing new.
         val before = library.dao.exercises()
-        val again = library.import(backup, library.plan(backup), ImportDecisions(), ImportSelection())
+        val again = library.import(backup, library.plan(backup), ImportDecisions(), ImportSelection(), at = expected.exportedAt)
         assertEquals(0, again.workoutsAdded + again.templatesAdded + again.gymsAdded + again.machinesAdded + again.photosAdded)
         assertEquals(before, library.dao.exercises())
         assertTrue(library.dao.workouts().size == expected.workouts!!.size + expected.templates!!.size)
