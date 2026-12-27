@@ -1,0 +1,126 @@
+package io.github.dernanne.hippotrophy.data
+
+import androidx.room.Dao
+import androidx.room.Database
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.RoomDatabase
+import androidx.room.Transaction
+import androidx.room.TypeConverter
+import androidx.room.TypeConverters
+import androidx.room.Upsert
+import io.github.dernanne.hippotrophy.model.BurnedEnergy
+import io.github.dernanne.hippotrophy.model.Entry
+import io.github.dernanne.hippotrophy.model.Exercise
+import io.github.dernanne.hippotrophy.model.Field
+import io.github.dernanne.hippotrophy.model.Gym
+import io.github.dernanne.hippotrophy.model.GymMachine
+import io.github.dernanne.hippotrophy.model.HealthImport
+import io.github.dernanne.hippotrophy.model.HeartRate
+import io.github.dernanne.hippotrophy.model.LoggedSet
+import io.github.dernanne.hippotrophy.model.Machine
+import io.github.dernanne.hippotrophy.model.Photo
+import io.github.dernanne.hippotrophy.model.Workout
+import io.github.dernanne.hippotrophy.model.WorkoutWithEntries
+import java.time.Instant
+import kotlinx.coroutines.flow.Flow
+import kotlinx.serialization.json.Json
+
+class Converters {
+    // A key added later has a default, so that older rows still read.
+    private val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
+
+    @TypeConverter fun fromInstant(value: Instant?): Long? = value?.toEpochMilli()
+    @TypeConverter fun toInstant(value: Long?): Instant? = value?.let(Instant::ofEpochMilli)
+    @TypeConverter fun fromStrings(value: List<String>): String = json.encodeToString(value)
+    @TypeConverter fun toStrings(value: String): List<String> = json.decodeFromString(value)
+    @TypeConverter fun fromFields(value: List<Field>): String = json.encodeToString(value)
+    @TypeConverter fun toFields(value: String): List<Field> = json.decodeFromString(value)
+    @TypeConverter fun fromSets(value: List<LoggedSet>): String = json.encodeToString(value)
+    @TypeConverter fun toSets(value: String): List<LoggedSet> = json.decodeFromString(value)
+    @TypeConverter fun fromHeartRate(value: HeartRate?): String? = value?.let { json.encodeToString(it) }
+    @TypeConverter fun toHeartRate(value: String?): HeartRate? = value?.let { json.decodeFromString(it) }
+    @TypeConverter fun fromEnergy(value: BurnedEnergy?): String? = value?.let { json.encodeToString(it) }
+    @TypeConverter fun toEnergy(value: String?): BurnedEnergy? = value?.let { json.decodeFromString(it) }
+    @TypeConverter fun fromHealthImport(value: HealthImport?): String? = value?.let { json.encodeToString(it) }
+    @TypeConverter fun toHealthImport(value: String?): HealthImport? = value?.let { json.decodeFromString(it) }
+}
+
+@Database(
+    entities = [Exercise::class, Gym::class, Machine::class, GymMachine::class, Photo::class, Workout::class, Entry::class],
+    version = 1,
+)
+@TypeConverters(Converters::class)
+abstract class LibraryDatabase : RoomDatabase() {
+    abstract fun library(): LibraryDao
+}
+
+@Dao
+interface LibraryDao {
+    @Query("SELECT * FROM Exercise ORDER BY orderIndex")
+    fun watchExercises(): Flow<List<Exercise>>
+
+    @Transaction
+    @Query("SELECT * FROM Workout WHERE NOT isTemplate ORDER BY date DESC")
+    fun watchWorkouts(): Flow<List<WorkoutWithEntries>>
+
+    @Transaction
+    @Query("SELECT * FROM Workout WHERE id = :id")
+    fun watchWorkout(id: String): Flow<WorkoutWithEntries?>
+
+    @Query("SELECT * FROM Gym")
+    fun watchGyms(): Flow<List<Gym>>
+
+    @Query("SELECT * FROM Machine")
+    fun watchMachines(): Flow<List<Machine>>
+
+    @Query("SELECT * FROM Exercise ORDER BY orderIndex")
+    suspend fun exercises(): List<Exercise>
+
+    @Transaction
+    @Query("SELECT * FROM Workout")
+    suspend fun workouts(): List<WorkoutWithEntries>
+
+    @Query("SELECT id FROM Workout WHERE isTemplate = :templates")
+    suspend fun workoutIds(templates: Boolean): List<String>
+
+    @Query("SELECT * FROM Entry")
+    suspend fun entries(): List<Entry>
+
+    @Query("SELECT * FROM Gym")
+    suspend fun gyms(): List<Gym>
+
+    @Query("SELECT * FROM Machine")
+    suspend fun machines(): List<Machine>
+
+    @Query("SELECT * FROM GymMachine")
+    suspend fun gymMachines(): List<GymMachine>
+
+    @Query("SELECT ownerId FROM Photo")
+    suspend fun photoOwners(): List<String>
+
+    @Query("SELECT * FROM Photo WHERE ownerId = :ownerId")
+    suspend fun photo(ownerId: String): Photo?
+
+    @Upsert suspend fun putExercises(exercises: List<Exercise>)
+    @Upsert suspend fun putGyms(gyms: List<Gym>)
+    @Upsert suspend fun putMachines(machines: List<Machine>)
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun putGymMachines(gymMachines: List<GymMachine>)
+    @Upsert suspend fun putPhotos(photos: List<Photo>)
+    @Insert suspend fun insertWorkouts(workouts: List<Workout>)
+    @Upsert suspend fun putEntries(entries: List<Entry>)
+
+    @Query("UPDATE Workout SET templateOrder = templateOrder + :by WHERE isTemplate")
+    suspend fun shiftTemplates(by: Int)
+
+    // One by one: SQLite takes only so many parameters.
+    @Query("DELETE FROM Exercise WHERE id = :id")
+    suspend fun deleteExercise(id: String)
+
+    @Query("DELETE FROM Entry WHERE id = :id")
+    suspend fun deleteEntry(id: String)
+
+    @Query("DELETE FROM Photo WHERE ownerId = :ownerId")
+    suspend fun deletePhoto(ownerId: String)
+}
