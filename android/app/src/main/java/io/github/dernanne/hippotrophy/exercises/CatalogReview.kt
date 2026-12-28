@@ -1,5 +1,6 @@
 package io.github.dernanne.hippotrophy.exercises
 
+import io.github.dernanne.hippotrophy.backup.listText
 import io.github.dernanne.hippotrophy.backup.record
 import io.github.dernanne.hippotrophy.model.Exercise
 import io.github.dernanne.hippotrophy.model.exerciseKey
@@ -27,6 +28,12 @@ object CatalogMove {
             if (free == null) mapping else mapping.with(field.key, free)
         }
     }
+
+    /** Which values stand under another title afterwards, as nobody has said yet that they are the same; null for none. */
+    fun retitled(own: Exercise, target: Exercise, mapping: FieldMapping): String? = own.fields.mapNotNull { field ->
+        val there = target.fields.find { it.key == mapping.destinations[field.key] }?.takeIf { it.shape != field.shape } ?: return@mapNotNull null
+        "\"${field.label}\" becomes \"${there.label}\""
+    }.ifEmpty { null }?.let { listText(it) + "." }
 
     /** All it can move to: those that share more words of the name first. */
     fun targets(own: Exercise, exercises: List<Exercise>): List<Exercise> {

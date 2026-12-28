@@ -29,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import io.github.dernanne.hippotrophy.backup.countText
 import io.github.dernanne.hippotrophy.model.Assistance
@@ -180,10 +181,11 @@ private val UnilateralMode.longTitle: String
     }
 
 @Composable
-fun Question(title: String, text: String, confirm: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+fun Question(title: String, text: String, confirm: String, onDismiss: () -> Unit, losesData: Boolean = false, onConfirm: () -> Unit) {
     AlertDialog(
-        onDismiss, title = { Text(title) }, text = { Text(text) },
-        confirmButton = { TextButton(onConfirm) { Text(confirm) } },
+        // It may have a lot to say.
+        onDismiss, title = { Text(title) }, text = { Text(text, Modifier.verticalScroll(rememberScrollState())) },
+        confirmButton = { TextButton(onConfirm) { Text(confirm, color = if (losesData) MaterialTheme.colorScheme.error else Color.Unspecified) } },
         dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
     )
 }
@@ -200,10 +202,15 @@ private fun <T> Choices(title: String, choices: List<T>, selected: T, name: (T) 
 
 /** A button with its value, which opens the others. */
 @Composable
-fun <T> Pick(title: String, choices: List<T>, selected: T, name: (T) -> String, onPick: (T) -> Unit) {
+fun <T> Pick(title: String, choices: List<T>, selected: T, name: (T) -> String, onPick: (T) -> Unit) =
+    PickFrom(choices, name, onPick) { open -> OutlinedButton(open) { Text("$title: ${name(selected)}") } }
+
+/** Whatever [button] is, with a menu of choices. */
+@Composable
+fun <T> PickFrom(choices: List<T>, name: (T) -> String, onPick: (T) -> Unit, button: @Composable (open: () -> Unit) -> Unit) {
     var isOpen by remember { mutableStateOf(false) }
     Box {
-        OutlinedButton({ isOpen = true }) { Text("$title: ${name(selected)}") }
+        button { isOpen = true }
         DropdownMenu(isOpen, { isOpen = false }) {
             choices.forEach { choice ->
                 DropdownMenuItem({ Text(name(choice)) }, {

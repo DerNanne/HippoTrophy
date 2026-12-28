@@ -95,6 +95,10 @@ object ExerciseNaming {
         return "${countText(count, "workout")} logged this exercise as \"${exercise.name}\". $follows, so its history stays where you can find it."
     }
 
+    /** What happens to them when it is merged into another. */
+    fun movedNote(trained: Int): String =
+        if (trained == 1) "The 1 workout logged with it moves over and keeps every value." else "The $trained workouts logged with it move over and keep every value."
+
     /** What happens to the workouts when an exercise is deleted: nothing. */
     fun deletionNote(trained: Int): String = "It leaves your list. " + when (trained) {
         0 -> "It was never logged."

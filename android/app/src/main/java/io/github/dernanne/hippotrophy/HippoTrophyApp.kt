@@ -24,8 +24,8 @@ class HippoTrophyApp : Application() {
 
     val services: Services by lazy {
         val catalog = Catalog.read(assets.open("Catalog.json").bufferedReader().use { it.readText() })
-        val library = Library(Room.databaseBuilder(this, LibraryDatabase::class.java, "library.db").build(), catalog, PhotoFile::arriving)
         val settings = Settings(getSharedPreferences("settings", MODE_PRIVATE))
+        val library = Library(Room.databaseBuilder(this, LibraryDatabase::class.java, "library.db").build(), catalog, PhotoFile::arriving, settings::keepOwn)
         Services(library, settings, Training(library, settings, getSharedPreferences("training", MODE_PRIVATE), RestNotifications(this), scope))
     }
 

@@ -11,6 +11,10 @@ import io.github.dernanne.hippotrophy.backup.ImportDecisions
 import io.github.dernanne.hippotrophy.backup.ImportPlan
 import io.github.dernanne.hippotrophy.backup.ImportSelection
 import io.github.dernanne.hippotrophy.data.Library
+import io.github.dernanne.hippotrophy.exercises.FieldMapping
+import io.github.dernanne.hippotrophy.exercises.FieldMerge
+import io.github.dernanne.hippotrophy.exercises.mergedFields
+import io.github.dernanne.hippotrophy.model.Exercise
 import java.io.IOException
 import java.io.InputStream
 import kotlinx.coroutines.CancellationException
@@ -42,8 +46,17 @@ class ImportModel(private val library: Library) : ViewModel() {
             /** Why a name given to an exercise of the file cannot be taken. */
             fun refusal(item: ImportPlan.Item): String? = decisions.renames[item.id]?.let { plan.refusal(it, item, decisions) }
 
+            /** Where the fields go of one that is merged into [target]. */
+            fun mapping(item: ImportPlan.Item, target: Exercise): FieldMapping = decisions.mappings[item.id] ?: FieldMapping.suggested(item.record.fields, target.fields)
+
+            /** Why that does not hold up; null where it does, or where nothing is merged. */
+            fun mappingProblem(item: ImportPlan.Item): String? {
+                val target = (item.outcome as? ImportPlan.Outcome.Merge)?.local?.takeIf { item.id !in decisions.renames } ?: return null
+                return (mergedFields(item.record.fields, target.fields, mapping(item, target)) as? FieldMerge.Problem)?.text
+            }
+
             val canImport: Boolean
-                get() = !selection.isEmpty && openQuestionCount == 0 && plan.openItems(selection).all { refusal(it) == null }
+                get() = !selection.isEmpty && openQuestionCount == 0 && plan.openItems(selection).all { refusal(it) == null && mappingProblem(it) == null }
         }
 
         /** [failed] is worth another try; otherwise the import is through. */

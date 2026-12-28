@@ -20,6 +20,9 @@ class ImportSummary {
 
     /** Photos the file names that were not there or were no pictures. */
     var photosMissing = 0
+
+    /** The user's own exercises here that could be the catalog's, and were kept because the user said so: by their ids. */
+    val keptAsOwn = mutableSetOf<String>()
     val unknownMuscles = LinkedHashSet<String>()
 
     val message: String

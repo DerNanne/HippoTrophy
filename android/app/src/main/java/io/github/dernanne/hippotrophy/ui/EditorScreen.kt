@@ -138,8 +138,7 @@ fun EditorScreen(
     val list = rememberLazyListState()
     // The list stays where it was behind the picker.
     if (isPicking) {
-        BackHandler { isPicking = false }
-        ExercisePicker(services.library, exercises, onClose = { isPicking = false }, onNew = { isPicking = false; model.addNew(it) }) {
+        ExercisePicker(services, exercises, onClose = { isPicking = false }, onNew = { isPicking = false; model.addNew(it) }) {
             isPicking = false
             model.add(it)
         }

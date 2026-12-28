@@ -24,6 +24,7 @@ import androidx.navigation.toRoute
 import io.github.dernanne.hippotrophy.R
 import io.github.dernanne.hippotrophy.Services
 import io.github.dernanne.hippotrophy.model.Entry
+import io.github.dernanne.hippotrophy.model.Exercise
 import java.time.LocalDate
 import kotlinx.serialization.Serializable
 
@@ -36,6 +37,14 @@ import kotlinx.serialization.Serializable
 /** A template to be made, as a copy of [from] for [day] when they are given. */
 @Serializable private data class NewTemplateRoute(val from: String? = null, val day: String? = null)
 @Serializable private data class HistoryRoute(val name: String, val catalogKey: String?, val excluding: String? = null)
+@Serializable private data object NewExerciseRoute
+/** One of the user's own. */
+@Serializable private data class ExerciseRoute(val id: String)
+@Serializable private data class CatalogExerciseRoute(val id: String)
+@Serializable private data class CopyExerciseRoute(val id: String)
+@Serializable private data object MergeRoute
+@Serializable private data object ReviewRoute
+@Serializable private data class ReviewExerciseRoute(val id: String)
 @Serializable private data object DeletedRoute
 @Serializable private data object ExportRoute
 
@@ -51,6 +60,7 @@ fun HippoTrophyRoot(services: Services) {
     val navigation = rememberNavController()
     val current by navigation.currentBackStackEntryAsState()
     fun showHistory(entry: Entry, excluding: String) = navigation.navigate(HistoryRoute(entry.name, entry.catalogKey, excluding))
+    fun showHistory(exercise: Exercise) = navigation.navigate(HistoryRoute(exercise.name, exercise.catalogKey))
     // Closed only while it is on top: the end of a workout may say so twice.
     fun close(entry: NavBackStackEntry) { if (navigation.currentBackStackEntry == entry) navigation.popBackStack() }
     val selected = Tab.entries.find { tab -> current?.destination?.route == tab.route::class.qualifiedName }
@@ -109,7 +119,25 @@ fun HippoTrophyRoot(services: Services) {
             }
             composable<DeletedRoute> { RecentlyDeletedScreen(library, onBack = navigation::popBackStack) }
             composable<SettingsRoute> { SettingsScreen(services.settings, onBack = navigation::popBackStack) }
-            composable<ExercisesRoute> { ExercisesScreen(library) { navigation.navigate(HistoryRoute(it.name, it.catalogKey)) } }
+            composable<ExercisesRoute> {
+                ExercisesScreen(
+                    services, onOpen = { navigation.navigate(if (it.catalogKey == null) ExerciseRoute(it.id) else CatalogExerciseRoute(it.id)) }, onShowHistory = ::showHistory,
+                    onNew = { navigation.navigate(NewExerciseRoute) }, onReview = { navigation.navigate(ReviewRoute) }, onMerge = { navigation.navigate(MergeRoute) },
+                )
+            }
+            composable<NewExerciseRoute> { entry -> ExerciseEditorScreen(services, ExerciseSource.New, onClose = { close(entry) }) }
+            composable<ExerciseRoute> { entry -> ExerciseEditorScreen(services, ExerciseSource.Stored(entry.toRoute<ExerciseRoute>().id), onClose = { close(entry) }) }
+            composable<CatalogExerciseRoute> { entry ->
+                val id = entry.toRoute<CatalogExerciseRoute>().id
+                CatalogExerciseScreen(library, id, ::showHistory, onCopy = { navigation.navigate(CopyExerciseRoute(id)) }, onBack = { close(entry) })
+            }
+            composable<CopyExerciseRoute> { entry ->
+                // A copy made is in the list, not in the catalog's page.
+                ExerciseEditorScreen(services, ExerciseSource.Copy(entry.toRoute<CopyExerciseRoute>().id), onClose = { close(entry) }, onSaved = { navigation.popBackStack<ExercisesRoute>(inclusive = false) })
+            }
+            composable<MergeRoute> { entry -> MergeExercisesScreen(services, onClose = { close(entry) }) }
+            composable<ReviewRoute> { entry -> ReviewScreen(services, onOpen = { navigation.navigate(ReviewExerciseRoute(it.id)) }, onBack = { close(entry) }) }
+            composable<ReviewExerciseRoute> { entry -> ReviewExerciseScreen(services, entry.toRoute<ReviewExerciseRoute>().id, onClose = { close(entry) }) }
             composable<ExportRoute> { ExportScreen(library, onClose = navigation::popBackStack) }
             composable<ImportRoute> { ImportScreen(library, onClose = navigation::popBackStack) }
         }

@@ -12,6 +12,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,11 +23,13 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -85,7 +88,7 @@ class Training(
         scope.launch {
             restore()
             restored.value = true
-            launch { state.map { it?.workout }.distinctUntilChanged().collect { if (it != null) save(it) } }
+            launch { state.map { it?.workout }.distinctUntilChanged().collect { if (it != null) save(it.workout.id) } }
             launch { state.map { it?.rest }.distinctUntilChanged().collectLatest(::waitForEnd) }
             state.map { it?.record() }.distinctUntilChanged().collect(::remember)
         }
@@ -196,8 +199,26 @@ class Training(
         state.value = change(state.value ?: return)
     }
 
-    private suspend fun save(workout: WorkoutWithEntries) = writing.withLock {
-        if (state.value?.workout?.workout?.id == workout.workout.id) library.save(workout)
+    /** As it is once it is its turn. */
+    private suspend fun save(id: String) = writing.withLock {
+        state.value?.workout?.takeIf { it.workout.id == id }?.let { library.save(it) }
+    }
+
+    /**
+     * Runs a [change] that reaches into every workout, the running one included:
+     * stored before it, and taken up again as it is after. Once begun it is not
+     * given up when a screen closes: the workout in memory would be the old one.
+     */
+    suspend fun <T> reaching(change: suspend () -> T): T {
+        restored.first { it }
+        return withContext(NonCancellable) {
+            writing.withLock {
+                state.value?.let { library.save(it.workout) }
+                val result = change()
+                state.value?.let { running -> library.dao.workout(running.workout.workout.id) }?.let { stored -> set { it.copy(workout = stored) } }
+                result
+            }
+        }
     }
 
     // Across launches

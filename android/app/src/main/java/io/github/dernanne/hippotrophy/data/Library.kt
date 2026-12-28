@@ -13,10 +13,16 @@ import io.github.dernanne.hippotrophy.backup.ImportState
 import io.github.dernanne.hippotrophy.backup.ImportSummary
 import io.github.dernanne.hippotrophy.catalog.Catalog
 import io.github.dernanne.hippotrophy.catalog.CatalogSync
+import io.github.dernanne.hippotrophy.exercises.ExerciseDraft
+import io.github.dernanne.hippotrophy.exercises.ExerciseNaming
 import io.github.dernanne.hippotrophy.exercises.ExtraValues
+import io.github.dernanne.hippotrophy.exercises.FieldMapping
+import io.github.dernanne.hippotrophy.exercises.following
+import io.github.dernanne.hippotrophy.exercises.merged
 import io.github.dernanne.hippotrophy.model.Exercise
 import io.github.dernanne.hippotrophy.model.ExerciseCategory
 import io.github.dernanne.hippotrophy.model.ExerciseSides
+import io.github.dernanne.hippotrophy.model.Photo
 import io.github.dernanne.hippotrophy.model.WorkoutWithEntries
 import io.github.dernanne.hippotrophy.model.exerciseKey
 import io.github.dernanne.hippotrophy.training.History
@@ -33,10 +39,12 @@ class Library(
     private val database: LibraryDatabase,
     private val catalog: Catalog,
     private val arrivingPhoto: (ByteArray) -> ByteArray?,
+    /** Told of exercises that are the user's own for good, so that the review does not ask about them. */
+    private val onKeptOwn: (Set<String>) -> Unit = {},
 ) {
     val dao: LibraryDao = database.library()
 
-    suspend fun syncCatalog() = change { applyCatalog() }
+    suspend fun syncCatalog() = onKeptOwn(change { applyCatalog() })
 
     /** Gives every value in a workout or template a field of its exercise — see [ExtraValues]. */
     suspend fun settleExtraValues() = change { applyExtraValues() }
@@ -48,7 +56,15 @@ class Library(
         )
     }
 
-    suspend fun import(backup: BackupPackage, plan: ImportPlan, decisions: ImportDecisions, selection: ImportSelection, at: Instant = Instant.now()): ImportSummary = change {
+    suspend fun import(backup: BackupPackage, plan: ImportPlan, decisions: ImportDecisions, selection: ImportSelection, at: Instant = Instant.now()): ImportSummary {
+        val (summary, made) = change { bring(backup, plan, decisions, selection, at) }
+        // Only once it is stored.
+        onKeptOwn(summary.keptAsOwn + made)
+        return summary
+    }
+
+    /** And the exercises that the catalog made of the user's own. */
+    private suspend fun bring(backup: BackupPackage, plan: ImportPlan, decisions: ImportDecisions, selection: ImportSelection, at: Instant): Pair<ImportSummary, Set<String>> {
         val state = ImportState(dao.exercises(), dao.gyms(), dao.machines(), dao.gymMachines().toSet(), dao.photoOwners().toSet())
         val result = BackupImporter(state, catalog.byKey.keys, plan, decisions, selection, backup.photos, arrivingPhoto).run()
         dao.putExercises(result.exercises)
@@ -59,11 +75,11 @@ class Library(
         if (result.templateShift > 0) dao.shiftTemplates(result.templateShift)
         dao.insertWorkouts(result.workouts.map { it.workout })
         dao.putEntries(result.workouts.flatMap { it.entries })
-        applyCatalog()
+        val made = applyCatalog()
         applyExtraValues()
         // The file may bring what has had its time.
         tidyUp(at)
-        result.summary
+        return result.summary to made
     }
 
     suspend fun exportable(): ExportContents = change {
@@ -150,9 +166,58 @@ class Library(
         ).also { dao.putExercises(listOf(it)) }
     }
 
-    private suspend fun applyCatalog() {
+    /** The workouts and templates an exercise is in. */
+    suspend fun logged(exerciseId: String): List<WorkoutWithEntries> =
+        withContext(Dispatchers.Default) { dao.workouts().filter { workout -> workout.entries.any { it.exerciseId == exerciseId } } }
+
+    /**
+     * Stores an exercise of the user's own as the editor has it, with everything
+     * logged with it: the one with [id], or a new one. Null when another has the
+     * name, and nothing is changed then.
+     */
+    suspend fun saveExercise(draft: ExerciseDraft, id: String?): Exercise? = change {
+        val exercises = dao.exercises()
+        val before = exercises.find { it.id == id && it.catalogKey == null }
+        if (!draft.canSave || !ExerciseNaming.isFree(draft.name, exercises, except = before?.id) || (id != null && before == null)) return@change null
+        val after = if (before == null) draft.created((exercises.maxOfOrNull { it.orderIndex } ?: -1) + 1) else draft.applied(before)
+        dao.putExercises(listOf(after))
+        if (before != null) putChanged(dao.workouts()) { it.following(before, after) }
+        after
+    }
+
+    private suspend fun putChanged(workouts: List<WorkoutWithEntries>, change: (WorkoutWithEntries) -> WorkoutWithEntries) =
+        dao.putEntries(workouts.flatMap { change(it).entries - it.entries.toSet() })
+
+    /** Takes an exercise of the user's own off the list. What was logged with it stays as it is. */
+    suspend fun deleteExercise(id: String) = change {
+        if (dao.exercises().none { it.id == id && it.catalogKey == null }) return@change
+        dao.deleteExercise(id)
+        dao.deletePhoto(id)
+    }
+
+    /** Merges an exercise of the user's own into another. False when [mapping] does not hold up, and nothing is changed then. */
+    suspend fun mergeExercises(source: String, into: String, mapping: FieldMapping): Boolean = change {
+        val exercises = dao.exercises().associateBy { it.id }
+        val (from, target) = (exercises[source] ?: return@change false) to (exercises[into] ?: return@change false)
+        val workouts = dao.workouts()
+        val merged = merged(from, target, mapping, workouts) ?: return@change false
+        val after = merged.workouts.associateBy { it.workout.id }
+        dao.putExercises(listOf(merged.exercise))
+        putChanged(workouts) { after.getValue(it.workout.id) }
+        // The target keeps its own picture; only one without takes this one.
+        val photo = dao.photo(source)
+        if (photo != null && merged.exercise.catalogKey == null && into !in dao.photoOwners()) {
+            dao.putPhotos(listOf(Photo(into, photo.data, photo.x, photo.y, photo.zoom)))
+        }
+        dao.deletePhoto(source)
+        dao.deleteExercise(source)
+        true
+    }
+
+    /** The exercises of the user's own that it made. */
+    private suspend fun applyCatalog(): Set<String> {
         val changes = CatalogSync(catalog, dao.exercises(), dao.entries()).run()
-        if (changes.isEmpty) return
+        if (changes.isEmpty) return emptySet()
         dao.putExercises(changes.exercises)
         dao.putEntries(changes.entries)
         changes.deletedEntryIds.forEach { dao.deleteEntry(it) }
@@ -160,6 +225,7 @@ class Library(
             dao.deleteExercise(it)
             dao.deletePhoto(it)
         }
+        return changes.madeOwn
     }
 
     private suspend fun applyExtraValues() {
