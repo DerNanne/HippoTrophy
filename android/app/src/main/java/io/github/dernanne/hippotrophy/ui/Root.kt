@@ -10,6 +10,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -26,6 +27,8 @@ import io.github.dernanne.hippotrophy.Services
 import io.github.dernanne.hippotrophy.gyms.PlaceKind
 import io.github.dernanne.hippotrophy.model.Entry
 import io.github.dernanne.hippotrophy.model.Exercise
+import io.github.dernanne.hippotrophy.server.LocalOpenEdits
+import io.github.dernanne.hippotrophy.server.LooksAfterSync
 import java.time.LocalDate
 import kotlinx.serialization.Serializable
 
@@ -63,7 +66,10 @@ private enum class Tab(val route: Any, val title: String, val icon: Int) {
 }
 
 @Composable
-fun HippoTrophyRoot(services: Services) {
+fun HippoTrophyRoot(services: Services) = CompositionLocalProvider(LocalOpenEdits provides services.sync.edits) { Screens(services) }
+
+@Composable
+private fun Screens(services: Services) {
     val library = services.library
     val running by services.training.running.collectAsStateWithLifecycle()
     val navigation = rememberNavController()
@@ -77,7 +83,9 @@ fun HippoTrophyRoot(services: Services) {
         bottomBar = {
             // Only on the tabs themselves; what they open has the whole screen.
             if (selected != null) Column {
-                NoticeCards(services.sync, running != null, onServer = { navigation.navigate(ServerRoute) }, onDetails = { navigation.navigate(ServerNoticeRoute) })
+                LooksAfterSync {
+                    NoticeCards(services.sync, running != null, onServer = { navigation.navigate(ServerRoute) }, onDetails = { navigation.navigate(ServerNoticeRoute) })
+                }
                 running?.let { RunningBanner(it) { navigation.navigate(EditorRoute(it.workout.workout.id)) } }
                 NavigationBar {
                     Tab.entries.forEach { tab ->
@@ -131,8 +139,8 @@ fun HippoTrophyRoot(services: Services) {
             composable<SettingsRoute> { entry ->
                 SettingsScreen(services.settings, services.sync.center.state, onServer = { navigation.navigate(ServerRoute) }, onBack = { close(entry) })
             }
-            composable<ServerRoute> { entry -> ServerScreen(services, onDetails = { navigation.navigate(ServerNoticeRoute) }, onBack = { close(entry) }) }
-            composable<ServerNoticeRoute> { entry -> ServerNoticeScreen(services.sync.center, onBack = { close(entry) }) }
+            composable<ServerRoute> { entry -> LooksAfterSync { ServerScreen(services, onDetails = { navigation.navigate(ServerNoticeRoute) }, onBack = { close(entry) }) } }
+            composable<ServerNoticeRoute> { entry -> LooksAfterSync { ServerNoticeScreen(services.sync.center, onBack = { close(entry) }) } }
             composable<ExercisesRoute> {
                 ExercisesScreen(
                     services, onOpen = { navigation.navigate(if (it.catalogKey == null) ExerciseRoute(it.id) else CatalogExerciseRoute(it.id)) }, onShowHistory = ::showHistory,

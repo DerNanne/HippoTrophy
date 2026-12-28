@@ -320,10 +320,12 @@ class SyncRun(
     }
 
     private suspend fun goAtTheStore(state: Fetched, choice: SyncAnchor.Choice?): Go {
+        // The switch may be turned any time: all of this goes by what it says now.
+        val withHealthData = withHealthData()
         val here = store.read()
         val server = state.document ?: SyncDocument()
         // The anchor with what changed here since, or the first one.
-        val anchor = SyncAnchor.begin(anchor, state.datasetId, state.etag, state.document, state.isUnchanged, here, withHealthData(), choice, now())?.becoming(device)
+        val anchor = SyncAnchor.begin(anchor, state.datasetId, state.etag, state.document, state.isUnchanged, here, withHealthData, choice, now())?.becoming(device)
         if (anchor == null) {
             ask(Question.WhoseData(SyncStand.of(here), SyncStand.of(server)), server)
             return Go.Ended(Outcome.NeedsChoice)
@@ -331,7 +333,7 @@ class SyncRun(
         // Before anything is kept: where the two cannot be merged, the user's
         // choice was none.
         val isSame = state.isUnchanged && !anchor.hasNews && anchor.withheld.isEmpty()
-        val plan = if (isSame) null else SyncPlan.of(anchor, server, state.etag, withHealthData())
+        val plan = if (isSame) null else SyncPlan.of(anchor, server, state.etag, withHealthData)
         // From here on it is as the user chose, or nobody asks any more,
         // wherever the run ends.
         val deletions = plan?.question
@@ -347,7 +349,7 @@ class SyncRun(
         if (deletions != null) return Go.Ended(Outcome.NeedsConfirmation(deletions))
         return sayingWhichIsTwice(plan.target) {
             val photos = photosToFetch(plan.target, plan.held, Shelf.Coming)
-            if (photos.isNotEmpty()) Go.NeedsPhotos(photos) else Go.Through(carryOut(plan, here), hasPlan = true, plan.changesStore)
+            if (photos.isNotEmpty()) Go.NeedsPhotos(photos) else Go.Through(carryOut(plan, here, withHealthData), hasPlan = true, plan.changesStore)
         }
     }
 
@@ -364,11 +366,11 @@ class SyncRun(
      *
      * The photos have to be there.
      */
-    private suspend fun carryOut(plan: SyncPlan, here: SyncDocument): SyncAnchor {
-        val next = plan.anchor(withHealthData = withHealthData())
+    private suspend fun carryOut(plan: SyncPlan, here: SyncDocument, withHealthData: Boolean): SyncAnchor {
+        val next = plan.anchor(withHealthData = withHealthData)
         isSettled = false
         isSaved = false
-        val unseen = measuredUnseen(plan, here)
+        val unseen = if (withHealthData) SyncAnchor.Versions() else measuredUnseen(plan, here)
         plan.news(next, unseen)?.let {
             keepReplaced(it.other)
             files.keep(it)
@@ -379,7 +381,7 @@ class SyncRun(
         after(Step.KeptNext)
         store.apply(plan.target, plan.held) { files.photo(it, Shelf.Coming) }
         // What the store spells its own way is no change of the user's.
-        val reads = plan.anchor(store.read(), withHealthData())
+        val reads = plan.anchor(store.read(), withHealthData)
         if (reads != next) {
             files.keepNext(reads)
             plan.news(reads, unseen)?.let(files::keep)
@@ -412,10 +414,8 @@ class SyncRun(
         before.workouts != after.workouts || before.templates != after.templates || before.exercises != after.exercises
 
     /** What was measured over the workouts a run deletes, where the sync does not look at it: nobody else has it. */
-    private fun measuredUnseen(plan: SyncPlan, here: SyncDocument): SyncAnchor.Versions {
-        if (withHealthData()) return SyncAnchor.Versions()
-        return SyncAnchor.Versions().noting((plan.held.workouts.keys - plan.target.workouts.keys).map { SyncRecord(SyncRecord.Kind.Measurements, it) }, here)
-    }
+    private fun measuredUnseen(plan: SyncPlan, here: SyncDocument): SyncAnchor.Versions =
+        SyncAnchor.Versions().noting((plan.held.workouts.keys - plan.target.workouts.keys).map { SyncRecord(SyncRecord.Kind.Measurements, it) }, here)
 
     // The files
 

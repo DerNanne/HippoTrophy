@@ -6,8 +6,12 @@ import io.github.dernanne.hippotrophy.sync.SyncServer
 import io.github.dernanne.hippotrophy.sync.SyncServer.Content
 import io.github.dernanne.hippotrophy.sync.SyncTestClock
 import io.github.dernanne.hippotrophy.sync.SyncTestDevice
+import io.github.dernanne.hippotrophy.sync.assertFails
 import io.github.dernanne.hippotrophy.sync.newSyncID
 import io.github.dernanne.hippotrophy.sync.photoHash
+import java.io.InputStream
+import java.net.HttpURLConnection
+import java.net.URL
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.cancelAndJoin
@@ -213,6 +217,22 @@ class ServerClientTest {
         val request = launch { client.fetch(null) }
         while ("GET /api/data" !in http.asked) delay(5)
         withTimeout(5.seconds) { request.cancelAndJoin() }
+    }
+
+    /** Whatever ends the thread of the line would end the app, and leave whoever asked waiting. */
+    @Test fun `what does not fit into the memory reaches whoever asked`() = runBlocking {
+        val address = (ServerAddress.parse(http.address) as ServerAddress.Parsed.Address).address
+        class Full(url: URL) : HttpURLConnection(url) {
+            override fun connect() {}
+            override fun disconnect() {}
+            override fun usingProxy() = false
+            override fun getResponseCode() = 200
+            override fun getInputStream(): InputStream = throw OutOfMemoryError("too large")
+        }
+        withTimeout(5.seconds) { assertFails<OutOfMemoryError> { ServerClient(address, open = ::Full).fetch(null) } }
+        http.close()
+        withTimeout(5.seconds) { assertFails<IllegalStateException> { ServerClient(address, isKeptFrom = { error("no answer") }).fetch(null) } }
+        Unit
     }
 
     // A whole run over it

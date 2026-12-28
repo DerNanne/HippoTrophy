@@ -134,12 +134,18 @@ to `FULL`.
 `ServerCenter` decides when a run starts and holds what the screens show. It
 syncs when the app opens or is left, when a workout ends and when a list is
 pulled down, never while a workout runs or something is being edited. A screen
-that holds a draft says so in one line, before it reads anything:
+that holds a draft says so in one line, before it reads anything, and so does
+every dialog that is not on such a screen:
 
 ```kotlin
 init { viewModelScope.launch { holdSync(services.sync.edits); … } }  // in a ViewModel
 HoldsSync(services.sync.edits)                                       // in a composable
+HoldsSync()                                                          // in a dialog
 ```
+
+`Question` and the dialogs for a name and a day have it. The server's own pages
+and cards are under `LooksAfterSync`, where a dialog holds nothing: its answer
+asks for a run.
 
 A screen that shows one record has to put up with the record being gone after
 a sync, and closes then.

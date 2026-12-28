@@ -124,6 +124,9 @@ class ServerCenter(
         opened.complete(Unit)
     }
 
+    /** Asked by an import: with a server, the values it leaves without a field wait for the next run that gets through. */
+    fun settlesDueValues(): Boolean = current.value.isOn.also { if (it) dueValues.areDue = true }
+
     // Connecting
 
     /**
@@ -285,7 +288,7 @@ class ServerCenter(
             val engine = currentEngine() ?: return
             if (withContext(Dispatchers.IO) { token.read() } == null) throw ServerException(ServerProblem.SignedOut)
             try {
-                engine.run(choice)
+                withinMemory { engine.run(choice) }
             } finally {
                 // Wherever it ends, it knows what is still to be answered.
                 if (currentCoroutineContext().isActive) took(engine)
@@ -336,11 +339,13 @@ class ServerCenter(
     /** Runs once the user is done with what they have open. After a workout the app asks for a run by itself. */
     private fun goOnOnceFree() {
         if (isTraining() || waiting != null) return
-        waiting = scope.launch {
+        // Begun only once it is noted: on the main thread it may be over at
+        // once, and would be noted for good.
+        scope.launch(start = CoroutineStart.LAZY) {
             edits.areGone()
             waiting = null
             sync()
-        }
+        }.also { waiting = it }.start()
     }
 
     // The notice
@@ -407,7 +412,7 @@ class ServerCenter(
     private fun deviceId(): SyncID = device.read()?.let(SyncID::orNull) ?: SyncID.of(UUID.randomUUID().toString()).also { device.write(it.text) }
 
     private suspend inline fun problemOf(block: () -> Unit): ServerProblem? = try {
-        block()
+        withinMemory(block)
         null
     } catch (e: CancellationException) {
         throw e
@@ -418,11 +423,22 @@ class ServerCenter(
 
     /** For what may fail without harm. */
     private suspend inline fun <T> trying(block: () -> T): T? = try {
-        block()
+        withinMemory(block)
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
         null
+    }
+
+    /**
+     * A document may be too large for what a phone gives an app: that is a
+     * problem to be said, and no end of the app, which would come again with
+     * every start.
+     */
+    private inline fun <T> withinMemory(block: () -> T): T = try {
+        block()
+    } catch (e: OutOfMemoryError) {
+        throw ServerException(ServerProblem.Unreadable, e)
     }
 
     private companion object {

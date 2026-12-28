@@ -6,12 +6,16 @@ import io.github.dernanne.hippotrophy.sync.SyncDocument
 import io.github.dernanne.hippotrophy.sync.SyncTestClock
 import io.github.dernanne.hippotrophy.sync.SyncTestDevice
 import java.io.IOException
+import java.util.concurrent.Executors
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 import org.junit.Assert.assertNull
@@ -66,12 +70,19 @@ class Phone(private val scope: CoroutineScope, private val clock: SyncTestClock)
     val device = MemorySecret { isLocked }
     @Volatile var isTraining = false
 
+    /** What the app says to that, whenever it is asked. */
+    @Volatile var training: () -> Boolean = { isTraining }
+
+    /** What goes on while [dueValues] are settled. */
+    var whileSettling: () -> Unit = {}
+
     /** Exercises a workout named "Run" leaves something to settle for: it gets one of the user's own. */
     val dueValues = object : DueValues {
         @Volatile override var areDue = true
         override suspend fun settle(): Boolean {
             areDue = false
             if (data.workouts.none { it.workout.name == "Run" } || data.ownExercises.any { it.name == "Running" }) return false
+            whileSettling()
             data.addExercise("Running")
             return true
         }
@@ -88,7 +99,7 @@ class Phone(private val scope: CoroutineScope, private val clock: SyncTestClock)
         val life = CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext.job)).also { life = it }
         val lock = Mutex()
         edits = OpenEdits(lock)
-        center = ServerCenter(data.store, preferences, token, device, folder, life, lock, edits, { isTraining }, dueValues, now = { clock.now })
+        center = ServerCenter(data.store, preferences, token, device, folder, life, lock, edits, { training() }, dueValues, now = { clock.now })
         center.recover()
         center.open()
     }
@@ -135,6 +146,26 @@ class Phones(private val scope: CoroutineScope) {
 
     suspend fun sync(vararg phones: Phone) = phones.forEach { it.center.sync() }
     fun content(): SyncDocument = server.server.content!!
+}
+
+/** A thread for all that is the main thread's, which goes on at once with what is begun on it: as `Dispatchers.Main.immediate`, which the app runs on. */
+class MainThread : CoroutineDispatcher() {
+    private lateinit var thread: Thread
+    private val queue = Executors.newSingleThreadExecutor { Thread(it).also { made -> made.isDaemon = true; thread = made } }.also { it.submit {}.get() }
+    val isCurrent get() = Thread.currentThread() === thread
+
+    override fun isDispatchNeeded(context: CoroutineContext) = !isCurrent
+    override fun dispatch(context: CoroutineContext, block: Runnable) = queue.execute(block)
+}
+
+fun onMain(test: suspend CoroutineScope.(MainThread) -> Unit) = runBlocking {
+    val main = MainThread()
+    val scope = CoroutineScope(main + SupervisorJob())
+    try {
+        withContext(main) { scope.test(main) }
+    } finally {
+        scope.cancel()
+    }
 }
 
 fun withPhones(test: suspend Phones.() -> Unit) = runBlocking {

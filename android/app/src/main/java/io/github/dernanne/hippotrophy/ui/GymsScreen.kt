@@ -49,6 +49,7 @@ import io.github.dernanne.hippotrophy.gyms.PlaceKind
 import io.github.dernanne.hippotrophy.model.Gym
 import io.github.dernanne.hippotrophy.model.GymMachine
 import io.github.dernanne.hippotrophy.model.Machine
+import io.github.dernanne.hippotrophy.server.HoldsSync
 import kotlinx.coroutines.launch
 
 /** Where the workouts happen: the gyms and the machines standing in them. One switch on top, since a machine is looked for either way. */
@@ -131,6 +132,7 @@ private fun MachineList(library: Library, machines: List<Machine>, gyms: List<Gy
 /** Asks for the name of a new gym or machine. In a workout a taken name picks the one there is; elsewhere [refusal] says why it is none. */
 @Composable
 fun NameDialog(title: String, onClose: () -> Unit, refusal: (String) -> String? = { null }, onAdd: (String) -> Unit) {
+    HoldsSync()
     var name by rememberSaveable { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }

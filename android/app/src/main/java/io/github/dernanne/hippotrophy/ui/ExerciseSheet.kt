@@ -42,6 +42,7 @@ import io.github.dernanne.hippotrophy.model.ExerciseSides
 import io.github.dernanne.hippotrophy.model.Machine
 import io.github.dernanne.hippotrophy.model.SetSide
 import io.github.dernanne.hippotrophy.model.UnilateralMode
+import io.github.dernanne.hippotrophy.server.HoldsSync
 import io.github.dernanne.hippotrophy.training.RestSettings
 import io.github.dernanne.hippotrophy.training.choices
 import io.github.dernanne.hippotrophy.training.hasChosenOrder
@@ -183,8 +184,10 @@ private val UnilateralMode.longTitle: String
         UnilateralMode.PerSide -> "Left and Right"
     }
 
+/** The sync waits for the answer: it is about what is there now. */
 @Composable
 fun Question(title: String, text: String, confirm: String, onDismiss: () -> Unit, losesData: Boolean = false, onConfirm: () -> Unit) {
+    HoldsSync()
     AlertDialog(
         // It may have a lot to say.
         onDismiss, title = { Text(title) }, text = { Text(text, Modifier.verticalScroll(rememberScrollState())) },

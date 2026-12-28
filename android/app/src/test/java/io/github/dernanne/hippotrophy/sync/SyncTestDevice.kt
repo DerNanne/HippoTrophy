@@ -17,6 +17,8 @@ import java.io.IOException
 import java.nio.file.Files
 import java.time.Instant
 import java.util.UUID
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -38,6 +40,12 @@ class MemoryStore(var contents: StoreContents, private val pictures: MutableMap<
     class Full : IOException("no room")
 
     var isFull = false
+
+    /** More than the device has memory for. */
+    @Volatile var isTooLarge = false
+
+    /** What goes on while something is written, before it is saved. */
+    var whileWriting: suspend () -> Unit = {}
     var build = EXPORT_BUILD
     private var isInside = false
 
@@ -55,7 +63,11 @@ class MemoryStore(var contents: StoreContents, private val pictures: MutableMap<
         }
     }
 
-    override suspend fun read(): SyncDocument = DocumentReader(contents, build, java.time.ZoneOffset.UTC).read()
+    override suspend fun read(): SyncDocument {
+        if (isTooLarge) throw OutOfMemoryError("too large")
+        return DocumentReader(contents, build, java.time.ZoneOffset.UTC).read()
+    }
+
     override suspend fun photosNeeded(target: SyncDocument, current: SyncDocument): Set<String> =
         DocumentApplier(target, current, contents, java.time.ZoneOffset.UTC, isAtHand = { false }).photosNeeded()
 
@@ -63,6 +75,9 @@ class MemoryStore(var contents: StoreContents, private val pictures: MutableMap<
         val result = DocumentApplier(target, current, contents, java.time.ZoneOffset.UTC, isAtHand = { photo(it) != null }).run()
         for (new in result.changes.photos) if (new.isNewPicture) pictures[new.photo.hash] = photo(new.photo.hash)!!
         contents = result.store
+        whileWriting()
+        // As Room has it: nothing more is written for somebody who gave up.
+        currentCoroutineContext().ensureActive()
         result.report
     }
 

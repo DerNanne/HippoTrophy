@@ -54,6 +54,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -171,6 +172,63 @@ class TemplatesScreenTest {
         wait("90 days left")
         rule.onNodeWithText("Restore").performClick()
         rule.waitUntilAtLeastOneExists(hasText("No Deleted Templates", substring = true), 5_000)
+        assertEquals(listOf("Pull"), shelf().templates.map { it.name })
+    }
+
+    /** What is answered or typed is about what was there when it was asked: nothing comes under it from another device. */
+    @Test
+    fun theSyncRestsWhileSomethingIsAskedOrEdited() {
+        val (legs, pull) = workout("Legs", "100", isTemplate = true) to workout("Pull", "60", isTemplate = true)
+        runBlocking {
+            library.save(workout("Morning", "100"))
+            for (template in listOf(legs, pull)) library.addTemplate(template)
+        }
+        val services = launch()
+        val edits = services.sync.edits
+        rule.setContent { HippoTrophyRoot(services) }
+        fun rests(where: String, ends: () -> Unit) {
+            rule.waitUntil("$where holds", 5_000) { edits.areThere }
+            ends()
+            rule.waitUntil("$where lets go", 5_000) { !edits.areThere }
+        }
+        fun cancel() = rule.onNodeWithText("Cancel").performClick()
+        fun back() = rule.onNodeWithContentDescription("Back").performClick()
+        wait("Legs")
+        for (action in listOf("Rename", "Plan Workout…", "Delete")) {
+            rule.onNodeWithContentDescription("Actions for Legs").performClick()
+            assertFalse("a menu changes at once", edits.areThere)
+            rule.onNodeWithText(action).performClick()
+            rests(action) { cancel() }
+        }
+        rule.onNodeWithContentDescription("Actions for Legs").performClick()
+        rule.onNodeWithText("Edit").performClick()
+        rests("the editor") { back() }
+
+        wait("Morning")
+        rule.onNodeWithText("Morning").performClick()
+        wait("Train Again")
+        assertFalse("only shown", edits.areThere)
+        rule.onNodeWithContentDescription("More").performClick()
+        rule.onNodeWithText("Delete Workout").performClick()
+        rests("a workout's deletion") { cancel() }
+        back()
+        rule.onNodeWithText("Gyms").performClick()
+        rule.onNodeWithContentDescription("Add Gym").performClick()
+        rests("a name") { cancel() }
+        rule.onNodeWithText("Workouts").performClick()
+
+        // Restored by a sync that was under way when it was asked.
+        runBlocking { for (template in listOf(legs, pull)) library.deleteTemplate(template.workout.id) }
+        rule.waitUntil(5_000) { runCatching { rule.onNodeWithContentDescription("Recently Deleted").performClick() }.isSuccess }
+        wait("Delete All")
+        rule.onNodeWithText("Delete All").performClick()
+        wait("Delete 2 templates for good?")
+        rests("Delete All") {
+            runBlocking { library.restoreTemplate(pull.workout.id) }
+            wait("Delete “Legs” for good?")
+            rule.onNodeWithText("Delete").performClick()
+        }
+        rule.waitUntil(5_000) { shelf().deleted.isEmpty() }
         assertEquals(listOf("Pull"), shelf().templates.map { it.name })
     }
 

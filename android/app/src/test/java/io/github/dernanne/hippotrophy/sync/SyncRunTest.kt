@@ -3,6 +3,7 @@ package io.github.dernanne.hippotrophy.sync
 import io.github.dernanne.hippotrophy.model.Exercise
 import io.github.dernanne.hippotrophy.sync.SyncLine.Request
 import io.github.dernanne.hippotrophy.sync.SyncRun.Outcome
+import io.github.dernanne.hippotrophy.sync.SyncRun.Step
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -452,6 +453,53 @@ class SyncRunTest : SyncRunTestCase() {
         sync(other, one)
         assertSame(one, other)
         assertEquals(setOf(125, 140), one.workouts.map { it.workout.heartRate?.average }.toSet())
+    }
+
+    /**
+     * The switch is the user's at any moment, and a run goes by what it said
+     * when it began on the store: half with and half without, the anchor would
+     * say of a measurement that it is known here, or went out, when it did not.
+     */
+    @Test
+    fun healthDataAllowedDuringARunGoOutWithTheNext() = test {
+        for (isDuring in listOf(false, true)) {
+            val server = MemorySyncServer()
+            val (one, other) = SyncTestDevice.pair(server, clock) { it.addWorkout("Morning") }
+            one.withHealthData = false
+            one.measure(one.workout("Morning"), 120)
+            other.addWorkout("Evening")
+            sync(other)
+            if (isDuring) one.after = { if (it == Step.Stamped) one.withHealthData = true }
+            sync(one)
+            one.after = {}
+            one.withHealthData = true
+            clock.advance()
+            sync(one, other)
+            assertEquals("during: $isDuring", listOf(120), server.content!!.measurements.values.map { it.heartRate?.average })
+            assertSame(one, other)
+        }
+    }
+
+    @Test
+    fun healthDataForbiddenDuringARunLeaveTheNewerOnesAlone() = test {
+        for (isDuring in listOf(false, true)) {
+            val server = MemorySyncServer()
+            val (one, other) = SyncTestDevice.pair(server, clock) { it.addWorkout("Morning") }
+            other.measure(other.workout("Morning"), 100)
+            sync(other)
+            if (isDuring) one.after = { if (it == Step.Stamped) one.withHealthData = false }
+            sync(one)
+            one.after = {}
+            one.withHealthData = false
+            clock.advance()
+            other.measure(other.workout("Morning"), 140)
+            sync(other, one)
+            clock.advance()
+            one.withHealthData = true
+            sync(one, other)
+            assertEquals("during: $isDuring", listOf(140), server.content!!.measurements.values.map { it.heartRate?.average })
+            assertSame(one, other)
+        }
     }
 
     /** A workout deleted on a device without health data takes what was measured with it. */

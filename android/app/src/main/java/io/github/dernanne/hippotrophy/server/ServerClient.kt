@@ -11,8 +11,6 @@ import java.net.URL
 import java.security.cert.CertPathValidatorException
 import java.security.cert.CertificateException
 import javax.net.ssl.SSLPeerUnverifiedException
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -31,6 +29,7 @@ class ServerClient(
     private val token: String? = null,
     /** Asked only where the server at that host was not reached, and off the main thread. */
     private val isKeptFrom: (host: String) -> Boolean = { false },
+    private val open: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection },
 ) : SyncServer {
     /** What the server says it is. Asked before a password is sent anywhere. */
     suspend fun check() {
@@ -170,21 +169,17 @@ class ServerClient(
 
     /** Given up, the line is cut; the thread it blocks goes on its own time. */
     private suspend fun send(method: String, path: String, headers: Map<String, String> = emptyMap(), body: ByteArray? = null): Answer {
-        val connection = URL(address.api(path)).openConnection() as HttpURLConnection
+        val connection = open(URL(address.api(path)))
         return suspendCancellableCoroutine { waiting ->
             waiting.invokeOnCancellation { lines.execute { connection.disconnect() } }
             lines.execute {
                 if (!waiting.isActive) return@execute
-                try {
-                    val answer = connection.exchange(method, headers, body)
-                    waiting.resume(answer)
-                } catch (e: IOException) {
-                    waiting.resumeWithException(ServerException(problem(e), e))
-                } catch (e: Exception) {
-                    waiting.resumeWithException(e)
-                } finally {
-                    connection.disconnect()
-                }
+                // Whatever it is, an answer too large for the memory too: thrown
+                // on this thread it would end the app.
+                val answer = runCatching { connection.exchange(method, headers, body) }
+                    .recoverCatching { throw if (it is IOException) ServerException(problem(it), it) else it }
+                waiting.resumeWith(answer)
+                connection.disconnect()
             }
         }
     }

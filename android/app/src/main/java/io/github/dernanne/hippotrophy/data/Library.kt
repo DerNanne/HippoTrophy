@@ -139,7 +139,8 @@ class Library(
 
     suspend fun restoreTemplate(id: String) = change { dao.putWorkouts(shelf().restoring(id, LocalDate.now())) }
 
-    suspend fun deleteForGood(ids: List<String>) = change { ids.forEach { dao.deleteWorkout(it) } }
+    /** Of [ids] those still in Recently Deleted: one may have been restored since they were listed, here or on another device. */
+    suspend fun deleteForGood(ids: Set<String>) = change { shelf().deleted.map { it.id }.filter { it in ids }.forEach { dao.deleteWorkout(it) } }
 
     suspend fun tidyUpTemplates(at: Instant = Instant.now()) = change { tidyUp(at) }
 

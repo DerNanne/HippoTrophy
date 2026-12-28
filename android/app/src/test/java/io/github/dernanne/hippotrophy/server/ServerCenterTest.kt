@@ -2,8 +2,12 @@ package io.github.dernanne.hippotrophy.server
 
 import io.github.dernanne.hippotrophy.model.BurnedEnergy
 import io.github.dernanne.hippotrophy.sync.SyncAnchor.Choice
+import io.github.dernanne.hippotrophy.sync.SyncFiles
 import io.github.dernanne.hippotrophy.sync.SyncRecord
 import io.github.dernanne.hippotrophy.sync.SyncRun
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -120,6 +124,27 @@ class ServerCenterTest {
         }
         assertEquals(ServerState(), phone.state)
         assertFalse(phone.folder.exists())
+    }
+
+    /** What is being written is written to its end, and only then is the server forgotten. */
+    @Test fun `disconnecting waits for what is being written`() = withPhones {
+        val (one, other) = pair("Morning", "Evening")
+        for (name in one.workouts) one.data.note(one.data.workout(name), "From there")
+        sync(one)
+        var disconnecting: Job? = null
+        coroutineScope {
+            other.data.store.whileWriting = {
+                other.data.store.whileWriting = {}
+                // As far as to where it waits for the run it gave up.
+                disconnecting = launch(Dispatchers.Unconfined) { other.center.disconnect() }
+                assertTrue(other.folder.exists())
+            }
+            other.center.sync()
+        }
+        assertTrue(disconnecting!!.isCompleted)
+        assertEquals(ServerState(), other.state)
+        assertFalse(other.folder.exists())
+        assertEquals(listOf("From there", "From there"), other.data.workouts.map { it.workout.notes })
     }
 
     // Signed out
@@ -278,6 +303,28 @@ class ServerCenterTest {
         assertNull(phone.state.lastError)
     }
 
+    /**
+     * The run rested, and by the time that is said there is nothing left to
+     * wait for: on the main thread the wait is over before it is noted.
+     */
+    @Test fun `what is not waited for does not stand in the way of the next wait`() = onMain { main ->
+        val phones = Phones(this)
+        val phone = phones.phone()
+        phone.connect(phones.server)
+        var restsOnce = true
+        phone.training = { (restsOnce && !main.isCurrent).also { if (it) restsOnce = false } }
+        phone.center.sync()
+        assertFalse(restsOnce)
+        phone.until { !phone.state.isSyncing }
+        phone.data.addWorkout("Morning")
+        val page = phone.edits.hold()
+        phone.center.sync()
+        assertEquals(0, phones.content().workouts.size)
+        page.close()
+        phone.until { phones.content().workouts.size == 1 }
+        phones.server.close()
+    }
+
     /** The end of the workout asks for a run. Until then nobody has to look. */
     @Test fun `during a workout it rests`() = withPhones {
         val phone = phone()
@@ -356,6 +403,49 @@ class ServerCenterTest {
         assertEquals(1, content().workouts.size)
     }
 
+    /** An app that ends over it would end at every start. */
+    @Test fun `what does not fit into the memory is said and does not end the app`() = withPhones {
+        val phone = phone()
+        phone.connect(server)
+        phone.data.addWorkout("Morning")
+        phone.data.store.isTooLarge = true
+        phone.center.sync()
+        assertEquals(ServerProblem.Unreadable, phone.state.lastProblem)
+        phone.center.syncAfterChanges()
+        phone.until { !phone.state.isSyncing }
+        // A run was broken off, so the start has to look at all of it.
+        val files = SyncFiles(phone.folder)
+        files.keepNext(files.anchor()!!)
+        phone.launch()
+        assertTrue(files.hasOpenEnds)
+        phone.data.store.isTooLarge = false
+        phone.center.sync()
+        assertNull(phone.state.lastError)
+        assertEquals(1, content().workouts.size)
+    }
+
+    /** What an earlier life left open is seen to before anything asks for a run, and what came is told. */
+    @Test fun `the start brings a broken run to its end without the server`() = withPhones {
+        val (one, other) = pair("Morning")
+        one.data.note(one.data.workout("Morning"), "From there")
+        val asItWas = File(other.folder.parentFile, "${other.folder.name}-as-it-was")
+        other.data.store.whileWriting = { other.folder.copyRecursively(asItWas) }
+        sync(one, other)
+        val files = SyncFiles(other.folder)
+        val (reached, notice) = files.anchor() to files.notice()!!
+        // As after the end of the app between the store and the anchor.
+        files.dropAll()
+        asItWas.copyRecursively(other.folder)
+        asItWas.deleteRecursively()
+        assertTrue(files.hasOpenEnds)
+        server.requests.clear()
+        other.launch()
+        assertFalse(files.hasOpenEnds)
+        assertEquals(reached, files.anchor())
+        assertEquals(notice.items, other.state.notice?.items)
+        assertEquals(emptyList<String>(), server.asked)
+    }
+
     @Test fun `without a server nothing is done`() = withPhones {
         val phone = phone()
         phone.data.addWorkout("Morning")
@@ -401,6 +491,18 @@ class ServerCenterTest {
         assertFalse(second.dueValues.areDue)
     }
 
+    @Test fun `with a server what an import leaves waits for the next sync`() = withPhones {
+        val phone = phone()
+        phone.dueValues.areDue = false
+        assertFalse(phone.center.settlesDueValues())
+        assertFalse("the import does it", phone.dueValues.areDue)
+        phone.connect(server)
+        phone.data.addWorkout("Run")
+        assertTrue(phone.center.settlesDueValues())
+        phone.center.sync()
+        assertEquals(listOf("Running"), phone.ownExercises())
+    }
+
     /** What an older app on another device still leaves behind. */
     @Test fun `what a sync brings is looked at again`() = withPhones {
         val (first, second) = phone() to phone()
@@ -413,6 +515,25 @@ class ServerCenterTest {
         assertEquals(listOf("Running"), second.ownExercises())
         first.center.sync()
         assertEquals(listOf("Running"), first.ownExercises())
+    }
+
+    /** An editor opened meanwhile reads what is there after it. */
+    @Test fun `who opens a page while they are settled reads after it`() = withPhones {
+        val phone = phone()
+        phone.data.addWorkout("Run")
+        var read: List<String>? = null
+        coroutineScope {
+            phone.whileSettling = {
+                launch(Dispatchers.Unconfined) {
+                    phone.edits.hold().use {
+                        phone.edits.afterTheSync()
+                        read = phone.ownExercises()
+                    }
+                }
+            }
+            phone.connect(server)
+        }
+        assertEquals(listOf("Running"), read)
     }
 
     /** Not while something is open that rests on what the store says. */
