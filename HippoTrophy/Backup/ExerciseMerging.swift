@@ -52,7 +52,7 @@ enum ExerciseMerging {
         let fields = BackupExporter.record(definition).fields
         let keys = Set(fields.map(\.key))
         let kept = Dictionary(fieldsBefore.map(\.key).filter(keys.contains).map { ($0, $0) }, uniquingKeysWith: { first, _ in first })
-        let fit = EntryFit(BackupExporter.record(entry), from: fieldsBefore, keyRewrite: kept, into: fields)
+        let fit = EntryFit(BackupExporter.record(entry), from: fieldsBefore, keyRewrite: kept, isOwn: !definition.isCatalog, into: fields)
         for set in entry.sets {
             remove(set.values.filter { fit.dropped.contains(LoggedFields.ID($0)) }, from: set, in: context)
         }
@@ -143,7 +143,7 @@ enum ExerciseMerging {
 
         let targetFields = BackupExporter.record(target).fields
         for entry in ExerciseHistory.fetch(in: context).entries(loggedFrom: source.id) {
-            let fit = EntryFit(BackupExporter.record(entry), from: sourceFields, keyRewrite: result.keyRewrite, into: targetFields)
+            let fit = EntryFit(BackupExporter.record(entry), from: sourceFields, keyRewrite: result.keyRewrite, isOwn: !source.isCatalog, into: targetFields)
             attach(entry, to: target, moves: fit.sureMoves, in: context)
         }
         // The target keeps its own picture; only one without takes the source's.

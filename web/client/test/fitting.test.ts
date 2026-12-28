@@ -7,7 +7,7 @@ import { suggested } from '../src/lib/merging'
 
 /** Every case the app has written down, decided here as it is there. */
 const cases = JSON.parse(readFileSync(new URL('../../../export/field-fits.json', import.meta.url), 'utf8')) as {
-  fields: { name: string; fields: Field[]; target: Field[]; places: Place[]; verdict: string }[]
+  fields: { name: string; isOneExercise: boolean; fields: Field[]; target: Field[]; places: Place[]; verdict: string }[]
   catalog: { name: string; exercise: ExerciseRecord; catalog: ExerciseRecord; result: string; reason?: Misfit }[]
   own: { name: string; exercise: ExerciseRecord; own: ExerciseRecord[]; becomes: string; isNew: boolean; moves: Record<string, string> }[]
   entries: { name: string; entry: EntryRecord; target: Field[]; logged: Field[]; places: Place[] }[]
@@ -17,8 +17,8 @@ test('there are cases of each', () => {
   expect(Object.values(cases).map((list) => list.length > 5)).toEqual([true, true, true, true])
 })
 
-test.each(cases.fields.map((one) => [one.name, one] as const))('fields: %s', (_, { fields, target, places, verdict: said }) => {
-  expect(fieldFit(fields, target)).toEqual(places)
+test.each(cases.fields.map((one) => [one.name, one] as const))('fields: %s', (_, { isOneExercise, fields, target, places, verdict: said }) => {
+  expect(fieldFit(fields, target, isOneExercise)).toEqual(places)
   expect(verdict(places)).toBe(said)
 })
 

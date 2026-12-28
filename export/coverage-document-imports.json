@@ -10373,6 +10373,36 @@
           "category" : "Cardio",
           "fields" : [
             {
+              "key" : "f_1a2b3c4d",
+              "label" : "Time",
+              "type" : "time"
+            },
+            {
+              "key" : "f1",
+              "label" : "Grip",
+              "type" : "text"
+            },
+            {
+              "key" : "f3",
+              "label" : "Rest",
+              "type" : "time"
+            }
+          ],
+          "muscleGroupNames" : [
+
+          ],
+          "name" : "Hang",
+          "offersAssistance" : false,
+          "secondaryMuscleGroupNames" : [
+
+          ],
+          "sides" : "both",
+          "tracksSets" : false
+        },
+        "00000001-0000-4000-8000-000000000007" : {
+          "category" : "Cardio",
+          "fields" : [
+            {
               "key" : "f1",
               "label" : "Laps",
               "type" : "number"
@@ -10394,7 +10424,7 @@
           "sides" : "both",
           "tracksSets" : false
         },
-        "00000001-0000-4000-8000-000000000007" : {
+        "00000001-0000-4000-8000-000000000008" : {
           "category" : "Cardio",
           "fields" : [
             {
@@ -10426,7 +10456,7 @@
           "sides" : "both",
           "tracksSets" : false
         },
-        "00000001-0000-4000-8000-000000000008" : {
+        "00000001-0000-4000-8000-000000000009" : {
           "category" : "Strength",
           "fields" : [
             {
@@ -10458,7 +10488,7 @@
           "sides" : "both",
           "tracksSets" : true
         },
-        "00000001-0000-4000-8000-000000000009" : {
+        "00000001-0000-4000-8000-00000000000a" : {
           "category" : "Cardio",
           "fields" : [
             {
@@ -10540,16 +10570,16 @@
               "assistance" : "unassisted",
               "effortScale" : "off",
               "exercise" : {
-                "own" : "00000001-0000-4000-8000-000000000007"
+                "own" : "00000001-0000-4000-8000-000000000008"
               },
-              "id" : "00000004-0000-4000-8000-00000000000b",
+              "id" : "00000004-0000-4000-8000-00000000000c",
               "instructions" : "",
               "mode" : "bilateral",
               "notes" : "",
               "sets" : [
                 {
                   "done" : true,
-                  "id" : "00000005-0000-4000-8000-00000000000d",
+                  "id" : "00000005-0000-4000-8000-00000000000e",
                   "side" : "both",
                   "values" : [
                     {
@@ -10794,7 +10824,7 @@
               "assistance" : "unassisted",
               "effortScale" : "off",
               "exercise" : {
-                "own" : "00000001-0000-4000-8000-000000000007"
+                "own" : "00000001-0000-4000-8000-000000000008"
               },
               "id" : "00000004-0000-4000-8000-000000000006",
               "instructions" : "",
@@ -10826,7 +10856,7 @@
               "assistance" : "unassisted",
               "effortScale" : "off",
               "exercise" : {
-                "own" : "00000001-0000-4000-8000-000000000007"
+                "own" : "00000001-0000-4000-8000-000000000008"
               },
               "id" : "00000004-0000-4000-8000-000000000007",
               "instructions" : "",
@@ -10864,7 +10894,7 @@
               "assistance" : "unassisted",
               "effortScale" : "off",
               "exercise" : {
-                "own" : "00000001-0000-4000-8000-000000000008"
+                "own" : "00000001-0000-4000-8000-000000000009"
               },
               "id" : "00000004-0000-4000-8000-000000000008",
               "instructions" : "",
@@ -10926,7 +10956,7 @@
               "assistance" : "unassisted",
               "effortScale" : "off",
               "exercise" : {
-                "own" : "00000001-0000-4000-8000-000000000009"
+                "own" : "00000001-0000-4000-8000-00000000000a"
               },
               "id" : "00000004-0000-4000-8000-000000000009",
               "instructions" : "",
@@ -11000,6 +11030,43 @@
                       "label" : "Shoes",
                       "text" : "Red",
                       "type" : "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "assistance" : "unassisted",
+              "effortScale" : "off",
+              "exercise" : {
+                "own" : "00000001-0000-4000-8000-000000000006"
+              },
+              "id" : "00000004-0000-4000-8000-00000000000b",
+              "instructions" : "",
+              "mode" : "bilateral",
+              "notes" : "",
+              "sets" : [
+                {
+                  "done" : true,
+                  "id" : "00000005-0000-4000-8000-00000000000d",
+                  "side" : "both",
+                  "values" : [
+                    {
+                      "key" : "f_1a2b3c4d",
+                      "label" : "Time",
+                      "number" : 50,
+                      "type" : "time"
+                    },
+                    {
+                      "key" : "f1",
+                      "label" : "Grip",
+                      "type" : "text"
+                    },
+                    {
+                      "key" : "f3",
+                      "label" : "Rest",
+                      "number" : 90,
+                      "type" : "time"
                     }
                   ]
                 }
@@ -11269,6 +11336,31 @@
           ],
           "sides" : "both",
           "tracksSets" : true
+        },
+        {
+          "category" : "Cardio",
+          "fields" : [
+            {
+              "key" : "f_1a2b3c4d",
+              "label" : "Time",
+              "type" : "time"
+            },
+            {
+              "key" : "f1",
+              "label" : "Grip",
+              "type" : "text"
+            }
+          ],
+          "muscleGroupNames" : [
+
+          ],
+          "name" : "Hang",
+          "offersAssistance" : false,
+          "secondaryMuscleGroupNames" : [
+
+          ],
+          "sides" : "both",
+          "tracksSets" : false
         },
         {
           "category" : "Cardio",
@@ -11719,6 +11811,34 @@
                   ]
                 }
               ]
+            },
+            {
+              "assistance" : "unassisted",
+              "effortScale" : "off",
+              "exercise" : "Hang",
+              "instructions" : "",
+              "mode" : "bilateral",
+              "notes" : "",
+              "sets" : [
+                {
+                  "done" : true,
+                  "side" : "both",
+                  "values" : [
+                    {
+                      "key" : "f_1a2b3c4d",
+                      "label" : "Hold",
+                      "number" : 50,
+                      "type" : "time"
+                    },
+                    {
+                      "key" : "f1",
+                      "label" : "Rest",
+                      "number" : 90,
+                      "type" : "time"
+                    }
+                  ]
+                }
+              ]
             }
           ],
           "id" : "5E1A0004-0000-4000-8000-000000000002",
@@ -11946,6 +12066,36 @@
           "category" : "Cardio",
           "fields" : [
             {
+              "key" : "f_1a2b3c4d",
+              "label" : "Time",
+              "type" : "time"
+            },
+            {
+              "key" : "f1",
+              "label" : "Grip",
+              "type" : "text"
+            },
+            {
+              "key" : "f3",
+              "label" : "Rest",
+              "type" : "time"
+            }
+          ],
+          "muscleGroupNames" : [
+
+          ],
+          "name" : "Hang",
+          "offersAssistance" : false,
+          "secondaryMuscleGroupNames" : [
+
+          ],
+          "sides" : "both",
+          "tracksSets" : false
+        },
+        "00000001-0000-4000-8000-000000000006" : {
+          "category" : "Cardio",
+          "fields" : [
+            {
               "key" : "f1",
               "label" : "Laps",
               "type" : "number"
@@ -11967,7 +12117,7 @@
           "sides" : "both",
           "tracksSets" : false
         },
-        "00000001-0000-4000-8000-000000000006" : {
+        "00000001-0000-4000-8000-000000000007" : {
           "category" : "Cardio",
           "fields" : [
             {
@@ -11999,7 +12149,7 @@
           "sides" : "both",
           "tracksSets" : false
         },
-        "00000001-0000-4000-8000-000000000007" : {
+        "00000001-0000-4000-8000-000000000008" : {
           "category" : "Strength",
           "fields" : [
             {
@@ -12088,7 +12238,7 @@
               "exercise" : {
                 "catalog" : "exercise-bike"
               },
-              "id" : "00000004-0000-4000-8000-00000000000b",
+              "id" : "00000004-0000-4000-8000-00000000000c",
               "instructions" : "",
               "mode" : "bilateral",
               "name" : "Exercise Bike",
@@ -12096,7 +12246,7 @@
               "sets" : [
                 {
                   "done" : true,
-                  "id" : "00000005-0000-4000-8000-00000000000d",
+                  "id" : "00000005-0000-4000-8000-00000000000e",
                   "side" : "both",
                   "values" : [
                     {
@@ -12390,7 +12540,7 @@
               "assistance" : "unassisted",
               "effortScale" : "off",
               "exercise" : {
-                "own" : "00000001-0000-4000-8000-000000000006"
+                "own" : "00000001-0000-4000-8000-000000000007"
               },
               "id" : "00000004-0000-4000-8000-000000000007",
               "instructions" : "",
@@ -12428,7 +12578,7 @@
               "assistance" : "unassisted",
               "effortScale" : "off",
               "exercise" : {
-                "own" : "00000001-0000-4000-8000-000000000007"
+                "own" : "00000001-0000-4000-8000-000000000008"
               },
               "id" : "00000004-0000-4000-8000-000000000008",
               "instructions" : "",
@@ -12570,6 +12720,43 @@
                       "label" : "Shoes",
                       "text" : "Red",
                       "type" : "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "assistance" : "unassisted",
+              "effortScale" : "off",
+              "exercise" : {
+                "own" : "00000001-0000-4000-8000-000000000005"
+              },
+              "id" : "00000004-0000-4000-8000-00000000000b",
+              "instructions" : "",
+              "mode" : "bilateral",
+              "notes" : "",
+              "sets" : [
+                {
+                  "done" : true,
+                  "id" : "00000005-0000-4000-8000-00000000000d",
+                  "side" : "both",
+                  "values" : [
+                    {
+                      "key" : "f_1a2b3c4d",
+                      "label" : "Time",
+                      "number" : 50,
+                      "type" : "time"
+                    },
+                    {
+                      "key" : "f1",
+                      "label" : "Grip",
+                      "type" : "text"
+                    },
+                    {
+                      "key" : "f3",
+                      "label" : "Rest",
+                      "number" : 90,
+                      "type" : "time"
                     }
                   ]
                 }
@@ -12839,6 +13026,31 @@
           ],
           "sides" : "both",
           "tracksSets" : true
+        },
+        {
+          "category" : "Cardio",
+          "fields" : [
+            {
+              "key" : "f_1a2b3c4d",
+              "label" : "Time",
+              "type" : "time"
+            },
+            {
+              "key" : "f1",
+              "label" : "Grip",
+              "type" : "text"
+            }
+          ],
+          "muscleGroupNames" : [
+
+          ],
+          "name" : "Hang",
+          "offersAssistance" : false,
+          "secondaryMuscleGroupNames" : [
+
+          ],
+          "sides" : "both",
+          "tracksSets" : false
         },
         {
           "category" : "Cardio",
@@ -13285,6 +13497,34 @@
                       "label" : "Shoes",
                       "text" : "Red",
                       "type" : "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "assistance" : "unassisted",
+              "effortScale" : "off",
+              "exercise" : "Hang",
+              "instructions" : "",
+              "mode" : "bilateral",
+              "notes" : "",
+              "sets" : [
+                {
+                  "done" : true,
+                  "side" : "both",
+                  "values" : [
+                    {
+                      "key" : "f_1a2b3c4d",
+                      "label" : "Hold",
+                      "number" : 50,
+                      "type" : "time"
+                    },
+                    {
+                      "key" : "f1",
+                      "label" : "Rest",
+                      "number" : 90,
+                      "type" : "time"
                     }
                   ]
                 }
@@ -13592,6 +13832,36 @@
           "category" : "Cardio",
           "fields" : [
             {
+              "key" : "f_1a2b3c4d",
+              "label" : "Time",
+              "type" : "time"
+            },
+            {
+              "key" : "f1",
+              "label" : "Grip",
+              "type" : "text"
+            },
+            {
+              "key" : "f3",
+              "label" : "Rest",
+              "type" : "time"
+            }
+          ],
+          "muscleGroupNames" : [
+
+          ],
+          "name" : "Hang",
+          "offersAssistance" : false,
+          "secondaryMuscleGroupNames" : [
+
+          ],
+          "sides" : "both",
+          "tracksSets" : false
+        },
+        "00000001-0000-4000-8000-000000000009" : {
+          "category" : "Cardio",
+          "fields" : [
+            {
               "key" : "f1",
               "label" : "Laps",
               "type" : "number"
@@ -13613,7 +13883,7 @@
           "sides" : "both",
           "tracksSets" : false
         },
-        "00000001-0000-4000-8000-000000000009" : {
+        "00000001-0000-4000-8000-00000000000a" : {
           "category" : "Cardio",
           "fields" : [
             {
@@ -13645,7 +13915,7 @@
           "sides" : "both",
           "tracksSets" : false
         },
-        "00000001-0000-4000-8000-00000000000a" : {
+        "00000001-0000-4000-8000-00000000000b" : {
           "category" : "Strength",
           "fields" : [
             {
@@ -13677,7 +13947,7 @@
           "sides" : "both",
           "tracksSets" : true
         },
-        "00000001-0000-4000-8000-00000000000b" : {
+        "00000001-0000-4000-8000-00000000000c" : {
           "category" : "Cardio",
           "fields" : [
             {
@@ -13759,16 +14029,16 @@
               "assistance" : "unassisted",
               "effortScale" : "off",
               "exercise" : {
-                "own" : "00000001-0000-4000-8000-000000000009"
+                "own" : "00000001-0000-4000-8000-00000000000a"
               },
-              "id" : "00000004-0000-4000-8000-00000000000b",
+              "id" : "00000004-0000-4000-8000-00000000000c",
               "instructions" : "",
               "mode" : "bilateral",
               "notes" : "",
               "sets" : [
                 {
                   "done" : true,
-                  "id" : "00000005-0000-4000-8000-00000000000d",
+                  "id" : "00000005-0000-4000-8000-00000000000e",
                   "side" : "both",
                   "values" : [
                     {
@@ -14002,7 +14272,7 @@
               "assistance" : "unassisted",
               "effortScale" : "off",
               "exercise" : {
-                "own" : "00000001-0000-4000-8000-000000000009"
+                "own" : "00000001-0000-4000-8000-00000000000a"
               },
               "id" : "00000004-0000-4000-8000-000000000006",
               "instructions" : "",
@@ -14034,7 +14304,7 @@
               "assistance" : "unassisted",
               "effortScale" : "off",
               "exercise" : {
-                "own" : "00000001-0000-4000-8000-000000000009"
+                "own" : "00000001-0000-4000-8000-00000000000a"
               },
               "id" : "00000004-0000-4000-8000-000000000007",
               "instructions" : "",
@@ -14072,7 +14342,7 @@
               "assistance" : "unassisted",
               "effortScale" : "off",
               "exercise" : {
-                "own" : "00000001-0000-4000-8000-00000000000a"
+                "own" : "00000001-0000-4000-8000-00000000000b"
               },
               "id" : "00000004-0000-4000-8000-000000000008",
               "instructions" : "",
@@ -14134,7 +14404,7 @@
               "assistance" : "unassisted",
               "effortScale" : "off",
               "exercise" : {
-                "own" : "00000001-0000-4000-8000-00000000000b"
+                "own" : "00000001-0000-4000-8000-00000000000c"
               },
               "id" : "00000004-0000-4000-8000-000000000009",
               "instructions" : "",
@@ -14203,6 +14473,43 @@
                       "label" : "Shoes",
                       "text" : "Red",
                       "type" : "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "assistance" : "unassisted",
+              "effortScale" : "off",
+              "exercise" : {
+                "own" : "00000001-0000-4000-8000-000000000008"
+              },
+              "id" : "00000004-0000-4000-8000-00000000000b",
+              "instructions" : "",
+              "mode" : "bilateral",
+              "notes" : "",
+              "sets" : [
+                {
+                  "done" : true,
+                  "id" : "00000005-0000-4000-8000-00000000000d",
+                  "side" : "both",
+                  "values" : [
+                    {
+                      "key" : "f_1a2b3c4d",
+                      "label" : "Time",
+                      "number" : 50,
+                      "type" : "time"
+                    },
+                    {
+                      "key" : "f1",
+                      "label" : "Grip",
+                      "type" : "text"
+                    },
+                    {
+                      "key" : "f3",
+                      "label" : "Rest",
+                      "number" : 90,
+                      "type" : "time"
                     }
                   ]
                 }
@@ -14472,6 +14779,31 @@
           ],
           "sides" : "both",
           "tracksSets" : true
+        },
+        {
+          "category" : "Cardio",
+          "fields" : [
+            {
+              "key" : "f_1a2b3c4d",
+              "label" : "Time",
+              "type" : "time"
+            },
+            {
+              "key" : "f1",
+              "label" : "Grip",
+              "type" : "text"
+            }
+          ],
+          "muscleGroupNames" : [
+
+          ],
+          "name" : "Hang",
+          "offersAssistance" : false,
+          "secondaryMuscleGroupNames" : [
+
+          ],
+          "sides" : "both",
+          "tracksSets" : false
         },
         {
           "category" : "Cardio",
@@ -14918,6 +15250,34 @@
                       "label" : "Shoes",
                       "text" : "Red",
                       "type" : "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "assistance" : "unassisted",
+              "effortScale" : "off",
+              "exercise" : "Hang",
+              "instructions" : "",
+              "mode" : "bilateral",
+              "notes" : "",
+              "sets" : [
+                {
+                  "done" : true,
+                  "side" : "both",
+                  "values" : [
+                    {
+                      "key" : "f_1a2b3c4d",
+                      "label" : "Hold",
+                      "number" : 50,
+                      "type" : "time"
+                    },
+                    {
+                      "key" : "f1",
+                      "label" : "Rest",
+                      "number" : 90,
+                      "type" : "time"
                     }
                   ]
                 }
@@ -15183,6 +15543,36 @@
           "category" : "Cardio",
           "fields" : [
             {
+              "key" : "f_1a2b3c4d",
+              "label" : "Time",
+              "type" : "time"
+            },
+            {
+              "key" : "f1",
+              "label" : "Grip",
+              "type" : "text"
+            },
+            {
+              "key" : "f3",
+              "label" : "Rest",
+              "type" : "time"
+            }
+          ],
+          "muscleGroupNames" : [
+
+          ],
+          "name" : "Hang",
+          "offersAssistance" : false,
+          "secondaryMuscleGroupNames" : [
+
+          ],
+          "sides" : "both",
+          "tracksSets" : false
+        },
+        "00000001-0000-4000-8000-000000000007" : {
+          "category" : "Cardio",
+          "fields" : [
+            {
               "key" : "f1",
               "label" : "Duration",
               "type" : "time"
@@ -15211,7 +15601,7 @@
           "sides" : "both",
           "tracksSets" : false
         },
-        "00000001-0000-4000-8000-000000000007" : {
+        "00000001-0000-4000-8000-000000000008" : {
           "category" : "Strength",
           "fields" : [
             {
@@ -15243,7 +15633,7 @@
           "sides" : "both",
           "tracksSets" : true
         },
-        "00000001-0000-4000-8000-000000000008" : {
+        "00000001-0000-4000-8000-000000000009" : {
           "category" : "Cardio",
           "fields" : [
             {
@@ -15325,16 +15715,16 @@
               "assistance" : "unassisted",
               "effortScale" : "off",
               "exercise" : {
-                "own" : "00000001-0000-4000-8000-000000000006"
+                "own" : "00000001-0000-4000-8000-000000000007"
               },
-              "id" : "00000004-0000-4000-8000-00000000000b",
+              "id" : "00000004-0000-4000-8000-00000000000c",
               "instructions" : "",
               "mode" : "bilateral",
               "notes" : "",
               "sets" : [
                 {
                   "done" : true,
-                  "id" : "00000005-0000-4000-8000-00000000000d",
+                  "id" : "00000005-0000-4000-8000-00000000000e",
                   "side" : "both",
                   "values" : [
                     {
@@ -15579,7 +15969,7 @@
               "assistance" : "unassisted",
               "effortScale" : "off",
               "exercise" : {
-                "own" : "00000001-0000-4000-8000-000000000006"
+                "own" : "00000001-0000-4000-8000-000000000007"
               },
               "id" : "00000004-0000-4000-8000-000000000006",
               "instructions" : "",
@@ -15611,7 +16001,7 @@
               "assistance" : "unassisted",
               "effortScale" : "off",
               "exercise" : {
-                "own" : "00000001-0000-4000-8000-000000000006"
+                "own" : "00000001-0000-4000-8000-000000000007"
               },
               "id" : "00000004-0000-4000-8000-000000000007",
               "instructions" : "",
@@ -15649,7 +16039,7 @@
               "assistance" : "unassisted",
               "effortScale" : "off",
               "exercise" : {
-                "own" : "00000001-0000-4000-8000-000000000007"
+                "own" : "00000001-0000-4000-8000-000000000008"
               },
               "id" : "00000004-0000-4000-8000-000000000008",
               "instructions" : "",
@@ -15711,7 +16101,7 @@
               "assistance" : "unassisted",
               "effortScale" : "off",
               "exercise" : {
-                "own" : "00000001-0000-4000-8000-000000000008"
+                "own" : "00000001-0000-4000-8000-000000000009"
               },
               "id" : "00000004-0000-4000-8000-000000000009",
               "instructions" : "",
@@ -15785,6 +16175,43 @@
                       "label" : "Shoes",
                       "text" : "Red",
                       "type" : "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "assistance" : "unassisted",
+              "effortScale" : "off",
+              "exercise" : {
+                "own" : "00000001-0000-4000-8000-000000000006"
+              },
+              "id" : "00000004-0000-4000-8000-00000000000b",
+              "instructions" : "",
+              "mode" : "bilateral",
+              "notes" : "",
+              "sets" : [
+                {
+                  "done" : true,
+                  "id" : "00000005-0000-4000-8000-00000000000d",
+                  "side" : "both",
+                  "values" : [
+                    {
+                      "key" : "f_1a2b3c4d",
+                      "label" : "Time",
+                      "number" : 50,
+                      "type" : "time"
+                    },
+                    {
+                      "key" : "f1",
+                      "label" : "Grip",
+                      "type" : "text"
+                    },
+                    {
+                      "key" : "f3",
+                      "label" : "Rest",
+                      "number" : 90,
+                      "type" : "time"
                     }
                   ]
                 }
@@ -16054,6 +16481,31 @@
           ],
           "sides" : "both",
           "tracksSets" : true
+        },
+        {
+          "category" : "Cardio",
+          "fields" : [
+            {
+              "key" : "f_1a2b3c4d",
+              "label" : "Time",
+              "type" : "time"
+            },
+            {
+              "key" : "f1",
+              "label" : "Grip",
+              "type" : "text"
+            }
+          ],
+          "muscleGroupNames" : [
+
+          ],
+          "name" : "Hang",
+          "offersAssistance" : false,
+          "secondaryMuscleGroupNames" : [
+
+          ],
+          "sides" : "both",
+          "tracksSets" : false
         },
         {
           "category" : "Cardio",
@@ -16500,6 +16952,34 @@
                       "label" : "Shoes",
                       "text" : "Red",
                       "type" : "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "assistance" : "unassisted",
+              "effortScale" : "off",
+              "exercise" : "Hang",
+              "instructions" : "",
+              "mode" : "bilateral",
+              "notes" : "",
+              "sets" : [
+                {
+                  "done" : true,
+                  "side" : "both",
+                  "values" : [
+                    {
+                      "key" : "f_1a2b3c4d",
+                      "label" : "Hold",
+                      "number" : 50,
+                      "type" : "time"
+                    },
+                    {
+                      "key" : "f1",
+                      "label" : "Rest",
+                      "number" : 90,
+                      "type" : "time"
                     }
                   ]
                 }

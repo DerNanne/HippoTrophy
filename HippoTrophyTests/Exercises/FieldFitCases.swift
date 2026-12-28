@@ -32,6 +32,8 @@ enum FieldFitCases {
     /// `FieldFit`: `fields` into `target`.
     struct FieldCase: Encodable {
         let name: String
+        /// Whether both are of one exercise of the user's own.
+        let isOneExercise: Bool
         let fields: [FieldRecord]
         let target: [FieldRecord]
         let places: [Place]
@@ -90,9 +92,9 @@ enum FieldFitCases {
 
     static var file: File {
         File(
-            fields: fields.map { name, fields, target in
-                let fit = FieldFit(fields, into: target)
-                return FieldCase(name: name, fields: fields, target: target, places: fit.places.map(Place.init), verdict: fit.verdict.rawValue)
+            fields: (fields.map { ($0, $1, $2, false) } + ofOneExercise.map { ($0, $1, $2, true) }).map { name, fields, target, isOne in
+                let fit = FieldFit(fields, into: target, isOneExercise: isOne)
+                return FieldCase(name: name, isOneExercise: isOne, fields: fields, target: target, places: fit.places.map(Place.init), verdict: fit.verdict.rawValue)
             },
             catalog: catalog.map { name, exercise, target in
                 switch CatalogMigration.fit(of: exercise, into: target) {
@@ -144,6 +146,17 @@ enum FieldFitCases {
         ("two of one title go by their keys where those are the same", [field("f2", "Load", "number")], [field("f1", "Load", "number"), field("f2", "Load", "number")]),
         ("the same title of another kind is another field", [field("f1", "Duration", "text")], running),
         ("weight and reps under another title may be them", [field("f1", "Gewicht", "weight"), field("f2", "Wdh", "reps")], plain),
+    ]
+
+    private static let hold = field("f_1a2b3c4d", "Hold", "time")
+
+    /// What was logged with an own exercise whose fields have other titles
+    /// by now. A key that was drawn is one field's for good.
+    static let ofOneExercise: [(name: String, fields: [FieldRecord], target: [FieldRecord])] = [
+        ("a retitled field is known by the key it drew", [hold], [field("f_1a2b3c4d", "Time", "time")]),
+        ("also beside another of its old title", [hold], [field("f_5e6f7a8b", "Hold", "time"), field("f_1a2b3c4d", "Time", "time")]),
+        ("not where its kind is another", [hold], [field("f_1a2b3c4d", "Time", "text")]),
+        ("a counted key says nothing", [distance], [field("f1", "Laps", "number")]),
     ]
 
     private static func exercise(

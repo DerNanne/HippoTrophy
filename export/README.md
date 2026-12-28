@@ -52,7 +52,10 @@ here and tests its own code against them (`npm test` in `web/client/`).
   be compared; names and places are.
 - `field-fits.json` — the rule all of that goes by, case by case: a field is
   known by its title and kind, never by its key. `fields`: which of `target`
-  each of them is — `sure`, `maybe` one of these, or `nowhere`. `catalog`:
+  each of them is — `sure`, `maybe` one of these, or `nowhere`. The one
+  exception is `isOneExercise`: what was logged with an own exercise belongs
+  to its field of the same key and kind whatever that is called now, if the
+  key was drawn at random (`f_` and eight hex digits). `catalog`:
   whether an exercise is the catalog's, and why not. `own`: which of the
   user's own exercises it becomes, by name. `entries`: what an entry has
   logged, as the fields it would take, and where it goes. Written down in

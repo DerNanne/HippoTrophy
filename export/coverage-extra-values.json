@@ -24,17 +24,17 @@
             "type" : "time"
           },
           {
-            "key" : "f3",
+            "key" : "f5",
             "label" : "Distance (km)",
             "type" : "number"
           },
           {
-            "key" : "f4",
+            "key" : "f3",
             "label" : "Route",
             "type" : "text"
           },
           {
-            "key" : "f5",
+            "key" : "f4",
             "label" : "Avg. Pulse",
             "type" : "heartRate"
           }
@@ -643,19 +643,19 @@
                     "type" : "time"
                   },
                   {
-                    "key" : "f3",
+                    "key" : "f5",
                     "label" : "Distance (km)",
                     "number" : 5.2,
                     "type" : "number"
                   },
                   {
-                    "key" : "f4",
+                    "key" : "f3",
                     "label" : "Route",
                     "text" : "Old Mill",
                     "type" : "text"
                   },
                   {
-                    "key" : "f5",
+                    "key" : "f4",
                     "label" : "Avg. Pulse",
                     "number" : 151,
                     "type" : "heartRate"

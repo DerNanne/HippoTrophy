@@ -140,6 +140,7 @@ final class ExerciseShelf {
     /// - Parameters:
     ///   - entry: in the store already.
     ///   - source: the fields it was logged under, and where they went.
+    ///   - isOwn: whether they are those of an own exercise.
     ///   - fitsSets: false where the exercise is logged once per workout and
     ///     the entry, which nothing else is known of, has several sets.
     ///   - answered: the user's word on values the catalog's exercise may
@@ -147,20 +148,36 @@ final class ExerciseShelf {
     /// - Returns: the own exercise it went to instead, if it did.
     @discardableResult
     func hang(
-        _ entry: ExerciseEntry, on definition: ExerciseDefinition, from source: [FieldRecord] = [], keyRewrite: [String: String] = [:],
+        _ entry: ExerciseEntry, on definition: ExerciseDefinition, from source: [FieldRecord] = [], keyRewrite: [String: String] = [:], isOwn: Bool = false,
         fitsSets: Bool = true, answered: (EntryFit) -> [LoggedFields.ID: String]? = { _ in nil }
     ) -> Settled? {
         let logged = BackupExporter.record(entry)
         var record = BackupExporter.record(definition)
-        let fit = EntryFit(logged, from: source, keyRewrite: keyRewrite, into: record.fields)
+        let fit = EntryFit(logged, from: source, keyRewrite: keyRewrite, isOwn: isOwn, into: record.fields)
         if fitsSets, let moves = fit.moves ?? answered(fit) {
             ExerciseMerging.attach(entry, to: definition, moves: moves, in: context)
             return nil
         }
-        record.fields = fit.logged.fields
+        var fields = fit.logged.fields
+        if !isCatalogs(definition) {
+            // What has a field here goes along as that, whatever it was called.
+            for (index, place) in fit.places.enumerated() {
+                guard case .sure(let key) = place, let field = record.fields.first(where: { $0.key == key }) else { continue }
+                fields[index] = field
+            }
+            let taken = Set(record.fields.map(\.key))
+            for (index, place) in fit.places.enumerated() where taken.contains(fields[index].key) {
+                if case .sure = place { continue }
+                fields[index].key = FieldRecord.freeKey(from: taken.count + 1, taken: taken.union(fields.map(\.key)))
+            }
+        }
+        record.fields = fields
         if !fitsSets { record.tracksSets = true }
         let settled = settle(record)
-        ExerciseMerging.attach(entry, to: settled.definition, moves: fit.logged.moves(settled.keyRewrite), in: context)
+        let moves = Dictionary(
+            zip(fit.logged.ids, fields).compactMap { id, field in settled.keyRewrite[field.key].map { (id, $0) } }, uniquingKeysWith: { first, _ in first }
+        )
+        ExerciseMerging.attach(entry, to: settled.definition, moves: moves, in: context)
         return settled
     }
 }

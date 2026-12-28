@@ -28,8 +28,16 @@ export interface Place {
   keys: string[]
 }
 
-/** Where each field has its place among `target`'s: at most one, and none shared. */
-export function fieldFit(fields: Field[], target: Field[]): Place[] {
+/** Whether a key was drawn at random (`FieldKey.isDrawn`): then two that are the same mean the same field. */
+const isDrawn = (key: string) => /^f_[0-9a-f]{8}$/.test(key)
+
+/**
+ * Where each field has its place among `target`'s: at most one, and none
+ * shared. Where both are of one exercise of the user's own, a key that was
+ * drawn says more than a title: another device may have logged something
+ * before it heard of a new title.
+ */
+export function fieldFit(fields: Field[], target: Field[], isOneExercise = false): Place[] {
   const places: (Place | undefined)[] = fields.map(() => undefined)
   const free = [...target]
   const pair = (isSame: (a: Field, b: Field) => boolean) => {
@@ -41,6 +49,7 @@ export function fieldFit(fields: Field[], target: Field[]): Place[] {
   }
   // Two fields of one title are told apart by their keys where those are
   // the same, and by their order where not.
+  if (isOneExercise) pair((a, b) => a.key === b.key && a.type === b.type && isDrawn(a.key))
   pair((a, b) => a.key === b.key && shape(a) === shape(b))
   pair((a, b) => shape(a) === shape(b))
   const asked = new Map<string, number>()
@@ -165,12 +174,15 @@ export interface EntryFit {
 
 /**
  * Where the values of an entry go in an exercise with the fields `target`.
- * It was logged with one that had `source`, whose fields went where
- * `keyRewrite` says; a value under none of those speaks for itself.
+ * It was logged with one that had `source`, of the user's own or not, whose
+ * fields went where `keyRewrite` says; a value under none of those speaks for
+ * itself.
  */
-export function entryFit(sets: Pick<SetRecord, 'values'>[], target: Field[], source: Field[] = [], keyRewrite: Map<string, string> = new Map()): EntryFit {
+export function entryFit(
+  sets: Pick<SetRecord, 'values'>[], target: Field[], source: Field[] = [], keyRewrite: Map<string, string> = new Map(), isOwn = false,
+): EntryFit {
   const logged = loggedFields(sets)
-  const places = fieldFit(logged.fields, source).map(({ place, keys }): Place | undefined => {
+  const places = fieldFit(logged.fields, source, isOwn).map(({ place, keys }): Place | undefined => {
     if (place !== 'sure') return undefined
     const to = keyRewrite.get(keys[0]!)
     return to === undefined ? { place: 'nowhere', keys: [] } : { place, keys: [to] }

@@ -28,7 +28,10 @@ nonisolated struct FieldFit: Equatable {
     /// One a field, in their order.
     let places: [Place]
 
-    init(_ fields: [FieldRecord], into target: [FieldRecord]) {
+    /// - Parameter isOneExercise: whether both are of one exercise of the
+    ///   user's own. Then a key that was drawn says more than a title: another
+    ///   device may have logged something before it heard of a new title.
+    init(_ fields: [FieldRecord], into target: [FieldRecord], isOneExercise: Bool = false) {
         var places = [Place?](repeating: nil, count: fields.count)
         var free = target
         func pair(_ isSame: (FieldRecord, FieldRecord) -> Bool) {
@@ -39,6 +42,7 @@ nonisolated struct FieldFit: Equatable {
         }
         // Two fields of one title are told apart by their keys where those
         // are the same, and by their order where not.
+        if isOneExercise { pair { $0.key == $1.key && $0.type == $1.type && FieldKey.isDrawn($0.key) } }
         pair { $0.key == $1.key && $0.shape == $1.shape }
         pair { $0.shape == $1.shape }
 
@@ -168,13 +172,16 @@ nonisolated struct EntryFit {
     ///   - source: the fields of the exercise the entry was logged with, as
     ///     they were, and
     ///   - keyRewrite: where each of them went. One that is not in it is gone.
+    ///   - isOwn: whether that exercise is one of the user's own.
     ///   - target: the fields of the exercise the entry is one of now.
-    init(_ entry: EntryRecord, from source: [FieldRecord] = [], keyRewrite: [String: String] = [:], into target: [FieldRecord]) {
+    init(
+        _ entry: EntryRecord, from source: [FieldRecord] = [], keyRewrite: [String: String] = [:], isOwn: Bool = false, into target: [FieldRecord]
+    ) {
         let logged = LoggedFields(entry)
         var places = [FieldFit.Place?](repeating: nil, count: logged.fields.count)
         var used = Set<String>()
         var dropped = Set<LoggedFields.ID>()
-        for (index, place) in FieldFit(logged.fields, into: source).places.enumerated() {
+        for (index, place) in FieldFit(logged.fields, into: source, isOneExercise: isOwn).places.enumerated() {
             guard case .sure(let key) = place else { continue }
             if let to = keyRewrite[key] {
                 places[index] = .sure(to)

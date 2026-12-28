@@ -169,7 +169,7 @@ export function planImport(document: SyncDocument, file: BackupFile, choice: Imp
   for (const entry of entries) {
     const target = catalogTarget(entry, byId.get(identity(entry.exercise, entry.catalogKey)), document, choice)
     if (!target) continue
-    const fit = entryFit(entry.sets, target.exercise.fields, target.source, target.keyRewrite)
+    const fit = entryFit(entry.sets, target.exercise.fields, target.source, target.keyRewrite, entry.catalogKey === undefined)
     if (!fit.places.some(({ place }) => place === 'maybe') || fit.places.some(({ place }) => place === 'nowhere')) continue
     if (!logged.has(target.key)) logged.set(target.key, { catalog: target.exercise, entries: [] })
     logged.get(target.key)!.entries.push({ entry, fit })

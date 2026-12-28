@@ -28,6 +28,8 @@ struct BackupImporter {
         var source: [FieldRecord] = []
         /// Their keys → those of the definition's fields.
         var keyRewrite: [String: String] = [:]
+        /// Whether it is one of the user's own in the file.
+        var isOwn = false
         /// Whether the file says what the exercise is.
         var isDescribed = true
     }
@@ -99,7 +101,7 @@ struct BackupImporter {
                 adoptDetails(of: record, into: settled.definition)
                 summary.exercisesMerged += 1
             }
-            return Target(definition: settled.definition, source: record.fields, keyRewrite: settled.keyRewrite)
+            return Target(definition: settled.definition, source: record.fields, keyRewrite: settled.keyRewrite, isOwn: record.catalogKey == nil)
         }
 
         /// The exercise here that is the file's. Two devices key the same
@@ -107,7 +109,7 @@ struct BackupImporter {
         func same(_ record: ExerciseRecord, _ definition: ExerciseDefinition) -> Target {
             adoptDetails(of: record, into: definition)
             let mapping = FieldMapping.suggested(from: record, into: BackupExporter.record(definition))
-            return Target(definition: definition, source: record.fields, keyRewrite: mapping.keyRewrite)
+            return Target(definition: definition, source: record.fields, keyRewrite: mapping.keyRewrite, isOwn: record.catalogKey == nil)
         }
 
         for item in plan.items(with: selection) {
@@ -176,7 +178,7 @@ struct BackupImporter {
                 let answer = decisions.answers[question.id]
                 if let rewrite = question.keyRewrite(of: record, fit, answer: answer) {
                     adoptDetails(of: record, into: definition)
-                    resolved[key] = Target(definition: definition, source: record.fields, keyRewrite: rewrite)
+                    resolved[key] = Target(definition: definition, source: record.fields, keyRewrite: rewrite, isOwn: record.catalogKey == nil)
                     summary.exercisesMatchedToCatalog += 1
                 } else {
                     // Without an answer nobody guesses: it stays what it was.
@@ -200,7 +202,7 @@ struct BackupImporter {
                 case .merge(let mapping):
                     guard let merged = shelf.merge(known(record), into: definition, mapping: mapping) else { fallthrough }
                     adoptDetails(of: record, into: definition)
-                    resolved[key] = Target(definition: definition, source: record.fields, keyRewrite: merged.keyRewrite)
+                    resolved[key] = Target(definition: definition, source: record.fields, keyRewrite: merged.keyRewrite, isOwn: record.catalogKey == nil)
                     summary.exercisesMerged += 1
                 default:
                     resolved[key] = settle(record)
@@ -256,7 +258,7 @@ struct BackupImporter {
             let fitsSets = definition.tracksSets || target.isDescribed || record.catalogKey != nil || record.sets.count < 2
             var isAsked = false
             guard let settled = shelf.hang(
-                entry, on: definition, from: target.source, keyRewrite: target.keyRewrite, fitsSets: fitsSets,
+                entry, on: definition, from: target.source, keyRewrite: target.keyRewrite, isOwn: target.isOwn, fitsSets: fitsSets,
                 answered: { fit in
                     isAsked = !fit.places.contains(.nowhere)
                     return id.flatMap { questions[$0] }?.moves(for: fit, answer: answer)

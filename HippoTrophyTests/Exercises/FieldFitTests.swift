@@ -36,6 +36,13 @@ struct FieldFitTests {
         #expect(try places("two of one title go by their keys where those are the same") == [.sure("f2")])
     }
 
+    @Test func aDrawnKeyTellsARetitledFieldOfOneExercise() {
+        let places = FieldFitCases.ofOneExercise.map { FieldFit($0.fields, into: $0.target, isOneExercise: true).places[0] }
+        #expect(places == [.sure("f_1a2b3c4d"), .sure("f_1a2b3c4d"), .nowhere, .maybe(["f1"])])
+        let (_, fields, target) = FieldFitCases.ofOneExercise[0]
+        #expect(FieldFit(fields, into: target).places == [.maybe(["f_1a2b3c4d"])], "of two exercises it says nothing")
+    }
+
     @Test func oneThatDoesNotFitDecidesForAll() {
         let verdicts = Dictionary(uniqueKeysWithValues: FieldFitCases.file.fields.map { ($0.name, $0.verdict) })
         #expect(verdicts["no fields at all"] == "fits")

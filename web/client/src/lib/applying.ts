@@ -124,7 +124,7 @@ class Edits extends Draft {
       if (entry.exercise.own !== id) return entry
       const { name: _, ...rest } = entry
       const assisted = entry.assistance !== 'unassisted'
-      const moves = sureMoves(entryFit(entry.sets, merged, source.fields, keyRewrite))
+      const moves = sureMoves(entryFit(entry.sets, merged, source.fields, keyRewrite, true))
       return {
         ...rest,
         exercise: catalogKey === undefined ? { own: own! } : { catalog: catalogKey },

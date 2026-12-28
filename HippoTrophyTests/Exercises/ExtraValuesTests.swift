@@ -132,6 +132,46 @@ struct ExtraValuesTests {
         #expect(try device.own.map(\.fields.count) == [7])
     }
 
+    /// Another device logged a workout before it heard that a field of the
+    /// user's own exercise has another title: the key, drawn at random, says
+    /// it is that one still.
+    @Test func aRetitledFieldIsNoSecondOne() throws {
+        let device = try ImportTestDevice()
+        let hang = try own("Dead Hang", [("f_1a2b3c4d", "Time", "time", nil)], on: device)
+        let entry = try Self.leave([("f_1a2b3c4d", "Hold", "time", 45.0)], on: hang, in: device.context)
+        let more = try Self.leave([("f_1a2b3c4d", "Hold", "time", 50.0), ("f_5e6f7a8b", "Grip", "text", "Hook")], on: hang, in: device.context)
+        #expect(try ExtraValues.settle(in: device.context))
+        try device.context.save()
+        try device.expectEveryValueHasItsField()
+        #expect(hang.sortedFields.map(\.label) == ["Time", "Grip"])
+        #expect(entry.sets.first?.values.filter { !$0.isEmpty }.map { "\($0.label) \($0.numberValue ?? 0)" } == ["Time 45.0"])
+        #expect(more.sets.first?.sortedValues.map(\.numberValue) == [50, nil])
+        #expect(try ExtraValues.settle(in: device.context) == false)
+    }
+
+    /// Also where another field has the old title now.
+    @Test func aRetitledFieldKeepsItsValuesBesideOneOfItsOldTitle() throws {
+        let device = try ImportTestDevice()
+        let hang = try own("Dead Hang", [("f_1a2b3c4d", "Time", "time", nil), ("f_5e6f7a8b", "Hold", "time", nil)], on: device)
+        let entry = try Self.leave([("f_1a2b3c4d", "Hold", "time", 45.0)], on: hang, in: device.context)
+        #expect(try ExtraValues.settle(in: device.context))
+        #expect(entry.sets.first?.sortedValues.map(\.numberValue) == [45, nil])
+    }
+
+    /// Only a drawn key says that, only of the same kind, and only in an
+    /// exercise of the user's own: `f1` is Laps here and a distance there.
+    @Test func aCountedKeyOrAnotherKindIsNoSuchField() throws {
+        let (device, running) = try device()
+        let lauf = try own("Lauf", [("f1", "Laps", "number", nil), ("f_1a2b3c4d", "Route", "text", nil)], on: device)
+        try Self.leave([("f1", "Distance (km)", "number", 5.2)], on: lauf, in: device.context)
+        try Self.leave([("f_1a2b3c4d", "Hold", "time", 45.0)], on: lauf, in: device.context)
+        running.fields.first { $0.key == "f2" }?.key = "f_00000002"
+        let under = try Self.leave([("f_00000002", "Elevation (m)", "number", 500.0)], on: running, in: device.context)
+        #expect(try settle(device))
+        #expect(Set(lauf.fields.map(\.label)) == ["Laps", "Route", "Distance (km)", "Hold"])
+        #expect(under.catalogKey == nil)
+    }
+
     @Test func anEmptyOneGoes() throws {
         let (device, running) = try device()
         let entry = try Self.leave([("f1", "Duration", "time", 600.0), ("f4", "Route", "text", nil), ("f5", "Avg. Pulse", "heartRate", nil)], on: running, in: device.context)
@@ -272,6 +312,29 @@ struct ExtraValuesSyncTests {
         for device in [one, other] { try expectOneRunning(device) }
         let reports = one.told + other.told
         #expect(reports.allSatisfy { $0.renamed.isEmpty && $0.conflicts.isEmpty })
+    }
+
+    /// One gives a field another title while the other logs a workout under
+    /// the old one: it is one field after that, not two.
+    @Test func aFieldRetitledMeanwhileStaysOne() async throws {
+        let (one, other) = try await Device.pair(on: server, clock: clock) { try $0.addExercise("Dead Hang", fields: [("f_1a2b3c4d", "Hold")]) }
+        try #require(one.ownExercises.first?.fields.first).label = "Time"
+        try one.save()
+        clock.advance()
+        let hang = try #require(try other.ownExercises.first)
+        try ExtraValuesTests.leave([("f_1a2b3c4d", "Hold", "number", 45.0)], on: hang, in: other.context)
+        for device in [one, other, one] { #expect(try await device.run.run() == .synced) }
+        for device in [one, other] {
+            #expect(try ExtraValues.settle(in: device.context))
+            try device.save()
+            clock.advance()
+        }
+        for device in [one, other, one] { #expect(try await device.run.run() == .synced) }
+        try Device.expectSame(one, other)
+        for device in [one, other] {
+            #expect(try device.ownExercises.map { $0.fields.map(\.label) } == [["Time"]])
+            #expect(try device.workouts.first?.exercises.first?.sets.first?.values.map(\.label) == ["Time"])
+        }
     }
 
     /// The usual case: the second one gets what the first one did.

@@ -3,7 +3,7 @@ import { dayKey } from './calendar'
 import type { Entry, ExerciseRef, Field, LoggedSet, Photo, SyncDocument } from './document'
 import { Draft, inReadingOrder, type Making, type Named } from './draft'
 import { effortLabel } from './effort'
-import { aligned, entryFit, ownPlace, shape, type Moves, type Shaped } from './fitting'
+import { aligned, entryFit, freeKey, ownPlace, shape, type Moves, type Place } from './fitting'
 import { count } from './format'
 import { answered, isFiledOtherwise, loggedQuestion, meant, planImport, sureRewrite, type ImportChoice, type ImportPlan, type Item, type Question } from './importPlan'
 import { same } from './merge'
@@ -256,8 +256,8 @@ class Arrival extends Draft {
   private hung(entry: EntryRecord): { ref: ExerciseRef; name: string; fields: Field[]; moves: Moves } {
     const target = this.target(entry)
     const here = this.exerciseAt(target.ref)
-    const { logged, places } = entryFit(entry.sets, here.fields, target.source, target.keyRewrite)
-    const moves = (rewrite: Map<string, string>): Moves => new Map(logged.fields.map(({ key }, index) => [logged.ids[index]!, rewrite.get(key)!]))
+    const { logged, places } = entryFit(entry.sets, here.fields, target.source, target.keyRewrite, entry.catalogKey === undefined)
+    const moves = (rewrite: Map<string, string>, fields = logged.fields): Moves => new Map(fields.map(({ key }, index) => [logged.ids[index]!, rewrite.get(key)!]))
     const sure = new Map(logged.fields.flatMap(({ key }, index) => (places[index]!.place === 'sure' ? [[key, places[index]!.keys[0]!] as const] : [])))
     // Several sets of what the catalog has logged once: only where nothing
     // but the entry says what it is.
@@ -266,11 +266,12 @@ class Arrival extends Draft {
     const rewrite = sure.size === logged.fields.length ? sure : answered(this.questions.get(question), this.choice.answers?.[question], logged.fields, places)
     if (fitsSets && rewrite) return { ref: target.ref, name: here.name, fields: here.fields, moves: moves(rewrite) }
 
+    const wanted = target.ref.catalog === undefined ? asCalledHere(logged.fields, places, here.fields) : logged.fields
     const { catalogKey: _, ...record } = { ...here, catalogKey: undefined }
     const restSeconds = target.ref.catalog === undefined ? here.restSeconds : this.next.catalogSettings[target.ref.catalog]?.restSeconds
-    const settled = this.settle({ ...record, restSeconds, photo: undefined, fields: logged.fields, tracksSets: here.tracksSets || !fitsSets })
+    const settled = this.settle({ ...record, restSeconds, photo: undefined, fields: wanted, tracksSets: here.tracksSets || !fitsSets })
     const { name, fields } = this.exerciseAt(settled.ref)
-    return { ref: settled.ref, name, fields, moves: moves(settled.keyRewrite) }
+    return { ref: settled.ref, name, fields, moves: moves(settled.keyRewrite, wanted) }
   }
 
   // MARK: Gyms, machines and photos
@@ -381,6 +382,18 @@ function brought(set: SetRecord, { effortScale, supersetGroup }: EntryRecord, { 
     sideOrder, done, doneAt, timing,
     values: aligned(values, fields, moves, assisted),
   }
+}
+
+/** What has a field here goes along as that, whatever it was called; the others under keys of their own. */
+function asCalledHere(fields: Field[], places: Place[], here: Field[]): Field[] {
+  const taken = here.map(({ key }) => key)
+  const called = fields.map((field, index) => (places[index]!.place === 'sure' ? here.find(({ key }) => key === places[index]!.keys[0]) ?? field : field))
+  places.forEach(({ place }, index) => {
+    const field = called[index]!
+    if (place === 'sure' || !taken.includes(field.key)) return
+    called[index] = { ...field, key: freeKey(taken.length + 1, new Set([...taken, ...called.map(({ key }) => key)])) }
+  })
+  return called
 }
 
 /**

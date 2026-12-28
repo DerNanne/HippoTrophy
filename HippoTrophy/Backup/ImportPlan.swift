@@ -205,7 +205,7 @@ struct ImportPlan {
         var found: [String: (catalog: ExerciseRecord, entries: [(entry: EntryRecord, fit: EntryFit)])] = [:]
         for entry in entries(with: selection) {
             guard let target = catalogTarget(of: entry, given: decisions), let key = target.exercise.catalogKey else { continue }
-            let fit = EntryFit(entry, from: target.source, keyRewrite: target.keyRewrite, into: target.exercise.fields)
+            let fit = EntryFit(entry, from: target.source, keyRewrite: target.keyRewrite, isOwn: target.isOwn, into: target.exercise.fields)
             guard fit.moves == nil, !fit.places.contains(.nowhere) else { continue }
             if found[key] == nil { order.append(key) }
             found[key, default: (target.exercise, [])].entries.append((entry, fit))
@@ -217,20 +217,20 @@ struct ImportPlan {
     /// values fit; nil where it is one of the user's own.
     private func catalogTarget(
         of entry: EntryRecord, given decisions: ImportDecisions
-    ) -> (exercise: ExerciseRecord, source: [FieldRecord], keyRewrite: [String: String])? {
+    ) -> (exercise: ExerciseRecord, source: [FieldRecord], keyRewrite: [String: String], isOwn: Bool)? {
         if let item = exercises.first(where: { $0.id == entry.identity }) {
             switch item.outcome {
             case .catalog where decisions.keepsOwn.contains(item.id): return nil
             case .same(let local), .catalog(let local, _):
                 guard local.record.catalogKey != nil else { return nil }
-                return (local.record, item.record.fields, FieldMapping.suggested(from: item.record, into: local.record).keyRewrite)
+                return (local.record, item.record.fields, FieldMapping.suggested(from: item.record, into: local.record).keyRewrite, item.record.catalogKey == nil)
             default: return nil
             }
         }
         guard let index = ExerciseNaming.match(
             identity: entry.identity, name: entry.exercise, among: existing.map { (identity: $0.record.identity, name: $0.record.name) }
         ), existing[index].record.catalogKey != nil else { return nil }
-        return (existing[index].record, [], [:])
+        return (existing[index].record, [], [:], false)
     }
 }
 

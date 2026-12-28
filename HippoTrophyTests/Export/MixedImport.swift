@@ -33,6 +33,8 @@ enum MixedImport {
                 // The user's own of that name has other fields, or no sets.
                 Samples.exercise("Lauf", Samples.run()),
                 Samples.exercise("Plank", hold, tracksSets: true),
+                // Its field was called Hold when some of it was logged.
+                Samples.exercise("Hang", [("f_1a2b3c4d", "Time", "time", nil), ("f1", "Grip", "text", nil)]),
                 // In no workout.
                 Samples.exercise("Rudern", laps),
                 Samples.exercise("Exercise Bike", [("f1", "Duration", "time", nil), ("f2", "Distance (km)", "number", nil), ("f3", "Level", "number", nil), ("f4", "Heart Rate", "heartRate", nil)], key: "exercise-bike"),
@@ -50,6 +52,7 @@ enum MixedImport {
                     Samples.entry("Cycling", climb),
                     // Its own exercise does not have this one either.
                     Samples.entry("Lauf", [("f8", "Shoes", "text", "Red")]),
+                    Samples.entry("Hang", [("f_1a2b3c4d", "Hold", "time", 50.0), ("f1", "Rest", "time", 90.0)]),
                     id: UUID(uuidString: "5E1A0004-0000-4000-8000-000000000002")!
                 ),
             ],

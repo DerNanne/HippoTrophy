@@ -941,6 +941,7 @@
           "type" : "heartRate"
         }
       ],
+      "isOneExercise" : false,
       "name" : "the same fields under each other's keys",
       "places" : [
         {
@@ -989,6 +990,7 @@
           "type" : "reps"
         }
       ],
+      "isOneExercise" : false,
       "name" : "fewer fields than the target has",
       "places" : [
         {
@@ -1016,6 +1018,7 @@
       "fields" : [
 
       ],
+      "isOneExercise" : false,
       "name" : "no fields at all",
       "places" : [
 
@@ -1057,6 +1060,7 @@
           "type" : "heartRate"
         }
       ],
+      "isOneExercise" : false,
       "name" : "one of the same kind under another title",
       "places" : [
         {
@@ -1120,6 +1124,7 @@
           "type" : "heartRate"
         }
       ],
+      "isOneExercise" : false,
       "name" : "one of a kind the target does not have",
       "places" : [
         {
@@ -1174,6 +1179,7 @@
           "type" : "number"
         }
       ],
+      "isOneExercise" : false,
       "name" : "the same key, and the kind too, is not the same field",
       "places" : [
         {
@@ -1210,6 +1216,7 @@
           "type" : "number"
         }
       ],
+      "isOneExercise" : false,
       "name" : "two fields it may be",
       "places" : [
         {
@@ -1257,6 +1264,7 @@
           "type" : "number"
         }
       ],
+      "isOneExercise" : false,
       "name" : "one of two is taken by its title",
       "places" : [
         {
@@ -1309,6 +1317,7 @@
           "type" : "number"
         }
       ],
+      "isOneExercise" : false,
       "name" : "two of a kind for one place",
       "places" : [
         {
@@ -1356,6 +1365,7 @@
           "type" : "number"
         }
       ],
+      "isOneExercise" : false,
       "name" : "two of a kind for two places",
       "places" : [
         {
@@ -1410,6 +1420,7 @@
           "type" : "number"
         }
       ],
+      "isOneExercise" : false,
       "name" : "two of one title go by their order",
       "places" : [
         {
@@ -1447,6 +1458,7 @@
           "type" : "number"
         }
       ],
+      "isOneExercise" : false,
       "name" : "two of one title go by their keys where those are the same",
       "places" : [
         {
@@ -1478,6 +1490,7 @@
           "type" : "text"
         }
       ],
+      "isOneExercise" : false,
       "name" : "the same title of another kind is another field",
       "places" : [
         {
@@ -1519,6 +1532,7 @@
           "type" : "reps"
         }
       ],
+      "isOneExercise" : false,
       "name" : "weight and reps under another title may be them",
       "places" : [
         {
@@ -1544,6 +1558,119 @@
           "key" : "reps",
           "label" : "Reps",
           "type" : "reps"
+        }
+      ],
+      "verdict" : "maybe"
+    },
+    {
+      "fields" : [
+        {
+          "key" : "f_1a2b3c4d",
+          "label" : "Hold",
+          "type" : "time"
+        }
+      ],
+      "isOneExercise" : true,
+      "name" : "a retitled field is known by the key it drew",
+      "places" : [
+        {
+          "keys" : [
+            "f_1a2b3c4d"
+          ],
+          "place" : "sure"
+        }
+      ],
+      "target" : [
+        {
+          "key" : "f_1a2b3c4d",
+          "label" : "Time",
+          "type" : "time"
+        }
+      ],
+      "verdict" : "fits"
+    },
+    {
+      "fields" : [
+        {
+          "key" : "f_1a2b3c4d",
+          "label" : "Hold",
+          "type" : "time"
+        }
+      ],
+      "isOneExercise" : true,
+      "name" : "also beside another of its old title",
+      "places" : [
+        {
+          "keys" : [
+            "f_1a2b3c4d"
+          ],
+          "place" : "sure"
+        }
+      ],
+      "target" : [
+        {
+          "key" : "f_5e6f7a8b",
+          "label" : "Hold",
+          "type" : "time"
+        },
+        {
+          "key" : "f_1a2b3c4d",
+          "label" : "Time",
+          "type" : "time"
+        }
+      ],
+      "verdict" : "fits"
+    },
+    {
+      "fields" : [
+        {
+          "key" : "f_1a2b3c4d",
+          "label" : "Hold",
+          "type" : "time"
+        }
+      ],
+      "isOneExercise" : true,
+      "name" : "not where its kind is another",
+      "places" : [
+        {
+          "keys" : [
+
+          ],
+          "place" : "nowhere"
+        }
+      ],
+      "target" : [
+        {
+          "key" : "f_1a2b3c4d",
+          "label" : "Time",
+          "type" : "text"
+        }
+      ],
+      "verdict" : "doesNotFit"
+    },
+    {
+      "fields" : [
+        {
+          "key" : "f1",
+          "label" : "Distance (km)",
+          "type" : "number"
+        }
+      ],
+      "isOneExercise" : true,
+      "name" : "a counted key says nothing",
+      "places" : [
+        {
+          "keys" : [
+            "f1"
+          ],
+          "place" : "maybe"
+        }
+      ],
+      "target" : [
+        {
+          "key" : "f1",
+          "label" : "Laps",
+          "type" : "number"
         }
       ],
       "verdict" : "maybe"

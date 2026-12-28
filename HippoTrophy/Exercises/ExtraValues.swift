@@ -10,7 +10,8 @@ import SwiftData
 /// a field of its title and kind that is free in every set, it goes there.
 /// Else the whole entry goes to the user's own exercise of that name, which
 /// is made if need be and gains the fields it lacks. No filled value is
-/// deleted or converted; an empty one goes.
+/// deleted or converted; an empty one goes. In an own exercise, a value whose
+/// field only has another title by now is still that field's.
 ///
 /// Two devices that hold the same come to the same: the same exercise, with
 /// the same fields under the same keys. That is why with a server it waits
@@ -51,7 +52,12 @@ enum ExtraValues {
             let known = fields[definition.id] ?? Set(BackupExporter.record(definition).fields.map(LoggedFields.ID.init))
             fields[definition.id] = known
             guard entry.sets.contains(where: { $0.values.contains { !known.contains(LoggedFields.ID($0)) } }) else { continue }
-            if let settled = shelf.hang(entry, on: definition) { fields[settled.definition.id] = nil }
+            let own = BackupExporter.record(definition).fields
+            let settled = shelf.hang(
+                entry, on: definition, from: own, keyRewrite: Dictionary(own.map { ($0.key, $0.key) }, uniquingKeysWith: { first, _ in first }),
+                isOwn: !shelf.isCatalogs(definition)
+            )
+            if let settled { fields[settled.definition.id] = nil }
             changed = true
         }
         return changed
