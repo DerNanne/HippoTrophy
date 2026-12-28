@@ -10,8 +10,8 @@ struct HippoTrophyApp: App {
     /// reads it, and
     /// the own exercises settled the first time after the update that
     /// brought bilateral and unilateral, every own exercise never used
-    /// dropped once more with build 22, and any undecided one never used
-    /// dropped every time after. Any of them failing leaves the app as it
+    /// dropped once more with build 22, any undecided one never used
+    /// dropped every time after, and values without a field given one. Any of them failing leaves the app as it
     /// was, not unusable.
     private let store = Result { try AppSchema.openStore() }.map { container in
         if !HippoTrophyApp.hostsTests { ServerCenter.shared.start(with: container) }
@@ -19,6 +19,8 @@ struct HippoTrophyApp: App {
         try? SidesSettlement.runOnce(in: container.mainContext)
         try? SidesSettlement.dropUnusedOnce(in: container.mainContext)
         try? SidesSettlement.dropLeftovers(in: container.mainContext)
+        // With a server it waits for a sync, and `ServerCenter` does it.
+        if !HippoTrophyApp.hostsTests, !ServerCenter.shared.isOn { _ = try? ExtraValues.settleIfDue(in: container.mainContext) }
         return container
     }
 

@@ -107,7 +107,7 @@ struct AssistanceTests {
         let set = entry.addSet(on: .both, definition: definition, in: context)
         try weightValue(set).numberValue = 25
 
-        ExerciseMerging.align(set, to: definition, keyRewrite: [:], in: context)
+        ExerciseMerging.follow(definition, with: entry, from: BackupExporter.record(definition).fields, in: context)
 
         #expect(try weightValue(set).type == .assistance)
         #expect(try weightValue(set).label == "Assist")

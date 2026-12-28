@@ -37,10 +37,35 @@ here and tests its own code against them (`npm test` in `web/client/`).
 - `coverage-document-imports.json` — a backup brought into the document, before
   and after: `coverage-backup.json` with its photos into a store that has some
   of its names already, with the exercises of the file and without, and into an
-  empty one; and a small backup (`file`) of the corners that one does not
-  reach, `HippoTrophyTests/Export/OddImport.swift`. The catalog is left out,
-  it is the one of `coverage-document.json`. Ids an import gives at random are
-  not to be compared; names and places are.
+  empty one; a small backup (`file`) of the corners that one does not
+  reach, `HippoTrophyTests/Export/OddImport.swift`; and one with every way an
+  exercise of a file may meet one that is here, `MixedImport.swift`, without
+  answers, with every question answered `catalog`, with every one answered
+  `own`, and without My Exercises (`myExercises`). `questions` is what the
+  user is asked, word for word, with the `answer` and the field `picked`;
+  `review` what happens to the other exercises: they are the `catalog`'s
+  (unless `keepsOwn`), the user's `own` beside it, a `merge` into the user's
+  own of that name (or another one, where it says what it `becomes`), or
+  `another` because they cannot be merged. The catalog is left out: it is the
+  one of `coverage-document.json`, but with the fields of `pull-up` in the
+  catalog's own order, Weight first. Ids an import gives at random are not to
+  be compared; names and places are.
+- `field-fits.json` — the rule all of that goes by, case by case: a field is
+  known by its title and kind, never by its key. `fields`: which of `target`
+  each of them is — `sure`, `maybe` one of these, or `nowhere`. The one
+  exception is `isOneExercise`: what was logged with an own exercise belongs
+  to its field of the same key and kind whatever that is called now, if the
+  key was drawn at random (`f_` and eight hex digits). `catalog`:
+  whether an exercise is the catalog's, and why not. `own`: which of the
+  user's own exercises it becomes, by name. `entries`: what an entry has
+  logged, as the fields it would take, and where it goes. Written down in
+  `HippoTrophyTests/Exercises/FieldFitCases.swift`.
+- `coverage-extra-values.json` — a store as imports up to build 38 left it,
+  with values their exercise has no field for, before and after the app
+  settled them (`HippoTrophy/Exercises/ExtraValues.swift`), as documents. An
+  app with a store of its own does the same; the web app gets the result. The
+  catalog is left out, and the ids of new own exercises are not to be
+  compared; the keys of their fields are.
 - `coverage-timed-sets.json` — the sets of the store that were timed with the
   clock, each with a range of durations typed into it, or none: the heart rate
   the set then says (`heartRate`) and the one its clock notes for itself

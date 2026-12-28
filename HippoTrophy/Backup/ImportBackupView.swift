@@ -27,7 +27,7 @@ struct ImportBackupView: View {
     private var workoutCount: Int { file.workouts?.count ?? 0 }
     private var templateCount: Int { file.templates?.count ?? 0 }
 
-    private var needsReview: Bool { selection.exercises && plan.needsReview }
+    private var needsReview: Bool { plan.needsReview(with: selection) }
 
     var body: some View {
         NavigationStack {
@@ -52,7 +52,7 @@ struct ImportBackupView: View {
             }
             .navigationTitle("Import Backup")
             .navigationDestination(isPresented: $reviewing) {
-                ImportReviewView(plan: plan, decisions: $decisions) {
+                ImportReviewView(plan: plan, selection: selection, decisions: $decisions) {
                     finish()
                 }
             }
@@ -115,11 +115,18 @@ struct ImportBackupView: View {
                 text += "⚠️ That includes the workout you are training right now.\n\n"
             }
         } else {
-            text = "Workouts and templates already on this device are skipped. Exercises you already have stay as they are.\n\n"
+            text = "Workouts and templates already on this device are skipped. Exercises you already have stay as they are, but may gain fields.\n\n"
         }
         if needsReview {
-            let differing = CountFormat.text(plan.openItems.count, "exercise in the file differs", "exercises in the file differ")
-            text += "\(differing) from the one of the same name on this device, yours or the catalog's. You decide what happens next.\n\n"
+            let count = Set(plan.openItems(with: selection).map(\.record.name.exerciseKey) + plan.questions(with: selection).map(\.name.exerciseKey)).count
+            let differing = CountFormat.text(count, "exercise in the file differs", "exercises in the file differ")
+            text += "\(differing) from the one of the same name on this device, yours or the catalog's. Review shows what happens next.\n\n"
+        }
+        if !selection.exercises && exerciseCount > 0 {
+            let along = plan.items(with: selection).filter { $0.record.catalogKey == nil }.count
+            if along > 0 {
+                text += "\(CountFormat.text(along, "exercise", "exercises")) of yours \(along == 1 ? "comes" : "come") along all the same, because the workouts need \(along == 1 ? "it" : "them").\n\n"
+            }
         }
         if missingPhotoCount > 0 {
             text += "⚠️ \(CountFormat.text(missingPhotoCount, "photo", "photos")) named in the file \(missingPhotoCount == 1 ? "is" : "are") not with it. To bring photos along, pick the backup's ZIP file."

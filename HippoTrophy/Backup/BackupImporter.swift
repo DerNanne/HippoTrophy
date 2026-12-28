@@ -14,76 +14,6 @@ struct ImportSelection {
     var isEmpty: Bool { !exercises && !workouts && !templates }
 }
 
-/// What an import did, for the one alert that reports it.
-struct ImportSummary {
-    var exercisesAdded = 0
-    var exercisesUpdated = 0
-    var exercisesMerged = 0
-    var exercisesRenamed = 0
-    var exercisesSkipped = 0
-    /// Conflicts with a catalog exercise left to the catalog: not left out,
-    /// their workouts are logged under it.
-    var exercisesMatchedToCatalog = 0
-    var exercisesUnchanged = 0
-    var workoutsAdded = 0
-    var workoutsSkipped = 0
-    var templatesAdded = 0
-    var templatesSkipped = 0
-    var gymsAdded = 0
-    var machinesAdded = 0
-    var unknownMuscles: [String] = []
-    var photosAdded = 0
-    /// Photos the file names that were not there or were no pictures.
-    var photosMissing = 0
-
-    var message: String {
-        var lines: [String] = []
-        var added: [String] = []
-        if exercisesAdded > 0 { added.append(CountFormat.text(exercisesAdded, "exercise", "exercises")) }
-        if workoutsAdded > 0 { added.append(CountFormat.text(workoutsAdded, "workout", "workouts")) }
-        if templatesAdded > 0 { added.append(CountFormat.text(templatesAdded, "template", "templates")) }
-        if gymsAdded > 0 { added.append(CountFormat.text(gymsAdded, "gym", "gyms")) }
-        if machinesAdded > 0 { added.append(CountFormat.text(machinesAdded, "machine", "machines")) }
-        if photosAdded > 0 { added.append(CountFormat.text(photosAdded, "photo", "photos")) }
-        lines.append(added.isEmpty ? "Nothing was added." : "Added \(ListFormat.text(added)).")
-
-        var changed: [String] = []
-        if exercisesUpdated > 0 { changed.append("\(CountFormat.text(exercisesUpdated, "exercise", "exercises")) took the file's details") }
-        if exercisesMerged > 0 { changed.append("\(CountFormat.text(exercisesMerged, "exercise was", "exercises were")) merged into yours") }
-        if exercisesRenamed > 0 { changed.append("\(CountFormat.text(exercisesRenamed, "exercise was", "exercises were")) imported under another name") }
-        if !changed.isEmpty { lines.append(changed.joined(separator: ", ").capitalizedFirst + ".") }
-
-        if exercisesMatchedToCatalog > 0 {
-            lines.append("\(CountFormat.text(exercisesMatchedToCatalog, "exercise is", "exercises are")) the catalog's here; the workouts use those.")
-        }
-        if exercisesSkipped > 0 {
-            lines.append("Left out \(CountFormat.text(exercisesSkipped, "exercise", "exercises")) of the file; the workouts use yours.")
-        }
-
-        var skipped: [String] = []
-        if exercisesUnchanged > 0 { skipped.append("\(CountFormat.text(exercisesUnchanged, "exercise", "exercises")) already here") }
-        if workoutsSkipped > 0 { skipped.append("\(CountFormat.text(workoutsSkipped, "workout", "workouts")) already here") }
-        if templatesSkipped > 0 { skipped.append("\(CountFormat.text(templatesSkipped, "template", "templates")) already here") }
-        if !skipped.isEmpty { lines.append("Skipped \(skipped.joined(separator: ", ")).") }
-
-        if !unknownMuscles.isEmpty {
-            let quoted = unknownMuscles.prefix(4).map { "\"\($0)\"" }.joined(separator: ", ")
-            let rest = unknownMuscles.count - 4
-            lines.append("⚠️ Dropped \(CountFormat.text(unknownMuscles.count, "muscle group", "muscle groups")) the app does not know: \(rest > 0 ? "\(quoted) and \(rest) more" : quoted).")
-        }
-        if photosMissing > 0 {
-            lines.append("⚠️ \(CountFormat.text(photosMissing, "photo", "photos")) named in the file could not be read, so \(photosMissing == 1 ? "its exercise or machine has" : "their exercises or machines have") none.")
-        }
-        return lines.joined(separator: "\n\n")
-    }
-}
-
-private extension String {
-    var capitalizedFirst: String {
-        prefix(1).uppercased() + dropFirst()
-    }
-}
-
 /// Writes a plan and the decisions made on it into the store. Nothing is
 /// half-imported: the caller saves once at the end, and rolls back on failure.
 @MainActor
@@ -93,22 +23,23 @@ struct BackupImporter {
     /// Where an entry from the file ends up.
     private struct Target {
         var definition: ExerciseDefinition
-        /// The file's field keys → the definition's, where that is known.
-        var keyRewrite: [String: String]
-        /// Whether the entry's values are lined up with the definition's
-        /// fields. False when the file's exercise was not brought in: its
-        /// values then stay exactly as they were logged.
-        var aligns: Bool
+        /// The fields the file describes the exercise with; none where it
+        /// does not.
+        var source: [FieldRecord] = []
+        /// Their keys → those of the definition's fields.
+        var keyRewrite: [String: String] = [:]
+        /// Whether it is one of the user's own in the file.
+        var isOwn = false
+        /// Whether the file says what the exercise is.
+        var isDescribed = true
     }
 
-    func apply(_ plan: ImportPlan, decisions: ImportDecisions, selection: ImportSelection, photos: [String: Data] = [:]) -> ImportSummary {
+    func apply(_ plan: ImportPlan, decisions: ImportDecisions, selection: ImportSelection, photos: [String: Data] = [:]) throws -> ImportSummary {
         var summary = ImportSummary()
-        var definitions = (try? context.fetch(FetchDescriptor<ExerciseDefinition>())) ?? []
+        let shelf = try ExerciseShelf(context)
         /// A file exercise's identity → the definition its entries hang on.
         var resolved: [ExerciseIdentity: Target] = [:]
         var unknownMuscleKeys = Set<String>()
-
-        func nextIndex() -> Int { (definitions.map(\.orderIndex).max() ?? -1) + 1 }
 
         func muscles(_ raw: [String]) -> [String] {
             let read = MuscleGroup.read(raw)
@@ -118,37 +49,12 @@ struct BackupImporter {
             return read.muscles
         }
 
-        func insert(_ record: ExerciseRecord, named name: String) -> ExerciseDefinition {
-            let definition = ExerciseDefinition(
-                name: name,
-                orderIndex: nextIndex(),
-                categoryName: ExerciseCategory.resolve(record.category)?.name ?? "",
-                muscleGroupNames: muscles(record.muscleGroupNames),
-                secondaryMuscleGroupNames: muscles(record.secondaryMuscleGroupNames),
-                tracksSets: record.tracksSets,
-                sides: ExerciseSides(rawValue: record.sides) ?? .either,
-                offersAssistance: record.offersAssistance,
-                // A catalog exercise this store lacks — only if nothing here
-                // holds the key already; `CatalogSync` sorts out the rest.
-                catalogKey: record.catalogKey.flatMap { key in
-                    definitions.contains { $0.catalogKey == key } ? nil : key
-                },
-                restSeconds: record.restSeconds
-            )
-            context.insert(definition)
-            for (index, field) in record.fields.enumerated() {
-                let stored = FieldDefinition(
-                    key: field.key, label: field.label, typeRawValue: field.type, orderIndex: index, definition: definition
-                )
-                definition.fields.append(stored)
-                context.insert(stored)
-            }
-            definitions.append(definition)
-            return definition
-        }
-
-        func existing(_ id: UUID) -> ExerciseDefinition? {
-            definitions.first { $0.id == id }
+        /// The file's exercise with the muscles the app knows.
+        func known(_ record: ExerciseRecord) -> ExerciseRecord {
+            var record = record
+            record.muscleGroupNames = muscles(record.muscleGroupNames)
+            record.secondaryMuscleGroupNames = muscles(record.secondaryMuscleGroupNames)
+            return record
         }
 
         /// A rest is how the user trains an exercise, so it is never a
@@ -173,104 +79,133 @@ struct BackupImporter {
             summary.photosAdded += 1
         }
 
-        /// Two devices key the same field differently, so a value coming in
-        /// finds its field by title and type, not by key — each field of the
-        /// file one of its own, as a merge pairs them.
-        func byTitle(_ record: ExerciseRecord, _ definition: ExerciseDefinition) -> Target {
-            let mapping = FieldMapping.suggested(from: record, into: BackupExporter.record(definition))
-            return Target(definition: definition, keyRewrite: mapping.keyRewrite, aligns: true)
+        /// Without My Exercises, one that is here gains the fields the
+        /// workouts need, and nothing else.
+        func adoptDetails(of record: ExerciseRecord, into definition: ExerciseDefinition) {
+            guard selection.exercises else { return }
+            adoptRest(of: record, into: definition)
+            adoptPhoto(of: record, into: definition)
         }
 
-        if selection.exercises {
-            for item in plan.exercises {
-                let key = item.id
-                switch item.outcome {
-                case .add:
-                    let added = insert(item.record, named: item.record.name)
-                    adoptPhoto(of: item.record, into: added)
-                    resolved[key] = Target(definition: added, keyRewrite: [:], aligns: true)
+        /// The user's own exercise that the file's is here.
+        func settle(_ record: ExerciseRecord) -> Target {
+            let settled = shelf.settle(known(record))
+            if settled.isNew {
+                adoptPhoto(of: record, into: settled.definition)
+                if settled.definition.name.exerciseKey == record.name.exerciseKey {
                     summary.exercisesAdded += 1
+                } else {
+                    summary.exercisesRenamed += 1
+                }
+            } else {
+                adoptDetails(of: record, into: settled.definition)
+                summary.exercisesMerged += 1
+            }
+            return Target(definition: settled.definition, source: record.fields, keyRewrite: settled.keyRewrite, isOwn: record.catalogKey == nil)
+        }
 
-                case .same(let local):
-                    guard let definition = existing(local.id) else { continue }
-                    adoptRest(of: item.record, into: definition)
-                    adoptPhoto(of: item.record, into: definition)
-                    resolved[key] = byTitle(item.record, definition)
-                    // Every app has the catalog: one found unchanged is not
-                    // news, and would bury the few of the user's own.
-                    if item.record.catalogKey == nil { summary.exercisesUnchanged += 1 }
+        /// The exercise here that is the file's. Two devices key the same
+        /// field differently, so a value finds its field by title and type.
+        func same(_ record: ExerciseRecord, _ definition: ExerciseDefinition) -> Target {
+            adoptDetails(of: record, into: definition)
+            let mapping = FieldMapping.suggested(from: record, into: BackupExporter.record(definition))
+            return Target(definition: definition, source: record.fields, keyRewrite: mapping.keyRewrite, isOwn: record.catalogKey == nil)
+        }
 
-                case .review(let local, let differences):
-                    guard let definition = existing(local.id) else { continue }
-                    adoptRest(of: item.record, into: definition)
-                    adoptPhoto(of: item.record, into: definition)
-                    let target = byTitle(item.record, definition)
-                    var changed = false
-                    for difference in differences where decisions.side(for: key, difference) == .file {
-                        changed = true
-                        switch difference {
-                        case .category(_, let file):
-                            definition.categoryName = ExerciseCategory.resolve(file)?.name ?? ""
-                        case .muscles(_, let file):
-                            definition.muscleGroupNames = muscles(file.primary)
-                            definition.secondaryMuscleGroupNames = muscles(file.secondary)
-                        case .sides(_, let file):
-                            definition.sides = file
-                        case .assistance(_, let file):
-                            definition.offersAssistance = file
-                        case .fieldOrder:
-                            // The file's order; a field the file does not
-                            // name keeps its place at the end.
-                            let order = item.record.fields.compactMap { target.keyRewrite[$0.key] }
-                            for field in definition.fields {
-                                field.orderIndex = order.firstIndex(of: field.key) ?? order.count
-                            }
+        for item in plan.items(with: selection) {
+            let key = item.id
+            let record = item.record
+            switch item.outcome {
+            case .add:
+                // One the catalog has, or a newer one, keeps its key.
+                guard record.catalogKey != nil else {
+                    resolved[key] = settle(record)
+                    continue
+                }
+                let added = shelf.insert(known(record), named: record.name)
+                adoptPhoto(of: record, into: added)
+                resolved[key] = same(record, added)
+                summary.exercisesAdded += 1
+
+            case .same(let local):
+                guard let definition = shelf.definition(local.id) else { continue }
+                resolved[key] = same(record, definition)
+                // Every app has the catalog: one found unchanged is not
+                // news, and would bury the few of the user's own.
+                if record.catalogKey == nil, selection.exercises { summary.exercisesUnchanged += 1 }
+
+            case .review(let local, let differences):
+                guard let definition = shelf.definition(local.id) else { continue }
+                let target = same(record, definition)
+                resolved[key] = target
+                guard selection.exercises else { continue }
+                let taken = differences.filter { decisions.side(for: key, $0) == .file }
+                for difference in taken {
+                    switch difference {
+                    case .category(_, let file):
+                        definition.categoryName = ExerciseCategory.resolve(file)?.name ?? ""
+                    case .muscles(_, let file):
+                        definition.muscleGroupNames = muscles(file.primary)
+                        definition.secondaryMuscleGroupNames = muscles(file.secondary)
+                    case .sides(_, let file):
+                        definition.sides = file
+                    case .assistance(_, let file):
+                        definition.offersAssistance = file
+                    case .fieldOrder:
+                        // The file's order; a field the file does not
+                        // name keeps its place at the end.
+                        let order = record.fields.compactMap { target.keyRewrite[$0.key] }
+                        for field in definition.fields {
+                            field.orderIndex = order.firstIndex(of: field.key) ?? order.count
                         }
                     }
+                }
+                if taken.isEmpty { summary.exercisesUnchanged += 1 } else { summary.exercisesUpdated += 1 }
+
+            case .catalog(let local, _):
+                guard let definition = shelf.definition(local.id) else { continue }
+                if decisions.keepsOwn.contains(key) {
+                    let target = settle(record)
+                    summary.keptAsOwn.insert(target.definition.id)
                     resolved[key] = target
-                    if changed { summary.exercisesUpdated += 1 } else { summary.exercisesUnchanged += 1 }
+                } else {
+                    resolved[key] = same(record, definition)
+                    summary.exercisesMatchedToCatalog += 1
+                }
 
-                case .conflict(let local):
-                    guard let definition = existing(local.id) else { continue }
-                    /// The file's values keep their own titles and keys: they
-                    /// belong to an exercise that was not brought in. Also
-                    /// what an answer that cannot be carried out comes to.
-                    func skip() {
-                        resolved[key] = Target(definition: definition, keyRewrite: [:], aligns: false)
-                        if definition.isCatalog {
-                            // The catalog's own exercise, only described
-                            // differently: the user's rest for it still holds.
-                            adoptRest(of: item.record, into: definition)
-                            summary.exercisesMatchedToCatalog += 1
-                        } else {
-                            summary.exercisesSkipped += 1
-                        }
-                    }
-                    switch decisions.resolution(for: key) ?? .skip {
-                    case .skip:
-                        skip()
-                    case .rename(let name):
-                        guard plan.refusal(of: name, for: item, given: decisions) == nil else {
-                            skip()
-                            continue
-                        }
-                        let renamed = insert(item.record, named: name.trimmingCharacters(in: .whitespacesAndNewlines))
-                        adoptPhoto(of: item.record, into: renamed)
-                        resolved[key] = Target(definition: renamed, keyRewrite: [:], aligns: true)
-                        summary.exercisesRenamed += 1
-                    case .merge(let mapping):
-                        guard case .success(let result) = DefinitionMerge.merge(
-                            source: item.record, into: BackupExporter.record(definition), mapping: mapping
-                        ) else {
-                            skip()
-                            continue
-                        }
-                        ExerciseMerging.addCarriedFields(result, to: definition, in: context)
-                        adoptRest(of: item.record, into: definition)
-                        adoptPhoto(of: item.record, into: definition)
-                        resolved[key] = Target(definition: definition, keyRewrite: result.keyRewrite, aligns: true)
-                        summary.exercisesMerged += 1
-                    }
+            case .question(let local, let fit, let question):
+                guard let definition = shelf.definition(local.id) else { continue }
+                let answer = decisions.answers[question.id]
+                if let rewrite = question.keyRewrite(of: record, fit, answer: answer) {
+                    adoptDetails(of: record, into: definition)
+                    resolved[key] = Target(definition: definition, source: record.fields, keyRewrite: rewrite, isOwn: record.catalogKey == nil)
+                    summary.exercisesMatchedToCatalog += 1
+                } else {
+                    // Without an answer nobody guesses: it stays what it was.
+                    let target = settle(record)
+                    if answer == .own { summary.keptAsOwn.insert(target.definition.id) }
+                    resolved[key] = target
+                }
+
+            case .own, .another:
+                resolved[key] = settle(record)
+
+            case .merge(let local):
+                guard let definition = shelf.definition(local.id) else { continue }
+                switch decisions.merges[key] {
+                case .rename(let name) where plan.refusal(of: name, for: item, given: decisions) == nil:
+                    var renamed = record
+                    renamed.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+                    resolved[key] = settle(renamed)
+                    summary.exercisesAdded -= 1
+                    summary.exercisesRenamed += 1
+                case .merge(let mapping):
+                    guard let merged = shelf.merge(known(record), into: definition, mapping: mapping) else { fallthrough }
+                    adoptDetails(of: record, into: definition)
+                    resolved[key] = Target(definition: definition, source: record.fields, keyRewrite: merged.keyRewrite, isOwn: record.catalogKey == nil)
+                    summary.exercisesMerged += 1
+                default:
+                    resolved[key] = settle(record)
                 }
             }
         }
@@ -285,57 +220,52 @@ struct BackupImporter {
             }
         }
 
-        let newHere = Set(plan.exercises.filter(\.outcome.isNew).map(\.id))
-
         /// The definition an entry hangs on when the file's exercise section
-        /// did not settle it: one already here under that name — unless the
-        /// plan has found that it is another one —, or else one made from the
-        /// entry's first set, so no entry is left without one.
+        /// did not settle it: one already here under that name, or else one
+        /// made from the entry's first set, so no entry is left without one.
         func target(for entry: EntryRecord) -> Target {
             let key = entry.identity
             if let known = resolved[key] { return known }
-            if !newHere.contains(key), let index = ExerciseNaming.match(
+            if let index = ExerciseNaming.match(
                 identity: key, name: entry.exercise,
-                among: definitions.map { (identity: $0.identity, name: $0.name) }
+                among: shelf.definitions.map { (identity: $0.identity, name: $0.name) }
             ) {
-                // Nothing said how the file's fields relate to this one's, so
-                // the values keep their own titles.
-                let found = Target(definition: definitions[index], keyRewrite: [:], aligns: false)
+                // Nothing said how the file's fields relate to this one's:
+                // every entry speaks for itself.
+                let found = Target(definition: shelf.definitions[index], isDescribed: false)
                 resolved[key] = found
                 return found
             }
-            // Whether it tracked sets is not in the file — it belongs to the
-            // definition the file did not bring. Several sets say it did; a
-            // single set of weight and reps almost certainly did too.
-            let first = entry.sets.first
-            let firstTypes = (first?.values ?? []).map { FieldType(rawValue: $0.type)?.fieldType.rawValue ?? $0.type }
-            let weightTraining = firstTypes.contains(FieldType.weight.rawValue) && firstTypes.contains(FieldType.reps.rawValue)
-            let assisted = Assistance(rawValue: entry.assistance)?.isAssisted ?? false
-            let tracksSets = entry.sets.count > 1 || weightTraining
-            let record = ExerciseRecord(
-                name: entry.exercise,
-                category: tracksSets ? ExerciseCategory.strength.name : "",
-                muscleGroupNames: [],
-                secondaryMuscleGroupNames: [],
-                tracksSets: tracksSets,
-                // Sides are not in the file either; that the entry logged some
-                // is the only evidence there is that the exercise offers them.
-                sides: (entry.sets.contains { $0.side != SetSide.both.rawValue } || weightTraining
-                    ? ExerciseSides.either : .both).rawValue,
-                // Help logged in place of the weight says there is a weight
-                // field, and that the exercise offers help.
-                offersAssistance: assisted,
-                fields: (first?.values ?? []).map { value in
-                    guard value.type == FieldType.assistance.rawValue else {
-                        return FieldRecord(key: value.key, label: value.label, type: value.type)
-                    }
-                    return FieldRecord(key: value.key, label: FieldType.weight.displayName, type: FieldType.weight.rawValue)
-                }
-            )
-            let made = Target(definition: insert(record, named: entry.exercise), keyRewrite: [:], aligns: true)
+            let made = shelf.settle(.madeUp(from: entry))
             summary.exercisesAdded += 1
-            resolved[key] = made
-            return made
+            let target = Target(definition: made.definition, isDescribed: false)
+            resolved[key] = target
+            return target
+        }
+
+        let questions = Dictionary(
+            plan.questions(with: selection, given: decisions).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }
+        )
+
+        /// Hangs an entry on its exercise, or on an own one where that has
+        /// no field for something logged in it.
+        func hang(_ entry: ExerciseEntry, _ record: EntryRecord, on target: Target) {
+            let definition = target.definition
+            let id = definition.catalogKey.map(ImportQuestion.ID.logged)
+            let answer = id.flatMap { decisions.answers[$0] }
+            // Several sets of what the catalog has logged once: only where
+            // nothing but the entry says what it is.
+            let fitsSets = definition.tracksSets || target.isDescribed || record.catalogKey != nil || record.sets.count < 2
+            var isAsked = false
+            guard let settled = shelf.hang(
+                entry, on: definition, from: target.source, keyRewrite: target.keyRewrite, isOwn: target.isOwn, fitsSets: fitsSets,
+                answered: { fit in
+                    isAsked = !fit.places.contains(.nowhere)
+                    return id.flatMap { questions[$0] }?.moves(for: fit, answer: answer)
+                }
+            ) else { return }
+            if settled.isNew { summary.exercisesAdded += 1 }
+            if isAsked, answer == .own, shelf.isCatalogs(definition) { summary.keptAsOwn.insert(settled.definition.id) }
         }
 
         /// Writes a workout's or a template's entries, in the file's order.
@@ -436,9 +366,7 @@ struct BackupImporter {
                         context.insert(storedValue)
                     }
                 }
-                if target.aligns {
-                    ExerciseMerging.attach(entry, to: target.definition, keyRewrite: target.keyRewrite, in: context)
-                }
+                hang(entry, record, on: target)
                 session.exercises.append(entry)
             }
         }

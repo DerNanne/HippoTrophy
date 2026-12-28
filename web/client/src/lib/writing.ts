@@ -67,7 +67,8 @@ export async function write(
       sides = decided(choice, open, { ...sides, server: there.document })
       continue
     }
-    refuseNewShapeInUse(sides, result)
+    // One made anew takes care of what is logged itself: a merge moves it, and a field an import adds is only empty there.
+    if (!anew) refuseNewShapeInUse(sides, result)
     const renamed = report.renamed.map(({ name }) => name)
     if (same(result, there.document)) return { kind: 'written', held: there, renamed }
 

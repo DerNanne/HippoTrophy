@@ -298,6 +298,7 @@ final class ServerCenter {
         case .synced:
             state.lastSync = now()
             state.lastError = nil
+            settleExtraValues()
         case .resting:
             // After a workout the app asks for a run by itself.
             if !isTraining() { goOnOnceFree() }
@@ -310,6 +311,17 @@ final class ServerCenter {
         case .alreadyRunning:
             isDue = true
         }
+    }
+
+    /// Only now that this device holds what the others do: they come to the
+    /// same, and what it changes here goes to them with the next run.
+    /// Where the user began something meanwhile, a run after that does it.
+    private func settleExtraValues() {
+        guard let context, !isResting else {
+            if ExtraValues.areDue(defaults: defaults), !isTraining() { goOnOnceFree() }
+            return
+        }
+        if (try? ExtraValues.settleIfDue(in: context, defaults: defaults)) == true { isDue = true }
     }
 
     private func failed(_ problem: ServerProblem) {
@@ -429,7 +441,8 @@ final class ServerCenter {
             build: build,
             isResting: { [unowned self] in isResting },
             withHealthData: { [defaults] in defaults.object(forKey: SettingsKey.syncsHealthData) as? Bool ?? true },
-            now: now
+            now: now,
+            brings: { [defaults] in ExtraValues.setDue(true, defaults: defaults) }
         )
         self.engine = engine
         return engine

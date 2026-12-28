@@ -40,6 +40,7 @@ private struct BackupImportFlow: ViewModifier {
 
     @Environment(\.modelContext) private var modelContext
     @Environment(\.openURL) private var openURL
+    @AppStorage(SettingsKey.keptOwnExercises) private var keptStored = ""
     @Query(filter: WorkoutSession.trained, sort: \WorkoutSession.date, order: .reverse) private var sessions: [WorkoutSession]
     @Query(filter: WorkoutSession.templates, sort: \WorkoutSession.templateOrder) private var templates: [WorkoutSession]
     @Query(sort: \ExerciseDefinition.orderIndex) private var definitions: [ExerciseDefinition]
@@ -135,8 +136,15 @@ private struct BackupImportFlow: ViewModifier {
         self.pending = nil
         importChoice = nil
 
-        let summary = BackupImporter(context: modelContext)
-            .apply(pending.plan, decisions: choice.decisions, selection: choice.selection, photos: pending.package.photos)
+        let summary: ImportSummary
+        do {
+            summary = try BackupImporter(context: modelContext)
+                .apply(pending.plan, decisions: choice.decisions, selection: choice.selection, photos: pending.package.photos)
+        } catch {
+            modelContext.rollback()
+            report(ModelContext.failureMessage("Import failed.", error))
+            return
+        }
 
         // Nothing is half-imported: "Replace All" has already deleted every
         // workout in the context by this point, so leaving the failed changes
@@ -148,6 +156,11 @@ private struct BackupImportFlow: ViewModifier {
             report(failure)
             return
         }
+        if !summary.keptAsOwn.isEmpty {
+            var kept = KeptOwnExercises(stored: keptStored)
+            kept.ids.formUnion(summary.keptAsOwn)
+            keptStored = kept.stored
+        }
         // What came in is brought in line with the catalog now rather than
         // at the next launch: which own exercises are catalog ones, and
         // which entries belong to the one-sided form of their exercise. An
@@ -155,6 +168,9 @@ private struct BackupImportFlow: ViewModifier {
         // ask about it.
         try? CatalogSync.run(in: modelContext)
         try? SidesSettlement.dropLeftovers(in: modelContext)
+        // With a server only once this is synced — see `ExtraValues`.
+        ExtraValues.setDue(true)
+        if !ServerCenter.shared.isOn { _ = try? ExtraValues.settleIfDue(in: modelContext) }
         // A planned workout from the file whose week is over goes now, not
         // a moment after it showed first on the shelf, and so does what
         // has been deleted long enough.

@@ -3,8 +3,10 @@
   import { BackupError } from '../lib/backup'
   import { addedText, unpack, type ImportChoice, type Unpacked } from '../lib/bringing'
   import { count, date, time } from '../lib/format'
+  import { isDecided, openQuestions } from '../lib/importPlan'
   import type { Page } from '../lib/page.svelte'
   import { save as saved, saving } from '../lib/saving.svelte'
+  import ImportReview from './ImportReview.svelte'
 
   /**
    * Backup → Import: pick a file, see what of it is not
@@ -44,6 +46,7 @@
     picked = undefined
     saving.problem = undefined
     try {
+      choice = { exercises: choice.exercises, workouts: choice.workouts, templates: choice.templates }
       picked = { name: chosen.name, unpacked: await unpack(new Uint8Array(await chosen.arrayBuffer())) }
     } catch (error) {
       if (error instanceof BackupError && error.kind === 'tooOld') {
@@ -58,6 +61,8 @@
   /** With all of it, for the lines; and with what is ticked, for the button. */
   const whole = $derived(picked && page.outlook(picked.unpacked, everything))
   const outlook = $derived(picked && page.outlook(picked.unpacked, choice))
+  /** How many exercises somebody still has to decide about. */
+  const undecided = $derived(outlook ? openQuestions(outlook.plan, choice).length : 0)
   const along = $derived(choice.exercises ? 0 : (outlook?.added.exercises ?? 0))
 
   async function bring() {
@@ -79,7 +84,7 @@
     {#if open && page.signInAgain}<div class="again">{@render signInAgain()}</div>{/if}
     <p class="muted small">
       A backup file from HippoTrophy, a ZIP or a JSON. What is new in it is added here and on your other devices; what is here
-      already stays as it is.
+      already stays as it is, but an exercise of yours may gain fields.
     </p>
     <label class="pick">
       <input type="file" accept=".zip,.json,application/zip,application/json" onchange={read} disabled={saving.busy} aria-label="Backup file"
@@ -110,9 +115,10 @@
         {/if}
         {#if outlook.photosMissing}<p>⚠️ {count(outlook.photosMissing, 'photo')} named in the file {outlook.photosMissing === 1 ? 'is' : 'are'} not in it.</p>{/if}
       </div>
+      <ImportReview plan={outlook.plan} bind:choice busy={saving.busy} />
       <div class="row">
-        <button class="primary" onclick={bring} disabled={saving.busy || !outlook.changes}>{saving.busy ? 'Importing…' : 'Import'}</button>
-        <span class="muted small">{addedText(outlook)}</span>
+        <button class="primary" onclick={bring} disabled={saving.busy || !outlook.changes || !isDecided(outlook.plan, choice)}>{saving.busy ? 'Importing…' : 'Import'}</button>
+        <span class="muted small">{undecided ? `${count(undecided, 'exercise')} to decide` : addedText(outlook)}</span>
       </div>
     {/if}
     {#if saving.problem}<p class="small" role="alert">⚠️ {saving.problem}</p>{/if}

@@ -317,7 +317,7 @@ struct CoverageBackupTests {
 
         let context = ModelContext(try ModelContainer(for: Schema(AppSchema.models), configurations: ModelConfiguration(isStoredInMemoryOnly: true)))
         let plan = ImportPlanner.plan(file: package.file, existing: [], knownWorkoutIDs: [])
-        let summary = BackupImporter(context: context).apply(plan, decisions: ImportDecisions(), selection: ImportSelection(), photos: package.photos)
+        let summary = try BackupImporter(context: context).apply(plan, decisions: ImportDecisions(), selection: ImportSelection(), photos: package.photos)
         #expect(summary.photosAdded == 2)
         #expect(try context.fetch(FetchDescriptor<ExercisePhoto>()).map(\.framing) == [PhotoFraming(x: 0.25, y: 0.75, zoom: 2)])
         #expect(try context.fetch(FetchDescriptor<MachinePhoto>()).map(\.framing) == [PhotoFraming(x: 0.5, y: 0.25, zoom: 1.5)])
@@ -358,7 +358,7 @@ struct CoverageBackupTests {
 
         let context = ModelContext(try ModelContainer(for: Schema(AppSchema.models), configurations: ModelConfiguration(isStoredInMemoryOnly: true)))
         let plan = ImportPlanner.plan(file: package.file, existing: [], knownWorkoutIDs: [])
-        let summary = BackupImporter(context: context).apply(plan, decisions: ImportDecisions(), selection: ImportSelection(), photos: package.photos)
+        let summary = try BackupImporter(context: context).apply(plan, decisions: ImportDecisions(), selection: ImportSelection(), photos: package.photos)
         #expect(summary.photosAdded == 2)
         #expect(try context.fetch(FetchDescriptor<ExercisePhoto>()).map(\.framing) == [.centered])
         #expect(try context.fetch(FetchDescriptor<MachinePhoto>()).map(\.framing) == [.centered])
@@ -398,7 +398,7 @@ struct CoverageBackupTests {
 
         let context = ModelContext(try ModelContainer(for: Schema(AppSchema.models), configurations: ModelConfiguration(isStoredInMemoryOnly: true)))
         let plan = ImportPlanner.plan(file: package.file, existing: [], knownWorkoutIDs: [])
-        let summary = BackupImporter(context: context).apply(plan, decisions: ImportDecisions(), selection: ImportSelection(), photos: package.photos)
+        let summary = try BackupImporter(context: context).apply(plan, decisions: ImportDecisions(), selection: ImportSelection(), photos: package.photos)
         #expect(summary.photosAdded == 1)
         #expect(summary.photosMissing == 0)
         let photos = try context.fetch(FetchDescriptor<ExercisePhoto>())
@@ -761,7 +761,7 @@ struct CoverageBackupTests {
             knownWorkoutIDs: [],
             knownTemplateIDs: Set(templates.map(\.id))
         )
-        let summary = BackupImporter(context: context).apply(
+        let summary = try BackupImporter(context: context).apply(
             plan, decisions: ImportDecisions(), selection: ImportSelection(exercises: false, workouts: false, templates: true)
         )
         #expect(summary.templatesAdded == 0)
@@ -783,7 +783,7 @@ struct CoverageBackupTests {
         #expect(without.workouts?.contains { $0.healthImport != nil } == true)
         #expect(without.workouts?.flatMap(\.exercises).flatMap(\.sets).contains { $0.doneAt != nil } == true)
 
-        _ = BackupImporter(context: context).apply(
+        _ = try BackupImporter(context: context).apply(
             ImportPlanner.plan(file: without, existing: [], knownWorkoutIDs: []), decisions: ImportDecisions(),
             selection: ImportSelection(exercises: false, workouts: true, templates: false, replaceWorkouts: true)
         )
@@ -802,7 +802,7 @@ struct CoverageBackupTests {
         var workoutsOnly = file
         workoutsOnly.templates = nil
         let plan = ImportPlanner.plan(file: workoutsOnly, existing: [], knownWorkoutIDs: [])
-        _ = BackupImporter(context: context).apply(
+        _ = try BackupImporter(context: context).apply(
             plan, decisions: ImportDecisions(), selection: ImportSelection(exercises: false, workouts: true, templates: false, replaceWorkouts: true)
         )
         try context.save()

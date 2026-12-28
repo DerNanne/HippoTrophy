@@ -57,6 +57,28 @@ describe('an import', () => {
     expect(tab.asked).toEqual([])
   })
 
+  test('gives an exercise that is in use the fields it lacks', async () => {
+    const run = (id: string, fields: { key: string; label: string; type: string }[], numbers: number[]) => strToU8(JSON.stringify({
+      formatVersion: file.formatVersion, exportedAt: '2026-12-20T10:00:00Z',
+      exercises: [{ name: 'Lauf', category: 'Cardio', muscleGroupNames: [], secondaryMuscleGroupNames: [], tracksSets: false, sides: 'both', offersAssistance: false, fields }],
+      workouts: [{
+        id, name: 'Outside', date: '2026-12-20T08:00:00Z', notes: '',
+        exercises: [{
+          exercise: 'Lauf', notes: '', instructions: '', mode: 'bilateral', assistance: 'unassisted', effortScale: 'off',
+          sets: [{ side: 'both', done: true, values: fields.map((field, index) => ({ ...field, number: numbers[index] })) }],
+        }],
+      }],
+    }))
+    const { page, phone } = await bench({ document: nothing() })
+    const [first, second] = ['5e1a0007-0000-4000-8000-000000000001', '5e1a0007-0000-4000-8000-000000000002']
+    expect(await page.bring(await unpack(run(first!, [{ key: 'f1', label: 'Laps', type: 'number' }], [12])), all)).toBe(true)
+    expect(await page.bring(await unpack(run(second!, [{ key: 'f1', label: 'Distance (km)', type: 'number' }], [5.2])), all)).toBe(true)
+    const there = await phone.read()
+    expect(Object.values(there.exercises).map(({ fields }) => fields.map(({ label }) => label))).toEqual([['Laps', 'Distance (km)']])
+    const values = (id: string) => there.workouts[id]!.exercises[0]!.sets[0]!.values.flatMap(({ label, number }) => (number === undefined ? [] : [`${label} ${number}`]))
+    expect([values(first!), values(second!)]).toEqual([['Laps 12'], ['Distance (km) 5.2']])
+  })
+
   test('sends no photo the server has already', async () => {
     const { page, phone, tab, elsewhere } = await bench({ document: nothing() })
     const picked = await backup()

@@ -5,7 +5,10 @@ import { BackupError, parseBackup, type BackupFile } from '../src/lib/backup'
 import { backupOf } from '../src/lib/backupView'
 import { addedText, broughtIn, unpack, type Arriving } from '../src/lib/bringing'
 import type { SyncDocument } from '../src/lib/document'
+import type { Misfit } from '../src/lib/fitting'
+import { candidatesOf, catalogsAnswer, catalogText, isSettled, ownText, questionText, type ImportChoice } from '../src/lib/importPlan'
 import { everything, exportBackup, photosIn } from '../src/lib/exporting'
+import { shelved } from '../src/lib/merge'
 import { sound } from '../src/lib/soundBackup'
 import { byNames, emptyDocument, sample } from './documents'
 
@@ -18,7 +21,15 @@ const all = { exercises: true, workouts: true, templates: true }
 
 const raw = parseBackup(exported('coverage-backup.json'))
 const file = sound(raw)
-const { catalog } = sample()
+const { catalog: sampled } = sample()
+/**
+ * The catalog of the iPhones that brought these in. The sample's was an own
+ * Pull-Up once, and still has its fields in the order somebody gave them.
+ */
+const catalog: SyncDocument['catalog'] = {
+  ...sampled,
+  exercises: { ...sampled.exercises, 'pull-up': { ...sampled.exercises['pull-up']!, fields: sampled.exercises['back-squat']!.fields } },
+}
 const pictured = <T extends { name: string; photo?: { hash: string } }>(table: Record<string, T>, name: string) =>
   Object.values(table).find((record) => record.name === name)!.photo!.hash
 /** The photos the app had for this file, by the name the file has for them. */
@@ -26,22 +37,33 @@ const photos = new Map([
   ...file.exercises!.flatMap((e) => (e.photo ? [[e.photo, pictured(sample().exercises, e.name)] as const] : [])),
   ...file.machines!.flatMap((m) => (m.photo ? [[m.photo, pictured(sample().machines, m.name)] as const] : [])),
 ])
-const bring = (document: SyncDocument, arriving: Partial<Arriving> = {}, choice = all) =>
+const bring = (document: SyncDocument, arriving: Partial<Arriving> = {}, choice: ImportChoice = all) =>
   broughtIn(document, { file, photos, ...arriving }, choice, { at, zone: 'utc' })
 const nothing = (): SyncDocument => ({ ...emptyDocument(), catalog })
 /** A backup of one workout, or of whatever is said. */
 const small = (change: Partial<BackupFile>): BackupFile => sound({ formatVersion: raw.formatVersion, exportedAt: now, ...change })
 const byName = <T extends { name: string }>(table: Record<string, T>, name: string): T | undefined => Object.values(table).find((r) => r.name === name)
 
-const cases = JSON.parse(exported('coverage-document-imports.json')) as { withExercises: boolean; file?: BackupFile; before: SyncDocument; after: SyncDocument }[]
+interface AppImport {
+  withExercises: boolean
+  myExercises: boolean
+  file?: BackupFile
+  questions: { about: string; name: string; text: string; catalogText: string; ownText: string; answer?: 'catalog' | 'own'; fields: { label: string; type: string; candidates: string[]; picked?: string }[] }[]
+  review: { name: string; comes: string; reason?: Misfit; becomes?: string; keepsOwn?: boolean }[]
+  before: SyncDocument
+  after: SyncDocument
+}
+const cases = JSON.parse(exported('coverage-document-imports.json')) as AppImport[]
 /** What the app makes of the file where nothing was. */
 const fresh = cases.find(({ file, before }) => !file && Object.keys(before.workouts).length === 0)!.after
 
 describe('as the app does it', () => {
-  const titled = cases.map(({ withExercises, file: odd, before, after }) => {
-    const into = Object.keys(before.workouts).length > 0 ? 'what is there already' : 'nothing'
-    const title = odd ? 'the odd corners' : `into ${into}, ${withExercises ? 'with' : 'without'} the exercises of the file`
-    return [title, withExercises, odd && sound(odd), before, after] as const
+  const titled = cases.map((one) => {
+    const into = Object.keys(one.before.workouts).length > 0 ? 'what is there already' : 'nothing'
+    const answers = [...new Set(one.questions.map(({ answer }) => answer ?? 'none'))].join()
+    const title = !one.file ? `into ${into}, ${one.withExercises ? 'with' : 'without'} the exercises of the file`
+      : one.questions.length === 0 ? 'the odd corners' : `every way to meet, answers: ${answers}${one.myExercises ? '' : ', without My Exercises'}`
+    return [title, one] as const
   })
 
   test('there is a case of each kind', () => {
@@ -50,14 +72,42 @@ describe('as the app does it', () => {
       'into what is there already, without the exercises of the file',
       'into nothing, with the exercises of the file',
       'the odd corners',
+      'every way to meet, answers: none',
+      'every way to meet, answers: catalog',
+      'every way to meet, answers: own',
+      'every way to meet, answers: none, without My Exercises',
     ])
     expect(photos.size).toBe(2)
   })
 
-  test.each(titled)('%s', (_, withExercises, odd = file, before, after) => {
-    const { exercises: __, ...rest } = odd
-    const { document } = bring({ ...before, catalog }, { file: withExercises ? odd : rest })
-    expect(byNames(document)).toEqual(byNames({ ...after, catalog }))
+  test.each(titled)('%s', (_, { withExercises, myExercises, file: other, questions, review, before, after }) => {
+    const { exercises, ...rest } = other ? sound(other) : file
+    const arriving = { file: withExercises ? { ...rest, exercises } : rest }
+    const there = { ...before, catalog }
+    const choice: ImportChoice = { ...all, exercises: myExercises }
+
+    // Asked the same, in the same words, about the same fields.
+    const { plan } = bring(there, arriving, choice)
+    expect(plan.questions.map((question) => ({
+      about: question.about, name: question.name, text: questionText(question), catalogText: catalogText(question), ownText: ownText(question),
+      fields: question.fields.map(({ label, type, candidates }) => ({ label, type, candidates: candidates.map(({ key }) => key) })),
+    }))).toEqual(questions.map(({ answer: _, fields, ...question }) => ({ ...question, fields: fields.map(({ picked: _, ...field }) => field) })))
+    const shown = plan.items.filter(({ comes }) => ['catalog', 'own', 'merge', 'another'].includes(comes))
+    expect(shown.map((item) => ({ name: item.record.name, comes: item.comes, reason: 'reason' in item ? item.reason : undefined })))
+      .toEqual(review.map(({ name, comes, reason }) => ({ name, comes, reason })))
+
+    // And answered the same, the same comes of it.
+    choice.answers = Object.fromEntries(plan.questions.flatMap((question, index) => {
+      const { answer, fields } = questions[index]!
+      if (!answer) return []
+      return [[question.id, answer === 'own' ? answer : Object.fromEntries(question.fields.map(({ id }, at) => [id, fields[at]!.picked!]))]]
+    }))
+    choice.keepsOwn = shown.filter((_, index) => review[index]!.keepsOwn).map(({ id }) => id)
+    choice.renames = Object.fromEntries(shown.flatMap(({ id, comes }, index) => (comes === 'merge' && review[index]!.becomes ? [[id, review[index]!.becomes!]] : [])))
+    const { document } = bring(there, arriving, choice)
+    // A new template stands first whether the order says so or not.
+    const ordered = (one: SyncDocument) => byNames({ ...one, catalog, templateOrder: shelved(one.templateOrder, one) })
+    expect(ordered(document)).toEqual(ordered(after))
   })
 })
 
@@ -201,10 +251,11 @@ describe('an own exercise beside the catalog\'s of its name', () => {
     expect(document.workouts[workout.id]!.exercises[0]!.exercise).toEqual({ own: Object.keys(document.exercises)[0] })
   })
 
-  test('is the catalog\'s where the file has it alone', () => {
-    const { document } = bring(nothing(), { file: small({ exercises: [own], workouts: [workout] }) })
-    expect(document.exercises).toEqual({})
-    expect(document.workouts[workout.id]!.exercises[0]!.exercise).toEqual({ catalog: key })
+  test('stays the user\'s own where the file has it alone: the catalog\'s has no tempo', () => {
+    const { document, plan } = bring(nothing(), { file: small({ exercises: [own], workouts: [workout] }) })
+    expect(plan.items).toMatchObject([{ comes: 'own', reason: { kind: 'fields', fields: ['Tempo'] } }])
+    const [id] = Object.keys(document.exercises)
+    expect(document.workouts[workout.id]!.exercises).toMatchObject([{ exercise: { own: id }, sets: [{ values }] }])
   })
 })
 
@@ -234,11 +285,12 @@ describe('two fields of one title', () => {
     }
   })
 
-  test('are two: with one more of them, it is another exercise, and its values stay as they were logged', () => {
-    const values = [{ ...load('f1'), number: 10 }, { ...load('f2'), number: 20 }, { ...load('f3'), number: 30 }, { ...reps, number: 8 }]
-    const file = small({ exercises: [row(load('f1'), load('f2'), load('f3'), reps)], workouts: [workout(...values)] })
-    expect(brought(file)).toEqual(values)
-    expect(bring(here(), { file }).differing).toEqual(['Drop Row'])
+  test('are two: one more of them is a field more, for the exercise here too', () => {
+    const file = small({
+      exercises: [row(load('f1'), load('f2'), load('f3'), reps)],
+      workouts: [workout({ ...load('f1'), number: 10 }, { ...load('f2'), number: 20 }, { ...load('f3'), number: 30 }, { ...reps, number: 8 })],
+    })
+    expect(brought(file)).toEqual([{ ...load('f1'), number: 10 }, { ...load('f2'), number: 20 }, { ...reps, number: 8 }, { ...load('f3'), number: 30 }])
   })
 })
 
@@ -309,5 +361,50 @@ describe('a damaged backup', () => {
     const lower = (value: string) => value.toLowerCase()
     expect(sound(raw).workouts!.map((w) => w.id)).toEqual(raw.workouts!.map((w) => lower(w.id)))
     expect(sound(file)).toEqual(file)
+  })
+})
+
+describe('a run', () => {
+  const field = (key: string, label: string, type: string, value: number | string) => ({ key, label, type, ...(typeof value === 'number' ? { number: value } : { text: value }) })
+  const run = [field('f1', 'Distance (km)', 'number', 5.2), field('f2', 'Duration', 'time', 1745), field('f3', 'Route', 'text', 'Old Mill'), field('f4', 'Avg. Pulse', 'heartRate', 151)]
+  const described = (name: string, values: typeof run) => ({
+    name, category: 'Cardio', muscleGroupNames: [], tracksSets: false, sides: 'both', fields: values.map(({ key, label, type }) => ({ key, label, type })),
+  })
+  const logged = (name: string, values: typeof run, catalogKey?: string) => small({
+    exercises: catalogKey ? undefined : [described(name, values)],
+    workouts: [{
+      id: crypto.randomUUID(), name: 'Outside', date: now, notes: '',
+      exercises: [{ exercise: name, catalogKey, notes: '', instructions: '', mode: 'bilateral', assistance: 'unassisted', effortScale: 'off', sets: [{ side: 'both', done: true, values }] }],
+    }],
+  })
+  /** Every filled value by its title, wherever it stands. */
+  const filled = (document: SyncDocument) => Object.values(document.workouts).flatMap((w) => w.exercises).flatMap((e) => e.sets).flatMap((s) => s.values)
+    .filter((v) => v.number !== undefined || v.text !== undefined).map(({ label, type, number, text }) => `${label} ${type} ${number ?? text}`).sort()
+  const again = (document: SyncDocument) => bring(nothing(), { file: sound(backupOf(document, at, 'utc')) }).document
+
+  test.each([['of the user\'s own', undefined], ['left under the catalog\'s by an import before', 'running']])('with a route, %s, stays what it is, and does so in the next import', (_, key) => {
+    const file = logged('Running', run, key)
+    const { document } = bring(nothing(), { file })
+    expect(filled(document)).toEqual(['Avg. Pulse heartRate 151', 'Distance (km) number 5.2', 'Duration time 1745', 'Route text Old Mill'])
+    expect(Object.values(document.exercises).map(({ name }) => name)).toEqual(['Running'])
+    expect(filled(again(document))).toEqual(filled(document))
+  })
+
+  test('is not guessed at: without an answer 500 metres stay 500 metres', () => {
+    const { document, plan } = bring(nothing(), { file: logged('Running', [run[1]!, field('f2', 'Elevation (m)', 'number', 500)]) })
+    expect(plan.questions).toHaveLength(1)
+    expect(isSettled(plan.questions[0]!, undefined)).toBe(false)
+    expect(filled(again(document))).toEqual(['Duration time 1745', 'Elevation (m) number 500'])
+  })
+
+  test('is settled only once every field has one of its own', () => {
+    const { plan } = bring(nothing(), { file: logged('Exercise Bike', [field('f1', 'Resistance', 'number', 8), field('f2', 'Strecke', 'number', 12)]) })
+    const [question] = plan.questions
+    const [first, second] = question!.fields.map(({ id }) => id)
+    expect(catalogsAnswer(question!)).toEqual({})
+    expect(isSettled(question!, { [first!]: 'f3' })).toBe(false)
+    expect(isSettled(question!, { [first!]: 'f3', [second!]: 'f3' })).toBe(false)
+    expect(candidatesOf(question!, question!.fields[1]!, { [first!]: 'f3' }).map(({ key }) => key)).toEqual(['f2'])
+    expect(isSettled(question!, { [first!]: 'f3', [second!]: 'f2' })).toBe(true)
   })
 })

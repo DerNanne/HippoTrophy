@@ -116,6 +116,8 @@ enum WebExport {
             ("planned-expiry.json", try encoder.encode(plannedExpiry()) + Data("\n".utf8)),
             ("coverage-document-merges.json", try encoder.encode(documentMerges()) + Data("\n".utf8)),
             ("coverage-document-imports.json", try encoder.encode(documentImports()) + Data("\n".utf8)),
+            ("coverage-extra-values.json", try encoder.encode(extraValues()) + Data("\n".utf8)),
+            ("field-fits.json", try encoder.encode(FieldFitCases.file) + Data("\n".utf8)),
         ] + (try mergeCases(encoder))
     }
 
@@ -259,38 +261,67 @@ enum WebExport {
         /// Whether the file's exercises came along. Without them, an entry
         /// that finds no exercise of its name gets one made from its first set.
         let withExercises: Bool
-        /// The backup where it is another one: `OddImport`.
+        /// Whether My Exercises was on: else only those the workouts need
+        /// come along.
+        let myExercises: Bool
+        /// The backup where it is another one: `OddImport`, `MixedImport`.
         var file: BackupFile?
+        /// What the user was asked, and what they said.
+        let questions: [MixedImport.Question]
+        /// What the review shows beside that.
+        let review: [MixedImport.Item]
         let before: SyncDocument
         let after: SyncDocument
     }
 
     static func documentImports() throws -> [DocumentImport] {
-        [
+        let mixed = BackupPackage(file: MixedImport.file)
+        return [
             try documentImport(over: alreadyThere),
             try documentImport(withExercises: false, over: alreadyThere),
             try documentImport { _ in nil },
             try documentImport(of: BackupPackage(file: OddImport.file)) { _ in OddImport.before },
+            try documentImport(of: mixed) { _ in MixedImport.before },
+            try documentImport(of: mixed, decide: { MixedImport.decisions(for: $0, own: false) }) { _ in MixedImport.before },
+            try documentImport(of: mixed, decide: { MixedImport.decisions(for: $0, own: true) }) { _ in MixedImport.before },
+            try documentImport(of: mixed, selection: ImportSelection(exercises: false)) { _ in MixedImport.before },
         ]
     }
 
     /// `over` says what is there first, by the file that comes.
     private static func documentImport(
-        of odd: BackupPackage? = nil, withExercises: Bool = true, over there: (BackupFile) throws -> BackupFile?
+        of other: BackupPackage? = nil, withExercises: Bool = true, selection: ImportSelection = ImportSelection(),
+        decide: (ImportPlan) -> ImportDecisions = { _ in ImportDecisions() }, over there: (BackupFile) throws -> BackupFile?
     ) throws -> DocumentImport {
         let context = ModelContext(try ModelContainer(
             for: Schema(AppSchema.models), configurations: ModelConfiguration(isStoredInMemoryOnly: true)
         ))
         try CatalogSync.run(in: context)
-        let package = try odd ?? BackupExporter.everything(in: store(), at: now)
+        let package = try other ?? BackupExporter.everything(in: store(), at: now)
         if let first = try there(package.file) { try bring(first, photos: package.photos, into: context) }
         let before = try documentWithoutCatalog(in: context)
         var file = package.file
         if !withExercises { file.exercises = nil }
-        try bring(file, photos: package.photos, into: context)
+        let (plan, decisions) = try bring(file, photos: package.photos, into: context, selection: selection, decide: decide)
         return DocumentImport(
-            withExercises: withExercises, file: odd?.file, before: before, after: try documentWithoutCatalog(in: context)
+            withExercises: withExercises, myExercises: selection.exercises, file: other?.file,
+            questions: plan.questions(with: selection, given: decisions).map { MixedImport.Question($0, decisions.answers[$0.id]) },
+            review: plan.openItems(with: selection).compactMap { MixedImport.Item($0, in: plan, decisions) },
+            before: before, after: try documentWithoutCatalog(in: context)
         )
+    }
+
+    /// Values without a field, before the app settles them and after.
+    struct ExtraValuesExport: Encodable {
+        let before: SyncDocument
+        let after: SyncDocument
+    }
+
+    static func extraValues() throws -> ExtraValuesExport {
+        let context = try ExtraValuesCase.store()
+        let before = try documentWithoutCatalog(in: context)
+        _ = try ExtraValues.settle(in: context)
+        return ExtraValuesExport(before: before, after: try documentWithoutCatalog(in: context))
     }
 
     private static func documentWithoutCatalog(in context: ModelContext) throws -> SyncDocument {
@@ -348,15 +379,21 @@ enum WebExport {
         )
     }
 
-    private static func bring(_ file: BackupFile, photos: [String: Data], into context: ModelContext) throws {
+    @discardableResult
+    private static func bring(
+        _ file: BackupFile, photos: [String: Data], into context: ModelContext, selection: ImportSelection = ImportSelection(),
+        decide: (ImportPlan) -> ImportDecisions = { _ in ImportDecisions() }
+    ) throws -> (ImportPlan, ImportDecisions) {
         let existing = try context.fetch(FetchDescriptor<ExerciseDefinition>(sortBy: [SortDescriptor(\.orderIndex)]))
         let sessions = try context.fetch(FetchDescriptor<WorkoutSession>())
         let plan = ImportPlanner.plan(
             file: file, existing: existing.map { ImportPlanner.Existing(id: $0.id, record: BackupExporter.record($0)) },
             knownWorkoutIDs: Set(sessions.filter { !$0.isTemplate }.map(\.id)), knownTemplateIDs: Set(sessions.filter(\.isTemplate).map(\.id))
         )
-        _ = BackupImporter(context: context).apply(plan, decisions: ImportDecisions(), selection: ImportSelection(), photos: photos)
+        let decisions = decide(plan)
+        _ = try BackupImporter(context: context).apply(plan, decisions: decisions, selection: selection, photos: photos)
         try context.save()
+        return (plan, decisions)
     }
 
     /// `CoverageBackup.json` brought in as the app brings in any backup. Its

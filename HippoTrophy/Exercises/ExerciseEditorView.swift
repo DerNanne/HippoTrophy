@@ -14,7 +14,7 @@ import SwiftData
 ///
 /// Editing treats the definition as the truth for what follows it: a saved
 /// rename or field change is pulled through every entry ever logged from it.
-/// That is what `syncEntry(_:to:)` does, and why a structural change asks
+/// That is what `ExerciseMerging.follow` does, and why a structural change asks
 /// first. Whether sets are tracked is the one thing that does *not* follow: an
 /// entry was logged the way the exercise was at the time, and stays so.
 struct ExerciseEditorView: View {
@@ -341,10 +341,11 @@ struct ExerciseEditorView: View {
         guard isEditing else {
             return FieldChangeImpact(fields: [], loggedValues: [], loggedWorkoutCount: 0)
         }
+        let stored = Set((definition.map(BackupExporter.record)?.fields ?? []).map(LoggedFields.ID.init))
         let values = loggedEntries.flatMap { entry in
             entry.sets.flatMap(\.values).map { value in
                 FieldChangeImpact.LoggedValue(
-                    fieldKey: value.fieldKey,
+                    fieldKey: stored.contains(LoggedFields.ID(value)) ? value.fieldKey : nil,
                     label: value.label,
                     type: value.type,
                     textValue: value.textValue,
@@ -420,9 +421,10 @@ struct ExerciseEditorView: View {
             saved.setPhoto(photo, in: modelContext)
         }
 
+        let fieldsBefore = BackupExporter.record(saved).fields
         applyFields(drafts.labelledInSetOrder, to: saved)
         for entry in loggedEntries {
-            syncEntry(entry, to: saved)
+            ExerciseMerging.follow(saved, with: entry, from: fieldsBefore, in: modelContext)
         }
         if wasTrackingSets, !tracksSets {
             ExerciseSplitting.splitIntoSingleSets(loggedEntries, in: modelContext)
@@ -471,28 +473,6 @@ struct ExerciseEditorView: View {
         for field in definition.fields.filter({ !keptKeys.contains($0.key) }) {
             definition.fields.removeAll { $0.id == field.id }
             modelContext.delete(field)
-        }
-    }
-
-    /// Pulls one logged entry into line with the definition it came from: the
-    /// name, and in every set the field titles and their order, a converted
-    /// value where the type changed, an empty value where a field was added,
-    /// and nothing at all where a field was deleted.
-    private func syncEntry(_ entry: ExerciseEntry, to definition: ExerciseDefinition) {
-        entry.name = definition.name
-        entry.catalogKey = definition.catalogKey
-        let fields = definition.sortedFields
-        let keys = Set(fields.map(\.key))
-
-        for set in entry.sets {
-            // A field added later has nothing behind it in a workout that
-            // predates it. It arrives empty, which is what says so — a zero
-            // would claim something was measured.
-            ExerciseMerging.align(set, to: definition, keyRewrite: [:], in: modelContext)
-            for value in set.values.filter({ !keys.contains($0.fieldKey) }) {
-                set.values.removeAll { $0.id == value.id }
-                modelContext.delete(value)
-            }
         }
     }
 }

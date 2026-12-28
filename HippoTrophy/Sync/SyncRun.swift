@@ -68,6 +68,7 @@ final class SyncRun {
     private let now: () -> Date
     private let pause: (Duration) async throws -> Void
     private let tell: (SyncNews) -> Void
+    private let brings: () -> Void
     private let after: (Step) throws -> Void
     private let save: () throws -> Void
 
@@ -117,6 +118,8 @@ final class SyncRun {
     ///     carry it to another one.
     ///   - tell: for the tests: what a merge did to the store, once that is
     ///     saved and in the notice.
+    ///   - brings: workouts, templates or exercises are about to come into
+    ///     the store.
     ///   - after: for the tests — see `Step` and `Interruption`.
     ///   - save: for the tests, where a save fails.
     init(
@@ -131,6 +134,7 @@ final class SyncRun {
         now: @escaping () -> Date = { .now },
         pause: @escaping (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
         tell: @escaping (SyncNews) -> Void = { _ in },
+        brings: @escaping () -> Void = {},
         after: @escaping (Step) throws -> Void = { _ in },
         save: (() throws -> Void)? = nil
     ) {
@@ -145,6 +149,7 @@ final class SyncRun {
         self.now = now
         self.pause = pause
         self.tell = tell
+        self.brings = brings
         self.after = after
         self.save = save ?? { try context.save() }
     }
@@ -250,6 +255,7 @@ final class SyncRun {
             }
             // What is given up now may be wanted back next.
             try keepReplaced(undo.givenUp)
+            sayWhatComes(from: store, to: undo.target)
             _ = try DocumentApplier.apply(undo.target, from: store, in: context, calendar: calendar()) { files.photo($0, on: .replaced) }
             // Until here nothing is remembered: ended now, it is a change of
             // the user's like any other.
@@ -433,6 +439,7 @@ final class SyncRun {
         if plan.changesStore {
             // Before the first object is touched: what can fail fails here.
             try files.keepNext(next)
+            sayWhatComes(from: plan.held, to: plan.target)
             try after(.keptNext)
             _ = try DocumentApplier.apply(plan.target, from: plan.held, in: context, calendar: calendar()) { files.photo($0, on: .coming) }
             try after(.wroteStore)
@@ -459,6 +466,10 @@ final class SyncRun {
             (anchor, isKept) = (next, false)
         }
         return next
+    }
+
+    private func sayWhatComes(from held: SyncDocument, to target: SyncDocument) {
+        if held.workouts != target.workouts || held.templates != target.templates || held.exercises != target.exercises { brings() }
     }
 
     /// What was measured over the workouts a run deletes, where the sync does

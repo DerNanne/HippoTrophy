@@ -3,11 +3,15 @@ import { dayKey } from './calendar'
 import type { Entry, ExerciseRef, Field, LoggedSet, Photo, SyncDocument } from './document'
 import { Draft, inReadingOrder, type Making, type Named } from './draft'
 import { effortLabel } from './effort'
+import { aligned, entryFit, freeKey, ownPlace, shape, type Moves, type Place } from './fitting'
 import { count } from './format'
+import { answered, isFiledOtherwise, loggedQuestion, meant, planImport, sureRewrite, type ImportChoice, type ImportPlan, type Item, type Question } from './importPlan'
 import { same } from './merge'
-import { aligned, suggested } from './merging'
+import { merge, suggested } from './merging'
 import { sound } from './soundBackup'
 import { category, exerciseKey, identity, muscle } from './training'
+
+export type { ImportChoice } from './importPlan'
 
 /**
  * A backup brought into the document all devices share, as the app's import
@@ -16,18 +20,13 @@ import { category, exerciseKey, identity, muscle } from './training'
  * id, a catalog exercise by its key; an own exercise, a gym and a machine by
  * their name.
  *
- * Where the app would ask — the file says something else about an exercise
- * that is here —, the answer is always the one it suggests: mine.
+ * What only the user can say is in the plan's questions (`importPlan.ts`),
+ * and the answers in the choice. Without one nobody guesses: the exercise
+ * stays the user's own. Where the app would ask whose category or muscles an
+ * own exercise keeps, the answer is always the one it suggests: mine.
  */
 export function broughtIn(document: SyncDocument, { file, photos }: Arriving, choice: ImportChoice, making: Making = {}): Brought {
   return new Arrival(document, file, photos, choice, making).unpacked()
-}
-
-/** What to bring; gyms and machines always come along, as in the app's import. */
-export interface ImportChoice {
-  exercises: boolean
-  workouts: boolean
-  templates: boolean
 }
 
 export interface Arriving {
@@ -70,7 +69,9 @@ export interface Brought {
   added: Record<Counted, number>
   /** How many of the file's were here already, by their id or name. */
   known: Record<'workouts' | 'templates' | 'exercises', number>
-  /** Exercises of the file's own that are here and say something else: they stay as they are here. */
+  /** What happens to the file's exercises, and what the user has to say first. */
+  plan: ImportPlan
+  /** Exercises of the file's own that are here and filed otherwise: they stay as they are here. */
   differing: string[]
   /** Photos the file names that are not in it. */
   photosMissing: number
@@ -92,9 +93,10 @@ export function addedText({ added, changes }: Brought): string {
 /** The exercise an entry of the file is logged with here. */
 interface Target {
   ref: ExerciseRef
-  name: string
-  /** The fields its values are lined up with, and under which of their keys; nothing where they stay as they were logged. */
-  lined?: { fields: Field[]; keyRewrite: Map<string, string> }
+  /** The fields the file describes it with, and where they went; none where it does not. */
+  source: Field[]
+  keyRewrite: Map<string, string>
+  isDescribed: boolean
 }
 
 class Arrival extends Draft {
@@ -102,8 +104,9 @@ class Arrival extends Draft {
   private readonly known: Brought['known'] = { workouts: 0, templates: 0, exercises: 0 }
   private readonly differing: string[] = []
   private photosMissing = 0
-  /** The file's exercises by what they are, each of them once. */
-  private readonly records = new Map<string, ExerciseRecord>()
+  private readonly plan: ImportPlan
+  private readonly questions: Map<string, Question>
+  /** By what the file's exercise is (`identity`). */
   private readonly targets = new Map<string, Target>()
 
   constructor(
@@ -114,53 +117,97 @@ class Arrival extends Draft {
     making: Making,
   ) {
     super(before, making)
-    for (const record of file.exercises ?? []) {
-      const key = identity(record.name, record.catalogKey)
-      // The same one twice is one exercise, and the first spelling stands.
-      if (exerciseKey(record.name) !== '' && !this.records.has(key)) this.records.set(key, record)
-    }
+    this.plan = planImport(before, file, choice)
+    this.questions = new Map(this.plan.questions.map((question) => [question.id, question]))
   }
 
   unpacked(): Brought {
-    if (this.choice.exercises) for (const record of this.records.values()) this.bringExercise(record)
+    for (const item of this.plan.items) this.targets.set(item.id, this.bringExercise(item))
     // Gyms and machines come along with anything.
     for (const { name, photo, photoFraming } of this.file.machines ?? []) this.bringMachine(name, photo, photoFraming)
     for (const { name, machines } of this.file.gyms ?? []) this.bringGym(name, machines)
     if (this.choice.workouts) for (const workout of this.file.workouts ?? []) this.bringWorkout(workout)
     if (this.choice.templates) this.bringTemplates(this.file.templates ?? [])
-    const { added, known, differing, photosMissing } = this
+    const { added, known, differing, photosMissing, plan } = this
     const document = this.finished()
-    return { document, added, known, differing, photosMissing, changes: !same(document.stamps, this.before.stamps) }
+    return { document, added, known, plan, differing, photosMissing, changes: !same(document.stamps, this.before.stamps) }
   }
 
   // MARK: Exercises
 
-  private bringExercise(record: ExerciseRecord) {
-    const own = record.catalogKey === undefined
-    const found = this.match(record.name, record.catalogKey)
-    const target = this.target(record.name, record.catalogKey, [])
-    // New, and all of it there with that.
-    if (!found) return
+  private bringExercise(item: Item): Target {
+    const { id, record } = item
     // Every device has the catalog: one of those found is no news.
-    if (own) this.known.exercises += 1
-    if (own && this.differs(record, found)) this.differing.push(record.name)
-    if (found.catalog !== undefined) {
-      this.adoptRest(record, found.catalog)
-    } else if (target.lined) {
-      // The same exercise: a rest or a photo it lacks here comes from the file.
-      const here = this.next.exercises[found.own]!
-      this.put('exercises', found.own, {
-        ...here, restSeconds: here.restSeconds ?? record.restSeconds, photo: here.photo ?? this.photo(record.photo, record.photoFraming),
-      })
+    if (record.catalogKey === undefined && (item.comes === 'same' || item.comes === 'merge')) this.known.exercises += 1
+    switch (item.comes) {
+      case 'new':
+        if (record.catalogKey === undefined) return this.settle(record)
+        // Of a newer catalog than the one here: the iPhone brings the exercise, the file says what it logs.
+        this.adoptRest(record, record.catalogKey)
+        return { ref: { catalog: record.catalogKey }, source: record.fields, keyRewrite: sureRewrite(record.fields, record.fields), isDescribed: true }
+      case 'same':
+        return this.same(record, item.here.ref)
+      case 'catalog':
+        return this.choice.keepsOwn?.includes(id) ? this.settle(record) : this.same(record, item.here.ref)
+      case 'asked': {
+        const question = `exercise/${id}`
+        const keyRewrite = answered(this.questions.get(question), this.choice.answers?.[question], record.fields, item.places)
+        return keyRewrite ? { ...this.same(record, item.here.ref), keyRewrite } : this.settle(record)
+      }
+      case 'own':
+      case 'another':
+        return this.settle(record)
+      case 'merge':
+        return this.settle({ ...record, name: this.choice.renames?.[id]?.trim() || record.name })
     }
+  }
+
+  /** The exercise here that is the file's: a rest or a photo it lacks comes from there. */
+  private same(record: ExerciseRecord, ref: ExerciseRef): Target {
+    if (this.choice.exercises) {
+      if (ref.catalog !== undefined) this.adoptRest(record, ref.catalog)
+      else {
+        const here = this.next.exercises[ref.own]!
+        if (isFiledOtherwise(record, here) || here.sides !== record.sides || here.offersAssistance !== (record.offersAssistance ?? false) || !same(here.fields.map(shape), record.fields.map(shape))) {
+          this.differing.push(record.name)
+        }
+        this.adoptDetails(record, ref.own)
+      }
+    }
+    return { ref, source: record.fields, keyRewrite: sureRewrite(record.fields, this.exerciseAt(ref).fields), isDescribed: true }
+  }
+
+  private adoptDetails(record: ExerciseRecord, own: string) {
+    if (!this.choice.exercises) return
+    const here = this.next.exercises[own]!
+    this.put('exercises', own, {
+      ...here, restSeconds: here.restSeconds ?? record.restSeconds, photo: here.photo ?? this.photo(record.photo, record.photoFraming),
+    })
   }
 
   /** A rest is how somebody trains an exercise: one set here stays, and one that is missing comes from the file. */
   private adoptRest({ restSeconds }: ExerciseRecord, catalogKey: string) {
     const setting = this.next.catalogSettings[catalogKey]
-    if (restSeconds !== undefined && setting?.restSeconds === undefined) {
+    if (this.choice.exercises && restSeconds !== undefined && setting?.restSeconds === undefined) {
       this.put('catalogSettings', catalogKey, { ...setting, restSeconds })
     }
+  }
+
+  /** The user's own exercise that this one is from now on (`ExerciseShelf.settle`): new, or the one of its name with the fields it lacks. */
+  private settle(record: ExerciseRecord): Target {
+    const ids = Object.keys(this.next.exercises).sort()
+    const place = ownPlace(record, ids.map((id) => this.next.exercises[id]!))
+    const own = place.index === undefined ? undefined : ids[place.index]!
+    if (own === undefined) {
+      return { ref: { own: this.add({ ...record, name: place.name }) }, source: record.fields, keyRewrite: sureRewrite(record.fields, record.fields), isDescribed: true }
+    }
+    const here = this.next.exercises[own]!
+    const theirs = { ...here, ...record, secondaryMuscleGroupNames: [], offersAssistance: false }
+    const result = merge(theirs, here, suggested(record, here), false)
+    if ('problem' in result) throw new Error(result.problem)
+    this.put('exercises', own, { ...here, fields: result.merged.exercise.fields })
+    this.adoptDetails(record, own)
+    return { ref: { own }, source: record.fields, keyRewrite: result.merged.keyRewrite, isDescribed: true }
   }
 
   private add(record: ExerciseRecord): string {
@@ -178,82 +225,53 @@ class Arrival extends Draft {
     return id
   }
 
-  /**
-   * The exercise a name or a catalog key means here (`ExerciseNaming.match`):
-   * a catalog exercise by its key; failing that by name, its own kind first.
-   * In a file that has both, an own exercise is not the catalog's of its name
-   * (`ImportPlanner.plan`).
-   */
-  private match(name: string, catalogKey: string | undefined): ExerciseRef | undefined {
-    const { exercises } = this.next.catalog
-    if (catalogKey !== undefined && exercises[catalogKey]) return { catalog: catalogKey }
-    const key = exerciseKey(name)
-    const id = this.find('exercises', name)
-    const own: ExerciseRef | undefined = id === undefined ? undefined : { own: id }
-    const named = Object.keys(exercises).sort().find((catalog) => exerciseKey(exercises[catalog]!.name) === key)
-    const catalog: ExerciseRef | undefined = named === undefined ? undefined : { catalog: named }
-    if (catalogKey !== undefined) return catalog ?? own
-    const hasBoth = named !== undefined && this.records.has(identity(name, undefined)) && this.records.has(identity(name, named))
-    return own ?? (hasBoth ? undefined : catalog)
-  }
-
-  private exerciseAt(ref: ExerciseRef) {
-    return ref.own !== undefined ? this.next.exercises[ref.own]! : this.next.catalog.exercises[ref.catalog]!
+  /** The exercise as it is here; for one of a newer catalog, as far as the file says it. */
+  private exerciseAt(ref: ExerciseRef): Omit<ExerciseRecord, 'photo'> {
+    if (ref.own !== undefined) return this.next.exercises[ref.own]!
+    return this.next.catalog.exercises[ref.catalog] ?? this.plan.items.find(({ record }) => record.catalogKey === ref.catalog)!.record
   }
 
   /**
-   * What an entry of the file hangs on here: the exercise of its name, or
-   * the file's own, which comes along with it. Where the file does not have
-   * it either, one is made up from the first set, so that no entry is left
-   * without.
+   * What an entry of the file hangs on here, before its values are looked
+   * at: what the file describes, or else the exercise of its name. Where
+   * there is none, one is made up from the first set, so that no entry is
+   * left without.
    */
-  private target(name: string, catalogKey: string | undefined, sets: SetRecord[], assisted = false): Target {
-    const key = identity(name, catalogKey)
-    const known = this.targets.get(key)
+  private target({ exercise, catalogKey, sets, assistance = 'unassisted' }: EntryRecord): Target {
+    const id = identity(exercise, catalogKey)
+    const known = this.targets.get(id)
     if (known) return known
-    const record = this.records.get(key)
-    const found = this.match(name, catalogKey)
-    let target: Target
-    if (found) {
-      const here = this.exerciseAt(found)
-      target = { ref: found, name: here.name, lined: record && this.isSame(record, found) ? byTitle(record.fields, here.fields) : undefined }
-    } else if (record && catalogKey !== undefined) {
-      // Of a newer catalog than the one here: the iPhone brings the exercise, the file says what it logs.
-      this.adoptRest(record, catalogKey)
-      target = { ref: { catalog: catalogKey }, name: record.name, lined: { fields: record.fields, keyRewrite: new Map() } }
-    } else {
-      const own = this.add(record ?? madeUp(name, sets, assisted))
-      const { fields } = this.next.exercises[own]!
-      target = { ref: { own }, name, lined: { fields, keyRewrite: new Map() } }
-    }
-    this.targets.set(key, target)
+    const undescribed = { source: [], keyRewrite: new Map<string, string>(), isDescribed: false }
+    const ref = meant(this.next, exercise, catalogKey) ?? this.settle(madeUp(exercise, sets, assistance !== 'unassisted')).ref
+    const target = { ref, ...undescribed }
+    this.targets.set(id, target)
     return target
   }
 
   /**
-   * Whether the file's exercise and the one here are one: they log the same
-   * things, in whatever order, as many of each. A catalog exercise is as the
-   * catalog has it; one that says something else is another.
+   * Hangs an entry on its exercise with every value under a field of its
+   * own, or, where that has none for one of them, on an own exercise of its
+   * name that has (`ExerciseShelf.hang`).
    */
-  private isSame(record: ExerciseRecord, found: ExerciseRef): boolean {
-    const here = this.exerciseAt(found)
-    const shape = (fields: Field[]) => fields.map(({ label, type }) => `${type}/${exerciseKey(label)}`).sort().join('\n')
-    if (here.tracksSets !== record.tracksSets || shape(here.fields) !== shape(record.fields)) return false
-    return found.own !== undefined || !this.differs(record, found)
-  }
+  private hung(entry: EntryRecord): { ref: ExerciseRef; name: string; fields: Field[]; moves: Moves } {
+    const target = this.target(entry)
+    const here = this.exerciseAt(target.ref)
+    const { logged, places } = entryFit(entry.sets, here.fields, target.source, target.keyRewrite, entry.catalogKey === undefined)
+    const moves = (rewrite: Map<string, string>, fields = logged.fields): Moves => new Map(fields.map(({ key }, index) => [logged.ids[index]!, rewrite.get(key)!]))
+    const sure = new Map(logged.fields.flatMap(({ key }, index) => (places[index]!.place === 'sure' ? [[key, places[index]!.keys[0]!] as const] : [])))
+    // Several sets of what the catalog has logged once: only where nothing
+    // but the entry says what it is.
+    const fitsSets = here.tracksSets || target.isDescribed || entry.catalogKey !== undefined || entry.sets.length < 2
+    const question = target.ref.catalog === undefined ? '' : loggedQuestion(target.ref.catalog)
+    const rewrite = sure.size === logged.fields.length ? sure : answered(this.questions.get(question), this.choice.answers?.[question], logged.fields, places)
+    if (fitsSets && rewrite) return { ref: target.ref, name: here.name, fields: here.fields, moves: moves(rewrite) }
 
-  /** `ImportPlanner.differences`, and what makes two exercises of one name two. */
-  private differs(record: ExerciseRecord, found: ExerciseRef): boolean {
-    const here = this.exerciseAt(found)
-    const filed = (names: string[] = []) => [...new Set(names)].sort().join()
-    const order = (fields: Field[]) => fields.map(({ label, type }) => `${type}/${exerciseKey(label)}`).join('\n')
-    return exerciseKey(here.category) !== exerciseKey(record.category)
-      || (record.muscleGroupNames.length > 0
-        && (filed(here.muscleGroupNames) !== filed(record.muscleGroupNames)
-          || filed(here.secondaryMuscleGroupNames) !== filed(record.secondaryMuscleGroupNames)))
-      || (found.own !== undefined && (here.sides !== record.sides || here.offersAssistance !== (record.offersAssistance ?? false)))
-      || here.tracksSets !== record.tracksSets
-      || order(here.fields) !== order(record.fields)
+    const wanted = target.ref.catalog === undefined ? asCalledHere(logged.fields, places, here.fields) : logged.fields
+    const { catalogKey: _, ...record } = { ...here, catalogKey: undefined }
+    const restSeconds = target.ref.catalog === undefined ? here.restSeconds : this.next.catalogSettings[target.ref.catalog]?.restSeconds
+    const settled = this.settle({ ...record, restSeconds, photo: undefined, fields: wanted, tracksSets: here.tracksSets || !fitsSets })
+    const { name, fields } = this.exerciseAt(settled.ref)
+    return { ref: settled.ref, name, fields, moves: moves(settled.keyRewrite, wanted) }
   }
 
   // MARK: Gyms, machines and photos
@@ -337,7 +355,7 @@ class Arrival extends Draft {
       const { notes, mode, effortScale, supersetGroup, startSide } = entry
       const assistance = entry.assistance ?? 'unassisted'
       const assisted = assistance !== 'unassisted'
-      const target = this.target(entry.exercise, entry.catalogKey, entry.sets, assisted)
+      const target = this.hung(entry)
       if (supersetGroup !== undefined && !supersets.has(supersetGroup)) supersets.set(supersetGroup, crypto.randomUUID())
       return {
         id: crypto.randomUUID(),
@@ -353,7 +371,7 @@ class Arrival extends Draft {
   }
 }
 
-function brought(set: SetRecord, { effortScale, supersetGroup }: EntryRecord, { lined }: Target, assisted: boolean): LoggedSet {
+function brought(set: SetRecord, { effortScale, supersetGroup }: EntryRecord, { fields, moves }: { fields: Field[]; moves: Moves }, assisted: boolean): LoggedSet {
   const { side, effort, supersetPosition, sideOrder, done = true, doneAt, timing, values } = set
   return {
     id: crypto.randomUUID(),
@@ -362,19 +380,20 @@ function brought(set: SetRecord, { effortScale, supersetGroup }: EntryRecord, { 
     effort: effortLabel(effortScale, effort) === undefined ? undefined : effort,
     supersetPosition: supersetGroup === undefined ? undefined : supersetPosition,
     sideOrder, done, doneAt, timing,
-    values: lined ? aligned(values, lined, assisted) : values,
+    values: aligned(values, fields, moves, assisted),
   }
 }
 
-/**
- * Two devices key the same field differently, so a value finds its field here
- * by title and type, each field of the file one of its own, as a merge pairs
- * them.
- */
-function byTitle(theirs: Field[], here: Field[]): Target['lined'] {
-  const keyRewrite = new Map<string, string>()
-  for (const [from, to] of suggested({ fields: theirs }, { fields: here })) if (to !== undefined) keyRewrite.set(from, to)
-  return { fields: here, keyRewrite }
+/** What has a field here goes along as that, whatever it was called; the others under keys of their own. */
+function asCalledHere(fields: Field[], places: Place[], here: Field[]): Field[] {
+  const taken = here.map(({ key }) => key)
+  const called = fields.map((field, index) => (places[index]!.place === 'sure' ? here.find(({ key }) => key === places[index]!.keys[0]) ?? field : field))
+  places.forEach(({ place }, index) => {
+    const field = called[index]!
+    if (place === 'sure' || !taken.includes(field.key)) return
+    called[index] = { ...field, key: freeKey(taken.length + 1, new Set([...taken, ...called.map(({ key }) => key)])) }
+  })
+  return called
 }
 
 /**

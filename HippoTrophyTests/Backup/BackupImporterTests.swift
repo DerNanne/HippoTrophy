@@ -48,7 +48,7 @@ struct BackupImporterTests {
         let existing = try definitions(in: context).map { ImportPlanner.Existing(id: $0.id, record: BackupExporter.record($0)) }
         let known = Set(try context.fetch(FetchDescriptor<WorkoutSession>()).map(\.id))
         let plan = ImportPlanner.plan(file: file, existing: existing, knownWorkoutIDs: known)
-        let summary = BackupImporter(context: context).apply(plan, decisions: decisions, selection: selection)
+        let summary = try BackupImporter(context: context).apply(plan, decisions: decisions, selection: selection)
         try context.save()
         return summary
     }
@@ -133,9 +133,10 @@ struct BackupImporterTests {
         #expect(set.sortedValues.map(\.fieldKey) == ["f_1a2b3c4d", "f2"])
     }
 
-    /// Skipping a conflicting exercise leaves the file's values exactly as they
-    /// were logged, even where a key happens to collide.
-    @Test func aSkippedConflictKeepsTheFilesValuesUntouched() throws {
+    /// Another exercise under the name of one of mine is merged into it by
+    /// itself: mine gains the field, and the value stands under it even where
+    /// its key means something else here.
+    @Test func anExerciseWithAnotherFieldIsMergedByItself() throws {
         let context = try context()
         _ = try run(file(exercises: [rowing], workouts: []), in: context)
 
@@ -143,15 +144,13 @@ struct BackupImporterTests {
             FieldRecord(key: "f1", label: "Heart Rate", type: "number")
         ])
         let entry = single("Rowing", values: [ValueRecord(key: "f1", label: "Heart Rate", type: "number", text: nil, number: 150)])
-        var decisions = ImportDecisions()
-        decisions.conflicts[.own("rowing")] = .skip
-        let summary = try run(file(exercises: [other], workouts: [workout([entry])]), in: context, decisions: decisions)
+        let summary = try run(file(exercises: [other], workouts: [workout([entry])]), in: context)
 
-        #expect(summary.exercisesSkipped == 1)
-        #expect(try definitions(in: context).count == 1)
+        #expect(summary.exercisesMerged == 1)
+        #expect(try definitions(in: context).map { $0.sortedFields.map(\.label) } == [["Time", "Distance", "Heart Rate"]])
         let stored = try #require(try entries(in: context).first?.sets.first)
-        #expect(stored.values.map(\.label) == ["Heart Rate"])
-        #expect(stored.values.first?.numberValue == 150)
+        #expect(stored.sortedValues.map(\.label) == ["Time", "Distance", "Heart Rate"])
+        #expect(stored.sortedValues.map(\.numberValue) == [nil, nil, 150])
     }
 
     @Test func aMergedConflictCarriesFieldsAndRewritesKeys() throws {
@@ -166,7 +165,7 @@ struct BackupImporterTests {
             ValueRecord(key: "f2", label: "Heart Rate", type: "number", text: nil, number: 150)
         ])
         var decisions = ImportDecisions()
-        decisions.conflicts[.own("rowing")] = .merge(FieldMapping(destinations: ["f1": .field(targetKey: "f1"), "f2": .newField]))
+        decisions.merges[.own("rowing")] = .merge(FieldMapping(destinations: ["f1": .field(targetKey: "f1"), "f2": .newField]))
         let summary = try run(file(exercises: [other], workouts: [workout([entry])]), in: context, decisions: decisions)
 
         #expect(summary.exercisesMerged == 1)
@@ -177,27 +176,41 @@ struct BackupImporterTests {
         #expect(stored.sortedValues.map(\.numberValue) == [600, nil, 150])
     }
 
-    @Test func aRenamedConflictMakesASecondExercise() throws {
+    @Test func aRenamedExerciseIsASecondOne() throws {
         let context = try context()
         _ = try run(file(exercises: [rowing], workouts: []), in: context)
-        let other = ExerciseRecord(name: "Rowing", category: "Strength", muscleGroupNames: [], tracksSets: true, sides: "either", fields: [
-            FieldRecord(key: "weight", label: "Weight", type: "weight"), FieldRecord(key: "reps", label: "Reps", type: "reps")
-        ])
         var decisions = ImportDecisions()
-        decisions.conflicts[.own("rowing")] = .rename("Rowing Machine")
+        decisions.merges[.own("rowing")] = .rename(" Rowing Machine")
+        let entry = single("Rowing", values: [ValueRecord(key: "f1", label: "Watts", type: "number", text: nil, number: 180)])
+        let summary = try run(file(exercises: [rowingInWatts], workouts: [workout([entry])]), in: context, decisions: decisions)
+
+        #expect(try definitions(in: context).map(\.name).sorted() == ["Rowing", "Rowing Machine"])
+        #expect(summary.message == "Added 1 workout.\n\n1 exercise was imported under another name.")
+        let stored = try #require(try entries(in: context).first)
+        #expect(stored.name == "Rowing Machine")
+        #expect(stored.sets.first?.sortedValues.map(\.numberValue) == [180])
+    }
+
+    /// Sets and no sets are never one exercise: the file's is the next of
+    /// that name, and the same the next time.
+    @Test func anExerciseThatCannotBeMergedIsTheNextOfItsName() throws {
+        let context = try context()
+        _ = try run(file(exercises: [rowing], workouts: []), in: context)
         let entry = single("Rowing", values: [
             ValueRecord(key: "weight", label: "Weight", type: "weight", text: nil, number: 40),
             ValueRecord(key: "reps", label: "Reps", type: "reps", text: nil, number: 10)
         ], mode: "perSide")
-        _ = try run(file(exercises: [other], workouts: [workout([entry])]), in: context, decisions: decisions)
+        _ = try run(file(exercises: [rowingInSets], workouts: [workout([entry])]), in: context)
+        _ = try run(file(exercises: [rowingInSets], workouts: [workout([entry])]), in: context)
 
-        #expect(Set(try definitions(in: context).map(\.name)) == ["Rowing", "Rowing Machine"])
-        let stored = try #require(try entries(in: context).first)
-        #expect(stored.name == "Rowing Machine")
-        #expect(stored.unilateralMode == .perSide)
-        #expect(stored.sortedSets.first?.setNumber == 1)
-        #expect(stored.sortedSets.first?.weightKg == 40)
-        #expect(stored.sortedSets.first?.reps == 10)
+        #expect(try definitions(in: context).map(\.name).sorted() == ["Rowing", "Rowing (2)"])
+        for stored in try entries(in: context) {
+            #expect(stored.name == "Rowing (2)")
+            #expect(stored.unilateralMode == .perSide)
+            #expect(stored.sortedSets.first?.setNumber == 1)
+            #expect(stored.sortedSets.first?.weightKg == 40)
+            #expect(stored.sortedSets.first?.reps == 10)
+        }
     }
 
     @Test func anEntryWhoseExerciseIsNotInTheFileGetsADefinitionOfItsOwn() throws {
@@ -454,12 +467,14 @@ struct BackupImporterTests {
         theirs.muscleGroupNames = ["chest", "shoulders"]
         let entry = single("Barbell Bench Press", values: [ValueRecord(key: "weight", label: "Weight", type: "weight", text: nil, number: 80)])
         var decisions = ImportDecisions()
-        decisions.conflicts[.own("barbell bench press")] = .rename("Barbell Bench Press (Mine)")
-        _ = try run(file(exercises: [theirs], workouts: [workout([entry])]), in: context, decisions: decisions)
+        decisions.keepsOwn = [.own("barbell bench press")]
+        let summary = try run(file(exercises: [theirs], workouts: [workout([entry])]), in: context, decisions: decisions)
 
         #expect(bench.muscleGroupNames == ["chest", "triceps"])
-        let mine = try #require(try definitions(in: context).first { $0.name == "Barbell Bench Press (Mine)" })
-        #expect(mine.catalogKey == nil)
+        let mine = try #require(try definitions(in: context).first { $0.catalogKey == nil })
+        #expect(mine.name == "Barbell Bench Press")
+        // Said here, it is not asked again in the review of My Exercises.
+        #expect(summary.keptAsOwn == [mine.id])
         #expect(mine.muscleGroupNames == ["chest", "shoulders"])
         let logged = try #require(try entries(in: context).first)
         #expect(logged.definitionID == mine.id)
@@ -482,14 +497,8 @@ struct BackupImporterTests {
         let summary = try run(file(exercises: [theirs], workouts: [workout([entry])]), in: context)
 
         #expect(summary.exercisesMatchedToCatalog == 1)
-        #expect(summary.exercisesSkipped == 0)
         #expect(summary.message == "Added 1 workout.\n\n1 exercise is the catalog's here; the workouts use those.")
         #expect(try entries(in: context).first?.definitionID == bench.id)
-    }
-
-    @Test func theSummarySaysWhatWasLeftOutOnALineOfItsOwn() {
-        let summary = ImportSummary(exercisesSkipped: 2, exercisesUnchanged: 3, workoutsSkipped: 1)
-        #expect(summary.message == "Nothing was added.\n\nLeft out 2 exercises of the file; the workouts use yours.\n\nSkipped 3 exercises already here, 1 workout already here.")
     }
 
     /// The user's own version of a catalog exercise lives beside it: an entry
@@ -652,24 +661,27 @@ struct BackupImporterTests {
 
     // MARK: - Another name
 
+    private let rowingInWatts = ExerciseRecord(name: "Rowing", category: "Cardio", muscleGroupNames: [], tracksSets: false, sides: "both", fields: [
+        FieldRecord(key: "f1", label: "Watts", type: "number")
+    ])
     private let rowingInSets = ExerciseRecord(name: "Rowing", category: "Strength", muscleGroupNames: [], tracksSets: true, sides: "either", fields: [
         FieldRecord(key: "weight", label: "Weight", type: "weight"), FieldRecord(key: "reps", label: "Reps", type: "reps")
     ])
 
     /// One name is one own exercise: another name that is taken, in whatever
-    /// case, makes no second one of it.
+    /// case, makes no second one of it. It is merged, as without an answer.
     @Test func aRenameToATakenNameMakesNoSecondExerciseOfIt() throws {
         let context = try context()
         var other = rowing
         other.name = "Rowing (2)"
         _ = try run(file(exercises: [rowing, other], workouts: []), in: context)
         var decisions = ImportDecisions()
-        decisions.conflicts[.own("rowing")] = .rename("rowing (2) ")
-        let summary = try run(file(exercises: [rowingInSets], workouts: []), in: context, decisions: decisions)
+        decisions.merges[.own("rowing")] = .rename("rowing (2) ")
+        let summary = try run(file(exercises: [rowingInWatts], workouts: []), in: context, decisions: decisions)
 
         #expect(try definitions(in: context).map(\.name).sorted() == ["Rowing", "Rowing (2)"])
         #expect(summary.exercisesRenamed == 0)
-        #expect(summary.exercisesSkipped == 1)
+        #expect(summary.exercisesMerged == 1)
     }
 
     /// Nor one that an exercise of the same file comes with.
@@ -679,8 +691,8 @@ struct BackupImporterTests {
         var coming = rowing
         coming.name = "Rowing (2)"
         var decisions = ImportDecisions()
-        decisions.conflicts[.own("rowing")] = .rename("Rowing (2)")
-        _ = try run(file(exercises: [rowingInSets, coming], workouts: []), in: context, decisions: decisions)
+        decisions.merges[.own("rowing")] = .rename("Rowing (2)")
+        _ = try run(file(exercises: [rowingInWatts, coming], workouts: []), in: context, decisions: decisions)
 
         #expect(try definitions(in: context).map(\.name).sorted() == ["Rowing", "Rowing (2)"])
     }

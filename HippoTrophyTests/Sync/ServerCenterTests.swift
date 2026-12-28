@@ -430,6 +430,75 @@ struct ServerCenterTests {
         #expect(try content().workouts.count == 1)
     }
 
+    // MARK: Values without a field
+
+    private func leaveARun(on phone: Phone) throws {
+        try CatalogSync.run(in: phone.context, defaults: phone.defaults)
+        let running = try #require(try phone.context.fetch(FetchDescriptor<ExerciseDefinition>()).first { $0.catalogKey == "running" })
+        try ExtraValuesTests.leave(ImportSamples.run(), on: running, in: phone.context)
+    }
+
+    private func ownExercises(on phone: Phone) throws -> [String] {
+        try phone.context.fetch(FetchDescriptor<ExerciseDefinition>()).filter { !$0.isCatalog }.map(\.name)
+    }
+
+    /// Only after a sync got through, and with it to the other iPhone.
+    @Test func valuesWithoutAFieldAreSettledOnceItIsSynced() async throws {
+        let (first, second) = (try Phone(), try Phone())
+        try leaveARun(on: first)
+        #expect(await first.center.connect(address: server.address, user: "alex", password: server.password) == nil)
+        server.instead = { _ in throw URLError(.notConnectedToInternet) }
+        await first.center.sync()
+        #expect(try ownExercises(on: first).isEmpty)
+        server.instead = { _ in nil }
+        await first.center.sync()
+        #expect(try ownExercises(on: first) == ["Running"])
+        #expect(try content().exercises.values.map(\.name) == ["Running"], "sent along at once")
+        try await second.connect(to: server)
+        #expect(try ownExercises(on: second) == ["Running"])
+        #expect(!ExtraValues.areDue(defaults: second.defaults))
+    }
+
+    /// What an older app on another iPhone still leaves behind.
+    @Test func whatASyncBringsIsLookedAtAgain() async throws {
+        let (first, second) = (try Phone(), try Phone())
+        for phone in [first, second] {
+            try CatalogSync.run(in: phone.context, defaults: phone.defaults)
+            try await phone.connect(to: server)
+        }
+        #expect(!ExtraValues.areDue(defaults: second.defaults))
+        try leaveARun(on: first)
+        await first.center.sync()
+        #expect(try ownExercises(on: first).isEmpty, "nothing came to it")
+        await second.center.sync()
+        #expect(try ownExercises(on: second) == ["Running"])
+        await first.center.sync()
+        #expect(try ownExercises(on: first) == ["Running"])
+    }
+
+    /// Not while something is open that rests on what the store says.
+    @Test func whatIsBeingEditedIsNotSettledUnderIt() async throws {
+        let phone = try Phone()
+        try leaveARun(on: phone)
+        // Opened while the run was on its way, and left a moment later.
+        server.instead = { [unowned phone] request in
+            if request.httpMethod == "PUT" { phone.isEditing = true }
+            return nil
+        }
+        var found: [String]?
+        phone.whilePausing = { [unowned phone, server] in
+            if phone.pauses == 1 { found = try? ownExercises(on: phone) }
+            guard phone.pauses == 3 else { return }
+            server.instead = { _ in nil }
+            phone.isEditing = false
+        }
+        try await phone.connect(to: server)
+        while phone.pauses < 3 { await Task.yield() }
+        while try ownExercises(on: phone).isEmpty || phone.center.isSyncing { await Task.yield() }
+        #expect(found == [])
+        #expect(try ownExercises(on: phone) == ["Running"])
+    }
+
     @Test func withoutAServerNothingIsDone() async throws {
         let phone = try Phone()
         try phone.addWorkout("Morning")
