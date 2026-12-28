@@ -1,6 +1,17 @@
 {
   "builds": [
     {
+      "build": 39,
+      "highlights": [],
+      "changes": [
+        "Import Backup puts every value under the field it was logged for. Before, a run of your own could end up under the catalog's Running with 5.2 km as a duration of 0:05, once it was exported and imported again.",
+        "A workout goes under a catalog exercise only when every value has a field there. Where only you can know, like whether Avg. Pulse is Heart Rate, Import Backup asks first; otherwise you get an exercise of your own with the same name.",
+        "An exercise of yours that the file has with other fields gains them, instead of leaving the file's out.",
+        "Workouts imported before are put in order after the update: values their exercise has no field for get one, in an exercise of your own if need be. A value that was already turned into something else, like the 0:05, cannot be told apart and stays.",
+        "Editing or merging an exercise no longer deletes or converts values that belong to none of its fields."
+      ]
+    },
+    {
       "build": 38,
       "highlights": [
         {
