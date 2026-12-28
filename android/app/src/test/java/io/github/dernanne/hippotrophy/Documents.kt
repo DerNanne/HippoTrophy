@@ -51,7 +51,7 @@ class Store(
 
 /**
  * The iOS app's document of everything (`SyncDocument.swift`), as far as the
- * test cases in `export/` need it. This app has no document of its own yet.
+ * test cases of the import in `export/` need it. The whole of it is `SyncDocument`.
  */
 @Serializable
 data class Document(
