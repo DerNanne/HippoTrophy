@@ -143,7 +143,7 @@ enum FieldFitCases {
         ("two of one title go by their order", [field("f7", "Load", "number"), field("f8", "Load", "number")], [field("f1", "Load", "number"), field("f2", "Load", "number")]),
         ("two of one title go by their keys where those are the same", [field("f2", "Load", "number")], [field("f1", "Load", "number"), field("f2", "Load", "number")]),
         ("the same title of another kind is another field", [field("f1", "Duration", "text")], running),
-        ("weight and reps are known by their kind", [field("f1", "Gewicht", "weight"), field("f2", "Wdh", "reps")], plain),
+        ("weight and reps under another title may be them", [field("f1", "Gewicht", "weight"), field("f2", "Wdh", "reps")], plain),
     ]
 
     private static func exercise(

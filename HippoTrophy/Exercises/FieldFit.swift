@@ -3,12 +3,8 @@ import Foundation
 nonisolated extension FieldRecord {
     /// What the field is known by: its title and its kind. The key says
     /// nothing about it — two devices, or an own exercise and the catalog's,
-    /// may have one key for two different fields. Weight and Reps are fixed
-    /// in title and kind, so of those the kind says it all, as it does for
-    /// help logged in place of a weight.
-    var shape: FieldShape {
-        FieldShape(labelKey: FieldType(rawValue: type)?.standardKey ?? label.exerciseKey, type: type)
-    }
+    /// may have one key for two different fields.
+    var shape: FieldShape { FieldShape(labelKey: label.exerciseKey, type: type) }
 }
 
 /// Where the fields of one exercise, or of what was logged with one, have
@@ -142,6 +138,21 @@ nonisolated extension FieldRecord {
         var number = number
         while taken.contains("f\(number)") { number += 1 }
         return "f\(number)"
+    }
+}
+
+nonisolated extension ExerciseRecord {
+    /// The app never gives two fields of an exercise one key. A file that
+    /// somebody wrote by hand may, and must not end the import.
+    var withAKeyForEachField: ExerciseRecord {
+        var record = self
+        var taken = Set<String>()
+        for index in record.fields.indices where !taken.insert(record.fields[index].key).inserted {
+            let key = FieldRecord.freeKey(from: index + 1, taken: taken.union(fields.map(\.key)))
+            taken.insert(key)
+            record.fields[index].key = key
+        }
+        return record
     }
 }
 

@@ -15,12 +15,12 @@ struct FieldFitTests {
         #expect(try places("the same fields under each other's keys") == [.sure("f2"), .sure("f1"), .sure("f3")])
         #expect(try places("fewer fields than the target has") == [.sure("reps")])
         #expect(try places("the same title of another kind is another field") == [.nowhere])
-        #expect(try places("weight and reps are known by their kind") == [.sure("weight"), .sure("reps")])
     }
 
     @Test func ofTheSameKindAloneItMayBe() throws {
         #expect(try places("one of the same kind under another title") == [.sure("f2"), .sure("f1"), .maybe(["f3"])])
         #expect(try places("the same key, and the kind too, is not the same field") == [.maybe(["f2"])])
+        #expect(try places("weight and reps under another title may be them") == [.maybe(["weight"]), .maybe(["reps"])])
         #expect(try places("two fields it may be") == [.maybe(["f2", "f3"])])
         #expect(try places("one of two is taken by its title") == [.sure("f2"), .maybe(["f3"])])
         #expect(try places("two of a kind for two places") == [.maybe(["f2", "f3"]), .maybe(["f2", "f3"])])

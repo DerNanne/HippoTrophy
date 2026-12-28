@@ -2,8 +2,9 @@ import { dayKey } from './calendar'
 import type { Entry, ExerciseRef, LoggedSet, SyncDocument, Template, Workout } from './document'
 import { Draft, EditError, inReadingOrder, type Making, type Named } from './draft'
 import { shapeOf } from './contents'
+import { aligned, entryFit, sureMoves } from './fitting'
 import { same } from './merge'
-import { aligned, mappingOf, merge } from './merging'
+import { mappingOf, merge } from './merging'
 import { type SyncEntry, type SyncExercise, type SyncGym, type SyncOperation, type SyncTemplate, type SyncWorkout } from './sync'
 import { measured } from './timedSets'
 import { exerciseKey } from './training'
@@ -123,11 +124,12 @@ class Edits extends Draft {
       if (entry.exercise.own !== id) return entry
       const { name: _, ...rest } = entry
       const assisted = entry.assistance !== 'unassisted'
+      const moves = sureMoves(entryFit(entry.sets, merged, source.fields, keyRewrite))
       return {
         ...rest,
         exercise: catalogKey === undefined ? { own: own! } : { catalog: catalogKey },
         ...(catalogKey === undefined ? {} : { name: target.name }),
-        sets: entry.sets.map((set) => ({ ...set, values: aligned(set.values, { fields: merged, keyRewrite }, assisted) })),
+        sets: entry.sets.map((set) => ({ ...set, values: aligned(set.values, merged, moves, assisted) })),
       }
     }
     for (const [session, template] of Object.entries(this.next.templates)) {

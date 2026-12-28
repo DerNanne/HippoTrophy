@@ -1519,19 +1519,19 @@
           "type" : "reps"
         }
       ],
-      "name" : "weight and reps are known by their kind",
+      "name" : "weight and reps under another title may be them",
       "places" : [
         {
           "keys" : [
             "weight"
           ],
-          "place" : "sure"
+          "place" : "maybe"
         },
         {
           "keys" : [
             "reps"
           ],
-          "place" : "sure"
+          "place" : "maybe"
         }
       ],
       "target" : [
@@ -1546,7 +1546,7 @@
           "type" : "reps"
         }
       ],
-      "verdict" : "fits"
+      "verdict" : "maybe"
     }
   ],
   "own" : [

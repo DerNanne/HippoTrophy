@@ -59,3 +59,8 @@ export function bytes(n: number): string {
   const [value, unit] = n < 1e6 ? [n / 1e3, 'KB'] : [n / 1e6, 'MB']
   return `${value.toLocaleString(undefined, { maximumFractionDigits: value < 10 ? 1 : 0 })} ${unit}`
 }
+
+/** Things run together the way a sentence lists them: `A`, `A and B`, `A, B and C`. */
+export function list(items: string[]): string {
+  return items.length > 2 ? `${items.slice(0, -1).join(', ')} and ${items.at(-1)}` : items.join(' and ')
+}

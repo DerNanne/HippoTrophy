@@ -227,6 +227,12 @@ struct ImportKeepsValuesTests {
         try device.expectEveryValueHasItsField()
     }
 
+    /// Not by the app, but by hand: two fields of an exercise under one key.
+    @Test func aFileWithOneKeyForTwoFieldsComesIn() throws {
+        try expectRoundTrip(file("Rudern", [("f1", "Laps", "number", 12.0), ("f1", "Duration", "time", 900.0), ("f1", "Shoes", "text", "Red")]))
+        try expectRoundTrip(file("Running", [("f1", "Duration", "time", 900.0), ("f1", "Elevation (m)", "number", 500.0)]))
+    }
+
     /// The backup with everything the app knows.
     @Test func theCoverageBackupKeepsEveryValue() throws {
         try expectRoundTrip(CoverageBackup.read())

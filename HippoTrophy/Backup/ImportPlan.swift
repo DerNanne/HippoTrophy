@@ -19,7 +19,7 @@ enum ImportPlanner {
         catalog: [CatalogExercise] = Catalog.exercises
     ) -> ImportPlan {
         let candidates = existing.map { (identity: $0.record.identity, name: $0.record.name) }
-        let records = (file.exercises ?? []).filter { !$0.name.exerciseKey.isEmpty }
+        let records = (file.exercises ?? []).filter { !$0.name.exerciseKey.isEmpty }.map(\.withAKeyForEachField)
         let identitiesInFile = Set(records.map(\.identity))
         let catalogKeys = Set(catalog.map(\.key))
 
