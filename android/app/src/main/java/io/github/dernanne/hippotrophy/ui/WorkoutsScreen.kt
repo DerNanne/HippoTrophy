@@ -94,7 +94,7 @@ fun WorkoutsScreen(
         // The one being trained counts once it is finished.
         val list = remember(all, running?.workout?.workout?.id) { all.filter { it.workout.id != running?.workout?.workout?.id } }
         val months = remember(list) { list.groupBy { YearMonth.from(it.workout.date.atZone(ZoneId.systemDefault())) } }
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = 96.dp)) {
+        PullsToSync(services.sync, Modifier.padding(top = padding.calculateTopPadding())) { LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
             item(key = "templates") { TemplateRow(library, shelf, today, onOpen, onEditTemplate, onNewTemplate, onPlan, onShowDeleted) }
             if (list.isEmpty()) {
                 item(key = "none") {
@@ -119,7 +119,7 @@ fun WorkoutsScreen(
                     ) { Text(workout.workout.name.ifBlank { "Workout" }) }
                 }
             }
-        }
+        } }
     }
 }
 

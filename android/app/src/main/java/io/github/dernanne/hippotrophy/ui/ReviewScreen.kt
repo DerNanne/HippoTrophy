@@ -38,6 +38,7 @@ import io.github.dernanne.hippotrophy.exercises.CatalogMove
 import io.github.dernanne.hippotrophy.exercises.CatalogReview
 import io.github.dernanne.hippotrophy.exercises.ExerciseNaming
 import io.github.dernanne.hippotrophy.model.Exercise
+import io.github.dernanne.hippotrophy.server.HoldsSync
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -82,6 +83,7 @@ fun ReviewScreen(services: Services, onOpen: (Exercise) -> Unit, onBack: () -> U
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReviewExerciseScreen(services: Services, id: String, onClose: () -> Unit) {
+    HoldsSync(services.sync.edits)
     val exercises by remember { services.library.dao.watchExercises() }.collectAsStateWithLifecycle(null)
     val all = exercises ?: return
     val exercise = all.find { it.id == id }

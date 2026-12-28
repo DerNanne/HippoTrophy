@@ -83,7 +83,7 @@ class OwnExercisesTest {
         settings.change { EditorSettings() }
         runBlocking { library.syncCatalog() }
         val training = Training(library, settings, store, {}, process).also { it.open() }
-        services = Services(library, settings, training)
+        services = Services(library, settings, training, syncing(emptyDatabase(), process))
         runBlocking { training.isRestored.first { it } }
     }
 

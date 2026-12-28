@@ -79,7 +79,7 @@ class TemplatesScreenTest {
         process = CoroutineScope(Job() + Dispatchers.Main)
         val settings = Settings(context.getSharedPreferences("test-settings", Context.MODE_PRIVATE))
         val training = Training(library, settings, store, {}, process).also { it.open() }
-        return Services(library, settings, training).also { runBlocking { training.isRestored.first { it } } }
+        return Services(library, settings, training, syncing(emptyDatabase(), process)).also { runBlocking { training.isRestored.first { it } } }
     }
 
     @Before fun prepare() {

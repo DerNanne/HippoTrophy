@@ -5,6 +5,7 @@ import io.github.dernanne.hippotrophy.sync.SyncID
 import io.github.dernanne.hippotrophy.sync.SyncServer
 import io.github.dernanne.hippotrophy.sync.newSyncID
 import io.github.dernanne.hippotrophy.sync.photoHash
+import java.io.DataInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.net.InetAddress
@@ -100,7 +101,7 @@ class FakeSyncHTTP : AutoCloseable {
         val input = line.getInputStream().buffered()
         val (method, path) = (input.line() ?: return).split(" ")
         val headers = generateSequence { input.line()?.ifEmpty { null } }.associate { it.substringBefore(":").lowercase() to it.substringAfter(":").trim() }
-        val body = input.readNBytes(headers["content-length"]?.toInt() ?: 0)
+        val body = ByteArray(headers["content-length"]?.toInt() ?: 0).also { DataInputStream(input).readFully(it) }
         val request = Request(method, path, headers, body)
         requests += request
         val answer = try {

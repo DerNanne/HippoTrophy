@@ -37,7 +37,13 @@ private object KeepingDamagedFiles : SupportSQLiteOpenHelper.Factory {
             override fun onCreate(db: SupportSQLiteDatabase) = room.onCreate(db)
             override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = room.onUpgrade(db, oldVersion, newVersion)
             override fun onDowngrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = room.onDowngrade(db, oldVersion, newVersion)
-            override fun onOpen(db: SupportSQLiteDatabase) = room.onOpen(db)
+            override fun onOpen(db: SupportSQLiteDatabase) {
+                // Android's own is NORMAL, where a power cut may take back what
+                // was saved. The sync remembers what the store holds, and has
+                // to find it there.
+                db.execSQL("PRAGMA synchronous = FULL")
+                room.onOpen(db)
+            }
 
             /** Whoever asked the database gets the exception all the same. */
             override fun onCorruption(db: SupportSQLiteDatabase) = Unit

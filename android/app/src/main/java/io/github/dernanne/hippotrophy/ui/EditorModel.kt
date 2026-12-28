@@ -6,6 +6,7 @@ import io.github.dernanne.hippotrophy.Services
 import io.github.dernanne.hippotrophy.model.Exercise
 import io.github.dernanne.hippotrophy.model.Workout
 import io.github.dernanne.hippotrophy.model.WorkoutWithEntries
+import io.github.dernanne.hippotrophy.server.holdSync
 import io.github.dernanne.hippotrophy.training.History
 import io.github.dernanne.hippotrophy.training.OpenSets
 import io.github.dernanne.hippotrophy.training.adding
@@ -69,6 +70,7 @@ class EditorModel(private val services: Services, private val source: EditorSour
 
     init {
         viewModelScope.launch {
+            holdSync(services.sync.edits)
             training.isRestored.first { it }
             val id = (source as? EditorSource.Stored)?.id
             before.value = services.library.history(excluding = id)

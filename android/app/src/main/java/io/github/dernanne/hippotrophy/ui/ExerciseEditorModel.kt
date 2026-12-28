@@ -10,6 +10,7 @@ import io.github.dernanne.hippotrophy.exercises.ExerciseNaming
 import io.github.dernanne.hippotrophy.exercises.FieldChangeImpact
 import io.github.dernanne.hippotrophy.model.Exercise
 import io.github.dernanne.hippotrophy.model.WorkoutWithEntries
+import io.github.dernanne.hippotrophy.server.holdSync
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -69,6 +70,7 @@ class ExerciseEditorModel(private val services: Services, private val source: Ex
 
     init {
         viewModelScope.launch {
+            holdSync(services.sync.edits)
             val library = services.library
             val exercises = library.dao.exercises()
             fun find(id: String) = exercises.find { it.id == id }

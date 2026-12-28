@@ -71,7 +71,7 @@ class TrainingTest {
     private fun launch(now: () -> Instant = Instant::now): Services {
         process = CoroutineScope(Job() + Dispatchers.Main)
         val training = Training(library, settings, store, { shownRest = it }, process, now).also { it.open() }
-        return Services(library, settings, training).also { runBlocking { training.isRestored.first { it } } }
+        return Services(library, settings, training, syncing(emptyDatabase(), process)).also { runBlocking { training.isRestored.first { it } } }
     }
 
     @Before fun prepare() {

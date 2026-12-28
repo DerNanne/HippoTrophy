@@ -14,6 +14,18 @@ class MainActivity : ComponentActivity() {
         setContent { HippoTrophyTheme { HippoTrophyRoot(services) } }
     }
 
+    /** Other devices may have written since. */
+    override fun onStart() {
+        super.onStart()
+        services.sync.center.syncWhatCame()
+    }
+
+    /** What changed goes out while the app is still at hand. Broken off, the next run goes on from there. */
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) services.sync.center.syncAfterChanges()
+    }
+
     override fun onResume() {
         super.onResume()
         services.training.refresh()

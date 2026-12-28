@@ -42,7 +42,7 @@ fun ExercisesScreen(
             })
         },
     ) { padding ->
-        ExerciseBrowser(services.library, exercises, Modifier.padding(padding), trailing = { exercise -> HistoryButton(exercise) { onShowHistory(exercise) } }, onPick = onOpen)
+        ExerciseBrowser(services.library, exercises, Modifier.padding(padding), around = { PullsToSync(services.sync, content = it) }, trailing = { exercise -> HistoryButton(exercise) { onShowHistory(exercise) } }, onPick = onOpen)
     }
 }
 

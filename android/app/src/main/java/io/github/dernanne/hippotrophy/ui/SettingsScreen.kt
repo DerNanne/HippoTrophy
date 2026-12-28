@@ -1,5 +1,6 @@
 package io.github.dernanne.hippotrophy.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -16,16 +17,20 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.dernanne.hippotrophy.data.Settings
 import io.github.dernanne.hippotrophy.model.EffortScale
+import io.github.dernanne.hippotrophy.server.ServerState
 import io.github.dernanne.hippotrophy.training.RestSettings
+import kotlinx.coroutines.flow.StateFlow
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(settings: Settings, onBack: () -> Unit) {
+fun SettingsScreen(settings: Settings, server: StateFlow<ServerState>, onServer: () -> Unit, onBack: () -> Unit) {
+    val connected by server.collectAsStateWithLifecycle()
     val current by settings.editor.collectAsStateWithLifecycle()
     fun rest(change: (RestSettings) -> RestSettings) = settings.change { it.copy(rest = change(it.rest)) }
     Scaffold(topBar = { TopAppBar(title = { Text("Settings") }, navigationIcon = { BackButton(onBack) }) }) { padding ->
@@ -44,6 +49,20 @@ fun SettingsScreen(settings: Settings, onBack: () -> Unit) {
             )
             Toggle("Start with One Set", "A new exercise comes with its first set.", current.startWithOneSet) { isOn -> settings.change { it.copy(startWithOneSet = isOn) } }
             Toggle("Show Last Performance", "What you logged the time before.", current.showLastTime) { isOn -> settings.change { it.copy(showLastTime = isOn) } }
+            Header("Sync")
+            ListItem(
+                supportingContent = {
+                    Text(
+                        when {
+                            connected.waitsForUser -> "Is waiting for you."
+                            connected.isOn -> connected.connection?.address?.text.orEmpty()
+                            else -> "Keep this phone and your other devices the same, over a server of your own."
+                        },
+                        color = if (connected.waitsForUser) MaterialTheme.colorScheme.error else Color.Unspecified,
+                    )
+                },
+                modifier = Modifier.clickable(onClick = onServer),
+            ) { Text("Server") }
         }
     }
 }

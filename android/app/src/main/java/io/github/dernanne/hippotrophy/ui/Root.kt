@@ -33,6 +33,8 @@ import kotlinx.serialization.Serializable
 @Serializable private data object ExercisesRoute
 @Serializable private data object ImportRoute
 @Serializable private data object SettingsRoute
+@Serializable private data object ServerRoute
+@Serializable private data object ServerNoticeRoute
 @Serializable private data class EditorRoute(val id: String)
 /** A template to be made, as a copy of [from] for [day] when they are given. */
 @Serializable private data class NewTemplateRoute(val from: String? = null, val day: String? = null)
@@ -68,6 +70,7 @@ fun HippoTrophyRoot(services: Services) {
         bottomBar = {
             // Only on the tabs themselves; what they open has the whole screen.
             if (selected != null) Column {
+                NoticeCards(services.sync, running != null, onServer = { navigation.navigate(ServerRoute) }, onDetails = { navigation.navigate(ServerNoticeRoute) })
                 running?.let { RunningBanner(it) { navigation.navigate(EditorRoute(it.workout.workout.id)) } }
                 NavigationBar {
                     Tab.entries.forEach { tab ->
@@ -98,10 +101,10 @@ fun HippoTrophyRoot(services: Services) {
                     onImport = { navigation.navigate(ImportRoute) }, onExport = { navigation.navigate(ExportRoute) }, onSettings = { navigation.navigate(SettingsRoute) },
                 )
             }
-            composable<WorkoutRoute> {
-                val id = it.toRoute<WorkoutRoute>().id
+            composable<WorkoutRoute> { entry ->
+                val id = entry.toRoute<WorkoutRoute>().id
                 WorkoutScreen(
-                    services, id, onBack = navigation::popBackStack, onEdit = { navigation.navigate(EditorRoute(id)) }, onShowHistory = { entry -> showHistory(entry, id) },
+                    services, id, onBack = { close(entry) }, onEdit = { navigation.navigate(EditorRoute(id)) }, onShowHistory = { shown -> showHistory(shown, id) },
                     // Back from training leads to the list, where the workout is.
                     onTrain = { new -> navigation.navigate(EditorRoute(new)) { popUpTo<WorkoutsRoute>() } },
                 )
@@ -118,7 +121,11 @@ fun HippoTrophyRoot(services: Services) {
                 ExerciseHistoryScreen(library, route.name, route.catalogKey, route.excluding, onBack = navigation::popBackStack)
             }
             composable<DeletedRoute> { RecentlyDeletedScreen(library, onBack = navigation::popBackStack) }
-            composable<SettingsRoute> { SettingsScreen(services.settings, onBack = navigation::popBackStack) }
+            composable<SettingsRoute> { entry ->
+                SettingsScreen(services.settings, services.sync.center.state, onServer = { navigation.navigate(ServerRoute) }, onBack = { close(entry) })
+            }
+            composable<ServerRoute> { entry -> ServerScreen(services, onDetails = { navigation.navigate(ServerNoticeRoute) }, onBack = { close(entry) }) }
+            composable<ServerNoticeRoute> { entry -> ServerNoticeScreen(services.sync.center, onBack = { close(entry) }) }
             composable<ExercisesRoute> {
                 ExercisesScreen(
                     services, onOpen = { navigation.navigate(if (it.catalogKey == null) ExerciseRoute(it.id) else CatalogExerciseRoute(it.id)) }, onShowHistory = ::showHistory,
@@ -139,7 +146,7 @@ fun HippoTrophyRoot(services: Services) {
             composable<ReviewRoute> { entry -> ReviewScreen(services, onOpen = { navigation.navigate(ReviewExerciseRoute(it.id)) }, onBack = { close(entry) }) }
             composable<ReviewExerciseRoute> { entry -> ReviewExerciseScreen(services, entry.toRoute<ReviewExerciseRoute>().id, onClose = { close(entry) }) }
             composable<ExportRoute> { ExportScreen(library, onClose = navigation::popBackStack) }
-            composable<ImportRoute> { ImportScreen(library, onClose = navigation::popBackStack) }
+            composable<ImportRoute> { ImportScreen(services, onClose = navigation::popBackStack) }
         }
     }
 }
