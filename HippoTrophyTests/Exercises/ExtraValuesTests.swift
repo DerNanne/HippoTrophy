@@ -13,6 +13,11 @@ struct ExtraValuesTests {
     /// just as the file had them.
     @discardableResult
     static func leave(_ sets: [ImportSamples.Field]..., on exercise: ExerciseDefinition, id: UUID = UUID(), isTemplate: Bool = false, in context: ModelContext) throws -> ExerciseEntry {
+        try leave(sets, on: exercise, id: id, isTemplate: isTemplate, in: context)
+    }
+
+    @discardableResult
+    static func leave(_ sets: [[ImportSamples.Field]], on exercise: ExerciseDefinition, id: UUID, isTemplate: Bool, in context: ModelContext) throws -> ExerciseEntry {
         let session = WorkoutSession(name: "Outside", date: Samples.date)
         session.id = id
         session.isTemplate = isTemplate

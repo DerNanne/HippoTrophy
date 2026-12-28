@@ -1,0 +1,2045 @@
+{
+  "catalog" : [
+    {
+      "catalog" : {
+        "catalogKey" : "running",
+        "category" : "Cardio",
+        "fields" : [
+          {
+            "key" : "f1",
+            "label" : "Duration",
+            "type" : "time"
+          },
+          {
+            "key" : "f2",
+            "label" : "Distance (km)",
+            "type" : "number"
+          },
+          {
+            "key" : "f3",
+            "label" : "Heart Rate",
+            "type" : "heartRate"
+          }
+        ],
+        "muscleGroupNames" : [
+
+        ],
+        "name" : "Running",
+        "offersAssistance" : false,
+        "secondaryMuscleGroupNames" : [
+
+        ],
+        "sides" : "both",
+        "tracksSets" : false
+      },
+      "exercise" : {
+        "category" : "Cardio",
+        "fields" : [
+          {
+            "key" : "f1",
+            "label" : "Distance (km)",
+            "type" : "number"
+          },
+          {
+            "key" : "f2",
+            "label" : "Duration",
+            "type" : "time"
+          }
+        ],
+        "muscleGroupNames" : [
+
+        ],
+        "name" : "Running",
+        "offersAssistance" : false,
+        "secondaryMuscleGroupNames" : [
+
+        ],
+        "sides" : "both",
+        "tracksSets" : false
+      },
+      "name" : "every field has its place",
+      "result" : "fits"
+    },
+    {
+      "catalog" : {
+        "catalogKey" : "running",
+        "category" : "Cardio",
+        "fields" : [
+          {
+            "key" : "f1",
+            "label" : "Duration",
+            "type" : "time"
+          },
+          {
+            "key" : "f2",
+            "label" : "Distance (km)",
+            "type" : "number"
+          },
+          {
+            "key" : "f3",
+            "label" : "Heart Rate",
+            "type" : "heartRate"
+          }
+        ],
+        "muscleGroupNames" : [
+
+        ],
+        "name" : "Running",
+        "offersAssistance" : false,
+        "secondaryMuscleGroupNames" : [
+
+        ],
+        "sides" : "both",
+        "tracksSets" : false
+      },
+      "exercise" : {
+        "category" : "Cardio",
+        "fields" : [
+          {
+            "key" : "f1",
+            "label" : "Distance (km)",
+            "type" : "number"
+          },
+          {
+            "key" : "f4",
+            "label" : "Avg. Pulse",
+            "type" : "heartRate"
+          }
+        ],
+        "muscleGroupNames" : [
+
+        ],
+        "name" : "Running",
+        "offersAssistance" : false,
+        "secondaryMuscleGroupNames" : [
+
+        ],
+        "sides" : "both",
+        "tracksSets" : false
+      },
+      "name" : "one may be another",
+      "result" : "maybe"
+    },
+    {
+      "catalog" : {
+        "catalogKey" : "running",
+        "category" : "Cardio",
+        "fields" : [
+          {
+            "key" : "f1",
+            "label" : "Duration",
+            "type" : "time"
+          },
+          {
+            "key" : "f2",
+            "label" : "Distance (km)",
+            "type" : "number"
+          },
+          {
+            "key" : "f3",
+            "label" : "Heart Rate",
+            "type" : "heartRate"
+          }
+        ],
+        "muscleGroupNames" : [
+
+        ],
+        "name" : "Running",
+        "offersAssistance" : false,
+        "secondaryMuscleGroupNames" : [
+
+        ],
+        "sides" : "both",
+        "tracksSets" : false
+      },
+      "exercise" : {
+        "category" : "Cardio",
+        "fields" : [
+          {
+            "key" : "f1",
+            "label" : "Distance (km)",
+            "type" : "number"
+          },
+          {
+            "key" : "f3",
+            "label" : "Route",
+            "type" : "text"
+          },
+          {
+            "key" : "f4",
+            "label" : "Avg. Pulse",
+            "type" : "heartRate"
+          }
+        ],
+        "muscleGroupNames" : [
+
+        ],
+        "name" : "Running",
+        "offersAssistance" : false,
+        "secondaryMuscleGroupNames" : [
+
+        ],
+        "sides" : "both",
+        "tracksSets" : false
+      },
+      "name" : "one has none",
+      "reason" : {
+        "fields" : [
+          "Route"
+        ],
+        "kind" : "fields"
+      },
+      "result" : "not"
+    },
+    {
+      "catalog" : {
+        "catalogKey" : "running",
+        "category" : "Cardio",
+        "fields" : [
+          {
+            "key" : "f1",
+            "label" : "Duration",
+            "type" : "time"
+          },
+          {
+            "key" : "f2",
+            "label" : "Distance (km)",
+            "type" : "number"
+          },
+          {
+            "key" : "f3",
+            "label" : "Heart Rate",
+            "type" : "heartRate"
+          }
+        ],
+        "muscleGroupNames" : [
+
+        ],
+        "name" : "Running",
+        "offersAssistance" : false,
+        "secondaryMuscleGroupNames" : [
+
+        ],
+        "sides" : "both",
+        "tracksSets" : false
+      },
+      "exercise" : {
+        "category" : "Cardio",
+        "fields" : [
+          {
+            "key" : "f3",
+            "label" : "Route",
+            "type" : "text"
+          },
+          {
+            "key" : "f5",
+            "label" : "Shoes",
+            "type" : "text"
+          }
+        ],
+        "muscleGroupNames" : [
+
+        ],
+        "name" : "Running",
+        "offersAssistance" : false,
+        "secondaryMuscleGroupNames" : [
+
+        ],
+        "sides" : "both",
+        "tracksSets" : false
+      },
+      "name" : "two have none",
+      "reason" : {
+        "fields" : [
+          "Route",
+          "Shoes"
+        ],
+        "kind" : "fields"
+      },
+      "result" : "not"
+    },
+    {
+      "catalog" : {
+        "catalogKey" : "running",
+        "category" : "Cardio",
+        "fields" : [
+          {
+            "key" : "f1",
+            "label" : "Duration",
+            "type" : "time"
+          },
+          {
+            "key" : "f2",
+            "label" : "Distance (km)",
+            "type" : "number"
+          },
+          {
+            "key" : "f3",
+            "label" : "Heart Rate",
+            "type" : "heartRate"
+          }
+        ],
+        "muscleGroupNames" : [
+
+        ],
+        "name" : "Running",
+        "offersAssistance" : false,
+        "secondaryMuscleGroupNames" : [
+
+        ],
+        "sides" : "both",
+        "tracksSets" : false
+      },
+      "exercise" : {
+        "category" : "Cardio",
+        "fields" : [
+          {
+            "key" : "f1",
+            "label" : "Distance (km)",
+            "type" : "number"
+          }
+        ],
+        "muscleGroupNames" : [
+
+        ],
+        "name" : "Running",
+        "offersAssistance" : false,
+        "secondaryMuscleGroupNames" : [
+
+        ],
+        "sides" : "both",
+        "tracksSets" : true
+      },
+      "name" : "sets and no sets",
+      "reason" : {
+        "kind" : "sets"
+      },
+      "result" : "not"
+    },
+    {
+      "catalog" : {
+        "catalogKey" : "bulgarian-split-squat",
+        "category" : "Cardio",
+        "fields" : [
+          {
+            "key" : "weight",
+            "label" : "Weight",
+            "type" : "weight"
+          },
+          {
+            "key" : "reps",
+            "label" : "Reps",
+            "type" : "reps"
+          }
+        ],
+        "muscleGroupNames" : [
+
+        ],
+        "name" : "Bulgarian Split Squat",
+        "offersAssistance" : false,
+        "secondaryMuscleGroupNames" : [
+
+        ],
+        "sides" : "one",
+        "tracksSets" : true
+      },
+      "exercise" : {
+        "category" : "Cardio",
+        "fields" : [
+          {
+            "key" : "weight",
+            "label" : "Weight",
+            "type" : "weight"
+          },
+          {
+            "key" : "reps",
+            "label" : "Reps",
+            "type" : "reps"
+          }
+        ],
+        "muscleGroupNames" : [
+
+        ],
+        "name" : "Bulgarian Split Squat",
+        "offersAssistance" : false,
+        "secondaryMuscleGroupNames" : [
+
+        ],
+        "sides" : "both",
+        "tracksSets" : true
+      },
+      "name" : "bilateral and unilateral",
+      "reason" : {
+        "kind" : "sides"
+      },
+      "result" : "not"
+    },
+    {
+      "catalog" : {
+        "catalogKey" : "bulgarian-split-squat",
+        "category" : "Cardio",
+        "fields" : [
+          {
+            "key" : "weight",
+            "label" : "Weight",
+            "type" : "weight"
+          },
+          {
+            "key" : "reps",
+            "label" : "Reps",
+            "type" : "reps"
+          }
+        ],
+        "muscleGroupNames" : [
+
+        ],
+        "name" : "Bulgarian Split Squat",
+        "offersAssistance" : false,
+        "secondaryMuscleGroupNames" : [
+
+        ],
+        "sides" : "one",
+        "tracksSets" : true
+      },
+      "exercise" : {
+        "category" : "Cardio",
+        "fields" : [
+          {
+            "key" : "weight",
+            "label" : "Weight",
+            "type" : "weight"
+          },
+          {
+            "key" : "reps",
+            "label" : "Reps",
+            "type" : "reps"
+          }
+        ],
+        "muscleGroupNames" : [
+
+        ],
+        "name" : "Bulgarian Split Squat",
+        "offersAssistance" : false,
+        "secondaryMuscleGroupNames" : [
+
+        ],
+        "sides" : "either",
+        "tracksSets" : true
+      },
+      "name" : "undecided goes with both",
+      "result" : "fits"
+    }
+  ],
+  "entries" : [
+    {
+      "entry" : {
+        "assistance" : "unassisted",
+        "catalogKey" : "running",
+        "effortScale" : "off",
+        "exercise" : "Running",
+        "instructions" : "",
+        "mode" : "bilateral",
+        "notes" : "",
+        "sets" : [
+          {
+            "done" : true,
+            "side" : "both",
+            "values" : [
+              {
+                "key" : "f1",
+                "label" : "Duration",
+                "number" : 1745,
+                "type" : "time"
+              },
+              {
+                "key" : "f2",
+                "label" : "Distance (km)",
+                "number" : 5.2,
+                "type" : "number"
+              }
+            ]
+          }
+        ]
+      },
+      "logged" : [
+        {
+          "key" : "f1",
+          "label" : "Duration",
+          "type" : "time"
+        },
+        {
+          "key" : "f2",
+          "label" : "Distance (km)",
+          "type" : "number"
+        }
+      ],
+      "name" : "as the exercise has it",
+      "places" : [
+        {
+          "keys" : [
+            "f1"
+          ],
+          "place" : "sure"
+        },
+        {
+          "keys" : [
+            "f2"
+          ],
+          "place" : "sure"
+        }
+      ],
+      "target" : [
+        {
+          "key" : "f1",
+          "label" : "Duration",
+          "type" : "time"
+        },
+        {
+          "key" : "f2",
+          "label" : "Distance (km)",
+          "type" : "number"
+        },
+        {
+          "key" : "f3",
+          "label" : "Heart Rate",
+          "type" : "heartRate"
+        }
+      ]
+    },
+    {
+      "entry" : {
+        "assistance" : "unassisted",
+        "catalogKey" : "running",
+        "effortScale" : "off",
+        "exercise" : "Running",
+        "instructions" : "",
+        "mode" : "bilateral",
+        "notes" : "",
+        "sets" : [
+          {
+            "done" : true,
+            "side" : "both",
+            "values" : [
+              {
+                "key" : "f1",
+                "label" : "Distance (km)",
+                "number" : 5.2,
+                "type" : "number"
+              },
+              {
+                "key" : "f3",
+                "label" : "Duration",
+                "number" : 1745,
+                "type" : "time"
+              },
+              {
+                "key" : "f4",
+                "label" : "Route",
+                "text" : "Old Mill",
+                "type" : "text"
+              },
+              {
+                "key" : "f5",
+                "label" : "Avg. Pulse",
+                "number" : 151,
+                "type" : "heartRate"
+              }
+            ]
+          }
+        ]
+      },
+      "logged" : [
+        {
+          "key" : "f1",
+          "label" : "Distance (km)",
+          "type" : "number"
+        },
+        {
+          "key" : "f3",
+          "label" : "Duration",
+          "type" : "time"
+        },
+        {
+          "key" : "f4",
+          "label" : "Route",
+          "type" : "text"
+        },
+        {
+          "key" : "f5",
+          "label" : "Avg. Pulse",
+          "type" : "heartRate"
+        }
+      ],
+      "name" : "under keys that mean something else",
+      "places" : [
+        {
+          "keys" : [
+            "f2"
+          ],
+          "place" : "sure"
+        },
+        {
+          "keys" : [
+            "f1"
+          ],
+          "place" : "sure"
+        },
+        {
+          "keys" : [
+
+          ],
+          "place" : "nowhere"
+        },
+        {
+          "keys" : [
+            "f3"
+          ],
+          "place" : "maybe"
+        }
+      ],
+      "target" : [
+        {
+          "key" : "f1",
+          "label" : "Duration",
+          "type" : "time"
+        },
+        {
+          "key" : "f2",
+          "label" : "Distance (km)",
+          "type" : "number"
+        },
+        {
+          "key" : "f3",
+          "label" : "Heart Rate",
+          "type" : "heartRate"
+        }
+      ]
+    },
+    {
+      "entry" : {
+        "assistance" : "unassisted",
+        "catalogKey" : "running",
+        "effortScale" : "off",
+        "exercise" : "Running",
+        "instructions" : "",
+        "mode" : "bilateral",
+        "notes" : "",
+        "sets" : [
+          {
+            "done" : true,
+            "side" : "both",
+            "values" : [
+              {
+                "key" : "f1",
+                "label" : "Duration",
+                "number" : 1745,
+                "type" : "time"
+              },
+              {
+                "key" : "f4",
+                "label" : "Route",
+                "type" : "text"
+              },
+              {
+                "key" : "f5",
+                "label" : "Shoes",
+                "text" : "  ",
+                "type" : "text"
+              }
+            ]
+          }
+        ]
+      },
+      "logged" : [
+        {
+          "key" : "f1",
+          "label" : "Duration",
+          "type" : "time"
+        }
+      ],
+      "name" : "an empty one does not count",
+      "places" : [
+        {
+          "keys" : [
+            "f1"
+          ],
+          "place" : "sure"
+        }
+      ],
+      "target" : [
+        {
+          "key" : "f1",
+          "label" : "Duration",
+          "type" : "time"
+        },
+        {
+          "key" : "f2",
+          "label" : "Distance (km)",
+          "type" : "number"
+        },
+        {
+          "key" : "f3",
+          "label" : "Heart Rate",
+          "type" : "heartRate"
+        }
+      ]
+    },
+    {
+      "entry" : {
+        "assistance" : "unassisted",
+        "catalogKey" : "running",
+        "effortScale" : "off",
+        "exercise" : "Running",
+        "instructions" : "",
+        "mode" : "bilateral",
+        "notes" : "",
+        "sets" : [
+          {
+            "done" : true,
+            "side" : "both",
+            "values" : [
+              {
+                "key" : "f1",
+                "label" : "Duration",
+                "number" : 5,
+                "type" : "time"
+              }
+            ]
+          },
+          {
+            "done" : true,
+            "side" : "both",
+            "values" : [
+              {
+                "key" : "f1",
+                "label" : "Duration",
+                "type" : "time"
+              },
+              {
+                "key" : "f3",
+                "label" : "Duration",
+                "number" : 1745,
+                "type" : "time"
+              }
+            ]
+          }
+        ]
+      },
+      "logged" : [
+        {
+          "key" : "f1",
+          "label" : "Duration",
+          "type" : "time"
+        },
+        {
+          "key" : "f3",
+          "label" : "Duration",
+          "type" : "time"
+        }
+      ],
+      "name" : "a place taken in any set is not free",
+      "places" : [
+        {
+          "keys" : [
+            "f1"
+          ],
+          "place" : "sure"
+        },
+        {
+          "keys" : [
+
+          ],
+          "place" : "nowhere"
+        }
+      ],
+      "target" : [
+        {
+          "key" : "f1",
+          "label" : "Duration",
+          "type" : "time"
+        },
+        {
+          "key" : "f2",
+          "label" : "Distance (km)",
+          "type" : "number"
+        },
+        {
+          "key" : "f3",
+          "label" : "Heart Rate",
+          "type" : "heartRate"
+        }
+      ]
+    },
+    {
+      "entry" : {
+        "assistance" : "unassisted",
+        "catalogKey" : "running",
+        "effortScale" : "off",
+        "exercise" : "Running",
+        "instructions" : "",
+        "mode" : "bilateral",
+        "notes" : "",
+        "sets" : [
+          {
+            "done" : true,
+            "side" : "both",
+            "values" : [
+              {
+                "key" : "f1",
+                "label" : "Distance (km)",
+                "number" : 5.2,
+                "type" : "number"
+              }
+            ]
+          },
+          {
+            "done" : true,
+            "side" : "both",
+            "values" : [
+              {
+                "key" : "f1",
+                "label" : "Duration",
+                "number" : 1745,
+                "type" : "time"
+              }
+            ]
+          }
+        ]
+      },
+      "logged" : [
+        {
+          "key" : "f1",
+          "label" : "Distance (km)",
+          "type" : "number"
+        },
+        {
+          "key" : "f2",
+          "label" : "Duration",
+          "type" : "time"
+        }
+      ],
+      "name" : "one key for two, in two sets",
+      "places" : [
+        {
+          "keys" : [
+            "f2"
+          ],
+          "place" : "sure"
+        },
+        {
+          "keys" : [
+            "f1"
+          ],
+          "place" : "sure"
+        }
+      ],
+      "target" : [
+        {
+          "key" : "f1",
+          "label" : "Duration",
+          "type" : "time"
+        },
+        {
+          "key" : "f2",
+          "label" : "Distance (km)",
+          "type" : "number"
+        },
+        {
+          "key" : "f3",
+          "label" : "Heart Rate",
+          "type" : "heartRate"
+        }
+      ]
+    },
+    {
+      "entry" : {
+        "assistance" : "machine",
+        "catalogKey" : "running",
+        "effortScale" : "off",
+        "exercise" : "Running",
+        "instructions" : "",
+        "mode" : "bilateral",
+        "notes" : "",
+        "sets" : [
+          {
+            "done" : true,
+            "side" : "both",
+            "values" : [
+              {
+                "key" : "weight",
+                "label" : "Assist",
+                "number" : 25,
+                "type" : "assistance"
+              },
+              {
+                "key" : "reps",
+                "label" : "Reps",
+                "number" : 8,
+                "type" : "reps"
+              }
+            ]
+          }
+        ]
+      },
+      "logged" : [
+        {
+          "key" : "weight",
+          "label" : "Weight",
+          "type" : "weight"
+        },
+        {
+          "key" : "reps",
+          "label" : "Reps",
+          "type" : "reps"
+        }
+      ],
+      "name" : "help is the weight's",
+      "places" : [
+        {
+          "keys" : [
+            "weight"
+          ],
+          "place" : "sure"
+        },
+        {
+          "keys" : [
+            "reps"
+          ],
+          "place" : "sure"
+        }
+      ],
+      "target" : [
+        {
+          "key" : "weight",
+          "label" : "Weight",
+          "type" : "weight"
+        },
+        {
+          "key" : "reps",
+          "label" : "Reps",
+          "type" : "reps"
+        }
+      ]
+    }
+  ],
+  "fields" : [
+    {
+      "fields" : [
+        {
+          "key" : "f1",
+          "label" : "Distance (km)",
+          "type" : "number"
+        },
+        {
+          "key" : "f2",
+          "label" : "Duration",
+          "type" : "time"
+        },
+        {
+          "key" : "f3",
+          "label" : "heart rate ",
+          "type" : "heartRate"
+        }
+      ],
+      "name" : "the same fields under each other's keys",
+      "places" : [
+        {
+          "keys" : [
+            "f2"
+          ],
+          "place" : "sure"
+        },
+        {
+          "keys" : [
+            "f1"
+          ],
+          "place" : "sure"
+        },
+        {
+          "keys" : [
+            "f3"
+          ],
+          "place" : "sure"
+        }
+      ],
+      "target" : [
+        {
+          "key" : "f1",
+          "label" : "Duration",
+          "type" : "time"
+        },
+        {
+          "key" : "f2",
+          "label" : "Distance (km)",
+          "type" : "number"
+        },
+        {
+          "key" : "f3",
+          "label" : "Heart Rate",
+          "type" : "heartRate"
+        }
+      ],
+      "verdict" : "fits"
+    },
+    {
+      "fields" : [
+        {
+          "key" : "reps",
+          "label" : "Reps",
+          "type" : "reps"
+        }
+      ],
+      "name" : "fewer fields than the target has",
+      "places" : [
+        {
+          "keys" : [
+            "reps"
+          ],
+          "place" : "sure"
+        }
+      ],
+      "target" : [
+        {
+          "key" : "weight",
+          "label" : "Weight",
+          "type" : "weight"
+        },
+        {
+          "key" : "reps",
+          "label" : "Reps",
+          "type" : "reps"
+        }
+      ],
+      "verdict" : "fits"
+    },
+    {
+      "fields" : [
+
+      ],
+      "name" : "no fields at all",
+      "places" : [
+
+      ],
+      "target" : [
+        {
+          "key" : "f1",
+          "label" : "Duration",
+          "type" : "time"
+        },
+        {
+          "key" : "f2",
+          "label" : "Distance (km)",
+          "type" : "number"
+        },
+        {
+          "key" : "f3",
+          "label" : "Heart Rate",
+          "type" : "heartRate"
+        }
+      ],
+      "verdict" : "fits"
+    },
+    {
+      "fields" : [
+        {
+          "key" : "f1",
+          "label" : "Distance (km)",
+          "type" : "number"
+        },
+        {
+          "key" : "f2",
+          "label" : "Duration",
+          "type" : "time"
+        },
+        {
+          "key" : "f4",
+          "label" : "Avg. Pulse",
+          "type" : "heartRate"
+        }
+      ],
+      "name" : "one of the same kind under another title",
+      "places" : [
+        {
+          "keys" : [
+            "f2"
+          ],
+          "place" : "sure"
+        },
+        {
+          "keys" : [
+            "f1"
+          ],
+          "place" : "sure"
+        },
+        {
+          "keys" : [
+            "f3"
+          ],
+          "place" : "maybe"
+        }
+      ],
+      "target" : [
+        {
+          "key" : "f1",
+          "label" : "Duration",
+          "type" : "time"
+        },
+        {
+          "key" : "f2",
+          "label" : "Distance (km)",
+          "type" : "number"
+        },
+        {
+          "key" : "f3",
+          "label" : "Heart Rate",
+          "type" : "heartRate"
+        }
+      ],
+      "verdict" : "maybe"
+    },
+    {
+      "fields" : [
+        {
+          "key" : "f1",
+          "label" : "Distance (km)",
+          "type" : "number"
+        },
+        {
+          "key" : "f2",
+          "label" : "Duration",
+          "type" : "time"
+        },
+        {
+          "key" : "f3",
+          "label" : "Route",
+          "type" : "text"
+        },
+        {
+          "key" : "f4",
+          "label" : "Avg. Pulse",
+          "type" : "heartRate"
+        }
+      ],
+      "name" : "one of a kind the target does not have",
+      "places" : [
+        {
+          "keys" : [
+            "f2"
+          ],
+          "place" : "sure"
+        },
+        {
+          "keys" : [
+            "f1"
+          ],
+          "place" : "sure"
+        },
+        {
+          "keys" : [
+
+          ],
+          "place" : "nowhere"
+        },
+        {
+          "keys" : [
+            "f3"
+          ],
+          "place" : "maybe"
+        }
+      ],
+      "target" : [
+        {
+          "key" : "f1",
+          "label" : "Duration",
+          "type" : "time"
+        },
+        {
+          "key" : "f2",
+          "label" : "Distance (km)",
+          "type" : "number"
+        },
+        {
+          "key" : "f3",
+          "label" : "Heart Rate",
+          "type" : "heartRate"
+        }
+      ],
+      "verdict" : "doesNotFit"
+    },
+    {
+      "fields" : [
+        {
+          "key" : "f2",
+          "label" : "Elevation (m)",
+          "type" : "number"
+        }
+      ],
+      "name" : "the same key, and the kind too, is not the same field",
+      "places" : [
+        {
+          "keys" : [
+            "f2"
+          ],
+          "place" : "maybe"
+        }
+      ],
+      "target" : [
+        {
+          "key" : "f1",
+          "label" : "Duration",
+          "type" : "time"
+        },
+        {
+          "key" : "f2",
+          "label" : "Distance (km)",
+          "type" : "number"
+        },
+        {
+          "key" : "f3",
+          "label" : "Heart Rate",
+          "type" : "heartRate"
+        }
+      ],
+      "verdict" : "maybe"
+    },
+    {
+      "fields" : [
+        {
+          "key" : "f1",
+          "label" : "Elevation (m)",
+          "type" : "number"
+        }
+      ],
+      "name" : "two fields it may be",
+      "places" : [
+        {
+          "keys" : [
+            "f2",
+            "f3"
+          ],
+          "place" : "maybe"
+        }
+      ],
+      "target" : [
+        {
+          "key" : "f1",
+          "label" : "Duration",
+          "type" : "time"
+        },
+        {
+          "key" : "f2",
+          "label" : "Distance (km)",
+          "type" : "number"
+        },
+        {
+          "key" : "f3",
+          "label" : "Level",
+          "type" : "number"
+        },
+        {
+          "key" : "f4",
+          "label" : "Heart Rate",
+          "type" : "heartRate"
+        }
+      ],
+      "verdict" : "maybe"
+    },
+    {
+      "fields" : [
+        {
+          "key" : "f1",
+          "label" : "Distance (km)",
+          "type" : "number"
+        },
+        {
+          "key" : "f2",
+          "label" : "Elevation (m)",
+          "type" : "number"
+        }
+      ],
+      "name" : "one of two is taken by its title",
+      "places" : [
+        {
+          "keys" : [
+            "f2"
+          ],
+          "place" : "sure"
+        },
+        {
+          "keys" : [
+            "f3"
+          ],
+          "place" : "maybe"
+        }
+      ],
+      "target" : [
+        {
+          "key" : "f1",
+          "label" : "Duration",
+          "type" : "time"
+        },
+        {
+          "key" : "f2",
+          "label" : "Distance (km)",
+          "type" : "number"
+        },
+        {
+          "key" : "f3",
+          "label" : "Level",
+          "type" : "number"
+        },
+        {
+          "key" : "f4",
+          "label" : "Heart Rate",
+          "type" : "heartRate"
+        }
+      ],
+      "verdict" : "maybe"
+    },
+    {
+      "fields" : [
+        {
+          "key" : "f1",
+          "label" : "Laps",
+          "type" : "number"
+        },
+        {
+          "key" : "f2",
+          "label" : "Elevation (m)",
+          "type" : "number"
+        }
+      ],
+      "name" : "two of a kind for one place",
+      "places" : [
+        {
+          "keys" : [
+            "f2"
+          ],
+          "place" : "maybe"
+        },
+        {
+          "keys" : [
+
+          ],
+          "place" : "nowhere"
+        }
+      ],
+      "target" : [
+        {
+          "key" : "f1",
+          "label" : "Duration",
+          "type" : "time"
+        },
+        {
+          "key" : "f2",
+          "label" : "Distance (km)",
+          "type" : "number"
+        },
+        {
+          "key" : "f3",
+          "label" : "Heart Rate",
+          "type" : "heartRate"
+        }
+      ],
+      "verdict" : "doesNotFit"
+    },
+    {
+      "fields" : [
+        {
+          "key" : "f1",
+          "label" : "Laps",
+          "type" : "number"
+        },
+        {
+          "key" : "f2",
+          "label" : "Elevation (m)",
+          "type" : "number"
+        }
+      ],
+      "name" : "two of a kind for two places",
+      "places" : [
+        {
+          "keys" : [
+            "f2",
+            "f3"
+          ],
+          "place" : "maybe"
+        },
+        {
+          "keys" : [
+            "f2",
+            "f3"
+          ],
+          "place" : "maybe"
+        }
+      ],
+      "target" : [
+        {
+          "key" : "f1",
+          "label" : "Duration",
+          "type" : "time"
+        },
+        {
+          "key" : "f2",
+          "label" : "Distance (km)",
+          "type" : "number"
+        },
+        {
+          "key" : "f3",
+          "label" : "Level",
+          "type" : "number"
+        },
+        {
+          "key" : "f4",
+          "label" : "Heart Rate",
+          "type" : "heartRate"
+        }
+      ],
+      "verdict" : "maybe"
+    },
+    {
+      "fields" : [
+        {
+          "key" : "f7",
+          "label" : "Load",
+          "type" : "number"
+        },
+        {
+          "key" : "f8",
+          "label" : "Load",
+          "type" : "number"
+        }
+      ],
+      "name" : "two of one title go by their order",
+      "places" : [
+        {
+          "keys" : [
+            "f1"
+          ],
+          "place" : "sure"
+        },
+        {
+          "keys" : [
+            "f2"
+          ],
+          "place" : "sure"
+        }
+      ],
+      "target" : [
+        {
+          "key" : "f1",
+          "label" : "Load",
+          "type" : "number"
+        },
+        {
+          "key" : "f2",
+          "label" : "Load",
+          "type" : "number"
+        }
+      ],
+      "verdict" : "fits"
+    },
+    {
+      "fields" : [
+        {
+          "key" : "f2",
+          "label" : "Load",
+          "type" : "number"
+        }
+      ],
+      "name" : "two of one title go by their keys where those are the same",
+      "places" : [
+        {
+          "keys" : [
+            "f2"
+          ],
+          "place" : "sure"
+        }
+      ],
+      "target" : [
+        {
+          "key" : "f1",
+          "label" : "Load",
+          "type" : "number"
+        },
+        {
+          "key" : "f2",
+          "label" : "Load",
+          "type" : "number"
+        }
+      ],
+      "verdict" : "fits"
+    },
+    {
+      "fields" : [
+        {
+          "key" : "f1",
+          "label" : "Duration",
+          "type" : "text"
+        }
+      ],
+      "name" : "the same title of another kind is another field",
+      "places" : [
+        {
+          "keys" : [
+
+          ],
+          "place" : "nowhere"
+        }
+      ],
+      "target" : [
+        {
+          "key" : "f1",
+          "label" : "Duration",
+          "type" : "time"
+        },
+        {
+          "key" : "f2",
+          "label" : "Distance (km)",
+          "type" : "number"
+        },
+        {
+          "key" : "f3",
+          "label" : "Heart Rate",
+          "type" : "heartRate"
+        }
+      ],
+      "verdict" : "doesNotFit"
+    },
+    {
+      "fields" : [
+        {
+          "key" : "f1",
+          "label" : "Gewicht",
+          "type" : "weight"
+        },
+        {
+          "key" : "f2",
+          "label" : "Wdh",
+          "type" : "reps"
+        }
+      ],
+      "name" : "weight and reps are known by their kind",
+      "places" : [
+        {
+          "keys" : [
+            "weight"
+          ],
+          "place" : "sure"
+        },
+        {
+          "keys" : [
+            "reps"
+          ],
+          "place" : "sure"
+        }
+      ],
+      "target" : [
+        {
+          "key" : "weight",
+          "label" : "Weight",
+          "type" : "weight"
+        },
+        {
+          "key" : "reps",
+          "label" : "Reps",
+          "type" : "reps"
+        }
+      ],
+      "verdict" : "fits"
+    }
+  ],
+  "own" : [
+    {
+      "becomes" : "Lauf",
+      "exercise" : {
+        "category" : "Cardio",
+        "fields" : [
+          {
+            "key" : "f1",
+            "label" : "Laps",
+            "type" : "number"
+          },
+          {
+            "key" : "f2",
+            "label" : "Duration",
+            "type" : "time"
+          }
+        ],
+        "muscleGroupNames" : [
+
+        ],
+        "name" : " Lauf ",
+        "offersAssistance" : false,
+        "secondaryMuscleGroupNames" : [
+
+        ],
+        "sides" : "both",
+        "tracksSets" : false
+      },
+      "isNew" : true,
+      "moves" : {
+
+      },
+      "name" : "none of its name",
+      "own" : [
+        {
+          "category" : "Cardio",
+          "fields" : [
+            {
+              "key" : "f1",
+              "label" : "Laps",
+              "type" : "number"
+            },
+            {
+              "key" : "f2",
+              "label" : "Duration",
+              "type" : "time"
+            }
+          ],
+          "muscleGroupNames" : [
+
+          ],
+          "name" : "Rudern",
+          "offersAssistance" : false,
+          "secondaryMuscleGroupNames" : [
+
+          ],
+          "sides" : "both",
+          "tracksSets" : false
+        }
+      ]
+    },
+    {
+      "becomes" : "Lauf",
+      "exercise" : {
+        "category" : "Cardio",
+        "fields" : [
+          {
+            "key" : "f1",
+            "label" : "Distance (km)",
+            "type" : "number"
+          },
+          {
+            "key" : "f2",
+            "label" : "Duration",
+            "type" : "time"
+          }
+        ],
+        "muscleGroupNames" : [
+
+        ],
+        "name" : "lauf",
+        "offersAssistance" : false,
+        "secondaryMuscleGroupNames" : [
+
+        ],
+        "sides" : "both",
+        "tracksSets" : false
+      },
+      "isNew" : false,
+      "moves" : {
+        "f2" : "f2"
+      },
+      "name" : "into the one of its name, which has a field",
+      "own" : [
+        {
+          "category" : "Cardio",
+          "fields" : [
+            {
+              "key" : "f1",
+              "label" : "Laps",
+              "type" : "number"
+            },
+            {
+              "key" : "f2",
+              "label" : "Duration",
+              "type" : "time"
+            }
+          ],
+          "muscleGroupNames" : [
+
+          ],
+          "name" : "Lauf",
+          "offersAssistance" : false,
+          "secondaryMuscleGroupNames" : [
+
+          ],
+          "sides" : "both",
+          "tracksSets" : false
+        }
+      ]
+    },
+    {
+      "becomes" : "Lauf (2)",
+      "exercise" : {
+        "category" : "Cardio",
+        "fields" : [
+          {
+            "key" : "f1",
+            "label" : "Laps",
+            "type" : "number"
+          },
+          {
+            "key" : "f2",
+            "label" : "Duration",
+            "type" : "time"
+          }
+        ],
+        "muscleGroupNames" : [
+
+        ],
+        "name" : "Lauf",
+        "offersAssistance" : false,
+        "secondaryMuscleGroupNames" : [
+
+        ],
+        "sides" : "both",
+        "tracksSets" : true
+      },
+      "isNew" : true,
+      "moves" : {
+
+      },
+      "name" : "sets and no sets are two",
+      "own" : [
+        {
+          "category" : "Cardio",
+          "fields" : [
+            {
+              "key" : "f1",
+              "label" : "Laps",
+              "type" : "number"
+            },
+            {
+              "key" : "f2",
+              "label" : "Duration",
+              "type" : "time"
+            }
+          ],
+          "muscleGroupNames" : [
+
+          ],
+          "name" : "Lauf",
+          "offersAssistance" : false,
+          "secondaryMuscleGroupNames" : [
+
+          ],
+          "sides" : "both",
+          "tracksSets" : false
+        }
+      ]
+    },
+    {
+      "becomes" : "Lauf (2)",
+      "exercise" : {
+        "category" : "Cardio",
+        "fields" : [
+          {
+            "key" : "f1",
+            "label" : "Laps",
+            "type" : "number"
+          },
+          {
+            "key" : "f2",
+            "label" : "Duration",
+            "type" : "time"
+          }
+        ],
+        "muscleGroupNames" : [
+
+        ],
+        "name" : "Lauf",
+        "offersAssistance" : false,
+        "secondaryMuscleGroupNames" : [
+
+        ],
+        "sides" : "one",
+        "tracksSets" : false
+      },
+      "isNew" : true,
+      "moves" : {
+
+      },
+      "name" : "bilateral and unilateral are two",
+      "own" : [
+        {
+          "category" : "Cardio",
+          "fields" : [
+            {
+              "key" : "f1",
+              "label" : "Laps",
+              "type" : "number"
+            },
+            {
+              "key" : "f2",
+              "label" : "Duration",
+              "type" : "time"
+            }
+          ],
+          "muscleGroupNames" : [
+
+          ],
+          "name" : "Lauf",
+          "offersAssistance" : false,
+          "secondaryMuscleGroupNames" : [
+
+          ],
+          "sides" : "both",
+          "tracksSets" : false
+        }
+      ]
+    },
+    {
+      "becomes" : "Lauf (2)",
+      "exercise" : {
+        "category" : "Cardio",
+        "fields" : [
+          {
+            "key" : "f1",
+            "label" : "Distance (km)",
+            "type" : "number"
+          },
+          {
+            "key" : "f2",
+            "label" : "Duration",
+            "type" : "time"
+          },
+          {
+            "key" : "f3",
+            "label" : "Route",
+            "type" : "text"
+          },
+          {
+            "key" : "f4",
+            "label" : "Avg. Pulse",
+            "type" : "heartRate"
+          }
+        ],
+        "muscleGroupNames" : [
+
+        ],
+        "name" : "Lauf",
+        "offersAssistance" : false,
+        "secondaryMuscleGroupNames" : [
+
+        ],
+        "sides" : "both",
+        "tracksSets" : false
+      },
+      "isNew" : true,
+      "moves" : {
+
+      },
+      "name" : "more than six fields are two",
+      "own" : [
+        {
+          "category" : "Cardio",
+          "fields" : [
+            {
+              "key" : "f1",
+              "label" : "Laps",
+              "type" : "number"
+            },
+            {
+              "key" : "f2",
+              "label" : "Duration",
+              "type" : "time"
+            },
+            {
+              "key" : "f5",
+              "label" : "Shoes",
+              "type" : "text"
+            },
+            {
+              "key" : "f6",
+              "label" : "Weather",
+              "type" : "text"
+            }
+          ],
+          "muscleGroupNames" : [
+
+          ],
+          "name" : "Lauf",
+          "offersAssistance" : false,
+          "secondaryMuscleGroupNames" : [
+
+          ],
+          "sides" : "both",
+          "tracksSets" : false
+        }
+      ]
+    },
+    {
+      "becomes" : "Lauf (2)",
+      "exercise" : {
+        "category" : "Cardio",
+        "fields" : [
+          {
+            "key" : "weight",
+            "label" : "Weight",
+            "type" : "weight"
+          },
+          {
+            "key" : "reps",
+            "label" : "Reps",
+            "type" : "reps"
+          }
+        ],
+        "muscleGroupNames" : [
+
+        ],
+        "name" : "Lauf",
+        "offersAssistance" : false,
+        "secondaryMuscleGroupNames" : [
+
+        ],
+        "sides" : "both",
+        "tracksSets" : true
+      },
+      "isNew" : false,
+      "moves" : {
+        "reps" : "reps",
+        "weight" : "weight"
+      },
+      "name" : "the second of its name takes it in",
+      "own" : [
+        {
+          "category" : "Cardio",
+          "fields" : [
+            {
+              "key" : "f1",
+              "label" : "Laps",
+              "type" : "number"
+            },
+            {
+              "key" : "f2",
+              "label" : "Duration",
+              "type" : "time"
+            }
+          ],
+          "muscleGroupNames" : [
+
+          ],
+          "name" : "Lauf",
+          "offersAssistance" : false,
+          "secondaryMuscleGroupNames" : [
+
+          ],
+          "sides" : "both",
+          "tracksSets" : false
+        },
+        {
+          "category" : "Cardio",
+          "fields" : [
+            {
+              "key" : "weight",
+              "label" : "Weight",
+              "type" : "weight"
+            },
+            {
+              "key" : "reps",
+              "label" : "Reps",
+              "type" : "reps"
+            }
+          ],
+          "muscleGroupNames" : [
+
+          ],
+          "name" : "Lauf (2)",
+          "offersAssistance" : false,
+          "secondaryMuscleGroupNames" : [
+
+          ],
+          "sides" : "both",
+          "tracksSets" : true
+        }
+      ]
+    },
+    {
+      "becomes" : "Lauf (3)",
+      "exercise" : {
+        "category" : "Cardio",
+        "fields" : [
+          {
+            "key" : "weight",
+            "label" : "Weight",
+            "type" : "weight"
+          },
+          {
+            "key" : "reps",
+            "label" : "Reps",
+            "type" : "reps"
+          }
+        ],
+        "muscleGroupNames" : [
+
+        ],
+        "name" : "Lauf",
+        "offersAssistance" : false,
+        "secondaryMuscleGroupNames" : [
+
+        ],
+        "sides" : "both",
+        "tracksSets" : true
+      },
+      "isNew" : true,
+      "moves" : {
+
+      },
+      "name" : "the third is new",
+      "own" : [
+        {
+          "category" : "Cardio",
+          "fields" : [
+            {
+              "key" : "f1",
+              "label" : "Laps",
+              "type" : "number"
+            },
+            {
+              "key" : "f2",
+              "label" : "Duration",
+              "type" : "time"
+            }
+          ],
+          "muscleGroupNames" : [
+
+          ],
+          "name" : "Lauf",
+          "offersAssistance" : false,
+          "secondaryMuscleGroupNames" : [
+
+          ],
+          "sides" : "both",
+          "tracksSets" : false
+        },
+        {
+          "category" : "Cardio",
+          "fields" : [
+            {
+              "key" : "f1",
+              "label" : "Laps",
+              "type" : "number"
+            },
+            {
+              "key" : "f2",
+              "label" : "Duration",
+              "type" : "time"
+            }
+          ],
+          "muscleGroupNames" : [
+
+          ],
+          "name" : "LAUF (2)",
+          "offersAssistance" : false,
+          "secondaryMuscleGroupNames" : [
+
+          ],
+          "sides" : "both",
+          "tracksSets" : false
+        }
+      ]
+    }
+  ]
+}
