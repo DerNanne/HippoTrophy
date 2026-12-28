@@ -26,7 +26,10 @@ now, or how it was on one of the last 14 days with changes.
 
 Import takes a backup file (formats 26 to 31) and adds what is not there yet:
 workouts, templates, own exercises, gyms and machines, photos and
-measurements. What is there already stays as it is.
+measurements. What is there already stays as it is, but for an exercise of
+your own that gains the fields it lacks. A workout goes under a catalog
+exercise only where every value has a field there; where that is not certain,
+the page asks first.
 
 Both are behind the gear at the top right, with the weight unit and Sign Out.
 

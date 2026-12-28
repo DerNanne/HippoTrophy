@@ -116,7 +116,7 @@ export class Page {
 
   /** The same for a backup: adds what of it is not there yet, its photos too. */
   async bring({ arriving, photos }: Unpacked, choice: ImportChoice): Promise<boolean> {
-    const chosen = { ...choice }
+    const chosen = $state.snapshot(choice) as ImportChoice
     return this.write((document, making) => broughtIn(document, arriving, chosen, making).document, { anew: true, photos })
   }
 

@@ -1,6 +1,6 @@
-import type { SyncEntry, SyncExercise, SyncField, SyncFieldMove, SyncValue } from './sync'
+import type { SyncExercise, SyncField, SyncFieldMove } from './sync'
 import { maxFields } from './exercises'
-import { exerciseKey } from './training'
+import { fieldFit, freeKey } from './fitting'
 
 /**
  * Folding one own exercise into another, as the iPhone's Merge Exercises
@@ -15,14 +15,8 @@ export type Mapping = Map<string, string | undefined>
 
 /** Every field paired with a target field of the same title and type, the rest carried over — the app's suggestion. */
 export function suggested(source: Pick<SyncExercise, 'fields'>, target: Pick<SyncExercise, 'fields'>): Mapping {
-  const mapping: Mapping = new Map()
-  const taken = new Set<string>()
-  for (const field of source.fields) {
-    const match = target.fields.find((t) => !taken.has(t.key) && exerciseKey(t.label) === exerciseKey(field.label) && t.type === field.type)
-    if (match) taken.add(match.key)
-    mapping.set(field.key, match?.key)
-  }
-  return mapping
+  const places = fieldFit(source.fields, target.fields)
+  return new Map(source.fields.map(({ key }, index) => [key, places[index]!.place === 'sure' ? places[index]!.keys[0] : undefined]))
 }
 
 export function moves(mapping: Mapping, source: SyncExercise): SyncFieldMove[] {
@@ -80,15 +74,14 @@ export function merge(source: SyncExercise, target: SyncExercise, mapping: Mappi
       keyRewrite.set(field.key, to)
     } else {
       // A key the target already uses moves to the next free one.
-      let key = field.key
-      let n = taken.size + 1
-      while (taken.has(key)) key = `f${n++}`
+      const key = taken.has(field.key) ? freeKey(taken.size + 1, taken) : field.key
       taken.add(key)
       fields.push({ key, label: field.label, type: field.type })
       keyRewrite.set(field.key, key)
     }
   }
-  if (fields.length > maxFields) {
+  // One that has more already may stay so: an import leaves nothing out.
+  if (fields.length > Math.max(maxFields, target.fields.length)) {
     return { problem: `The merged exercise would have ${fields.length} fields; ${maxFields} is the most an exercise can hold.` }
   }
   return { merged: { exercise: { ...target, fields }, keyRewrite } }
@@ -105,46 +98,4 @@ export function fieldsWithoutCounterpart(source: SyncExercise, target: SyncExerc
     else result.push(f.label)
   }
   return result
-}
-
-/**
- * An entry of the merged exercise, as `ExerciseMerging.attach` leaves it:
- * the target's name and catalog key, every set's values under their new
- * keys, titled and ordered as the target's fields, an empty value for each
- * field it lacked. A value under a key the target does not know stays.
- */
-export function movedEntry(entry: SyncEntry, target: string, catalogKey: string | undefined, merged: Merged): SyncEntry {
-  const { catalogKey: _, ...rest } = entry
-  const assisted = entry.assistance !== 'unassisted'
-  return {
-    ...rest,
-    exercise: target,
-    ...(catalogKey != null ? { catalogKey } : {}),
-    sets: entry.sets.map((set) => ({ ...set, values: aligned(set.values, { fields: merged.exercise.fields, keyRewrite: merged.keyRewrite }, assisted) })),
-  }
-}
-
-/**
- * One set's values lined up with the fields of the exercise it is of now
- * (`ExerciseMerging.align`): under their new keys, each titled as its field
- * and in the fields' order, an empty one for each field the set lacked. A
- * value under a key the exercise does not know stays as it is.
- */
-export function aligned(values: SyncValue[], { fields, keyRewrite }: { fields: SyncField[]; keyRewrite: Map<string, string> }, assisted: boolean): SyncValue[] {
-  const placed = values.map((v, index) => ({ index, value: { ...v, key: keyRewrite.get(v.key) ?? v.key } }))
-  fields.forEach((field, index) => {
-    const asAssist = assisted && field.type === 'weight'
-    const label = asAssist ? 'Assist' : field.label
-    const found = placed.find((p) => p.value.key === field.key)
-    if (found) {
-      found.value.label = label
-      found.index = index
-    } else {
-      placed.push({ index, value: { key: field.key, label, type: asAssist ? 'assistance' : field.type } })
-    }
-  })
-  return placed
-    .map((p, offset) => ({ ...p, offset }))
-    .sort((a, b) => a.index - b.index || a.offset - b.offset)
-    .map((p) => p.value)
 }

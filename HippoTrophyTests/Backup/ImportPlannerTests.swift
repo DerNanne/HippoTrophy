@@ -64,7 +64,7 @@ struct ImportPlannerTests {
     @Test func anUnknownNameIsAdded() {
         let plan = plan(file: [exercise("Squat")], existing: [])
         guard case .add = plan.exercises.first?.outcome else { Issue.record("expected add"); return }
-        #expect(!plan.needsReview)
+        #expect(!plan.needsReview())
     }
 
     /// Case and surrounding whitespace are not a different exercise.
@@ -94,21 +94,37 @@ struct ImportPlannerTests {
         )
         guard case .review(_, let differences) = plan.exercises.first?.outcome else { Issue.record("expected review"); return }
         #expect(differences.count == 2)
-        #expect(plan.needsReview)
+        #expect(plan.needsReview())
     }
 
-    /// A different field, or a different kind, is another exercise wearing the
-    /// same name — and that is the user's call.
-    @Test func aDifferentShapeUnderTheSameNameIsAConflict() {
+    /// Another field under the name of one of mine: mine gains it, unless the
+    /// user wants two.
+    @Test func anotherFieldUnderTheSameNameIsMerged() {
         let plan = plan(
             file: [exercise("Rowing", tracksSets: false, fields: [("Time", "time"), ("Heart Rate", "number")])],
             existing: [exercise("Rowing", tracksSets: false, fields: [("Time", "time")])]
         )
-        guard case .conflict = plan.exercises.first?.outcome else { Issue.record("expected conflict"); return }
+        guard case .merge = plan.exercises.first?.outcome else { Issue.record("expected merge"); return }
+        #expect(plan.needsReview())
+        #expect(plan.questions().isEmpty)
+    }
 
-        let kind = self.plan(file: [exercise("Plank", tracksSets: false, fields: [("Time", "time")])],
-                             existing: [exercise("Plank", tracksSets: true, fields: [("Time", "time")])])
-        guard case .conflict = kind.exercises.first?.outcome else { Issue.record("expected conflict"); return }
+    /// Another kind, or more fields than an exercise can hold, is another
+    /// exercise wearing the same name. Nothing to ask, but the reason.
+    @Test func whatCannotBeMergedIsAnotherExercise() {
+        func misfit(_ file: ExerciseRecord, _ mine: ExerciseRecord) -> Misfit? {
+            let plan = plan(file: [file], existing: [mine])
+            #expect(plan.needsReview() && plan.questions().isEmpty)
+            #expect(plan.nextName(for: plan.exercises[0]) == "\(mine.name) (2)")
+            guard case .another(_, let misfit) = plan.exercises.first?.outcome else { return nil }
+            return misfit
+        }
+        #expect(misfit(exercise("Plank", tracksSets: false, fields: [("Time", "time")]), exercise("Plank", fields: [("Time", "time")])) == .sets)
+        var (left, both) = (exercise("Plank", fields: [("Time", "time")]), exercise("Plank", fields: [("Time", "time")]))
+        (left.sides, both.sides) = ("one", "both")
+        #expect(misfit(left, both) == .sides)
+        let four = ["A", "B", "C", "D"].map { ($0, "number") }, others = ["D", "E", "F", "G"].map { ($0, "number") }
+        #expect(misfit(exercise("Plank", fields: four), exercise("Plank", fields: others)) == .tooManyFields(7))
     }
 
     /// A file that names one exercise twice means one exercise.
@@ -128,7 +144,7 @@ struct ImportPlannerTests {
         let plan = plan(file: ownFirst ? [own, catalog] : [catalog, own], existing: [catalog])
 
         #expect(plan.exercises.count == 2)
-        #expect(!plan.needsReview)
+        #expect(!plan.needsReview())
         for item in plan.exercises {
             if item.record.catalogKey == nil {
                 guard case .add = item.outcome else { Issue.record("expected add"); continue }
@@ -164,7 +180,7 @@ struct ImportPlannerTests {
             let plan = plan(file: file, existing: isHere ? [own] : [])
             #expect(plan.exercises.map(\.id) == [.own("future lift")])
             #expect(plan.exercises.map(\.outcome.isNew) == [!isHere])
-            #expect(!plan.needsReview)
+            #expect(!plan.needsReview())
         }
     }
 
@@ -175,7 +191,7 @@ struct ImportPlannerTests {
             file: [exercise("Drop Row", fields: [("Load", "number"), ("Load", "number"), ("Reps", "reps")])],
             existing: [exercise("Drop Row", fields: [("Load", "number"), ("Reps", "reps")])]
         )
-        guard case .conflict = plan.exercises.first?.outcome else { Issue.record("expected conflict"); return }
+        guard case .merge = plan.exercises.first?.outcome else { Issue.record("expected merge"); return }
     }
 
     @Test func aKnownWorkoutIsSkippedAndAnUnknownOneAdded() {
@@ -223,23 +239,22 @@ struct ImportPlannerTests {
         let theirs = exercise("Barbell Bench Press", fields: [("Weight", "weight"), ("Reps", "reps"), ("Pause", "time")])
         let plan = plan(file: [older, theirs], existing: [catalog, own])
 
-        #expect(plan.openItems.map(\.id) == [.catalog("barbell-bench-press"), .own("barbell bench press")])
-        var decisions = ImportDecisions()
-        decisions.conflicts[plan.openItems[1].id] = .rename("Paused Bench Press")
-        #expect(decisions.resolution(for: plan.openItems[0].id) == nil)
-        #expect(decisions.resolution(for: plan.openItems[1].id) == .rename("Paused Bench Press"))
+        #expect(plan.openItems().map(\.id) == [.catalog("barbell-bench-press"), .own("barbell bench press")])
+        guard case .catalog = plan.openItems()[0].outcome, case .merge = plan.openItems()[1].outcome else {
+            Issue.record("expected the catalog's and a merge"); return
+        }
     }
 
     // MARK: - Another name
 
-    /// Rowing here logs a time, the file's logs sets. Rowing (2) is here
+    /// Rowing here logs a time, the file's logs nothing. Rowing (2) is here
     /// too, and Sled Push comes with the file.
     private func planWithATakenName() -> ImportPlan {
         var bench = exercise("Barbell Bench Press")
         bench.catalogKey = "barbell-bench-press"
         return plan(
             file: [exercise("Rowing"), exercise("Sled Push")],
-            existing: [exercise("Rowing", tracksSets: false, fields: [("Time", "time")]), exercise("Rowing (2)"), bench]
+            existing: [exercise("Rowing", fields: [("Time", "time")]), exercise("Rowing (2)"), bench]
         )
     }
 
@@ -251,7 +266,7 @@ struct ImportPlannerTests {
     ])
     func anotherNameHasToBeFree(name: String, isFree: Bool) throws {
         let plan = planWithATakenName()
-        let rowing = try #require(plan.openItems.first)
+        let rowing = try #require(plan.openItems().first)
         #expect((plan.refusal(of: name, for: rowing, given: ImportDecisions()) == nil) == isFree)
     }
 
@@ -259,36 +274,24 @@ struct ImportPlannerTests {
         let timed = [("Time", "time")]
         let plan = plan(
             file: [exercise("Rowing"), exercise("Sled Push")],
-            existing: [exercise("Rowing", tracksSets: false, fields: timed), exercise("Sled Push", tracksSets: false, fields: timed)]
+            existing: [exercise("Rowing", fields: timed), exercise("Sled Push", fields: timed)]
         )
-        let (rowing, sled) = (try #require(plan.openItems.first), try #require(plan.openItems.last))
+        let (rowing, sled) = (try #require(plan.openItems().first), try #require(plan.openItems().last))
         var decisions = ImportDecisions()
-        decisions.conflicts[rowing.id] = .rename("In Sets")
+        decisions.merges[rowing.id] = .rename("In Sets")
         #expect(plan.refusal(of: "In Sets", for: rowing, given: decisions) == nil)
         #expect(plan.refusal(of: "in sets", for: sled, given: decisions) != nil)
     }
 
     @Test func theNameSuggestedIsFree() throws {
         let plan = planWithATakenName()
-        let rowing = try #require(plan.openItems.first)
+        let rowing = try #require(plan.openItems().first)
         #expect(plan.suggestedName(for: rowing, given: ImportDecisions()) == "Rowing (3)")
-    }
-
-    /// Beside the catalog's exercise it is mine, a second time the next number.
-    @Test func besideTheCatalogsExerciseTheNameSuggestedSaysMine() throws {
-        var bench = exercise("Barbell Bench Press", muscles: ["chest", "triceps"])
-        bench.catalogKey = "barbell-bench-press"
-        let theirs = exercise("Barbell Bench Press", muscles: ["chest"])
-        let first = plan(file: [theirs], existing: [bench])
-        #expect(first.suggestedName(for: try #require(first.openItems.first), given: ImportDecisions()) == "Barbell Bench Press (Mine)")
-        let second = plan(file: [theirs], existing: [bench, exercise("Barbell Bench Press (Mine)")])
-        #expect(second.suggestedName(for: try #require(second.openItems.first), given: ImportDecisions()) == "Barbell Bench Press (2)")
     }
 
     @Test func decisionsDefaultToMine() {
         let decisions = ImportDecisions()
         #expect(decisions.side(for: .own("deadlift"), .category(local: "a", file: "b")) == .mine)
-        #expect(decisions.resolution(for: .own("deadlift")) == nil)
     }
 
     /// The testers' case: a format-8 file names an exercise the device now
@@ -299,7 +302,7 @@ struct ImportPlannerTests {
         catalog.catalogKey = "back-squat"
         let plan = plan(file: [exercise("back squat", fields: [("Weight", "weight"), ("Reps", "reps")])], existing: [catalog])
         guard case .same = plan.exercises.first?.outcome else { Issue.record("expected same"); return }
-        #expect(!plan.needsReview)
+        #expect(!plan.needsReview())
     }
 
     /// No muscles in the file is "not filed yet", not a choice to weigh
@@ -327,8 +330,10 @@ struct ImportPlannerTests {
         var catalog = exercise("Barbell Bench Press", muscles: ["chest", "triceps"], fields: [("Weight", "weight"), ("Reps", "reps")])
         catalog.catalogKey = "barbell-bench-press"
         let plan = plan(file: [exercise("Barbell Bench Press", muscles: ["chest", "shoulders"], fields: [("Weight", "weight"), ("Reps", "reps")])], existing: [catalog])
-        guard case .conflict = plan.exercises.first?.outcome else { Issue.record("expected conflict"); return }
-        #expect(plan.needsReview)
+        guard case .catalog(_, let differences) = plan.exercises.first?.outcome else { Issue.record("expected the catalog's"); return }
+        #expect(differences.count == 1)
+        #expect(plan.questions().isEmpty)
+        #expect(plan.needsReview())
     }
 
     /// Whether an own exercise can be assisted is a question like its sides;
@@ -347,5 +352,11 @@ struct ImportPlannerTests {
         guard case .same = plan(file: [theirs], existing: [mine]).exercises.first?.outcome else {
             Issue.record("expected same"); return
         }
+    }
+}
+
+private extension ImportPlanner.Outcome {
+    var isNew: Bool {
+        if case .add = self { true } else { false }
     }
 }

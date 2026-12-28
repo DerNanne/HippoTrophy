@@ -39,7 +39,7 @@ struct DocumentProbeTests {
         ))
         let data = try Data(contentsOf: URL(filePath: try #require(Self.backup)))
         let plan = ImportPlanner.plan(file: try BackupCoding.readBackup(from: data), existing: [], knownWorkoutIDs: [])
-        _ = BackupImporter(context: context).apply(plan, decisions: ImportDecisions(), selection: ImportSelection())
+        _ = try BackupImporter(context: context).apply(plan, decisions: ImportDecisions(), selection: ImportSelection())
         try CatalogSync.run(in: context)
         try context.save()
         try write(context)
@@ -96,7 +96,7 @@ struct DocumentProbeTests {
             let context = try memory()
             let data = try Data(contentsOf: URL(filePath: backup))
             let plan = ImportPlanner.plan(file: try BackupCoding.readBackup(from: data), existing: [], knownWorkoutIDs: [])
-            _ = BackupImporter(context: context).apply(plan, decisions: ImportDecisions(), selection: ImportSelection())
+            _ = try BackupImporter(context: context).apply(plan, decisions: ImportDecisions(), selection: ImportSelection())
             try apply(onto: context, called: "a store holding the backup")
         }
 

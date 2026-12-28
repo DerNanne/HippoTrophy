@@ -1,0 +1,1288 @@
+{
+  "after" : {
+    "catalog" : {
+      "exercises" : {
+
+      },
+      "writtenByBuild" : 0
+    },
+    "catalogSettings" : {
+
+    },
+    "exercises" : {
+      "00000001-0000-4000-8000-000000000001" : {
+        "category" : "Cardio",
+        "fields" : [
+          {
+            "key" : "f1",
+            "label" : "Laps",
+            "type" : "number"
+          },
+          {
+            "key" : "f2",
+            "label" : "Duration",
+            "type" : "time"
+          },
+          {
+            "key" : "f5",
+            "label" : "Distance (km)",
+            "type" : "number"
+          },
+          {
+            "key" : "f3",
+            "label" : "Route",
+            "type" : "text"
+          },
+          {
+            "key" : "f4",
+            "label" : "Avg. Pulse",
+            "type" : "heartRate"
+          }
+        ],
+        "muscleGroupNames" : [
+
+        ],
+        "name" : "Lauf",
+        "offersAssistance" : false,
+        "secondaryMuscleGroupNames" : [
+
+        ],
+        "sides" : "both",
+        "tracksSets" : false
+      },
+      "00000001-0000-4000-8000-000000000002" : {
+        "category" : "Cardio",
+        "fields" : [
+          {
+            "key" : "f1",
+            "label" : "Distance (km)",
+            "type" : "number"
+          },
+          {
+            "key" : "f2",
+            "label" : "Duration",
+            "type" : "time"
+          },
+          {
+            "key" : "f3",
+            "label" : "Route",
+            "type" : "text"
+          },
+          {
+            "key" : "f4",
+            "label" : "Avg. Pulse",
+            "type" : "heartRate"
+          }
+        ],
+        "muscleGroupNames" : [
+          "quads",
+          "hamstrings",
+          "calves"
+        ],
+        "name" : "Running",
+        "offersAssistance" : false,
+        "secondaryMuscleGroupNames" : [
+          "glutes"
+        ],
+        "sides" : "both",
+        "tracksSets" : false
+      },
+      "00000001-0000-4000-8000-000000000003" : {
+        "category" : "Cardio",
+        "fields" : [
+          {
+            "key" : "f1",
+            "label" : "Duration",
+            "type" : "time"
+          },
+          {
+            "key" : "f2",
+            "label" : "Elevation (m)",
+            "type" : "number"
+          }
+        ],
+        "muscleGroupNames" : [
+          "quads"
+        ],
+        "name" : "Cycling",
+        "offersAssistance" : false,
+        "secondaryMuscleGroupNames" : [
+          "glutes",
+          "hamstrings",
+          "calves"
+        ],
+        "sides" : "both",
+        "tracksSets" : false
+      },
+      "00000001-0000-4000-8000-000000000004" : {
+        "category" : "Cardio",
+        "fields" : [
+          {
+            "key" : "f1",
+            "label" : "Duration",
+            "type" : "time"
+          },
+          {
+            "key" : "f3",
+            "label" : "Duration",
+            "type" : "time"
+          }
+        ],
+        "muscleGroupNames" : [
+          "quads",
+          "hamstrings",
+          "calves"
+        ],
+        "name" : "Walking",
+        "offersAssistance" : false,
+        "secondaryMuscleGroupNames" : [
+          "glutes"
+        ],
+        "sides" : "both",
+        "tracksSets" : false
+      },
+      "00000001-0000-4000-8000-000000000005" : {
+        "category" : "Strength",
+        "fields" : [
+          {
+            "key" : "weight",
+            "label" : "Weight",
+            "type" : "weight"
+          },
+          {
+            "key" : "reps",
+            "label" : "Reps",
+            "type" : "reps"
+          },
+          {
+            "key" : "f1",
+            "label" : "Tempo",
+            "type" : "text"
+          }
+        ],
+        "muscleGroupNames" : [
+          "quads",
+          "glutes"
+        ],
+        "name" : "Back Squat",
+        "offersAssistance" : false,
+        "secondaryMuscleGroupNames" : [
+          "adductors",
+          "back"
+        ],
+        "sides" : "both",
+        "tracksSets" : true
+      }
+    },
+    "gyms" : {
+
+    },
+    "machines" : {
+
+    },
+    "measurements" : {
+
+    },
+    "redirects" : {
+      "exercises" : {
+
+      },
+      "gyms" : {
+
+      },
+      "machines" : {
+
+      }
+    },
+    "stamps" : {
+      "catalogSettings" : {
+
+      },
+      "exercises" : {
+
+      },
+      "gyms" : {
+
+      },
+      "machines" : {
+
+      },
+      "measurements" : {
+
+      },
+      "templates" : {
+
+      },
+      "workouts" : {
+
+      }
+    },
+    "syncFormat" : 3,
+    "templateOrder" : [
+      "5e1a0005-0000-4000-8000-000000000004"
+    ],
+    "templates" : {
+      "5e1a0005-0000-4000-8000-000000000004" : {
+        "exercises" : [
+          {
+            "assistance" : "unassisted",
+            "effortScale" : "off",
+            "exercise" : {
+              "own" : "00000001-0000-4000-8000-000000000002"
+            },
+            "id" : "00000004-0000-4000-8000-000000000004",
+            "instructions" : "",
+            "mode" : "bilateral",
+            "notes" : "",
+            "sets" : [
+              {
+                "done" : true,
+                "id" : "00000005-0000-4000-8000-000000000004",
+                "side" : "both",
+                "values" : [
+                  {
+                    "key" : "f1",
+                    "label" : "Distance (km)",
+                    "number" : 5.2,
+                    "type" : "number"
+                  },
+                  {
+                    "key" : "f2",
+                    "label" : "Duration",
+                    "number" : 1745,
+                    "type" : "time"
+                  },
+                  {
+                    "key" : "f3",
+                    "label" : "Route",
+                    "text" : "Old Mill",
+                    "type" : "text"
+                  },
+                  {
+                    "key" : "f4",
+                    "label" : "Avg. Pulse",
+                    "number" : 151,
+                    "type" : "heartRate"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "name" : "Outside",
+        "notes" : ""
+      }
+    },
+    "workouts" : {
+      "5e1a0005-0000-4000-8000-000000000001" : {
+        "date" : "2026-12-20T08:00:00Z",
+        "exercises" : [
+          {
+            "assistance" : "unassisted",
+            "effortScale" : "off",
+            "exercise" : {
+              "catalog" : "running"
+            },
+            "id" : "00000004-0000-4000-8000-000000000001",
+            "instructions" : "",
+            "mode" : "bilateral",
+            "name" : "Running",
+            "notes" : "",
+            "sets" : [
+              {
+                "done" : true,
+                "id" : "00000005-0000-4000-8000-000000000001",
+                "side" : "both",
+                "values" : [
+                  {
+                    "key" : "f1",
+                    "label" : "Duration",
+                    "number" : 1745,
+                    "type" : "time"
+                  },
+                  {
+                    "key" : "f2",
+                    "label" : "Distance (km)",
+                    "number" : 5.2,
+                    "type" : "number"
+                  },
+                  {
+                    "key" : "f3",
+                    "label" : "Heart Rate",
+                    "type" : "heartRate"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "name" : "Outside",
+        "notes" : ""
+      },
+      "5e1a0005-0000-4000-8000-000000000002" : {
+        "date" : "2026-12-20T08:00:00Z",
+        "exercises" : [
+          {
+            "assistance" : "unassisted",
+            "effortScale" : "off",
+            "exercise" : {
+              "own" : "00000001-0000-4000-8000-000000000002"
+            },
+            "id" : "00000004-0000-4000-8000-000000000002",
+            "instructions" : "",
+            "mode" : "bilateral",
+            "notes" : "",
+            "sets" : [
+              {
+                "done" : true,
+                "id" : "00000005-0000-4000-8000-000000000002",
+                "side" : "both",
+                "values" : [
+                  {
+                    "key" : "f1",
+                    "label" : "Distance (km)",
+                    "number" : 5.2,
+                    "type" : "number"
+                  },
+                  {
+                    "key" : "f2",
+                    "label" : "Duration",
+                    "number" : 1745,
+                    "type" : "time"
+                  },
+                  {
+                    "key" : "f3",
+                    "label" : "Route",
+                    "text" : "Old Mill",
+                    "type" : "text"
+                  },
+                  {
+                    "key" : "f4",
+                    "label" : "Avg. Pulse",
+                    "number" : 151,
+                    "type" : "heartRate"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "name" : "Outside",
+        "notes" : ""
+      },
+      "5e1a0005-0000-4000-8000-000000000003" : {
+        "date" : "2026-12-20T08:00:00Z",
+        "exercises" : [
+          {
+            "assistance" : "unassisted",
+            "effortScale" : "off",
+            "exercise" : {
+              "own" : "00000001-0000-4000-8000-000000000002"
+            },
+            "id" : "00000004-0000-4000-8000-000000000003",
+            "instructions" : "",
+            "mode" : "bilateral",
+            "notes" : "",
+            "sets" : [
+              {
+                "done" : true,
+                "id" : "00000005-0000-4000-8000-000000000003",
+                "side" : "both",
+                "values" : [
+                  {
+                    "key" : "f1",
+                    "label" : "Distance (km)",
+                    "number" : 5.2,
+                    "type" : "number"
+                  },
+                  {
+                    "key" : "f2",
+                    "label" : "Duration",
+                    "number" : 1745,
+                    "type" : "time"
+                  },
+                  {
+                    "key" : "f3",
+                    "label" : "Route",
+                    "text" : "Old Mill",
+                    "type" : "text"
+                  },
+                  {
+                    "key" : "f4",
+                    "label" : "Avg. Pulse",
+                    "number" : 151,
+                    "type" : "heartRate"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "name" : "Outside",
+        "notes" : ""
+      },
+      "5e1a0005-0000-4000-8000-000000000005" : {
+        "date" : "2026-12-20T08:00:00Z",
+        "exercises" : [
+          {
+            "assistance" : "unassisted",
+            "effortScale" : "off",
+            "exercise" : {
+              "own" : "00000001-0000-4000-8000-000000000003"
+            },
+            "id" : "00000004-0000-4000-8000-000000000005",
+            "instructions" : "",
+            "mode" : "bilateral",
+            "notes" : "",
+            "sets" : [
+              {
+                "done" : true,
+                "id" : "00000005-0000-4000-8000-000000000005",
+                "side" : "both",
+                "values" : [
+                  {
+                    "key" : "f1",
+                    "label" : "Duration",
+                    "number" : 3000,
+                    "type" : "time"
+                  },
+                  {
+                    "key" : "f2",
+                    "label" : "Elevation (m)",
+                    "number" : 500,
+                    "type" : "number"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "name" : "Outside",
+        "notes" : ""
+      },
+      "5e1a0005-0000-4000-8000-000000000006" : {
+        "date" : "2026-12-20T08:00:00Z",
+        "exercises" : [
+          {
+            "assistance" : "unassisted",
+            "effortScale" : "off",
+            "exercise" : {
+              "own" : "00000001-0000-4000-8000-000000000004"
+            },
+            "id" : "00000004-0000-4000-8000-000000000006",
+            "instructions" : "",
+            "mode" : "bilateral",
+            "notes" : "",
+            "sets" : [
+              {
+                "done" : true,
+                "id" : "00000005-0000-4000-8000-000000000006",
+                "side" : "both",
+                "values" : [
+                  {
+                    "key" : "f1",
+                    "label" : "Duration",
+                    "number" : 5,
+                    "type" : "time"
+                  },
+                  {
+                    "key" : "f3",
+                    "label" : "Duration",
+                    "number" : 1745,
+                    "type" : "time"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "name" : "Outside",
+        "notes" : ""
+      },
+      "5e1a0005-0000-4000-8000-000000000007" : {
+        "date" : "2026-12-20T08:00:00Z",
+        "exercises" : [
+          {
+            "assistance" : "unassisted",
+            "effortScale" : "off",
+            "exercise" : {
+              "catalog" : "walking"
+            },
+            "id" : "00000004-0000-4000-8000-000000000007",
+            "instructions" : "",
+            "mode" : "bilateral",
+            "name" : "Walking",
+            "notes" : "",
+            "sets" : [
+              {
+                "done" : true,
+                "id" : "00000005-0000-4000-8000-000000000007",
+                "side" : "both",
+                "values" : [
+                  {
+                    "key" : "f1",
+                    "label" : "Duration",
+                    "number" : 600,
+                    "type" : "time"
+                  },
+                  {
+                    "key" : "f2",
+                    "label" : "Distance (km)",
+                    "type" : "number"
+                  },
+                  {
+                    "key" : "f3",
+                    "label" : "Heart Rate",
+                    "type" : "heartRate"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "name" : "Outside",
+        "notes" : ""
+      },
+      "5e1a0005-0000-4000-8000-000000000008" : {
+        "date" : "2026-12-20T08:00:00Z",
+        "exercises" : [
+          {
+            "assistance" : "unassisted",
+            "effortScale" : "off",
+            "exercise" : {
+              "own" : "00000001-0000-4000-8000-000000000005"
+            },
+            "id" : "00000004-0000-4000-8000-000000000008",
+            "instructions" : "",
+            "mode" : "bilateral",
+            "notes" : "",
+            "sets" : [
+              {
+                "done" : true,
+                "id" : "00000005-0000-4000-8000-000000000008",
+                "side" : "both",
+                "values" : [
+                  {
+                    "key" : "weight",
+                    "label" : "Weight",
+                    "number" : 100,
+                    "type" : "weight"
+                  },
+                  {
+                    "key" : "reps",
+                    "label" : "Reps",
+                    "number" : 5,
+                    "type" : "reps"
+                  },
+                  {
+                    "key" : "f1",
+                    "label" : "Tempo",
+                    "text" : "3-1-1",
+                    "type" : "text"
+                  }
+                ]
+              },
+              {
+                "done" : true,
+                "id" : "00000005-0000-4000-8000-000000000009",
+                "side" : "both",
+                "values" : [
+                  {
+                    "key" : "weight",
+                    "label" : "Weight",
+                    "number" : 100,
+                    "type" : "weight"
+                  },
+                  {
+                    "key" : "reps",
+                    "label" : "Reps",
+                    "number" : 5,
+                    "type" : "reps"
+                  },
+                  {
+                    "key" : "f1",
+                    "label" : "Tempo",
+                    "type" : "text"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "name" : "Outside",
+        "notes" : ""
+      },
+      "5e1a0005-0000-4000-8000-000000000009" : {
+        "date" : "2026-12-20T08:00:00Z",
+        "exercises" : [
+          {
+            "assistance" : "unassisted",
+            "effortScale" : "off",
+            "exercise" : {
+              "own" : "00000001-0000-4000-8000-000000000001"
+            },
+            "id" : "00000004-0000-4000-8000-000000000009",
+            "instructions" : "",
+            "mode" : "bilateral",
+            "notes" : "",
+            "sets" : [
+              {
+                "done" : true,
+                "id" : "00000005-0000-4000-8000-00000000000a",
+                "side" : "both",
+                "values" : [
+                  {
+                    "key" : "f1",
+                    "label" : "Laps",
+                    "type" : "number"
+                  },
+                  {
+                    "key" : "f2",
+                    "label" : "Duration",
+                    "number" : 1745,
+                    "type" : "time"
+                  },
+                  {
+                    "key" : "f5",
+                    "label" : "Distance (km)",
+                    "number" : 5.2,
+                    "type" : "number"
+                  },
+                  {
+                    "key" : "f3",
+                    "label" : "Route",
+                    "text" : "Old Mill",
+                    "type" : "text"
+                  },
+                  {
+                    "key" : "f4",
+                    "label" : "Avg. Pulse",
+                    "number" : 151,
+                    "type" : "heartRate"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "name" : "Outside",
+        "notes" : ""
+      },
+      "5e1a0005-0000-4000-8000-00000000000a" : {
+        "date" : "2026-12-20T08:00:00Z",
+        "exercises" : [
+          {
+            "assistance" : "unassisted",
+            "effortScale" : "off",
+            "exercise" : {
+              "catalog" : "running"
+            },
+            "id" : "00000004-0000-4000-8000-00000000000a",
+            "instructions" : "",
+            "mode" : "bilateral",
+            "name" : "Running",
+            "notes" : "",
+            "sets" : [
+              {
+                "done" : true,
+                "id" : "00000005-0000-4000-8000-00000000000b",
+                "side" : "both",
+                "values" : [
+                  {
+                    "key" : "f1",
+                    "label" : "Duration",
+                    "number" : 600,
+                    "type" : "time"
+                  },
+                  {
+                    "key" : "f2",
+                    "label" : "Distance (km)",
+                    "number" : 2,
+                    "type" : "number"
+                  },
+                  {
+                    "key" : "f3",
+                    "label" : "Heart Rate",
+                    "type" : "heartRate"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "name" : "Outside",
+        "notes" : ""
+      }
+    },
+    "writes" : {
+
+    }
+  },
+  "before" : {
+    "catalog" : {
+      "exercises" : {
+
+      },
+      "writtenByBuild" : 0
+    },
+    "catalogSettings" : {
+
+    },
+    "exercises" : {
+      "00000001-0000-4000-8000-000000000001" : {
+        "category" : "Cardio",
+        "fields" : [
+          {
+            "key" : "f1",
+            "label" : "Laps",
+            "type" : "number"
+          },
+          {
+            "key" : "f2",
+            "label" : "Duration",
+            "type" : "time"
+          }
+        ],
+        "muscleGroupNames" : [
+
+        ],
+        "name" : "Lauf",
+        "offersAssistance" : false,
+        "secondaryMuscleGroupNames" : [
+
+        ],
+        "sides" : "both",
+        "tracksSets" : false
+      }
+    },
+    "gyms" : {
+
+    },
+    "machines" : {
+
+    },
+    "measurements" : {
+
+    },
+    "redirects" : {
+      "exercises" : {
+
+      },
+      "gyms" : {
+
+      },
+      "machines" : {
+
+      }
+    },
+    "stamps" : {
+      "catalogSettings" : {
+
+      },
+      "exercises" : {
+
+      },
+      "gyms" : {
+
+      },
+      "machines" : {
+
+      },
+      "measurements" : {
+
+      },
+      "templates" : {
+
+      },
+      "workouts" : {
+
+      }
+    },
+    "syncFormat" : 3,
+    "templateOrder" : [
+      "5e1a0005-0000-4000-8000-000000000004"
+    ],
+    "templates" : {
+      "5e1a0005-0000-4000-8000-000000000004" : {
+        "exercises" : [
+          {
+            "assistance" : "unassisted",
+            "effortScale" : "off",
+            "exercise" : {
+              "catalog" : "running"
+            },
+            "id" : "00000004-0000-4000-8000-000000000004",
+            "instructions" : "",
+            "mode" : "bilateral",
+            "name" : "Running",
+            "notes" : "",
+            "sets" : [
+              {
+                "done" : true,
+                "id" : "00000005-0000-4000-8000-000000000004",
+                "side" : "both",
+                "values" : [
+                  {
+                    "key" : "f1",
+                    "label" : "Distance (km)",
+                    "number" : 5.2,
+                    "type" : "number"
+                  },
+                  {
+                    "key" : "f2",
+                    "label" : "Duration",
+                    "number" : 1745,
+                    "type" : "time"
+                  },
+                  {
+                    "key" : "f3",
+                    "label" : "Route",
+                    "text" : "Old Mill",
+                    "type" : "text"
+                  },
+                  {
+                    "key" : "f4",
+                    "label" : "Avg. Pulse",
+                    "number" : 151,
+                    "type" : "heartRate"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "name" : "Outside",
+        "notes" : ""
+      }
+    },
+    "workouts" : {
+      "5e1a0005-0000-4000-8000-000000000001" : {
+        "date" : "2026-12-20T08:00:00Z",
+        "exercises" : [
+          {
+            "assistance" : "unassisted",
+            "effortScale" : "off",
+            "exercise" : {
+              "catalog" : "running"
+            },
+            "id" : "00000004-0000-4000-8000-000000000001",
+            "instructions" : "",
+            "mode" : "bilateral",
+            "name" : "Running",
+            "notes" : "",
+            "sets" : [
+              {
+                "done" : true,
+                "id" : "00000005-0000-4000-8000-000000000001",
+                "side" : "both",
+                "values" : [
+                  {
+                    "key" : "f1",
+                    "label" : "Distance (km)",
+                    "number" : 5.2,
+                    "type" : "number"
+                  },
+                  {
+                    "key" : "f3",
+                    "label" : "Duration",
+                    "number" : 1745,
+                    "type" : "time"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "name" : "Outside",
+        "notes" : ""
+      },
+      "5e1a0005-0000-4000-8000-000000000002" : {
+        "date" : "2026-12-20T08:00:00Z",
+        "exercises" : [
+          {
+            "assistance" : "unassisted",
+            "effortScale" : "off",
+            "exercise" : {
+              "catalog" : "running"
+            },
+            "id" : "00000004-0000-4000-8000-000000000002",
+            "instructions" : "",
+            "mode" : "bilateral",
+            "name" : "Running",
+            "notes" : "",
+            "sets" : [
+              {
+                "done" : true,
+                "id" : "00000005-0000-4000-8000-000000000002",
+                "side" : "both",
+                "values" : [
+                  {
+                    "key" : "f1",
+                    "label" : "Distance (km)",
+                    "number" : 5.2,
+                    "type" : "number"
+                  },
+                  {
+                    "key" : "f2",
+                    "label" : "Duration",
+                    "number" : 1745,
+                    "type" : "time"
+                  },
+                  {
+                    "key" : "f3",
+                    "label" : "Route",
+                    "text" : "Old Mill",
+                    "type" : "text"
+                  },
+                  {
+                    "key" : "f4",
+                    "label" : "Avg. Pulse",
+                    "number" : 151,
+                    "type" : "heartRate"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "name" : "Outside",
+        "notes" : ""
+      },
+      "5e1a0005-0000-4000-8000-000000000003" : {
+        "date" : "2026-12-20T08:00:00Z",
+        "exercises" : [
+          {
+            "assistance" : "unassisted",
+            "effortScale" : "off",
+            "exercise" : {
+              "catalog" : "running"
+            },
+            "id" : "00000004-0000-4000-8000-000000000003",
+            "instructions" : "",
+            "mode" : "bilateral",
+            "name" : "Running",
+            "notes" : "",
+            "sets" : [
+              {
+                "done" : true,
+                "id" : "00000005-0000-4000-8000-000000000003",
+                "side" : "both",
+                "values" : [
+                  {
+                    "key" : "f1",
+                    "label" : "Distance (km)",
+                    "number" : 5.2,
+                    "type" : "number"
+                  },
+                  {
+                    "key" : "f3",
+                    "label" : "Duration",
+                    "number" : 1745,
+                    "type" : "time"
+                  },
+                  {
+                    "key" : "f4",
+                    "label" : "Route",
+                    "text" : "Old Mill",
+                    "type" : "text"
+                  },
+                  {
+                    "key" : "f5",
+                    "label" : "Avg. Pulse",
+                    "number" : 151,
+                    "type" : "heartRate"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "name" : "Outside",
+        "notes" : ""
+      },
+      "5e1a0005-0000-4000-8000-000000000005" : {
+        "date" : "2026-12-20T08:00:00Z",
+        "exercises" : [
+          {
+            "assistance" : "unassisted",
+            "effortScale" : "off",
+            "exercise" : {
+              "catalog" : "cycling"
+            },
+            "id" : "00000004-0000-4000-8000-000000000005",
+            "instructions" : "",
+            "mode" : "bilateral",
+            "name" : "Cycling",
+            "notes" : "",
+            "sets" : [
+              {
+                "done" : true,
+                "id" : "00000005-0000-4000-8000-000000000005",
+                "side" : "both",
+                "values" : [
+                  {
+                    "key" : "f1",
+                    "label" : "Duration",
+                    "number" : 3000,
+                    "type" : "time"
+                  },
+                  {
+                    "key" : "f2",
+                    "label" : "Elevation (m)",
+                    "number" : 500,
+                    "type" : "number"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "name" : "Outside",
+        "notes" : ""
+      },
+      "5e1a0005-0000-4000-8000-000000000006" : {
+        "date" : "2026-12-20T08:00:00Z",
+        "exercises" : [
+          {
+            "assistance" : "unassisted",
+            "effortScale" : "off",
+            "exercise" : {
+              "catalog" : "walking"
+            },
+            "id" : "00000004-0000-4000-8000-000000000006",
+            "instructions" : "",
+            "mode" : "bilateral",
+            "name" : "Walking",
+            "notes" : "",
+            "sets" : [
+              {
+                "done" : true,
+                "id" : "00000005-0000-4000-8000-000000000006",
+                "side" : "both",
+                "values" : [
+                  {
+                    "key" : "f1",
+                    "label" : "Duration",
+                    "number" : 5,
+                    "type" : "time"
+                  },
+                  {
+                    "key" : "f3",
+                    "label" : "Duration",
+                    "number" : 1745,
+                    "type" : "time"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "name" : "Outside",
+        "notes" : ""
+      },
+      "5e1a0005-0000-4000-8000-000000000007" : {
+        "date" : "2026-12-20T08:00:00Z",
+        "exercises" : [
+          {
+            "assistance" : "unassisted",
+            "effortScale" : "off",
+            "exercise" : {
+              "catalog" : "walking"
+            },
+            "id" : "00000004-0000-4000-8000-000000000007",
+            "instructions" : "",
+            "mode" : "bilateral",
+            "name" : "Walking",
+            "notes" : "",
+            "sets" : [
+              {
+                "done" : true,
+                "id" : "00000005-0000-4000-8000-000000000007",
+                "side" : "both",
+                "values" : [
+                  {
+                    "key" : "f1",
+                    "label" : "Duration",
+                    "number" : 600,
+                    "type" : "time"
+                  },
+                  {
+                    "key" : "f4",
+                    "label" : "Route",
+                    "type" : "text"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "name" : "Outside",
+        "notes" : ""
+      },
+      "5e1a0005-0000-4000-8000-000000000008" : {
+        "date" : "2026-12-20T08:00:00Z",
+        "exercises" : [
+          {
+            "assistance" : "unassisted",
+            "effortScale" : "off",
+            "exercise" : {
+              "catalog" : "back-squat"
+            },
+            "id" : "00000004-0000-4000-8000-000000000008",
+            "instructions" : "",
+            "mode" : "bilateral",
+            "name" : "Back Squat",
+            "notes" : "",
+            "sets" : [
+              {
+                "done" : true,
+                "id" : "00000005-0000-4000-8000-000000000008",
+                "side" : "both",
+                "values" : [
+                  {
+                    "key" : "weight",
+                    "label" : "Weight",
+                    "number" : 100,
+                    "type" : "weight"
+                  },
+                  {
+                    "key" : "reps",
+                    "label" : "Reps",
+                    "number" : 5,
+                    "type" : "reps"
+                  },
+                  {
+                    "key" : "f1",
+                    "label" : "Tempo",
+                    "text" : "3-1-1",
+                    "type" : "text"
+                  }
+                ]
+              },
+              {
+                "done" : true,
+                "id" : "00000005-0000-4000-8000-000000000009",
+                "side" : "both",
+                "values" : [
+                  {
+                    "key" : "weight",
+                    "label" : "Weight",
+                    "number" : 100,
+                    "type" : "weight"
+                  },
+                  {
+                    "key" : "reps",
+                    "label" : "Reps",
+                    "number" : 5,
+                    "type" : "reps"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "name" : "Outside",
+        "notes" : ""
+      },
+      "5e1a0005-0000-4000-8000-000000000009" : {
+        "date" : "2026-12-20T08:00:00Z",
+        "exercises" : [
+          {
+            "assistance" : "unassisted",
+            "effortScale" : "off",
+            "exercise" : {
+              "own" : "00000001-0000-4000-8000-000000000001"
+            },
+            "id" : "00000004-0000-4000-8000-000000000009",
+            "instructions" : "",
+            "mode" : "bilateral",
+            "notes" : "",
+            "sets" : [
+              {
+                "done" : true,
+                "id" : "00000005-0000-4000-8000-00000000000a",
+                "side" : "both",
+                "values" : [
+                  {
+                    "key" : "f1",
+                    "label" : "Distance (km)",
+                    "number" : 5.2,
+                    "type" : "number"
+                  },
+                  {
+                    "key" : "f2",
+                    "label" : "Duration",
+                    "number" : 1745,
+                    "type" : "time"
+                  },
+                  {
+                    "key" : "f3",
+                    "label" : "Route",
+                    "text" : "Old Mill",
+                    "type" : "text"
+                  },
+                  {
+                    "key" : "f4",
+                    "label" : "Avg. Pulse",
+                    "number" : 151,
+                    "type" : "heartRate"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "name" : "Outside",
+        "notes" : ""
+      },
+      "5e1a0005-0000-4000-8000-00000000000a" : {
+        "date" : "2026-12-20T08:00:00Z",
+        "exercises" : [
+          {
+            "assistance" : "unassisted",
+            "effortScale" : "off",
+            "exercise" : {
+              "catalog" : "running"
+            },
+            "id" : "00000004-0000-4000-8000-00000000000a",
+            "instructions" : "",
+            "mode" : "bilateral",
+            "name" : "Running",
+            "notes" : "",
+            "sets" : [
+              {
+                "done" : true,
+                "id" : "00000005-0000-4000-8000-00000000000b",
+                "side" : "both",
+                "values" : [
+                  {
+                    "key" : "f1",
+                    "label" : "Duration",
+                    "number" : 600,
+                    "type" : "time"
+                  },
+                  {
+                    "key" : "f2",
+                    "label" : "Distance (km)",
+                    "number" : 2,
+                    "type" : "number"
+                  },
+                  {
+                    "key" : "f3",
+                    "label" : "Heart Rate",
+                    "type" : "heartRate"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "name" : "Outside",
+        "notes" : ""
+      }
+    },
+    "writes" : {
+
+    }
+  }
+}

@@ -103,6 +103,9 @@ nonisolated enum SettingsKey {
     static let sidesSettled = "sidesSettled"
     /// Set once `SidesSettlement.dropUnusedOnce` has run, with build 22.
     static let unusedDropped = "unusedDropped"
+    /// Set while no workout can hold a value its exercise has no field for —
+    /// see `ExtraValues`. Unset after the update that brought it.
+    static let extraValuesSettled = "extraValuesSettled"
     /// The WebDAV address the backup goes to, as `SyncLayout` cleaned it up.
     /// Unset means there is none. The password is in the keychain.
     static let syncServer = "syncServer"

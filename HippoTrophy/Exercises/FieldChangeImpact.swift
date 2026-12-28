@@ -55,7 +55,9 @@ struct FieldDraft: Identifiable {
 struct FieldChangeImpact {
     /// One logged value, read out of the store.
     struct LoggedValue {
-        var fieldKey: String
+        /// The field it was logged under; nil where it is under none — see
+        /// `ExtraValues`.
+        var fieldKey: String?
         var label: String
         var type: FieldType
         var textValue: String?
@@ -70,7 +72,7 @@ struct FieldChangeImpact {
 
     struct Line: Equatable {
         /// The draft the line belongs to; `nil` for a line about no field on
-        /// screen — a leftover key, the split.
+        /// screen — the split.
         var fieldID: UUID?
         var label: String
         var text: String
@@ -94,7 +96,6 @@ struct FieldChangeImpact {
             }
             return Line(fieldID: field.id, label: Self.title(field.label), text: text, isDestructive: isDestructive)
         }
-        lines += Self.leftovers(coveredKeys: Set(fields.map(\.key)), filled: filled)
         if let split = Self.splitText(workouts: splitWorkoutCount) {
             lines.append(Line(fieldID: nil, label: "No sets", text: split, isDestructive: false))
         }
@@ -135,7 +136,12 @@ struct FieldChangeImpact {
 
         if field.storedID == nil {
             guard loggedWorkoutCount > 0 else { return ("New field.", false) }
-            return ("New. Added empty to \(CountFormat.text(loggedWorkoutCount, "logged workout", "logged workouts")) — nothing was measured there.", false)
+            // Logged under no field, and this is the one it was meant for.
+            let waiting = filled.filter { $0.fieldKey == nil && $0.type == field.type && $0.label.exerciseKey == field.label.exerciseKey }
+            let without = loggedWorkoutCount - workouts(of: waiting)
+            let taken = waiting.isEmpty ? "" : " Takes in \(CountFormat.text(waiting.count, "value", "values")) logged under this title."
+            let empty = without == 0 ? "" : " Added empty to \(CountFormat.text(without, "logged workout", "logged workouts")) — nothing was measured there."
+            return ("New.\(taken)\(empty)", false)
         }
 
         guard let original = field.originalType, original != field.type else { return nil }
@@ -150,29 +156,6 @@ struct FieldChangeImpact {
         let converted = "\(change) \(CountFormat.text(values.count, "logged value", "logged values")) converted"
         guard lost > 0 else { return ("\(converted).", false) }
         return ("\(converted), \(lost) of them cannot be read and will be cleared.", true)
-    }
-
-    /// Values logged under a key no field covers any more — not even one
-    /// marked for removal, which has its own line already.
-    ///
-    /// Saving deletes them: the editor drops every value whose key is not in
-    /// the definition. They get there through an import, which writes what
-    /// the file logged without asking the definition, so the keys are real and
-    /// so is the deletion.
-    private static func leftovers(coveredKeys: Set<String>, filled: [LoggedValue]) -> [Line] {
-        var seen = Set<String>()
-        return filled.compactMap { value in
-            guard !coveredKeys.contains(value.fieldKey), seen.insert(value.fieldKey).inserted else { return nil }
-            let values = filled.filter { $0.fieldKey == value.fieldKey }
-            return Line(
-                fieldID: nil,
-                label: title(value.label),
-                text: "Logged in your history but not a field of this exercise any more. "
-                    + "Saving deletes \(CountFormat.text(values.count, "logged value", "logged values")) "
-                    + "in \(CountFormat.text(workouts(of: values), "workout", "workouts")).",
-                isDestructive: true
-            )
-        }
     }
 
     private static func title(_ label: String) -> String {

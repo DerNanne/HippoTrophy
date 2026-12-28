@@ -223,8 +223,8 @@ enum CoverageBackup {
     /// nothing to ask: the file is one the app wrote, so nothing needs review.
     static func importFile(_ file: BackupFile, into context: ModelContext) throws {
         let plan = ImportPlanner.plan(file: file, existing: [], knownWorkoutIDs: [])
-        #expect(!plan.needsReview)
-        let summary = BackupImporter(context: context).apply(plan, decisions: ImportDecisions(), selection: ImportSelection(), photos: try package().photos)
+        #expect(!plan.needsReview())
+        let summary = try BackupImporter(context: context).apply(plan, decisions: ImportDecisions(), selection: ImportSelection(), photos: try package().photos)
         try context.save()
         #expect(summary.unknownMuscles.isEmpty)
         #expect(summary.photosMissing == 0)
