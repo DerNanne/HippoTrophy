@@ -47,7 +47,13 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0"
       - name: Unit tests and lint
-        run: ./gradlew testDebugUnitTest lintDebug --continue
+        shell: bash
+        run: ./gradlew testDebugUnitTest lintDebug --continue 2>&1 | tee "$RUNNER_TEMP/gradle.log"
+      - name: Say what went wrong
+        if: failure()
+        run: |
+          text=$(grep -vE '^(> Task|\s*$)' "$RUNNER_TEMP/gradle.log" | tail -n 40 | cut -c1-600 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+          echo "::error title=Gradle::$text"
       # Room writes the schema while building; one that is not in the commit is
       # missing from the history of the database.
       - name: Everything the build wrote is committed
