@@ -108,7 +108,7 @@ class PlaceModel(private val services: Services, val kind: PlaceKind, private va
     fun ask() = work {
         // With what the workout being trained has by now.
         val uses = services.training.reaching { library.uses(kind, id) }
-        content.value?.let { question.value = Asked.Delete(it.name, GymChoices.deletionNote(kind, uses)) }
+        content.value?.let { question.value = Asked.Delete(it.title, GymChoices.deletionNote(kind, uses)) }
     }
 
     fun dismiss() {
