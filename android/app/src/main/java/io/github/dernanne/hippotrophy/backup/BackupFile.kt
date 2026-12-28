@@ -9,6 +9,8 @@ import io.github.dernanne.hippotrophy.model.InstantSerializer
 import io.github.dernanne.hippotrophy.model.LoggedValue
 import io.github.dernanne.hippotrophy.model.Timing
 import io.github.dernanne.hippotrophy.model.exerciseKey
+import io.github.dernanne.hippotrophy.sync.SyncID
+import io.github.dernanne.hippotrophy.sync.workoutLabel
 import java.time.Instant
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
@@ -177,10 +179,24 @@ object BackupCoding {
         if (version > BackupFile.FORMAT) {
             throw BackupReadException("This backup was written by a newer version of HippoTrophy (format $version) and cannot be read by this one.")
         }
-        json.decodeFromString<BackupFile>(text)
+        json.decodeFromString<BackupFile>(text).also(::refuseOtherIds)
     } catch (e: SerializationException) {
         throw BackupReadException("This file is not a HippoTrophy backup, or it is damaged.", e)
     } catch (e: IllegalArgumentException) {
         throw BackupReadException("This file is not a HippoTrophy backup, or it is damaged.", e)
+    }
+
+    /**
+     * An id has to be a UUID, as the iPhone app has it: under any other, what
+     * comes in here could never go to another device.
+     */
+    private fun refuseOtherIds(file: BackupFile) {
+        val workouts = file.workouts.orEmpty().flatMap { workout ->
+            val name = "the workout ${workoutLabel(workout.name.ifBlank { "without a name" }, workout.date)}"
+            listOf(name to workout.id) + workout.healthImport?.entries.orEmpty().map { "what $name has from Apple Health" to it.id }
+        }
+        val templates = file.templates.orEmpty().map { "the template ${it.name.ifBlank { "without a name" }}" to it.id }
+        val (name, id) = (workouts + templates).firstOrNull { (_, id) -> SyncID.orNull(id) == null } ?: return
+        throw BackupReadException("This backup is damaged, and nothing was imported: $name has no valid ID (“${id.take(40)}”).")
     }
 }
