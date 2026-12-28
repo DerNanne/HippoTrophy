@@ -7,6 +7,18 @@ plugins {
 
 val repository: File = rootDir.parentFile
 
+/**
+ * The build of the iPhone app the catalog here is from, read from its project.
+ * In the document that devices share, the catalog of the higher build stands;
+ * this app counts builds of its own, which say nothing about the catalog.
+ */
+val catalogBuild: Int = providers.fileContents(layout.projectDirectory.file("../../HippoTrophy.xcodeproj/project.pbxproj")).asText.map { project ->
+    Regex("""buildSettings = \{.*?\n\t\t\t\};""", RegexOption.DOT_MATCHES_ALL).findAll(project).map { it.value }
+        .filter { "PRODUCT_BUNDLE_IDENTIFIER = io.github.dernanne.hippotrophy;" in it }
+        .map { Regex("""CURRENT_PROJECT_VERSION = (\d+);""").find(it)?.groupValues?.get(1)?.toInt() }
+        .distinct().singleOrNull() ?: error("The Xcode project does not say one build number for the iPhone app.")
+}.get()
+
 android {
     namespace = "io.github.dernanne.hippotrophy"
     compileSdk { version = release(37) { minorApiLevel = 2 } }
@@ -18,15 +30,31 @@ android {
         versionCode = 3
         versionName = "0.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("int", "CATALOG_BUILD", "$catalogBuild")
     }
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
     // The iOS app's test backups are the yardstick for this app's import.
-    sourceSets["androidTest"].assets.directories += listOf("$repository/export", "$repository/HippoTrophyTests/Backup")
-    testOptions.unitTests.all { it.systemProperty("repository", repository.path) }
+    sourceSets["androidTest"].assets.directories += listOf("$repository/export", "$repository/HippoTrophyTests/Backup", "$projectDir/stores")
+    testOptions.unitTests.all {
+        it.systemProperty("repository", repository.path)
+        // What the tests read from there. Gradle takes their last result for
+        // the current one when nothing it knows of has changed. A file from
+        // elsewhere belongs here and in `.github/workflows/android.yml`.
+        it.inputs.files(
+            fileTree(repository.resolve("export")),
+            fileTree(repository.resolve("HippoTrophyTests/Backup")) { include("CoverageBackup*.json", "CoverageBackup*.zip") },
+            repository.resolve("HippoTrophy/Catalog/Catalog.json"),
+            repository.resolve("HippoTrophy.xcodeproj/project.pbxproj"),
+            fileTree("stores"), fileTree("schemas"),
+        ).withPropertyName("sharedFiles").withPathSensitivity(PathSensitivity.RELATIVE)
+    }
 }
 
 ksp { arg("room.schemaLocation", "$projectDir/schemas") }
@@ -68,6 +96,7 @@ dependencies {
     implementation(libs.coil.svg)
 
     testImplementation(libs.junit)
+    testImplementation(libs.sqlite.jdbc)
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.compose.ui.test)
     androidTestImplementation(libs.test.junit)

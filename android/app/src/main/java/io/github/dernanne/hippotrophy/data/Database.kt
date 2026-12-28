@@ -23,6 +23,8 @@ import io.github.dernanne.hippotrophy.model.Machine
 import io.github.dernanne.hippotrophy.model.Photo
 import io.github.dernanne.hippotrophy.model.Workout
 import io.github.dernanne.hippotrophy.model.WorkoutWithEntries
+import io.github.dernanne.hippotrophy.sync.DocumentDao
+import java.io.ByteArrayOutputStream
 import java.time.Instant
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.json.Json
@@ -54,6 +56,7 @@ class Converters {
 @TypeConverters(Converters::class)
 abstract class LibraryDatabase : RoomDatabase() {
     abstract fun library(): LibraryDao
+    abstract fun documents(): DocumentDao
 }
 
 class PhotoSize(val ownerId: String, val bytes: Long)
@@ -120,8 +123,28 @@ interface LibraryDao {
     @Query("SELECT ownerId, length(data) AS bytes FROM Photo")
     suspend fun photoSizes(): List<PhotoSize>
 
-    @Query("SELECT * FROM Photo WHERE ownerId = :ownerId")
-    suspend fun photo(ownerId: String): Photo?
+    @Query("SELECT ownerId, substr(data, 1, :bytes) AS data, x, y, zoom FROM Photo WHERE ownerId = :ownerId")
+    suspend fun beginningOfPhoto(ownerId: String, bytes: Int): Photo?
+
+    @Query("SELECT substr(data, :from, :bytes) FROM Photo WHERE ownerId = :ownerId")
+    suspend fun partOfPhoto(ownerId: String, from: Int, bytes: Int): ByteArray?
+
+    /**
+     * In parts: a row has to fit a cursor window of 2 MB. A photo from another
+     * device is stored as it came, whatever its size, for it goes by its bytes.
+     */
+    @Transaction
+    suspend fun photo(ownerId: String): Photo? {
+        val part = 1 shl 20
+        val beginning = beginningOfPhoto(ownerId, part) ?: return null
+        if (beginning.data.size < part) return beginning
+        val bytes = ByteArrayOutputStream().apply { write(beginning.data) }
+        do {
+            val next = partOfPhoto(ownerId, bytes.size() + 1, part) ?: break
+            bytes.write(next)
+        } while (next.size == part)
+        return Photo(ownerId, bytes.toByteArray(), beginning.x, beginning.y, beginning.zoom)
+    }
 
     @Upsert suspend fun putExercises(exercises: List<Exercise>)
     @Upsert suspend fun putGyms(gyms: List<Gym>)
