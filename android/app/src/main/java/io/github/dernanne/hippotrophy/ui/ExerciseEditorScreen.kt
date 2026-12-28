@@ -113,7 +113,6 @@ private fun Form(content: Content, model: ExerciseEditorModel, onPickMuscles: ()
     Heading("Filed under")
     OutlinedButton(onPickMuscles) { Text("Muscle Groups: ${draft.muscles.text()}") }
     Pick("Category", listOf("") + ExerciseCategory.entries.map { it.title }, draft.category, { it.ifEmpty { "None" } }) { category -> model.update { it.pickingCategory(category) } }
-    Detail("The muscle heat map counts Strength unless you add more.")
 
     // Sides divide the sets, so without sets there is nothing to divide.
     if (draft.tracksSets) {
@@ -141,7 +140,7 @@ private fun Dialog(asked: Asked, content: Content, model: ExerciseEditorModel, o
     when (asked) {
         is Asked.Message -> AlertDialog(dismiss, title = { Text("Exercise") }, text = { Text(asked.text) }, confirmButton = { TextButton(dismiss) { Text("OK") } })
         Asked.NoMuscles -> AlertDialog(
-            dismiss, title = { Text("Save Without Muscle Groups?") }, text = { Text("Its sets won't count on the muscle heat map or under Muscle Groups.") },
+            dismiss, title = { Text("Save Without Muscle Groups?") }, text = { Text("You won't find it when you filter your exercises by muscle.") },
             confirmButton = { TextButton({ dismiss(); model.confirm() }) { Text("Save Anyway") } },
             dismissButton = { TextButton({ dismiss(); onPickMuscles() }) { Text("Choose Muscle Groups") } },
         )

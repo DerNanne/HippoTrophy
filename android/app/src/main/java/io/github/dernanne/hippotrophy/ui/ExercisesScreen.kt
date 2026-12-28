@@ -20,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.dernanne.hippotrophy.R
 import io.github.dernanne.hippotrophy.Services
@@ -50,7 +51,7 @@ fun ExercisesScreen(
 private fun Menu(open: Int, onReview: () -> Unit, onMerge: () -> Unit) {
     var isOpen by remember { mutableStateOf(false) }
     @Composable fun Item(title: String, text: String, onClick: () -> Unit) = DropdownMenuItem({
-        Column {
+        Column(Modifier.padding(vertical = 8.dp)) {
             Text(title)
             Detail(text)
         }
