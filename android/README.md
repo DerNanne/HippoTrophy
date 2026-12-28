@@ -19,6 +19,12 @@ cd android
 ./gradlew connectedDebugAndroidTest    # tests on the device
 ```
 
+GitHub runs the tests on the computer with every push that touches something
+they depend on (`.github/workflows/android.yml`), those on the device it does
+not. Files the tests read from outside this folder are named in that workflow
+and in `app/build.gradle.kts`; one that is missing there can change without a
+test noticing.
+
 ## How it is laid out
 
 Everything is under `app/src/main/java/io/github/dernanne/hippotrophy/`:
