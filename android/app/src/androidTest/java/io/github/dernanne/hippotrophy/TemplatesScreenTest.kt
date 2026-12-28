@@ -1,6 +1,8 @@
 package io.github.dernanne.hippotrophy
 
+import android.Manifest
 import android.content.Context
+import android.os.Build
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
@@ -82,6 +84,8 @@ class TemplatesScreenTest {
 
     @Before fun prepare() {
         store.edit(commit = true) { clear() }
+        // Asked for when a workout starts, and the system's dialog would cover the app.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) instrumentation.uiAutomation.grantRuntimePermission(context.packageName, Manifest.permission.POST_NOTIFICATIONS)
         runBlocking { library.syncCatalog() }
     }
 
