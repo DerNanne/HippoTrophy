@@ -179,11 +179,12 @@ class SyncRunBrokenOffTest : SyncRunTestCase() {
     @Test
     fun aPhotoSpoiltOnTheDeviceIsFetchedAgain() = test {
         val (one, other) = pair()
-        one.addMachine("Leg Press", photo = 1)
+        val press = one.addMachine("Leg Press", photo = 1)
         sync(one)
         other.files.keepPhoto("spoilt".encodeToByteArray(), SyncTestDevice.hash(1), SyncFiles.Shelf.Coming)
         sync(other)
         assertSame(one, other)
+        assertEquals("and not only its name", 1, other.photoOf(press))
         assertNull("it is in the store now", other.files.photo(SyncTestDevice.hash(1), SyncFiles.Shelf.Coming))
     }
 

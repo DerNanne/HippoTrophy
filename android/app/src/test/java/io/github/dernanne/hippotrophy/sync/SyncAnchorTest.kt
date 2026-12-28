@@ -85,6 +85,20 @@ class SyncAnchorTest {
         assertEquals(SyncAnchor.MOST_SENT, many.sent.size)
     }
 
+    /** The yes to deletions was for all of them: what of them did not get into the store is not asked about again. */
+    @Test
+    fun aRunThatGotHalfwayKeepsTheYesToWhatItDidNotDo() {
+        val yes = DeletionBrake.Deletions(here = setOf(legs, pull))
+        val known = anchor().copy(confirmed = yes)
+        val after = small.without(legsId).without(pullId)
+        val next = known.copy(etag = "6-bbbbbbbb", base = after, own = after, reading = after, confirmed = DeletionBrake.Deletions())
+        val reached = next.reached(known, small.without(legsId), withHealthData = true)!!
+        assertEquals("the yes", yes, reached.confirmed)
+        assertEquals("the rest is for the next run", setOf(pull), reached.withheld)
+        assertEquals("all of it done", next, next.reached(known, after, withHealthData = true))
+        assertNull("nothing of it done", next.reached(known, small, withHealthData = true))
+    }
+
     // Too much
 
     private val sixOfEach = SyncDocument(workouts = (1..6).associate { id("d", it) to workout() }, gyms = (1..40).associate { id("c", it) to gym("Gym $it") })
@@ -181,6 +195,22 @@ class SyncAnchorTest {
             File(folder, "anchor.json").writeText(text)
             assertThrows(text, SyncFiles.Unreadable::class.java) { files.anchor() }
         }
+    }
+
+    /** All there and all in place, but another version's: what it means by that is not known here. */
+    @Test
+    fun aFileOfAnotherVersionIsNotRead() = files { files, folder ->
+        val anchor = anchor()
+        files.keep(anchor)
+        val file = File(folder, "anchor.json")
+        val text = file.readText()
+        assertTrue(""""version":1""" in text)
+        for (version in listOf(0, 2)) {
+            file.writeText(text.replaceFirst(""""version":1""", """"version":$version"""))
+            assertThrows(SyncFiles.Unreadable::class.java) { files.anchor() }
+        }
+        file.writeText(text)
+        assertEquals(anchor, files.anchor())
     }
 
     @Test

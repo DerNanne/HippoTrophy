@@ -23,7 +23,32 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /** What the screens work with. */
-class Services(val library: Library, val settings: Settings, val training: Training, val sync: Syncing)
+class Services(val library: Library, val settings: Settings, val training: Training, val sync: Syncing) {
+    /** What the app begins with, in this order. */
+    suspend fun open() {
+        // Before anything is changed: it has to see how far a run got.
+        sync.center.recover()
+        // Before the workout left running, whose entries it may change.
+        library.syncCatalog()
+        // With a server, after a sync.
+        if (!sync.center.state.value.isOn) settleExtraValues()
+        training.open()
+        training.isRestored.first { it }
+        sync.center.open()
+    }
+
+    private suspend fun settleExtraValues() {
+        val due = LibraryDueValues({ library }, settings)
+        try {
+            if (due.areDue) due.settle()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Nothing was changed, and the app works without.
+            Log.e("ExtraValues", "Not settled.", e)
+        }
+    }
+}
 
 class HippoTrophyApp : Application() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -33,9 +58,7 @@ class HippoTrophyApp : Application() {
         val settings = Settings(getSharedPreferences("settings", MODE_PRIVATE))
         val database = LibraryStore.open(this)
         lateinit var sync: Syncing
-        val library = Library(database, catalog, PhotoFile::arriving, settings::keepOwn) {
-            sync.center.state.value.isOn.also { if (it) settings.extraValuesAreDue = true }
-        }
+        val library = Library(database, catalog, PhotoFile::arriving, settings::keepOwn) { sync.center.settlesDueValues() }
         val training = Training(library, settings, getSharedPreferences("training", MODE_PRIVATE), RestNotifications(this), scope)
         sync = Syncing.of(
             this, scope, DocumentStore(database), getSharedPreferences("server", MODE_PRIVATE), { training.running.value != null },
@@ -46,31 +69,11 @@ class HippoTrophyApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        val (sync, training) = services.sync to services.training
+        val services = services
         scope.launch {
-            // Before anything is changed: it has to see how far a run got.
-            sync.center.recover()
-            // Before the workout left running, whose entries it may change.
-            services.library.syncCatalog()
-            // With a server, after a sync.
-            if (!sync.center.state.value.isOn) settleExtraValues()
-            training.open()
-            training.isRestored.first { it }
-            sync.center.open()
+            services.open()
             // A workout that is over has something to send.
-            training.running.map { it != null }.distinctUntilChanged().drop(1).collect { if (!it) sync.center.syncAfterChanges() }
-        }
-    }
-
-    private suspend fun settleExtraValues() {
-        val due = LibraryDueValues({ services.library }, services.settings)
-        try {
-            if (due.areDue) due.settle()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            // Nothing was changed, and the app works without.
-            Log.e("ExtraValues", "Not settled.", e)
+            services.training.running.map { it != null }.distinctUntilChanged().drop(1).collect { if (!it) services.sync.center.syncAfterChanges() }
         }
     }
 }

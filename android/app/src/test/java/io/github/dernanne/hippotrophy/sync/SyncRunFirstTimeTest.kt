@@ -89,6 +89,20 @@ class SyncRunFirstTimeTest : SyncRunTestCase() {
         assertTrue(server.content!!.differingFrom(before).isEmpty())
     }
 
+    /** What was set there on an exercise this app is too old to know is not this device's to take away. */
+    @Test
+    fun theDevicesDataLeaveTheSettingsOfUnknownExercises() = test {
+        val (_, other) = twoWithData()
+        val (known, setting) = other.catalogExercises.first().catalogKey!! to SyncDocument.CatalogSetting(restSeconds = 75)
+        server.overwrite(server.content!!.copy(catalogSettings = mapOf("hover-press" to setting, known to setting)))
+        assertEquals(Outcome.Synced, other.run.run(SyncAnchor.Choice.Device))
+        assertEquals("the others are as they are here", mapOf("hover-press" to setting), server.content!!.catalogSettings)
+        other.edit { it.copy(exercises = it.exercises + hoverPress(SyncTestDevice.newRecordId())) }
+        sync(other)
+        assertEquals("and waits for the catalog here", 75, other.catalogExercises.first { it.catalogKey == "hover-press" }.restSeconds)
+        assertEquals(setting, server.content!!.catalogSettings["hover-press"])
+    }
+
     /** The choice is a yes to what it deletes, on either side, and to nothing after that. */
     @Test
     fun theYesOfAChoiceIsForThatChoiceAlone() = test {

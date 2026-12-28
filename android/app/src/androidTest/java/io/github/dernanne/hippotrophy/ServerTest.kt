@@ -14,6 +14,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
+import androidx.core.content.edit
+import androidx.room.withTransaction
 import io.github.dernanne.hippotrophy.catalog.Catalog
 import io.github.dernanne.hippotrophy.data.Library
 import io.github.dernanne.hippotrophy.data.LibraryStore
@@ -26,7 +28,12 @@ import io.github.dernanne.hippotrophy.server.FakeSyncHTTP
 import io.github.dernanne.hippotrophy.server.LocalFile
 import io.github.dernanne.hippotrophy.server.SealedFile
 import io.github.dernanne.hippotrophy.sync.DocumentStore
+import io.github.dernanne.hippotrophy.sync.SyncAnchor
 import io.github.dernanne.hippotrophy.sync.SyncCoding
+import io.github.dernanne.hippotrophy.sync.SyncDocument
+import io.github.dernanne.hippotrophy.sync.SyncFiles
+import io.github.dernanne.hippotrophy.sync.SyncStore
+import io.github.dernanne.hippotrophy.sync.newSyncID
 import io.github.dernanne.hippotrophy.training.Training
 import io.github.dernanne.hippotrophy.ui.HippoTrophyRoot
 import java.io.File
@@ -42,6 +49,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -152,6 +160,31 @@ class ServerTest {
         wait("The server did not accept the user name or password.")
     }
 
+    /** A run was broken off, and what of it is in the store shows only as long as nothing else was changed there. */
+    @Test fun theAppBeginsWithWhatARunLeftOpen() = runBlocking {
+        var files: SyncFiles? = null
+        var held: Int? = null
+        val store = object : SyncStore by DocumentStore(database) {
+            override suspend fun read(): SyncDocument {
+                if (held == null) held = library.dao.exercises().size
+                return DocumentStore(database).read()
+            }
+        }
+        val sync = syncing(database, process, store = store, before = { preferences, folder ->
+            preferences.edit(commit = true) { putString("address", http.address).putString("user", http.user) }
+            val anchor = SyncAnchor(datasetId = newSyncID(), base = SyncDocument(), own = SyncDocument(), reading = SyncDocument())
+            files = SyncFiles(folder).also { it.keep(anchor); it.keepNext(anchor.copy(etag = "1-aaaaaaaa")) }
+        })
+        val settings = Settings(testContext.getSharedPreferences("test-settings", Context.MODE_PRIVATE))
+        val training = Training(library, settings, testContext.getSharedPreferences("test-server-training", Context.MODE_PRIVATE), {}, process)
+        assertTrue(sync.center.state.value.isOn && files!!.hasOpenEnds)
+        withContext(Dispatchers.Main) { Services(library, settings, training, sync).open() }
+        assertFalse(files!!.hasOpenEnds)
+        assertEquals("before the catalog went into the store", 0, held)
+        assertTrue(library.dao.exercises().isNotEmpty() && training.isRestored.value)
+        assertEquals("without the server", emptyList<String>(), http.asked)
+    }
+
     // What only a phone can show
 
     @Test fun whatIsSealedOpensOnThisPhoneOnly() {
@@ -188,8 +221,13 @@ class ServerTest {
         testContext.deleteDatabase(name)
         val database = LibraryStore.open(testContext, name)
         try {
-            runBlocking { database.library().putWorkout(Workout(name = "Morning", date = Instant.now(), notes = "")) }
-            val synchronous = database.openHelper.writableDatabase.query("PRAGMA synchronous").use { it.moveToFirst(); it.getInt(0) }
+            // Within one, it is the line that writes which answers, and none of those that only read.
+            val synchronous = runBlocking {
+                database.withTransaction {
+                    database.library().putWorkout(Workout(name = "Morning", date = Instant.now(), notes = ""))
+                    database.query("PRAGMA synchronous", null).use { it.moveToFirst(); it.getInt(0) }
+                }
+            }
             assertEquals("full", 2, synchronous)
         } finally {
             database.close()
