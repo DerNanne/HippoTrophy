@@ -6,12 +6,12 @@ import io.github.dernanne.hippotrophy.backup.BackupFile
 import io.github.dernanne.hippotrophy.backup.BackupImporter
 import io.github.dernanne.hippotrophy.backup.BackupPackage
 import io.github.dernanne.hippotrophy.backup.BackupReadException
+import io.github.dernanne.hippotrophy.backup.EntryRecord
 import io.github.dernanne.hippotrophy.backup.ImportPlan
+import io.github.dernanne.hippotrophy.backup.ImportQuestion
 import io.github.dernanne.hippotrophy.backup.ImportState
-import io.github.dernanne.hippotrophy.catalog.Catalog
 import io.github.dernanne.hippotrophy.catalog.CatalogSync
 import io.github.dernanne.hippotrophy.model.WorkoutWithEntries
-import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -23,9 +23,7 @@ import org.junit.Test
  * after importing it. This app has to make the same of it.
  */
 class CoverageBackupTest {
-    private val repository = File(System.getProperty("repository")!!)
     private val folder = repository.resolve("HippoTrophyTests/Backup")
-    private val catalog = Catalog.read(repository.resolve("HippoTrophy/Catalog/Catalog.json").readText())
     private val expected = BackupCoding.read(repository.resolve("export/coverage-backup.json").readText())
     private val empty = ImportState(emptyList(), emptyList(), emptyList(), emptySet(), emptySet())
 
@@ -34,7 +32,7 @@ class CoverageBackupTest {
 
     /** Imports into a store and exports it again, without a database. */
     private fun roundTrip(backup: BackupPackage, state: ImportState): BackupFile {
-        val result = BackupImporter(state, plan(backup.file, state), photos = backup.photos).run()
+        val result = BackupImporter(state, catalog.byKey.keys, plan(backup.file, state), photos = backup.photos).run()
         assertTrue(result.summary.unknownMuscles.isEmpty())
         assertEquals(0, result.summary.photosMissing)
         val changes = CatalogSync(catalog, result.exercises, result.workouts.flatMap { it.entries }).run()
@@ -67,18 +65,21 @@ class CoverageBackupTest {
         assertEquals(catalog.exercises.size, exercises.size)
         val state = ImportState(exercises, emptyList(), emptyList(), emptySet(), emptySet())
         val photos = folder.resolve("CoverageBackup.zip").inputStream().use(BackupPackage::read).photos
-        // Its fields stand in another order than the catalog has them; the values stay as logged.
-        assertEquals(listOf("Pull-Up"), plan(expected, state).openItems.map { it.record.name })
+        assertEquals(emptyList<ImportPlan.Item>(), plan(expected, state).openItems())
+        assertEquals(emptyList<ImportQuestion>(), plan(expected, state).questions())
         val actual = roundTrip(BackupPackage(expected, photos), state)
-        assertEquals(expected.workouts, actual.workouts)
-        assertEquals(expected.templates, actual.templates)
+        // The file has the fields of Pull-Up in another order than the catalog, whose order it is here.
+        fun lined(entry: EntryRecord) =
+            if (entry.catalogKey != "pull-up") entry else entry.copy(sets = entry.sets.map { set -> set.copy(values = set.values.sortedBy { it.key != "weight" }) })
+        assertEquals(expected.workouts!!.map { it.copy(exercises = it.exercises.map(::lined)) }, actual.workouts)
+        assertEquals(expected.templates!!.map { it.copy(exercises = it.exercises.map(::lined)) }, actual.templates)
         // The numbers of the photos follow the order of the exercises, which is another one here.
         fun inOrder(file: BackupFile) = file.exercises.orEmpty().map { it.copy(photo = null, fields = it.fields.sortedBy { field -> field.key }) }.sortedBy { it.identity.toString() }
         assertEquals(inOrder(expected), inOrder(actual))
 
-        // Exercises that differ from the catalog are asked about, and so are own ones of a name it has.
+        // Said is what is filed otherwise than the catalog's of its name, or cannot be that.
         val without = BackupCoding.read(folder.resolve("CoverageBackup.json").readText())
-        assertEquals(listOf("Barbell Bench Press", "Pull-Up", "Push-Up", "Dumbbell Row", "Running", "Nordic Curl"), plan(without, state).openItems.map { it.record.name })
+        assertEquals(listOf("Barbell Bench Press", "Pull-Up", "Push-Up", "Dumbbell Row", "Running", "Nordic Curl"), plan(without, state).openItems().map { it.record.name })
     }
 
     @Test

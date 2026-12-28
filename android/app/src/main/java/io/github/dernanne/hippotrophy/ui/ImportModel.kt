@@ -10,7 +10,6 @@ import io.github.dernanne.hippotrophy.backup.BackupReadException
 import io.github.dernanne.hippotrophy.backup.ImportDecisions
 import io.github.dernanne.hippotrophy.backup.ImportPlan
 import io.github.dernanne.hippotrophy.backup.ImportSelection
-import io.github.dernanne.hippotrophy.backup.Resolution
 import io.github.dernanne.hippotrophy.data.Library
 import java.io.IOException
 import java.io.InputStream
@@ -34,12 +33,17 @@ class ImportModel(private val library: Library) : ViewModel() {
             val selection: ImportSelection = ImportSelection(),
             val decisions: ImportDecisions = ImportDecisions(),
         ) : State {
+            /** What only the user can say, with the answers so far. */
+            val questions by lazy { plan.questions(selection, decisions) }
+
+            /** How many of them nothing is imported for yet. */
+            val openQuestionCount by lazy { questions.count { !it.isSettledBy(decisions.answers[it.id]) } }
+
             /** Why a name given to an exercise of the file cannot be taken. */
-            fun refusal(item: ImportPlan.Item): String? =
-                (decisions.conflicts[item.id] as? Resolution.Rename)?.let { plan.refusal(it.name, item, decisions) }
+            fun refusal(item: ImportPlan.Item): String? = decisions.renames[item.id]?.let { plan.refusal(it, item, decisions) }
 
             val canImport: Boolean
-                get() = !selection.isEmpty && (!selection.exercises || plan.openItems.all { refusal(it) == null })
+                get() = !selection.isEmpty && openQuestionCount == 0 && plan.openItems(selection).all { refusal(it) == null }
         }
 
         /** [failed] is worth another try; otherwise the import is through. */
@@ -59,8 +63,10 @@ class ImportModel(private val library: Library) : ViewModel() {
 
     fun change(change: (State.Ready) -> State.Ready) = _state.update { if (it is State.Ready) change(it) else it }
 
+    fun decide(change: (ImportDecisions) -> ImportDecisions) = change { it.copy(decisions = change(it.decisions)) }
+
     fun import() {
-        val ready = _state.value as? State.Ready ?: return
+        val ready = (_state.value as? State.Ready)?.takeIf { it.canImport } ?: return
         work("The import failed, and nothing was changed.") {
             State.Done(library.import(ready.backup, ready.plan, ready.decisions, ready.selection).message, failed = false)
         }

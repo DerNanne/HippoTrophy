@@ -7,7 +7,6 @@ import io.github.dernanne.hippotrophy.backup.ImportDecisions
 import io.github.dernanne.hippotrophy.backup.ImportPlan
 import io.github.dernanne.hippotrophy.backup.ImportResult
 import io.github.dernanne.hippotrophy.backup.ImportState
-import io.github.dernanne.hippotrophy.backup.Resolution
 import io.github.dernanne.hippotrophy.backup.SetRecord
 import io.github.dernanne.hippotrophy.backup.WorkoutRecord
 import io.github.dernanne.hippotrophy.backup.record
@@ -49,7 +48,7 @@ class ImportDecisionsTest {
 
     private fun import(local: Exercise, file: BackupFile, decide: (ImportPlan) -> ImportDecisions = { ImportDecisions() }): ImportResult {
         val plan = ImportPlan.of(file, listOf(local), emptySet(), emptySet(), setOf("bench"))
-        return BackupImporter(ImportState(listOf(local), emptyList(), emptyList(), emptySet(), emptySet()), plan, decide(plan)).run()
+        return BackupImporter(ImportState(listOf(local), emptyList(), emptyList(), emptySet(), emptySet()), setOf("bench"), plan, decide(plan)).run()
     }
 
     private val ImportResult.entry get() = workouts.single().entries.single()
@@ -79,39 +78,50 @@ class ImportDecisionsTest {
     }
 
     @Test
-    fun aSkippedConflictLeavesTheValuesAsLogged() {
+    fun oneOfMineWithOtherFieldsGainsThem() {
         val mine = exercise("Press", weight, reps)
-        val value = LoggedValue("w", "Tempo", "text", text = "slow")
-        val result = import(mine, file(exercise("Press", tempo), value))
-        assertEquals(listOf(mine), result.exercises)
-        assertEquals(listOf(value), result.entry.sets.single().values)
-        assertEquals(1, result.summary.exercisesSkipped)
-    }
-
-    @Test
-    fun aMergedConflictBringsItsFields() {
-        val mine = exercise("Press", weight, reps)
-        val result = import(mine, file(exercise("Press", tempo, reps), LoggedValue("w", "Tempo", "text", text = "slow"))) {
-            ImportDecisions(conflicts = mapOf(it.exercises.single().id to Resolution.Merge))
-        }
+        val result = import(mine, file(exercise("Press", tempo, reps), LoggedValue("w", "Tempo", "text", text = "slow")))
         // "w" is taken by the weight here, so Tempo gets a key of its own.
         assertEquals(listOf("Weight", "Reps", "Tempo"), result.exercises.single().fields.map { it.label })
         assertEquals(listOf(null, null, "slow"), result.entry.sets.single().values.map { it.text })
         assertEquals(3, result.exercises.single().fields.map { it.key }.toSet().size)
+        assertEquals(1, result.summary.exercisesMerged)
     }
 
     @Test
-    fun aRenamedConflictIsAnExerciseOfItsOwn() {
-        val catalogs = exercise("Bench", weight, reps, catalogKey = "bench")
-        val file = file(exercise("Bench", tempo))
-        val result = import(catalogs, file) { plan ->
+    fun orItIsAnotherOneUnderAnotherName() {
+        val mine = exercise("Press", weight, reps)
+        val value = LoggedValue("w", "Tempo", "text", text = "slow")
+        val result = import(mine, file(exercise("Press", tempo), value)) { plan ->
             val item = plan.exercises.single()
-            assertEquals("Bench (Mine)", plan.suggestedName(item, ImportDecisions()))
-            assertTrue(plan.refusal("  ", item, ImportDecisions()) != null)
-            ImportDecisions(conflicts = mapOf(item.id to Resolution.Rename("Bench (Mine)")))
+            assertEquals("Press (2)", plan.suggestedName(item, ImportDecisions()))
+            assertTrue(listOf("  ", "press").all { plan.refusal(it, item, ImportDecisions()) != null })
+            ImportDecisions(renames = mapOf(item.id to " Slow Press "))
         }
-        assertEquals(listOf("Bench", "Bench (Mine)"), result.exercises.map { it.name })
-        assertEquals("Bench (Mine)", result.entry.name)
+        assertEquals(listOf(mine.fields, listOf(tempo)), result.exercises.map { it.fields })
+        assertEquals("Slow Press" to listOf(value), result.entry.name to result.entry.sets.single().values)
+        assertEquals(1 to 0, result.summary.exercisesRenamed to result.summary.exercisesAdded)
+    }
+
+    @Test
+    fun theCatalogsGainsNoField() {
+        val catalogs = exercise("Bench", weight, reps, catalogKey = "bench")
+        val result = import(catalogs, file(exercise("Bench", weight, reps, Field("f1", "Tempo", "text")), LoggedValue("w", "Weight", "weight", number = 80.0)))
+        assertEquals(listOf("Bench" to "bench", "Bench" to null), result.exercises.map { it.name to it.catalogKey })
+        assertEquals(catalogs, result.exercises.first())
+        assertNull(result.entry.catalogKey)
+    }
+
+    @Test
+    fun theCatalogsFiledOtherwiseIsTheCatalogsUnlessItIsKept() {
+        val catalogs = exercise("Bench", weight, reps, catalogKey = "bench")
+        val file = file(exercise("Bench", weight, reps, category = "Mobility"), LoggedValue("w", "Weight", "weight", number = 80.0))
+        val matched = import(catalogs, file)
+        assertEquals("bench", matched.entry.catalogKey)
+        assertEquals(1, matched.summary.exercisesMatchedToCatalog)
+        val kept = import(catalogs, file) { ImportDecisions(keepsOwn = setOf(it.openItems().single().id)) }
+        assertEquals(listOf("Strength", "Mobility"), kept.exercises.map { it.category })
+        assertEquals(kept.exercises.last().id, kept.entry.exerciseId)
     }
 
     @Test

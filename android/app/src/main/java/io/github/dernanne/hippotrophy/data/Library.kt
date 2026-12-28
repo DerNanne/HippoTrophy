@@ -13,6 +13,7 @@ import io.github.dernanne.hippotrophy.backup.ImportState
 import io.github.dernanne.hippotrophy.backup.ImportSummary
 import io.github.dernanne.hippotrophy.catalog.Catalog
 import io.github.dernanne.hippotrophy.catalog.CatalogSync
+import io.github.dernanne.hippotrophy.exercises.ExtraValues
 import io.github.dernanne.hippotrophy.model.Exercise
 import io.github.dernanne.hippotrophy.model.ExerciseCategory
 import io.github.dernanne.hippotrophy.model.ExerciseSides
@@ -37,6 +38,9 @@ class Library(
 
     suspend fun syncCatalog() = change { applyCatalog() }
 
+    /** Gives every value in a workout or template a field of its exercise — see [ExtraValues]. */
+    suspend fun settleExtraValues() = change { applyExtraValues() }
+
     suspend fun plan(backup: BackupPackage): ImportPlan = withContext(Dispatchers.Default) {
         ImportPlan.of(
             backup.file, dao.exercises(), dao.workoutIds(templates = false).toSet(), dao.workoutIds(templates = true).toSet(),
@@ -46,7 +50,7 @@ class Library(
 
     suspend fun import(backup: BackupPackage, plan: ImportPlan, decisions: ImportDecisions, selection: ImportSelection, at: Instant = Instant.now()): ImportSummary = change {
         val state = ImportState(dao.exercises(), dao.gyms(), dao.machines(), dao.gymMachines().toSet(), dao.photoOwners().toSet())
-        val result = BackupImporter(state, plan, decisions, selection, backup.photos, arrivingPhoto).run()
+        val result = BackupImporter(state, catalog.byKey.keys, plan, decisions, selection, backup.photos, arrivingPhoto).run()
         dao.putExercises(result.exercises)
         dao.putGyms(result.gyms)
         dao.putMachines(result.machines)
@@ -56,6 +60,7 @@ class Library(
         dao.insertWorkouts(result.workouts.map { it.workout })
         dao.putEntries(result.workouts.flatMap { it.entries })
         applyCatalog()
+        applyExtraValues()
         // The file may bring what has had its time.
         tidyUp(at)
         result.summary
@@ -155,6 +160,13 @@ class Library(
             dao.deleteExercise(it)
             dao.deletePhoto(it)
         }
+    }
+
+    private suspend fun applyExtraValues() {
+        val changes = ExtraValues(dao.exercises(), dao.workouts(), catalog.byKey.keys).settle()
+        if (changes.isEmpty) return
+        dao.putExercises(changes.exercises)
+        dao.putEntries(changes.entries)
     }
 
     private suspend fun <T> change(block: suspend () -> T): T = withContext(Dispatchers.Default) { database.withTransaction { block() } }

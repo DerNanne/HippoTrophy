@@ -47,4 +47,11 @@ class Settings(private val store: SharedPreferences) {
             putBoolean("showLastPerformance", new.showLastTime)
         }
     }
+
+    /** Does [work] once and never again, unless it failed. */
+    suspend fun once(key: String, work: suspend () -> Unit) {
+        if (store.getBoolean(key, false)) return
+        work()
+        store.edit { putBoolean(key, true) }
+    }
 }

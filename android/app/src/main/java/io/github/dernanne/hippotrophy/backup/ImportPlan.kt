@@ -1,10 +1,20 @@
 package io.github.dernanne.hippotrophy.backup
 
+import io.github.dernanne.hippotrophy.exercises.CatalogFit
+import io.github.dernanne.hippotrophy.exercises.EntryFit
+import io.github.dernanne.hippotrophy.exercises.FieldFit
+import io.github.dernanne.hippotrophy.exercises.Misfit
+import io.github.dernanne.hippotrophy.exercises.OwnExercises
+import io.github.dernanne.hippotrophy.exercises.freeKey
+import io.github.dernanne.hippotrophy.exercises.sureKeys
 import io.github.dernanne.hippotrophy.model.Exercise
 import io.github.dernanne.hippotrophy.model.ExerciseIdentity
 import io.github.dernanne.hippotrophy.model.ExerciseSides
-import io.github.dernanne.hippotrophy.model.Field
 import io.github.dernanne.hippotrophy.model.exerciseKey
+
+data class ImportSelection(val exercises: Boolean = true, val workouts: Boolean = true, val templates: Boolean = true) {
+    val isEmpty: Boolean get() = !exercises && !workouts && !templates
+}
 
 /**
  * What an import would do, worked out before anything is written. What the
@@ -19,17 +29,36 @@ class ImportPlan(
     val knownTemplateCount: Int,
     val gyms: List<GymRecord>,
     val machines: List<MachineRecord>,
-    private val ownNames: List<String>,
+    private val existing: List<Exercise>,
 ) {
     class Item(val record: ExerciseRecord, val outcome: Outcome) {
         val id: ExerciseIdentity get() = record.identity
     }
 
     sealed interface Outcome {
+        /** Nothing here is this exercise. */
         data object Add : Outcome
+
+        /** The same exercise. */
         data class Same(val local: Exercise) : Outcome
+
+        /** The same exercise, disagreeing on things that are not its identity. */
         data class Review(val local: Exercise, val differences: List<Difference>) : Outcome
-        data class Conflict(val local: Exercise) : Outcome
+
+        /** The catalog's, with every field in its place, but filed otherwise: the catalog's unless the user wants it as their own. */
+        data class Catalog(val local: Exercise, val differences: List<Difference>) : Outcome
+
+        /** The catalog's, or the user's own: only the user can say. */
+        class Question(val local: Exercise, val places: List<FieldFit.Place>, val question: ImportQuestion) : Outcome
+
+        /** Not the catalog's of its name: the user's own beside it. */
+        data class Own(val local: Exercise, val misfit: Misfit) : Outcome
+
+        /** The user's own of its name, with other fields: they are merged unless the user wants two. */
+        data class Merge(val local: Exercise) : Outcome
+
+        /** Neither can it be merged into the user's own of its name: another, under the next name. */
+        data class Another(val local: Exercise, val misfit: Misfit) : Outcome
     }
 
     sealed interface Difference {
@@ -40,7 +69,65 @@ class ImportPlan(
         data class FieldOrder(val local: List<String>, val file: List<String>) : Difference
     }
 
-    val openItems: List<Item> get() = exercises.filter { it.outcome is Outcome.Review || it.outcome is Outcome.Conflict }
+    /** What the workouts and templates that come in have logged. */
+    private fun entries(selection: ImportSelection): List<EntryRecord> =
+        (if (selection.workouts) workouts.flatMap { it.exercises } else emptyList()) +
+            if (selection.templates) templates.flatMap { it.exercises } else emptyList()
+
+    /**
+     * The exercises that come in: all of them, or without My Exercises those
+     * that what was logged needs, so that no value is left without a field.
+     */
+    fun items(selection: ImportSelection = ImportSelection()): List<Item> {
+        if (selection.exercises) return exercises
+        val inFile = exercises.map { it.id }.toSet()
+        val here = existing.map { it.identity }.toSet()
+        val needed = mutableSetOf<ExerciseIdentity>()
+        for (entry in entries(selection).distinctBy { it.identity }) {
+            if (entry.identity in inFile) {
+                needed += entry.identity
+            } else if (entry.identity !in here) {
+                needed += exercises.filter { it.record.name.exerciseKey == entry.exercise.exerciseKey }.map { it.id }
+            }
+        }
+        return exercises.filter { it.id in needed }
+    }
+
+    /** The exercises there is something to say of before they come in. */
+    fun openItems(selection: ImportSelection = ImportSelection()): List<Item> = items(selection).filter {
+        when (it.outcome) {
+            Outcome.Add, is Outcome.Same, is Outcome.Question -> false
+            // Without My Exercises nothing about the ones here changes but the fields they gain.
+            is Outcome.Review -> selection.exercises
+            is Outcome.Catalog, is Outcome.Own, is Outcome.Merge, is Outcome.Another -> true
+        }
+    }
+
+    /** What the user has to answer before anything is brought in. */
+    fun questions(selection: ImportSelection = ImportSelection(), decisions: ImportDecisions = ImportDecisions()): List<ImportQuestion> =
+        items(selection).mapNotNull { (it.outcome as? Outcome.Question)?.question } + loggedQuestions(selection, decisions)
+
+    /** What was logged under a catalog exercise with a value it may have a field for. */
+    private fun loggedQuestions(selection: ImportSelection, decisions: ImportDecisions): List<ImportQuestion> {
+        val candidates = existing.map { it.identity to it.name }
+        val found = LinkedHashMap<Exercise, MutableList<Pair<EntryRecord, EntryFit>>>()
+        for (entry in entries(selection)) {
+            val item = exercises.find { it.id == entry.identity }
+            val catalogs = when (val outcome = item?.outcome) {
+                null -> ExerciseIdentity.match(entry.identity, entry.exercise, candidates)?.let { existing[it] }
+                is Outcome.Same -> outcome.local
+                is Outcome.Catalog -> outcome.local.takeIf { item.id !in decisions.keepsOwn }
+                else -> null
+            }?.takeIf { it.catalogKey != null } ?: continue
+            val source = item?.record?.fields.orEmpty()
+            val fit = EntryFit(
+                entry.sets.map { it.values }, source, sureKeys(source, FieldFit(source, catalogs.fields).places),
+                isOwn = item != null && item.record.catalogKey == null, catalogs.fields,
+            )
+            if (fit.moves == null && !fit.hasNowhere) found.getOrPut(catalogs) { mutableListOf() } += entry to fit
+        }
+        return found.mapNotNull { (catalogs, entries) -> ImportQuestion.logged(catalogs.catalogKey!!, catalogs.record(), entries) }
+    }
 
     /** Why a name cannot be taken for an exercise of the file; null when it can. */
     fun refusal(name: String, item: Item, decisions: ImportDecisions): String? = when {
@@ -49,22 +136,31 @@ class ImportPlan(
         else -> null
     }
 
-    fun suggestedName(item: Item, decisions: ImportDecisions): String {
-        val name = item.record.name
-        val isCatalog = (item.outcome as? Outcome.Conflict)?.local?.catalogKey != null
-        if (isCatalog && isFree("$name (Mine)", item, decisions)) return "$name (Mine)"
-        return generateSequence(2) { it + 1 }.map { "$name ($it)" }.first { isFree(it, item, decisions) }
+    /** The name the field starts with: the first that is free. */
+    fun suggestedName(item: Item, decisions: ImportDecisions): String =
+        generateSequence(2) { it + 1 }.map { "${item.record.name.trim()} ($it)" }.first { isFree(it, item, decisions) }
+
+    /** What an exercise that cannot go into the user's own of its name is called: the next that is free, or can take it in. */
+    fun nextName(item: Item): String {
+        val own = existing.filter { it.catalogKey == null }
+        return when (val place = OwnExercises.place(item.record, own.map { it.record() })) {
+            is OwnExercises.Place.New -> place.name
+            is OwnExercises.Place.Into -> own[place.index].name
+        }
     }
 
     private fun isFree(name: String, item: Item, decisions: ImportDecisions): Boolean {
         val arriving = exercises.filter { it.id != item.id }.mapNotNull { other ->
             when (other.outcome) {
-                Outcome.Add -> other.record.name
-                is Outcome.Conflict -> (decisions.conflicts[other.id] as? Resolution.Rename)?.name
-                else -> null
+                // The user's own here even with a key: one the catalog lacks.
+                Outcome.Add, is Outcome.Own, is Outcome.Question -> other.record.name
+                is Outcome.Catalog -> other.record.name.takeIf { other.id in decisions.keepsOwn }
+                is Outcome.Another -> nextName(other)
+                is Outcome.Merge -> decisions.renames[other.id]
+                is Outcome.Same, is Outcome.Review -> null
             }
         }
-        return (ownNames + arriving).none { it.exerciseKey == name.exerciseKey }
+        return (existing.filter { it.catalogKey == null }.map { it.name } + arriving).none { it.exerciseKey == name.exerciseKey }
     }
 
     companion object {
@@ -76,7 +172,7 @@ class ImportPlan(
             catalogKeys: Set<String>,
         ): ImportPlan {
             val candidates = existing.map { it.identity to it.name }
-            val records = file.exercises.orEmpty().filter { it.name.exerciseKey.isNotEmpty() }
+            val records = file.exercises.orEmpty().filter { it.name.exerciseKey.isNotEmpty() }.map { it.withAKeyForEachField() }
             val identitiesInFile = records.map { it.identity }.toSet()
 
             // A file that lists one exercise twice means one; the first wins.
@@ -92,7 +188,14 @@ class ImportPlan(
                 // The file tells its own exercise and the catalog's of one
                 // name apart, so they are two.
                 if (record.catalogKey == null && local?.catalogKey != null && local.identity in identitiesInFile) local = null
-                Item(record, outcome(record, local))
+                Item(
+                    record,
+                    when {
+                        local == null -> Outcome.Add
+                        local.catalogKey == null -> outcomeForOwn(record, local)
+                        else -> outcomeForCatalogs(record, local, file)
+                    },
+                )
             }
 
             // The known ones are told apart without regard to case: a UUID has none.
@@ -102,34 +205,46 @@ class ImportPlan(
                 exercises = items,
                 workouts = workouts, knownWorkoutCount = knownWorkouts.size,
                 templates = templates, knownTemplateCount = knownTemplates.size,
-                gyms = file.gyms.orEmpty(), machines = file.machines.orEmpty(),
-                ownNames = existing.filter { it.catalogKey == null }.map { it.name },
+                gyms = file.gyms.orEmpty(), machines = file.machines.orEmpty(), existing = existing,
             )
         }
 
-        private fun outcome(record: ExerciseRecord, local: Exercise?): Outcome {
-            if (local == null) return Outcome.Add
+        /** An exercise that is the catalog's only where every field has its place there: the catalog's keeps its own. */
+        private fun outcomeForCatalogs(record: ExerciseRecord, local: Exercise, file: BackupFile): Outcome {
             val here = local.record()
-            if (here.shape != record.shape) return Outcome.Conflict(local)
-            val differences = differences(here, record)
-            return when {
-                differences.isEmpty() -> Outcome.Same(local)
-                // The catalog's exercise stays as the catalog has it.
-                local.catalogKey != null -> Outcome.Conflict(local)
-                else -> Outcome.Review(local, differences)
+            // Under one key it is one exercise, and how that is trained is the
+            // catalog's: a file from an older one says it otherwise.
+            val theirs = if (record.catalogKey == local.catalogKey) record.copy(sides = here.sides) else record
+            return when (val fit = CatalogFit.of(theirs, here)) {
+                CatalogFit.Fits -> differences(here, record).let { if (it.isEmpty()) Outcome.Same(local) else Outcome.Catalog(local, it) }
+                is CatalogFit.Maybe -> {
+                    val logged = file.workouts.orEmpty().flatMap { it.exercises } + file.templates.orEmpty().flatMap { it.exercises }
+                    Outcome.Question(local, fit.places, ImportQuestion.described(record, fit.places, here, logged.filter { it.identity == record.identity }))
+                }
+                is CatalogFit.Not -> Outcome.Own(local, fit.misfit)
             }
         }
 
+        private fun outcomeForOwn(record: ExerciseRecord, local: Exercise): Outcome {
+            val here = local.record()
+            OwnExercises.misfit(record, here)?.let { return Outcome.Another(local, it) }
+            if (here.shape != record.shape) return Outcome.Merge(local)
+            return differences(here, record).let { if (it.isEmpty()) Outcome.Same(local) else Outcome.Review(local, it) }
+        }
+
+        /**
+         * The ways two exercises that are one can still disagree. The sides,
+         * the help and the fields of a catalog exercise are the catalog's.
+         */
         fun differences(local: ExerciseRecord, file: ExerciseRecord): List<Difference> = buildList {
             if (local.category.exerciseKey != file.category.exerciseKey) add(Difference.Category(local.category, file.category))
             if (file.muscleGroupNames.isNotEmpty() && local.muscleFiling != file.muscleFiling) {
                 add(Difference.Muscles(local.muscleFiling, file.muscleFiling))
             }
-            if (local.catalogKey == null) {
-                val sides = ExerciseSides.of(local.sides) to ExerciseSides.of(file.sides)
-                if (sides.first != sides.second) add(Difference.Sides(sides.first, sides.second))
-                if (local.offersAssistance != file.offersAssistance) add(Difference.Assistance(local.offersAssistance, file.offersAssistance))
-            }
+            if (local.catalogKey != null) return@buildList
+            val sides = ExerciseSides.of(local.sides) to ExerciseSides.of(file.sides)
+            if (sides.first != sides.second) add(Difference.Sides(sides.first, sides.second))
+            if (local.offersAssistance != file.offersAssistance) add(Difference.Assistance(local.offersAssistance, file.offersAssistance))
             if (local.fields.map { it.label.exerciseKey } != file.fields.map { it.label.exerciseKey }) {
                 add(Difference.FieldOrder(local.fields.map { it.label }, file.fields.map { it.label }))
             }
@@ -137,47 +252,25 @@ class ImportPlan(
     }
 }
 
-/** The user's answers. Without one, what is here stays as it is. */
+/** The app never gives two fields of an exercise one key. A file that somebody wrote by hand may, and must not end the import. */
+private fun ExerciseRecord.withAKeyForEachField(): ExerciseRecord {
+    val taken = mutableSetOf<String>()
+    return copy(
+        fields = fields.mapIndexed { index, field ->
+            if (taken.add(field.key)) return@mapIndexed field
+            field.copy(key = freeKey(index + 1, taken + fields.map { it.key })).also { taken += it.key }
+        },
+    )
+}
+
+/** The user's answers. Without one, what is here stays as it is, and nobody guesses. */
 data class ImportDecisions(
     /** The differences in which an exercise takes the file's side. */
     val fromFile: Map<ExerciseIdentity, Set<ImportPlan.Difference>> = emptyMap(),
-    val conflicts: Map<ExerciseIdentity, Resolution> = emptyMap(),
+    /** The answers to [ImportPlan.questions]. */
+    val answers: Map<ImportQuestion.Id, ImportQuestion.Answer> = emptyMap(),
+    /** Those that are the catalog's and are to be the user's own all the same. */
+    val keepsOwn: Set<ExerciseIdentity> = emptySet(),
+    /** Another name for one that would be merged into the user's own of its name. */
+    val renames: Map<ExerciseIdentity, String> = emptyMap(),
 )
-
-sealed interface Resolution {
-    /** The file's exercise stays out; its workouts are logged under the one here. */
-    data object Skip : Resolution
-    data class Rename(val name: String) : Resolution
-
-    /** The file's fields fold into the exercise here, matched by title and type. */
-    data object Merge : Resolution
-}
-
-/** Which field of the exercise here each field of the file's is; null for one it does not have. */
-fun matchingFields(source: List<Field>, target: List<Field>): Map<String, String?> {
-    val free = target.toMutableList()
-    return source.associate { field ->
-        val match = free.find { it.label.exerciseKey == field.label.exerciseKey && it.type == field.type }
-        free.remove(match)
-        field.key to match?.key
-    }
-}
-
-class MergedFields(val fields: List<Field>, val keyRewrite: Map<String, String>)
-
-/** The fields of both; null when an exercise cannot hold as many. */
-fun mergedFields(source: List<Field>, target: List<Field>): MergedFields? {
-    val matches = matchingFields(source, target)
-    val fields = target.toMutableList()
-    val rewrite = mutableMapOf<String, String>()
-    for (field in source) {
-        rewrite[field.key] = matches[field.key] ?: run {
-            val taken = fields.map { it.key }.toSet()
-            val key = field.key.takeIf { it !in taken }
-                ?: generateSequence(taken.size + 1) { it + 1 }.map { "f$it" }.first { it !in taken }
-            fields += field.copy(key = key)
-            key
-        }
-    }
-    return MergedFields(fields, rewrite).takeIf { fields.size <= Exercise.MAX_FIELDS }
-}

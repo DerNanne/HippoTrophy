@@ -17,7 +17,6 @@ import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.dernanne.hippotrophy.backup.BackupCoding
 import io.github.dernanne.hippotrophy.backup.BackupPackage
-import io.github.dernanne.hippotrophy.backup.EntryRecord
 import io.github.dernanne.hippotrophy.backup.ExportSelection
 import io.github.dernanne.hippotrophy.backup.ImportDecisions
 import io.github.dernanne.hippotrophy.backup.ImportSelection
@@ -236,11 +235,9 @@ class TemplatesScreenTest {
         assertEquals(contents.exercisePhotos.size + contents.machinePhotos.size, backup.photos.size)
         val other = newLibrary().also { it.syncCatalog() }
         other.import(backup, other.plan(backup), ImportDecisions(), ImportSelection(), at)
-        val there = other.export(at = at).file
-        // The other app's catalog has the weight of a pull-up first, and an import follows the exercise.
-        fun List<EntryRecord>.inOrder() = map { entry -> entry.copy(sets = entry.sets.map { set -> set.copy(values = set.values.sortedBy { it.key }) }) }
-        assertEquals(coverage.file.workouts!!.map { it.copy(exercises = it.exercises.inOrder()) }, there.workouts!!.map { it.copy(exercises = it.exercises.inOrder()) })
-        assertEquals(coverage.file.templates!!.map { it.copy(exercises = it.exercises.inOrder()) }, there.templates!!.map { it.copy(exercises = it.exercises.inOrder()) })
+        val (here, there) = coverage.file.inOrder() to other.export(at = at).file.inOrder()
+        assertEquals(here.workouts, there.workouts)
+        assertEquals(here.templates, there.templates)
 
         withContext(Dispatchers.Main) { model.write(ExportSelection()) { throw IOException("Full") } }
         rule.waitUntil(10_000) { model.state.value is ExportModel.State.Done }

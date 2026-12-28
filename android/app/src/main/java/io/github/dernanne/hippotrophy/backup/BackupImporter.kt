@@ -1,5 +1,9 @@
 package io.github.dernanne.hippotrophy.backup
 
+import io.github.dernanne.hippotrophy.exercises.ExerciseShelf
+import io.github.dernanne.hippotrophy.exercises.FieldFit
+import io.github.dernanne.hippotrophy.exercises.asFields
+import io.github.dernanne.hippotrophy.exercises.sureKeys
 import io.github.dernanne.hippotrophy.model.Assistance
 import io.github.dernanne.hippotrophy.model.EffortScale
 import io.github.dernanne.hippotrophy.model.Entry
@@ -12,7 +16,6 @@ import io.github.dernanne.hippotrophy.model.FieldType
 import io.github.dernanne.hippotrophy.model.Gym
 import io.github.dernanne.hippotrophy.model.GymMachine
 import io.github.dernanne.hippotrophy.model.LoggedSet
-import io.github.dernanne.hippotrophy.model.LoggedValue
 import io.github.dernanne.hippotrophy.model.Machine
 import io.github.dernanne.hippotrophy.model.MuscleGroup
 import io.github.dernanne.hippotrophy.model.Photo
@@ -20,14 +23,9 @@ import io.github.dernanne.hippotrophy.model.SetSide
 import io.github.dernanne.hippotrophy.model.UnilateralMode
 import io.github.dernanne.hippotrophy.model.Workout
 import io.github.dernanne.hippotrophy.model.WorkoutWithEntries
-import io.github.dernanne.hippotrophy.model.converted
 import io.github.dernanne.hippotrophy.model.exerciseKey
 import io.github.dernanne.hippotrophy.model.newId
 import java.time.Instant
-
-data class ImportSelection(val exercises: Boolean = true, val workouts: Boolean = true, val templates: Boolean = true) {
-    val isEmpty: Boolean get() = !exercises && !workouts && !templates
-}
 
 /** What of the store an import has to know. */
 class ImportState(
@@ -60,27 +58,29 @@ class ImportResult(
  */
 class BackupImporter(
     private val state: ImportState,
+    catalogKeys: Set<String>,
     private val plan: ImportPlan,
     private val decisions: ImportDecisions = ImportDecisions(),
     private val selection: ImportSelection = ImportSelection(),
     private val photos: Map<String, ByteArray> = emptyMap(),
     private val arrivingPhoto: (ByteArray) -> ByteArray? = { it },
 ) {
-    /** Where an entry of the file ends up. */
+    /** Where an entry of the file ends up, as long as that has a field for each of its values. */
     private class Target(
         val exerciseId: String,
-        /** The file's field keys → the exercise's, where that is known. */
+        /** The fields the file describes the exercise with; none where it does not. */
+        val source: List<Field> = emptyList(),
+        /** Their keys → those of the exercise's fields. */
         val keyRewrite: Map<String, String> = emptyMap(),
-        /**
-         * Whether the entry's values are lined up with the exercise's fields.
-         * Not when the file's exercise was not brought in: its values then
-         * stay as they were logged.
-         */
-        val aligns: Boolean = true,
+        /** Whether it is one of the user's own in the file. */
+        val isOwn: Boolean = false,
+        /** Whether the file says what the exercise is. */
+        val isDescribed: Boolean = true,
     )
 
     private val summary = ImportSummary()
-    private val exercises = state.exercises.associateByTo(LinkedHashMap()) { it.id }
+    private val shelf = ExerciseShelf(state.exercises, catalogKeys)
+    private val questions = plan.questions(selection, decisions).associateBy { it.id }
     private val gyms = state.gyms.toMutableList()
     private val machines = state.machines.toMutableList()
     private val gymMachines = state.gymMachines.toMutableSet()
@@ -88,7 +88,7 @@ class BackupImporter(
     private val resolved = mutableMapOf<ExerciseIdentity, Target>()
 
     fun run(): ImportResult {
-        if (selection.exercises) plan.exercises.forEach(::bring)
+        plan.items(selection).forEach { resolved[it.id] = bring(it) }
         bringGyms()
 
         val written = mutableListOf<WorkoutWithEntries>()
@@ -119,71 +119,83 @@ class BackupImporter(
             summary.templatesSkipped = plan.knownTemplateCount
         }
         return ImportResult(
-            exercises.values.toList(), gyms, machines, gymMachines.toList(), newPhotos.values.toList(), written,
+            shelf.exercises, gyms, machines, gymMachines.toList(), newPhotos.values.toList(), written,
             templateShift = if (selection.templates) plan.templates.size else 0, summary,
         )
     }
 
     // Exercises
 
-    private fun bring(item: ImportPlan.Item) {
+    private fun bring(item: ImportPlan.Item): Target {
         val record = item.record
-        when (val outcome = item.outcome) {
-            ImportPlan.Outcome.Add -> {
-                add(item, record.name)
+        return when (val outcome = item.outcome) {
+            // One the catalog has, or a newer one, keeps its key.
+            ImportPlan.Outcome.Add -> if (record.catalogKey == null) settle(record) else {
+                val added = shelf.insert(known(record), record.name)
+                adoptPhoto(record.photo, record.photoFraming, added.id)
                 summary.exercisesAdded++
+                same(record, added.id)
             }
             is ImportPlan.Outcome.Same -> {
-                adopt(record, outcome.local.id)
-                resolved[item.id] = byTitle(record, outcome.local)
                 // Every app has the catalog: one found unchanged is no news.
-                if (record.catalogKey == null) summary.exercisesUnchanged++
+                if (record.catalogKey == null && selection.exercises) summary.exercisesUnchanged++
+                same(record, outcome.local.id)
             }
-            is ImportPlan.Outcome.Review -> {
-                adopt(record, outcome.local.id)
-                val target = byTitle(record, outcome.local)
+            is ImportPlan.Outcome.Review -> same(record, outcome.local.id).also { target ->
+                if (!selection.exercises) return@also
                 val taken = outcome.differences.filter { it in decisions.fromFile[item.id].orEmpty() }
                 taken.forEach { take(it, record, target) }
-                resolved[item.id] = target
                 if (taken.isEmpty()) summary.exercisesUnchanged++ else summary.exercisesUpdated++
             }
-            is ImportPlan.Outcome.Conflict -> settle(item, outcome.local)
+            is ImportPlan.Outcome.Catalog -> if (item.id in decisions.keepsOwn) settle(record) else {
+                summary.exercisesMatchedToCatalog++
+                same(record, outcome.local.id)
+            }
+            is ImportPlan.Outcome.Question -> {
+                val rewrite = outcome.question.keyRewrite(record.fields, outcome.places, decisions.answers[outcome.question.id])
+                // Without an answer nobody guesses: it stays what it was.
+                if (rewrite == null) settle(record) else {
+                    summary.exercisesMatchedToCatalog++
+                    same(record, outcome.local.id, rewrite)
+                }
+            }
+            is ImportPlan.Outcome.Own, is ImportPlan.Outcome.Another -> settle(record)
+            is ImportPlan.Outcome.Merge -> {
+                val name = decisions.renames[item.id]?.takeIf { plan.refusal(it, item, decisions) == null }
+                settle(if (name == null) record else record.copy(name = name.trim()), isRenamed = name != null)
+            }
         }
     }
 
-    private fun settle(item: ImportPlan.Item, local: Exercise) {
-        val record = item.record
-        when (val resolution = decisions.conflicts[item.id]) {
-            is Resolution.Rename -> if (plan.refusal(resolution.name, item, decisions) == null) {
-                add(item, resolution.name.trim())
-                summary.exercisesRenamed++
-                return
-            }
-            Resolution.Merge -> mergedFields(record.fields, local.fields)?.let { merged ->
-                update(local.id) { it.copy(fields = merged.fields) }
-                adopt(record, local.id)
-                resolved[item.id] = Target(local.id, merged.keyRewrite)
-                summary.exercisesMerged++
-                return
-            }
-            Resolution.Skip, null -> {}
-        }
-        // Also what an answer that cannot be carried out comes to.
-        resolved[item.id] = Target(local.id, aligns = false)
-        if (local.catalogKey != null) {
-            adoptRest(record, local.id)
-            summary.exercisesMatchedToCatalog++
+    /** The exercise here that is the file's. Two devices key the same field differently, so a field is found by title and type. */
+    private fun same(
+        record: ExerciseRecord, id: String,
+        keyRewrite: Map<String, String> = sureKeys(record.fields, FieldFit(record.fields, shelf[id]!!.fields).places),
+    ): Target {
+        adopt(record, id)
+        return Target(id, record.fields, keyRewrite, isOwn = record.catalogKey == null)
+    }
+
+    /** The user's own exercise that the file's is here. */
+    private fun settle(record: ExerciseRecord, isRenamed: Boolean = false): Target {
+        val settled = shelf.settle(known(record))
+        val exercise = settled.exercise
+        if (settled.isNew) {
+            adoptPhoto(record.photo, record.photoFraming, exercise.id)
+            if (isRenamed || exercise.name.exerciseKey != record.name.exerciseKey) summary.exercisesRenamed++ else summary.exercisesAdded++
         } else {
-            summary.exercisesSkipped++
+            adopt(record, exercise.id)
+            summary.exercisesMerged++
         }
+        return Target(exercise.id, record.fields, settled.keyRewrite, isOwn = record.catalogKey == null)
     }
 
     private fun take(difference: ImportPlan.Difference, record: ExerciseRecord, target: Target) = update(target.exerciseId) { exercise ->
         when (difference) {
-            is ImportPlan.Difference.Category -> exercise.copy(category = categoryName(difference.file))
-            is ImportPlan.Difference.Muscles -> exercise.copy(
-                muscles = muscles(record.muscleGroupNames), secondaryMuscles = muscles(record.secondaryMuscleGroupNames),
-            )
+            is ImportPlan.Difference.Category -> exercise.copy(category = ExerciseCategory.resolve(difference.file)?.title ?: "")
+            is ImportPlan.Difference.Muscles -> known(record).let {
+                exercise.copy(muscles = it.muscleGroupNames, secondaryMuscles = it.secondaryMuscleGroupNames)
+            }
             is ImportPlan.Difference.Sides -> exercise.copy(sides = difference.file)
             is ImportPlan.Difference.Assistance -> exercise.copy(offersAssistance = difference.file)
             is ImportPlan.Difference.FieldOrder -> {
@@ -193,43 +205,19 @@ class BackupImporter(
         }
     }
 
-    private fun add(item: ImportPlan.Item, name: String) {
-        val added = insert(item.record, name)
-        adoptPhoto(item.record.photo, item.record.photoFraming, added.id)
-        resolved[item.id] = Target(added.id)
-    }
+    private fun update(id: String, change: (Exercise) -> Exercise) = shelf.put(change(shelf[id]!!))
 
-    private fun insert(record: ExerciseRecord, name: String): Exercise {
-        val exercise = Exercise(
-            name = name,
-            orderIndex = (exercises.values.maxOfOrNull { it.orderIndex } ?: -1) + 1,
-            category = categoryName(record.category),
-            muscles = muscles(record.muscleGroupNames),
-            secondaryMuscles = muscles(record.secondaryMuscleGroupNames),
-            tracksSets = record.tracksSets,
-            sides = ExerciseSides.of(record.sides),
-            offersAssistance = record.offersAssistance,
-            fields = record.fields,
-            // Only if nothing here has the key; the catalog sync settles the rest.
-            catalogKey = record.catalogKey?.takeIf { key -> exercises.values.none { it.catalogKey == key } },
-            restSeconds = record.restSeconds,
-        )
-        exercises[exercise.id] = exercise
-        return exercise
-    }
-
-    private inline fun update(id: String, change: (Exercise) -> Exercise) {
-        exercises[id] = change(exercises.getValue(id))
-    }
-
-    /** Never a question: a rest or a photo here stays, and one lacking here comes from the file. */
+    /**
+     * Never a question: a rest or a photo here stays, and one lacking here
+     * comes from the file. Without My Exercises, one that is here gains the
+     * fields the workouts need, and nothing else.
+     */
     private fun adopt(record: ExerciseRecord, id: String) {
-        adoptRest(record, id)
+        if (!selection.exercises) return
+        update(id) { it.copy(restSeconds = it.restSeconds ?: record.restSeconds) }
         // A catalog exercise has the catalog's picture.
-        if (exercises.getValue(id).catalogKey == null) adoptPhoto(record.photo, record.photoFraming, id)
+        if (shelf[id]!!.catalogKey == null) adoptPhoto(record.photo, record.photoFraming, id)
     }
-
-    private fun adoptRest(record: ExerciseRecord, id: String) = update(id) { it.copy(restSeconds = it.restSeconds ?: record.restSeconds) }
 
     private fun adoptPhoto(name: String?, framing: FramingRecord?, ownerId: String) {
         if (name == null || ownerId in state.photoOwners || ownerId in newPhotos) return
@@ -242,13 +230,9 @@ class BackupImporter(
         summary.photosAdded++
     }
 
-    /** Two devices key the same field differently, so a field is found by title and type. */
-    private fun byTitle(record: ExerciseRecord, local: Exercise): Target {
-        val rewrite = matchingFields(record.fields, local.fields)
-        return Target(local.id, rewrite.mapNotNull { (from, to) -> to?.let { from to it } }.toMap())
-    }
-
-    private fun categoryName(raw: String): String = ExerciseCategory.resolve(raw)?.title ?: ""
+    /** The file's exercise with the muscles the app knows. */
+    private fun known(record: ExerciseRecord) =
+        record.copy(muscleGroupNames = muscles(record.muscleGroupNames), secondaryMuscleGroupNames = muscles(record.secondaryMuscleGroupNames))
 
     private fun muscles(raw: List<String>): List<String> {
         val names = raw.map { it.trim() }.filter { it.isNotEmpty() }
@@ -286,49 +270,36 @@ class BackupImporter(
 
     // Workouts and templates
 
-    private val newInFile = plan.exercises.filter { it.outcome == ImportPlan.Outcome.Add }.map { it.id }.toSet()
-
     /**
      * The exercise an entry hangs on when the file's exercises did not settle
-     * it: one here of that name — unless the plan found that it is another
-     * one —, or else one made from the entry, so none is left without one.
+     * it: one here of that name, or else one made from the entry, so none is
+     * left without one. Nothing says then how the file's fields relate to its:
+     * every entry speaks for itself.
      */
     private fun target(entry: EntryRecord): Target = resolved.getOrPut(entry.identity) {
-        if (entry.identity !in newInFile) {
-            val candidates = exercises.values.toList()
-            ExerciseIdentity.match(entry.identity, entry.exercise, candidates.map { it.identity to it.name })?.let {
-                return@getOrPut Target(candidates[it].id, aligns = false)
-            }
-        }
-        // What the exercise was like is not in the file; the entry is the
-        // only evidence there is.
-        val first = entry.sets.firstOrNull()?.values.orEmpty()
-        fun fieldType(value: LoggedValue) = if (value.type == FieldType.Assistance.raw) FieldType.Weight.raw else value.type
-        val types = first.map(::fieldType)
-        val isWeightTraining = FieldType.Weight.raw in types && FieldType.Reps.raw in types
-        val tracksSets = entry.sets.size > 1 || isWeightTraining
-        val hasSides = entry.sets.any { it.side != SetSide.Both.raw } || isWeightTraining
-        val record = ExerciseRecord(
-            name = entry.exercise,
-            category = if (tracksSets) ExerciseCategory.Strength.title else "",
-            muscleGroupNames = emptyList(), secondaryMuscleGroupNames = emptyList(),
-            tracksSets = tracksSets,
-            sides = (if (hasSides) ExerciseSides.Either else ExerciseSides.Both).raw,
-            offersAssistance = Assistance.of(entry.assistance) != Assistance.Unassisted,
-            fields = first.map {
-                if (it.type == FieldType.Assistance.raw) Field(it.key, FieldType.Weight.displayName, FieldType.Weight.raw) else Field(it.key, it.label, it.type)
-            },
-        )
-        summary.exercisesAdded++
-        Target(insert(record, entry.exercise).id)
+        val here = shelf.exercises
+        val known = ExerciseIdentity.match(entry.identity, entry.exercise, here.map { it.identity to it.name })?.let { here[it] }
+        val exercise = known ?: shelf.settle(madeUp(entry)).exercise.also { summary.exercisesAdded++ }
+        Target(exercise.id, isDescribed = false)
+    }
+
+    /** The entry on its exercise, or on an own one where that has no field for something logged in it. */
+    private fun hung(entry: Entry, record: EntryRecord): Entry {
+        val target = target(record)
+        val exercise = shelf[target.exerciseId]!!
+        val id: ImportQuestion.Id = ImportQuestion.Id.Logged(exercise.catalogKey.orEmpty())
+        // Several sets of what the catalog has logged once: only where nothing
+        // but the entry says what it is.
+        val fitsSets = exercise.tracksSets || target.isDescribed || record.catalogKey != null || record.sets.size < 2
+        val hung = shelf.hang(entry, exercise, target.source, target.keyRewrite, target.isOwn, fitsSets) { questions[id]?.moves(it, decisions.answers[id]) }
+        if (hung.instead?.isNew == true) summary.exercisesAdded++
+        return hung.entry
     }
 
     private fun entries(workoutId: String, records: List<EntryRecord>): List<Entry> {
         // The file's group numbers mean nothing outside this workout.
         val supersetIds = mutableMapOf<Int, String>()
         return records.mapIndexed { index, record ->
-            val target = target(record)
-            val exercise = exercises.getValue(target.exerciseId)
             val assistance = Assistance.of(record.assistance)
             val scale = EffortScale.of(record.effortScale)
             val numbers = mutableMapOf<String, Int>()
@@ -339,35 +310,39 @@ class BackupImporter(
                     supersetPosition = set.supersetPosition.takeIf { record.supersetGroup != null },
                     sideOrder = set.sideOrder, done = set.done, doneAt = set.doneAt.takeIf { set.done },
                     timing = set.timing?.let { timing -> timing.copy(pauses = timing.pauses.filter { it.from <= it.to }) },
-                    values = if (target.aligns) aligned(set.values, exercise.fields, target.keyRewrite, assistance) else set.values,
+                    values = set.values,
                 )
             }
-            Entry(
-                workoutId = workoutId, orderIndex = index, exerciseId = exercise.id, name = exercise.name, catalogKey = exercise.catalogKey,
+            val entry = Entry(
+                workoutId = workoutId, orderIndex = index, exerciseId = "", name = record.exercise,
                 notes = record.notes, instructions = record.instructions, mode = UnilateralMode.of(record.mode),
                 assistance = assistance, effortScale = scale,
                 supersetId = record.supersetGroup?.let { supersetIds.getOrPut(it, ::newId) },
                 machineId = record.machine?.let(::machine)?.id, startSide = record.startSide, sets = sets,
             )
+            hung(entry, record)
         }
     }
 }
 
 /**
- * Lines a set's values up with an exercise's fields: a value for every field,
- * titled, typed and placed like it. A value of no field stays where it was.
+ * An exercise nobody describes, as far as an entry says it. Several sets say
+ * that it has sets, and weight with reps almost certainly does; that some were
+ * logged is the only evidence that it has sides.
  */
-fun aligned(values: List<LoggedValue>, fields: List<Field>, keyRewrite: Map<String, String>, assistance: Assistance): List<LoggedValue> {
-    val placed = values.mapIndexedTo(mutableListOf()) { index, value -> index to value.copy(key = keyRewrite[value.key] ?: value.key) }
-    fields.forEachIndexed { index, field ->
-        val type = assistance.loggedType(field.type)
-        val label = assistance.loggedLabel(field.type, field.label)
-        val at = placed.indexOfFirst { it.second.key == field.key }
-        if (at >= 0) {
-            placed[at] = index to placed[at].second.converted(type).copy(label = label)
-        } else {
-            placed += index to LoggedValue(field.key, label, type)
-        }
-    }
-    return placed.sortedBy { it.first }.map { it.second }
+private fun madeUp(entry: EntryRecord): ExerciseRecord {
+    val fields = entry.sets.firstOrNull()?.values.orEmpty().distinctBy { it.key }.asFields
+    val types = fields.map { it.type }
+    val isWeightTraining = FieldType.Weight.raw in types && FieldType.Reps.raw in types
+    val tracksSets = entry.sets.size > 1 || isWeightTraining
+    val hasSides = entry.sets.any { it.side != SetSide.Both.raw } || isWeightTraining
+    return ExerciseRecord(
+        name = entry.exercise,
+        category = if (tracksSets) ExerciseCategory.Strength.title else "",
+        muscleGroupNames = emptyList(), secondaryMuscleGroupNames = emptyList(),
+        tracksSets = tracksSets,
+        sides = (if (hasSides) ExerciseSides.Either else ExerciseSides.Both).raw,
+        offersAssistance = Assistance.of(entry.assistance) != Assistance.Unassisted,
+        fields = fields,
+    )
 }

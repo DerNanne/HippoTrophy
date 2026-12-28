@@ -31,7 +31,8 @@ class RecordsTest {
     private val export = File(System.getProperty("repository")!!, "export")
     private val file = BackupCoding.read(export.resolve("coverage-backup.json").readText())
     private val imported = BackupImporter(
-        ImportState(emptyList(), emptyList(), emptyList(), emptySet(), emptySet()), ImportPlan.of(file, emptyList(), emptySet(), emptySet(), emptySet()),
+        ImportState(emptyList(), emptyList(), emptyList(), emptySet(), emptySet()), catalog.byKey.keys,
+        ImportPlan.of(file, emptyList(), emptySet(), emptySet(), catalog.byKey.keys),
     ).run()
 
     @Test
