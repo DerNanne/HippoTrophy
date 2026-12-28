@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import io.github.dernanne.hippotrophy.backup.countText
+import io.github.dernanne.hippotrophy.gyms.GymChoices
 import io.github.dernanne.hippotrophy.model.Assistance
 import io.github.dernanne.hippotrophy.model.DurationText
 import io.github.dernanne.hippotrophy.model.EffortScale
@@ -53,6 +54,9 @@ import io.github.dernanne.hippotrophy.training.withMode
 
 class EntryActions(
     val change: ((Entry) -> Entry) -> Unit,
+    val pickMachine: (Machine?) -> Unit,
+    /** At the machine of this name, a new one if there is none. */
+    val nameMachine: (String) -> Unit,
     /** The rest after its sets, for the exercise everywhere; null follows the setting. */
     val setRest: (Int?) -> Unit,
     val move: (Int) -> Unit,
@@ -60,6 +64,9 @@ class EntryActions(
     val showHistory: () -> Unit,
     val delete: () -> Unit,
 )
+
+/** The machine it is done at, and those to pick from, at the workout's gym first. */
+class MachinePick(val picked: Machine?, val choices: GymChoices.Machines, val gymName: String?)
 
 fun restText(seconds: Int): String = if (seconds > 0) DurationText.of(seconds) else "Off"
 
@@ -76,7 +83,7 @@ private class Warning(val title: String, val text: String, val confirm: String, 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ExerciseSheet(
-    entry: Entry, exercise: Exercise?, machines: List<Machine>, partners: List<Entry>, rest: RestSettings, isTemplate: Boolean, actions: EntryActions,
+    entry: Entry, exercise: Exercise?, machines: MachinePick, partners: List<Entry>, rest: RestSettings, isTemplate: Boolean, actions: EntryActions,
     onClose: () -> Unit,
 ) {
     var warning by remember { mutableStateOf<Warning?>(null) }
@@ -133,18 +140,14 @@ fun ExerciseSheet(
                     change()
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (tracksSets && rest.isOn && exercise != null) {
                     Pick(
                         "Rest", listOf<Int?>(null) + RestSettings.choices, exercise.restSeconds,
                         { it?.let(::restText) ?: "Default (${restText(rest.afterSet)})" }, actions.setRest,
                     )
                 }
-                if (machines.isNotEmpty()) {
-                    Pick("Machine", listOf<Machine?>(null) + machines.sortedBy { it.name }, machines.find { it.id == entry.machineId }, { it?.name ?: "None" }) { machine ->
-                        actions.change { it.copy(machineId = machine?.id) }
-                    }
-                }
+                MachineMenu(machines.picked, machines.choices, machines.gymName, actions.pickMachine, actions.nameMachine)
             }
             if (partners.isNotEmpty()) {
                 Pick("Superset", listOf<Entry?>(null) + partners, null, { it?.name ?: "None" }) { partner ->

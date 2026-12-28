@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.dernanne.hippotrophy.Services
 import io.github.dernanne.hippotrophy.exercises.ExerciseDraft
@@ -52,10 +53,11 @@ import io.github.dernanne.hippotrophy.ui.ExerciseEditorModel.End
 fun ExerciseEditorScreen(
     services: Services, source: ExerciseSource, onClose: () -> Unit, onSaved: (Exercise) -> Unit = { onClose() },
     // One each time it is opened, also over another screen.
-    model: ExerciseEditorModel = viewModel(key = rememberSaveable { newId() }) { ExerciseEditorModel(services, source) },
+    model: ExerciseEditorModel = viewModel(key = rememberSaveable { newId() }) { ExerciseEditorModel(services, source, createSavedStateHandle()) },
 ) {
     val content by model.content.collectAsStateWithLifecycle()
     val end by model.end.collectAsStateWithLifecycle()
+    val picking by model.picking.state.collectAsStateWithLifecycle()
     var isPickingMuscles by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(end) {
         when (val end = end) {
@@ -76,7 +78,7 @@ fun ExerciseEditorScreen(
             TopAppBar(
                 title = { Text(if (shown.exercise == null) "New Exercise" else "Edit Exercise") },
                 navigationIcon = { BackButton(::leave) },
-                actions = { TextButton(model::save, enabled = shown.draft.canSave && !shown.isSaving) { Text("Save") } },
+                actions = { TextButton(model::save, enabled = shown.draft.canSave && !shown.isSaving && !picking.isPreparing) { Text("Save") } },
             )
         },
     ) { padding ->
@@ -95,6 +97,8 @@ private fun Form(content: Content, model: ExerciseEditorModel, onPickMuscles: ()
     )
     content.renameNote?.let { Detail(it) }
     if (content.isCatalogName) Detail(ExerciseNaming.CATALOG_NAME_HINT)
+
+    PhotoPart(content.photo, EXERCISE_PHOTO_ASPECT, model.picking, model::setPhoto)
 
     Heading("What do you log?")
     ExerciseLogKind.entries.forEach { kind -> Choice(kind.title, kind == draft.kind, detail = kind.detail) { model.pick(kind) } }

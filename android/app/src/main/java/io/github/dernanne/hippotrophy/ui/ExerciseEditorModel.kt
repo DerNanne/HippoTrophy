@@ -1,6 +1,9 @@
 package io.github.dernanne.hippotrophy.ui
 
+import android.os.Bundle
 import android.util.Log
+import androidx.core.os.bundleOf
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.dernanne.hippotrophy.Services
@@ -10,11 +13,15 @@ import io.github.dernanne.hippotrophy.exercises.ExerciseNaming
 import io.github.dernanne.hippotrophy.exercises.FieldChangeImpact
 import io.github.dernanne.hippotrophy.model.Exercise
 import io.github.dernanne.hippotrophy.model.WorkoutWithEntries
+import io.github.dernanne.hippotrophy.photos.PhotoDraft
+import io.github.dernanne.hippotrophy.photos.PhotoEdit
+import io.github.dernanne.hippotrophy.photos.draft
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
 
 /** What the exercise editor opens. */
 sealed interface ExerciseSource {
@@ -28,10 +35,12 @@ sealed interface ExerciseSource {
 }
 
 /** An exercise of the user's own in the editor. Nothing is stored before Save. */
-class ExerciseEditorModel(private val services: Services, private val source: ExerciseSource) : ViewModel() {
+class ExerciseEditorModel(private val services: Services, private val source: ExerciseSource, private val saved: SavedStateHandle) : ViewModel() {
     data class Content(
         val draft: ExerciseDraft,
         private val opened: ExerciseDraft,
+        val photo: PhotoDraft?,
+        private val openedPhoto: PhotoDraft?,
         /** Null for a new one. */
         val exercise: Exercise?,
         /** The workouts and templates it is in. */
@@ -42,7 +51,10 @@ class ExerciseEditorModel(private val services: Services, private val source: Ex
         val asked: Asked? = null,
         val isSaving: Boolean = false,
     ) {
-        val hasChanges: Boolean get() = draft != opened
+        val hasChanges: Boolean get() = draft != opened || photo != openedPhoto
+
+        /** What Save does to the stored photo. */
+        val photoEdit: PhotoEdit get() = PhotoEdit.between(openedPhoto, photo)
         val impact: FieldChangeImpact? by lazy { exercise?.let { FieldChangeImpact(it, draft, logged) } }
         val renameNote: String? get() = exercise?.let { ExerciseNaming.renameNote(it, draft.name, logged) }
         val isCatalogName: Boolean get() = ExerciseNaming.isCatalogs(draft.name, exercises)
@@ -67,7 +79,11 @@ class ExerciseEditorModel(private val services: Services, private val source: Ex
     private val ended = MutableStateFlow<End?>(null)
     val end: StateFlow<End?> = ended.asStateFlow()
 
+    val picking = PhotoPicking(viewModelScope, ::setPhoto)
+
     init {
+        // The camera may need the memory: what was typed outlives the app being closed behind it.
+        saved.setSavedStateProvider(DRAFT) { bundleOf(DRAFT to shown.value?.draft?.let { Json.encodeToString(it) }) }
         viewModelScope.launch {
             val library = services.library
             val exercises = library.dao.exercises()
@@ -81,21 +97,27 @@ class ExerciseEditorModel(private val services: Services, private val source: Ex
                     val logged = services.training.reaching { library.logged(exercise.id) }
                     val trained = library.history(excluding = null).of(exercise.identity).distinctBy { it.workout.id }.size
                     val draft = ExerciseDraft.of(exercise)
-                    shown.value = Content(draft, draft, exercise, logged, exercises, trained)
+                    val photo = library.dao.photo(exercise.id)?.draft()
+                    shown.value = Content(leftBehind() ?: draft, draft, photo, photo, exercise, logged, exercises, trained)
                 }
             }
         }
     }
 
     private fun open(draft: ExerciseDraft, exercises: List<Exercise>) {
-        shown.value = Content(draft, draft, null, emptyList(), exercises, 0)
+        shown.value = Content(leftBehind() ?: draft, draft, null, null, null, emptyList(), exercises, 0)
     }
+
+    /** The draft of the editor that was open when Android closed the app. */
+    private fun leftBehind(): ExerciseDraft? = saved.get<Bundle>(DRAFT)?.getString(DRAFT)?.let { Json.decodeFromString(it) }
 
     private fun set(change: (Content) -> Content) {
         shown.value = shown.value?.let(change)
     }
 
     fun update(change: (ExerciseDraft) -> ExerciseDraft) = set { if (it.isSaving) it else it.copy(draft = change(it.draft)) }
+
+    fun setPhoto(photo: PhotoDraft?) = set { if (it.isSaving) it else it.copy(photo = photo) }
 
     fun ask(asked: Asked?) = set { it.copy(asked = asked) }
 
@@ -123,8 +145,8 @@ class ExerciseEditorModel(private val services: Services, private val source: Ex
     }
 
     fun store() = work("The exercise could not be saved, and nothing was changed.") { content ->
-        val saved = if (content.exercise == null) services.library.saveExercise(content.draft, null)
-        else services.training.reaching { services.library.saveExercise(content.draft, content.exercise.id) }
+        val saved = if (content.exercise == null) services.library.saveExercise(content.draft, null, content.photoEdit)
+        else services.training.reaching { services.library.saveExercise(content.draft, content.exercise.id, content.photoEdit) }
         if (saved == null) ask(Asked.Message(taken(content.draft))) else ended.value = End.Saved(saved)
     }
 
@@ -147,5 +169,9 @@ class ExerciseEditorModel(private val services: Services, private val source: Ex
             }
             set { it.copy(isSaving = false) }
         }
+    }
+
+    private companion object {
+        const val DRAFT = "draft"
     }
 }
