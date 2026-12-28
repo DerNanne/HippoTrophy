@@ -30,6 +30,9 @@ object DurationText {
 fun canonicalText(number: Double): String =
     if (number == Math.rint(number) && Math.abs(number) < 1e15) number.toLong().toString() else number.toString()
 
+/** The nearest whole number, a half away from zero, as in the iOS app. */
+private fun whole(number: Double): Double = Math.copySign(Math.floor(Math.abs(number) + 0.5), number)
+
 /** The value as another kind of one; empty where it cannot be read as that. */
 fun LoggedValue.converted(to: String): LoggedValue {
     if (to == type || isEmpty) return copy(type = to)
@@ -42,9 +45,9 @@ fun LoggedValue.converted(to: String): LoggedValue {
             type = to, number = null,
             text = this.number?.let { if (type == FieldType.Time.raw) DurationText.of(it.toInt()) else canonicalText(it) },
         )
-        FieldType.Reps.raw, FieldType.HeartRate.raw -> copy(type = to, text = null, number = number?.let(Math::rint))
+        FieldType.Reps.raw, FieldType.HeartRate.raw -> copy(type = to, text = null, number = number?.let(::whole))
         FieldType.Time.raw -> copy(
-            type = to, text = null, number = number?.let { Math.rint(it).coerceIn(0.0, DurationText.MAX_SECONDS.toDouble()) },
+            type = to, text = null, number = number?.let { whole(it).coerceIn(0.0, DurationText.MAX_SECONDS.toDouble()) },
         )
         else -> copy(type = to, text = null, number = number)
     }
