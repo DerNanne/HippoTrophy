@@ -43,7 +43,7 @@ struct ImportQuestionTests {
         func isOpen() -> Bool { !plan.openQuestions(with: ImportSelection(), given: decisions).isEmpty }
         #expect(isOpen())
         // The catalog's, but not which field: there are two.
-        #expect(question.catalogText == "you pick the field for Resistance")
+        #expect(question.catalogText == "You pick the field for Resistance")
         decisions.answers[question.id] = question.catalogsAnswer
         #expect(question.catalogsAnswer == .catalog([:]))
         #expect(isOpen())

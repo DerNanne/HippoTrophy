@@ -186,7 +186,7 @@ extension ImportQuestion {
             picked[field.id].flatMap { key in field.candidates.first { $0.key == key } }.map { "\(field.label) becomes \($0.label)" }
         }
         let open = fields.filter { picked[$0.id] == nil }.map(\.label)
-        return ListFormat.text(sure + (open.isEmpty ? [] : ["you pick the \(open.count == 1 ? "field" : "fields") for \(ListFormat.text(open))"]))
+        return ListFormat.text(sure + (open.isEmpty ? [] : ["\(sure.isEmpty ? "You" : "you") pick the \(open.count == 1 ? "field" : "fields") for \(ListFormat.text(open))"]))
     }
 
     /// "Avg. Pulse stays as it is"

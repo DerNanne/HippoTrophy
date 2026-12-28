@@ -115,7 +115,7 @@ struct ImportBackupView: View {
                 text += "⚠️ That includes the workout you are training right now.\n\n"
             }
         } else {
-            text = "Workouts and templates already on this device are skipped. Exercises you already have stay as they are.\n\n"
+            text = "Workouts and templates already on this device are skipped. Exercises you already have stay as they are, but may gain fields.\n\n"
         }
         if needsReview {
             let count = Set(plan.openItems(with: selection).map(\.record.name.exerciseKey) + plan.questions(with: selection).map(\.name.exerciseKey)).count

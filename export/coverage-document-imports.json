@@ -11747,7 +11747,7 @@
       },
       {
         "about" : "logged",
-        "catalogText" : "you pick the field for Resistance",
+        "catalogText" : "You pick the field for Resistance",
         "fields" : [
           {
             "candidates" : [
@@ -13320,7 +13320,7 @@
       {
         "about" : "logged",
         "answer" : "catalog",
-        "catalogText" : "you pick the field for Resistance",
+        "catalogText" : "You pick the field for Resistance",
         "fields" : [
           {
             "candidates" : [
@@ -14952,7 +14952,7 @@
       {
         "about" : "logged",
         "answer" : "own",
-        "catalogText" : "you pick the field for Resistance",
+        "catalogText" : "You pick the field for Resistance",
         "fields" : [
           {
             "candidates" : [
@@ -16532,7 +16532,7 @@
       },
       {
         "about" : "logged",
-        "catalogText" : "you pick the field for Resistance",
+        "catalogText" : "You pick the field for Resistance",
         "fields" : [
           {
             "candidates" : [

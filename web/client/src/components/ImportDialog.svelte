@@ -84,7 +84,7 @@
     {#if open && page.signInAgain}<div class="again">{@render signInAgain()}</div>{/if}
     <p class="muted small">
       A backup file from HippoTrophy, a ZIP or a JSON. What is new in it is added here and on your other devices; what is here
-      already stays as it is.
+      already stays as it is, but an exercise of yours may gain fields.
     </p>
     <label class="pick">
       <input type="file" accept=".zip,.json,application/zip,application/json" onchange={read} disabled={saving.busy} aria-label="Backup file"

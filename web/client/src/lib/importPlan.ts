@@ -375,7 +375,7 @@ export function catalogText(question: Question): string {
     return to ? [`${label} becomes ${to.label}`] : []
   })
   const left = question.fields.filter(({ id }) => picked[id] === undefined).map(({ label }) => label)
-  return list([...sure, ...(left.length > 0 ? [`you pick the ${left.length === 1 ? 'field' : 'fields'} for ${list(left)}`] : [])])
+  return list([...sure, ...(left.length > 0 ? [`${sure.length === 0 ? 'You' : 'you'} pick the ${left.length === 1 ? 'field' : 'fields'} for ${list(left)}`] : [])])
 }
 
 /** "Avg. Pulse stays as it is" */
