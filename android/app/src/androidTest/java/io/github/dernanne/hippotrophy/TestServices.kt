@@ -22,7 +22,7 @@ fun emptyDatabase(): LibraryDatabase = Room.inMemoryDatabaseBuilder(testContext,
 fun syncing(database: LibraryDatabase, scope: CoroutineScope, dueValues: DueValues = NothingDue, isTraining: () -> Boolean = { false }): Syncing {
     val place = File(testContext.cacheDir, "test-sync").apply { deleteRecursively(); mkdirs() }
     val preferences = testContext.getSharedPreferences("test-server", Context.MODE_PRIVATE).apply { edit(commit = true) { clear() } }
-    return Syncing.of(testContext, scope, DocumentStore(database), preferences, isTraining, dueValues, secrets = place, folder = File(place, "sync")).also {
+    return Syncing.of(testContext, scope, DocumentStore(database), preferences, isTraining, dueValues, secrets = place, folder = File(place, "sync"), key = "test-server-token").also {
         runBlocking { withContext(Dispatchers.Main) { it.center.open() } }
     }
 }

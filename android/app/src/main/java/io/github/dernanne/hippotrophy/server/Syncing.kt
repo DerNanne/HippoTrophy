@@ -17,12 +17,14 @@ class Syncing(val edits: OpenEdits, val center: ServerCenter, val pull: PullToSy
             /** Of this phone alone. */
             secrets: File = context.noBackupFilesDir,
             folder: File = File(context.filesDir, "sync"),
+            /** The name of the token's key: there is one of a name for the whole app. */
+            key: String = "server-token",
         ): Syncing {
             val lock = Mutex()
             val edits = OpenEdits(lock)
             val network = LocalNetworkAccess(context)
             val center = ServerCenter(
-                store, preferences, SealedFile(File(secrets, "server-token"), "server-token"), LocalFile(File(secrets, "device-id")), folder, scope, lock, edits,
+                store, preferences, SealedFile(File(secrets, "server-token"), key), LocalFile(File(secrets, "device-id")), folder, scope, lock, edits,
                 isTraining, dueValues, network::mayKeepFrom,
             )
             return Syncing(edits, center, PullToSync(center, scope, isTraining), network)
