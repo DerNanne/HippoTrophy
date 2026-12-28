@@ -1,0 +1,117 @@
+package io.github.dernanne.hippotrophy.ui
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
+import io.github.dernanne.hippotrophy.R
+import io.github.dernanne.hippotrophy.Services
+import io.github.dernanne.hippotrophy.model.Entry
+import java.time.LocalDate
+import kotlinx.serialization.Serializable
+
+@Serializable private data object WorkoutsRoute
+@Serializable private data class WorkoutRoute(val id: String)
+@Serializable private data object ExercisesRoute
+@Serializable private data object ImportRoute
+@Serializable private data object SettingsRoute
+@Serializable private data class EditorRoute(val id: String)
+/** A template to be made, as a copy of [from] for [day] when they are given. */
+@Serializable private data class NewTemplateRoute(val from: String? = null, val day: String? = null)
+@Serializable private data class HistoryRoute(val name: String, val catalogKey: String?, val excluding: String? = null)
+@Serializable private data object DeletedRoute
+@Serializable private data object ExportRoute
+
+private enum class Tab(val route: Any, val title: String, val icon: Int) {
+    Workouts(WorkoutsRoute, "Workouts", R.drawable.ic_home),
+    Exercises(ExercisesRoute, "Exercises", R.drawable.ic_dumbbell),
+}
+
+@Composable
+fun HippoTrophyRoot(services: Services) {
+    val library = services.library
+    val running by services.training.running.collectAsStateWithLifecycle()
+    val navigation = rememberNavController()
+    val current by navigation.currentBackStackEntryAsState()
+    fun showHistory(entry: Entry, excluding: String) = navigation.navigate(HistoryRoute(entry.name, entry.catalogKey, excluding))
+    // Closed only while it is on top: the end of a workout may say so twice.
+    fun close(entry: NavBackStackEntry) { if (navigation.currentBackStackEntry == entry) navigation.popBackStack() }
+    val selected = Tab.entries.find { tab -> current?.destination?.route == tab.route::class.qualifiedName }
+    Scaffold(
+        bottomBar = {
+            // Only on the tabs themselves; what they open has the whole screen.
+            if (selected != null) Column {
+                running?.let { RunningBanner(it) { navigation.navigate(EditorRoute(it.workout.workout.id)) } }
+                NavigationBar {
+                    Tab.entries.forEach { tab ->
+                        NavigationBarItem(
+                            selected = tab == selected,
+                            onClick = {
+                                navigation.navigate(tab.route) {
+                                    popUpTo(navigation.graph.findStartDestination().id) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            },
+                            icon = { Icon(painterResource(tab.icon), contentDescription = null) },
+                            label = { Text(tab.title) },
+                        )
+                    }
+                }
+            }
+        },
+        contentWindowInsets = WindowInsets(0),
+    ) { padding ->
+        NavHost(navigation, startDestination = WorkoutsRoute, Modifier.padding(padding).consumeWindowInsets(padding)) {
+            composable<WorkoutsRoute> {
+                WorkoutsScreen(
+                    services, onOpen = { navigation.navigate(WorkoutRoute(it)) }, onTrain = { navigation.navigate(EditorRoute(it)) },
+                    onEditTemplate = { navigation.navigate(EditorRoute(it)) }, onNewTemplate = { navigation.navigate(NewTemplateRoute()) },
+                    onPlan = { from, day -> navigation.navigate(NewTemplateRoute(from, day.toString())) }, onShowDeleted = { navigation.navigate(DeletedRoute) },
+                    onImport = { navigation.navigate(ImportRoute) }, onExport = { navigation.navigate(ExportRoute) }, onSettings = { navigation.navigate(SettingsRoute) },
+                )
+            }
+            composable<WorkoutRoute> {
+                val id = it.toRoute<WorkoutRoute>().id
+                WorkoutScreen(
+                    services, id, onBack = navigation::popBackStack, onEdit = { navigation.navigate(EditorRoute(id)) }, onShowHistory = { entry -> showHistory(entry, id) },
+                    // Back from training leads to the list, where the workout is.
+                    onTrain = { new -> navigation.navigate(EditorRoute(new)) { popUpTo<WorkoutsRoute>() } },
+                )
+            }
+            composable<EditorRoute> { entry ->
+                EditorScreen(services, EditorSource.Stored(entry.toRoute<EditorRoute>().id), onClose = { close(entry) }, ::showHistory)
+            }
+            composable<NewTemplateRoute> { entry ->
+                val route = entry.toRoute<NewTemplateRoute>()
+                EditorScreen(services, EditorSource.NewTemplate(route.from, route.day?.let(LocalDate::parse)), onClose = { close(entry) }, ::showHistory)
+            }
+            composable<HistoryRoute> {
+                val route = it.toRoute<HistoryRoute>()
+                ExerciseHistoryScreen(library, route.name, route.catalogKey, route.excluding, onBack = navigation::popBackStack)
+            }
+            composable<DeletedRoute> { RecentlyDeletedScreen(library, onBack = navigation::popBackStack) }
+            composable<SettingsRoute> { SettingsScreen(services.settings, onBack = navigation::popBackStack) }
+            composable<ExercisesRoute> { ExercisesScreen(library) { navigation.navigate(HistoryRoute(it.name, it.catalogKey)) } }
+            composable<ExportRoute> { ExportScreen(library, onClose = navigation::popBackStack) }
+            composable<ImportRoute> { ImportScreen(library, onClose = navigation::popBackStack) }
+        }
+    }
+}
