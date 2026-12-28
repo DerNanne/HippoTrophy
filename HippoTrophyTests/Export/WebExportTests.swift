@@ -355,7 +355,7 @@ enum WebExport {
             file: file, existing: existing.map { ImportPlanner.Existing(id: $0.id, record: BackupExporter.record($0)) },
             knownWorkoutIDs: Set(sessions.filter { !$0.isTemplate }.map(\.id)), knownTemplateIDs: Set(sessions.filter(\.isTemplate).map(\.id))
         )
-        _ = BackupImporter(context: context).apply(plan, decisions: ImportDecisions(), selection: ImportSelection(), photos: photos)
+        _ = try BackupImporter(context: context).apply(plan, decisions: ImportDecisions(), selection: ImportSelection(), photos: photos)
         try context.save()
     }
 

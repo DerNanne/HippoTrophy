@@ -30,24 +30,19 @@ nonisolated struct FieldMapping: Equatable {
         }
     }
 
+    /// Every field that has its place for sure goes there, and the rest
+    /// becomes new fields.
+    init(_ fields: [FieldRecord], _ fit: FieldFit) {
+        destinations = Dictionary(zip(fields, fit.places).map { field, place in
+            if case .sure(let key) = place { (field.key, .field(targetKey: key)) } else { (field.key, .newField) }
+        }, uniquingKeysWith: { first, _ in first })
+    }
+
     /// A mapping that pairs every source field with a target field of the
     /// same title and type, and carries the rest over — the answer a user
     /// would give in most cases, offered as the starting point.
     static func suggested(from source: ExerciseRecord, into target: ExerciseRecord) -> FieldMapping {
-        var destinations: [String: Destination] = [:]
-        var taken = Set<String>()
-        for field in source.fields {
-            let match = target.fields.first {
-                !taken.contains($0.key) && $0.label.exerciseKey == field.label.exerciseKey && $0.type == field.type
-            }
-            if let match {
-                taken.insert(match.key)
-                destinations[field.key] = .field(targetKey: match.key)
-            } else {
-                destinations[field.key] = .newField
-            }
-        }
-        return FieldMapping(destinations: destinations)
+        FieldMapping(source.fields, FieldFit(source.fields, into: target.fields))
     }
 }
 
@@ -123,19 +118,16 @@ nonisolated enum DefinitionMerge {
             case .newField:
                 // A key the target already uses for something else cannot be
                 // kept, so the field moves to the next free one.
-                var key = field.key
-                var number = takenKeys.count + 1
-                while takenKeys.contains(key) {
-                    key = "f\(number)"
-                    number += 1
-                }
+                let key = takenKeys.contains(field.key)
+                    ? FieldRecord.freeKey(from: takenKeys.count + 1, taken: takenKeys) : field.key
                 takenKeys.insert(key)
                 merged.fields.append(FieldRecord(key: key, label: field.label, type: field.type))
                 rewrite[field.key] = key
             }
         }
 
-        guard merged.fields.count <= ExerciseDefinition.maxFields else {
+        // One that has more already may stay so: an import leaves nothing out.
+        guard merged.fields.count <= max(ExerciseDefinition.maxFields, target.fields.count) else {
             return .failure(.tooManyFields(merged.fields.count))
         }
         return .success(Result(merged: merged, keyRewrite: rewrite))

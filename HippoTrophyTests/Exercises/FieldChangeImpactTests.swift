@@ -13,8 +13,8 @@ struct FieldChangeImpactTests {
         FieldDraft(key: key, label: label, type: now ?? type, storedID: UUID(), originalType: type, isRemoved: removed)
     }
 
-    private func value(_ key: String, _ type: FieldType, text: String? = nil, number: Double? = nil, in workout: UUID) -> FieldChangeImpact.LoggedValue {
-        .init(fieldKey: key, label: key.capitalized, type: type, textValue: text, numberValue: number, workoutID: workout)
+    private func value(_ key: String?, _ type: FieldType, label: String? = nil, text: String? = nil, number: Double? = nil, in workout: UUID) -> FieldChangeImpact.LoggedValue {
+        .init(fieldKey: key, label: label ?? key?.capitalized ?? "", type: type, textValue: text, numberValue: number, workoutID: workout)
     }
 
     @Test func anUnchangedFieldCostsNothing() {
@@ -101,22 +101,31 @@ struct FieldChangeImpactTests {
         #expect(line.isDestructive)
     }
 
-    @Test func valuesUnderAKeyNoFieldCoversAreDeletedOnce() {
-        let kept = stored("reps", "Reps", .reps)
+    /// Saving leaves a value under no field as it is, so there is nothing to
+    /// say of it.
+    @Test func aValueUnderNoFieldCostsNothing() {
         let impact = FieldChangeImpact(
-            fields: [kept],
-            loggedValues: [
-                value("reps", .reps, number: 8, in: workoutA),
-                value("f9", .number, number: 1, in: workoutA),
-                value("f9", .number, number: 2, in: workoutB),
-            ],
+            fields: [stored("reps", "Reps", .reps)],
+            loggedValues: [value("reps", .reps, number: 8, in: workoutA), value(nil, .number, number: 1, in: workoutA)],
+            loggedWorkoutCount: 1
+        )
+        #expect(impact.isEmpty)
+    }
+
+    /// Unless a new field is the one it was meant for.
+    @Test func aNewFieldTakesInWhatWasLoggedUnderItsTitle() {
+        var route = FieldDraft(key: "f_1a2b3c4d")
+        route.label = "Route"
+        route.type = .text
+        let impact = FieldChangeImpact(
+            fields: [route],
+            loggedValues: [value(nil, .text, label: "route", text: "Old Mill", in: workoutA), value(nil, .number, label: "Route", number: 1, in: workoutB)],
             loggedWorkoutCount: 2
         )
-        #expect(impact.lines.count == 1)
-        #expect(impact.lines.first?.fieldID == nil)
-        #expect(impact.lines.first?.label == "F9")
-        #expect(impact.lines.first?.text == "Logged in your history but not a field of this exercise any more. Saving deletes 2 logged values in 2 workouts.")
-        #expect(impact.losesData)
+        #expect(impact.lines.map(\.text) == [
+            "New. Takes in 1 value logged under this title. Added empty to 1 logged workout — nothing was measured there."
+        ])
+        #expect(!impact.losesData)
     }
 
     @Test func aFieldMarkedForRemovalIsNotCountedAgainAsALeftover() {

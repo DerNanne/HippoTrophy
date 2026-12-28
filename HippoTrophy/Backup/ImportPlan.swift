@@ -49,22 +49,9 @@ enum ImportPlanner {
                 items.append(ExerciseItem(record: record, outcome: .add))
                 continue
             }
-            guard local.record.shape == record.shape else {
-                items.append(ExerciseItem(record: record, outcome: .conflict(local)))
-                continue
-            }
-            let differences = differences(between: local.record, and: record)
-            // A catalog exercise is the catalog's: the file cannot change its
-            // details. Different details make the file's exercise one of its
-            // own, if the user wants it — the same question as another
-            // exercise under a taken name.
-            if local.record.catalogKey != nil, !differences.isEmpty {
-                items.append(ExerciseItem(record: record, outcome: .conflict(local)))
-                continue
-            }
             items.append(ExerciseItem(
                 record: record,
-                outcome: differences.isEmpty ? .same(local) : .review(local, differences)
+                outcome: local.record.catalogKey == nil ? outcome(of: record, own: local) : outcome(of: record, catalog: local, loggedIn: file)
             ))
         }
 
@@ -77,8 +64,36 @@ enum ImportPlanner {
         return ImportPlan(
             exercises: items, workouts: workouts, templates: templates,
             gyms: file.gyms ?? [], machines: file.machines ?? [],
-            ownNames: existing.filter { $0.record.catalogKey == nil }.map(\.record.name)
+            existing: existing
         )
+    }
+
+    /// An exercise that is the catalog's only where every field has its place
+    /// there: the catalog's keeps its own.
+    private static func outcome(of record: ExerciseRecord, catalog local: Existing, loggedIn file: BackupFile) -> Outcome {
+        var theirs = record
+        // Under one key it is one exercise, and how that is trained is the
+        // catalog's: a file from an older one says it otherwise.
+        if record.catalogKey == local.record.catalogKey { theirs.sides = local.record.sides }
+        switch CatalogMigration.fit(of: theirs, into: local.record) {
+        case .fits:
+            // The file cannot change the catalog's details. With others it
+            // may still be meant as the user's own.
+            let differences = differences(between: local.record, and: record)
+            return differences.isEmpty ? .same(local) : .catalog(local, differences)
+        case .maybe(let fit):
+            let entries = file.entries.filter { $0.identity == record.identity }
+            return .question(local, fit, ImportQuestion(of: record, fit, catalog: local.record, loggedIn: entries))
+        case .not(let misfit):
+            return .own(local, misfit)
+        }
+    }
+
+    private static func outcome(of record: ExerciseRecord, own local: Existing) -> Outcome {
+        if let misfit = OwnExercises.misfit(record, into: local.record) { return .another(local, misfit) }
+        guard local.record.shape == record.shape else { return .merge(local) }
+        let differences = differences(between: local.record, and: record)
+        return differences.isEmpty ? .same(local) : .review(local, differences)
     }
 
     /// The ways two exercises of the same shape can still disagree. Each is a
@@ -105,12 +120,21 @@ enum ImportPlanner {
         if local.catalogKey == nil, local.offersAssistance != file.offersAssistance {
             result.append(.assistance(local: local.offersAssistance, file: file.offersAssistance))
         }
+        // A catalog exercise's fields stand as the catalog has them.
+        guard local.catalogKey == nil else { return result }
         let localOrder = local.fields.map(\.label.exerciseKey)
         let fileOrder = file.fields.map(\.label.exerciseKey)
         if localOrder != fileOrder {
             result.append(.fieldOrder(local: local.fields.map(\.label), file: file.fields.map(\.label)))
         }
         return result
+    }
+}
+
+extension BackupFile {
+    /// Everything it logs, workouts first.
+    var entries: [EntryRecord] {
+        (workouts ?? []).flatMap(\.exercises) + (templates ?? []).flatMap(\.exercises)
     }
 }
 
@@ -122,16 +146,92 @@ struct ImportPlan {
     /// here is that one, and gains the file's machines.
     var gyms: [GymRecord] = []
     var machines: [MachineRecord] = []
-    /// What the user's own exercises on the device are called.
-    var ownNames: [String]
+    /// The exercises on the device.
+    var existing: [ImportPlanner.Existing]
 
-    /// The exercises the review step asks about, in the file's order.
-    var openItems: [ImportPlanner.ExerciseItem] {
-        exercises.filter(\.outcome.needsDecision)
+    /// What the workouts and templates that come in have logged.
+    func entries(with selection: ImportSelection) -> [EntryRecord] {
+        (selection.workouts ? workouts.filter { !$0.isKnown || selection.replaceWorkouts }.flatMap(\.record.exercises) : [])
+            + (selection.templates ? templates.filter { !$0.isKnown }.flatMap(\.record.exercises) : [])
     }
 
-    /// Whether the review step has anything to ask.
-    var needsReview: Bool { !openItems.isEmpty }
+    /// The exercises that come in: all of them, or without My Exercises those
+    /// that what was logged needs, so that no value is left without a field.
+    func items(with selection: ImportSelection) -> [ImportPlanner.ExerciseItem] {
+        guard !selection.exercises else { return exercises }
+        var needed = Set<ExerciseIdentity>()
+        let entries = Dictionary(entries(with: selection).map { ($0.identity, $0.exercise) }, uniquingKeysWith: { first, _ in first })
+        for (identity, name) in entries {
+            if exercises.contains(where: { $0.id == identity }) {
+                needed.insert(identity)
+            } else if !existing.contains(where: { $0.record.identity == identity }) {
+                needed.formUnion(exercises.filter { $0.record.name.exerciseKey == name.exerciseKey }.map(\.id))
+            }
+        }
+        return exercises.filter { needed.contains($0.id) }
+    }
+
+    /// The exercises the review step has something to say of, in the file's
+    /// order. Without My Exercises nothing about the ones here changes but
+    /// the fields they gain.
+    func openItems(with selection: ImportSelection = ImportSelection()) -> [ImportPlanner.ExerciseItem] {
+        items(with: selection).filter { item in
+            if case .review = item.outcome { return selection.exercises }
+            return item.outcome.isShown
+        }
+    }
+
+    /// What the user has to answer before anything is brought in.
+    func questions(with selection: ImportSelection = ImportSelection(), given decisions: ImportDecisions = ImportDecisions()) -> [ImportQuestion] {
+        items(with: selection).compactMap { item in
+            if case .question(_, _, let question) = item.outcome { question } else { nil }
+        } + loggedQuestions(with: selection, given: decisions)
+    }
+
+    /// Those still without an answer.
+    func openQuestions(with selection: ImportSelection, given decisions: ImportDecisions) -> [ImportQuestion] {
+        questions(with: selection, given: decisions).filter { !$0.isSettled(by: decisions.answers[$0.id]) }
+    }
+
+    /// Whether the review step has anything to show.
+    func needsReview(with selection: ImportSelection = ImportSelection()) -> Bool {
+        !openItems(with: selection).isEmpty || !questions(with: selection).isEmpty
+    }
+
+    /// What was logged under a catalog exercise with a value it may have a
+    /// field for.
+    private func loggedQuestions(with selection: ImportSelection, given decisions: ImportDecisions) -> [ImportQuestion] {
+        var order: [String] = []
+        var found: [String: (catalog: ExerciseRecord, entries: [(entry: EntryRecord, fit: EntryFit)])] = [:]
+        for entry in entries(with: selection) {
+            guard let target = catalogTarget(of: entry, given: decisions), let key = target.exercise.catalogKey else { continue }
+            let fit = EntryFit(entry, from: target.source, keyRewrite: target.keyRewrite, into: target.exercise.fields)
+            guard fit.moves == nil, !fit.places.contains(.nowhere) else { continue }
+            if found[key] == nil { order.append(key) }
+            found[key, default: (target.exercise, [])].entries.append((entry, fit))
+        }
+        return order.compactMap { key in found[key].flatMap { ImportQuestion(loggedUnder: key, catalog: $0.catalog, $0.entries) } }
+    }
+
+    /// The catalog exercise an entry of the file hangs on as long as its
+    /// values fit; nil where it is one of the user's own.
+    private func catalogTarget(
+        of entry: EntryRecord, given decisions: ImportDecisions
+    ) -> (exercise: ExerciseRecord, source: [FieldRecord], keyRewrite: [String: String])? {
+        if let item = exercises.first(where: { $0.id == entry.identity }) {
+            switch item.outcome {
+            case .catalog where decisions.keepsOwn.contains(item.id): return nil
+            case .same(let local), .catalog(let local, _):
+                guard local.record.catalogKey != nil else { return nil }
+                return (local.record, item.record.fields, FieldMapping.suggested(from: item.record, into: local.record).keyRewrite)
+            default: return nil
+            }
+        }
+        guard let index = ExerciseNaming.match(
+            identity: entry.identity, name: entry.exercise, among: existing.map { (identity: $0.record.identity, name: $0.record.name) }
+        ), existing[index].record.catalogKey != nil else { return nil }
+        return (existing[index].record, [], [:])
+    }
 }
 
 // MARK: - Another name
@@ -147,31 +247,42 @@ extension ImportPlan {
 
     /// The name the field starts with: the first that is free.
     func suggestedName(for item: ImportPlanner.ExerciseItem, given decisions: ImportDecisions) -> String {
-        let name = item.record.name
-        if case .conflict(let local) = item.outcome, local.record.catalogKey != nil,
-           isFree("\(name) (Mine)", for: item, given: decisions) {
-            return "\(name) (Mine)"
-        }
+        let name = item.record.name.trimmingCharacters(in: .whitespacesAndNewlines)
         var number = 2
         while !isFree("\(name) (\(number))", for: item, given: decisions) { number += 1 }
         return "\(name) (\(number))"
+    }
+
+    /// What an exercise that cannot go into the user's own of its name is
+    /// called: the next that is free, or can take it in.
+    func nextName(for item: ImportPlanner.ExerciseItem) -> String {
+        let own = existing.map(\.record).filter { $0.catalogKey == nil }
+        switch OwnExercises.place(for: item.record, among: own) {
+        case .new(let name): return name
+        case .into(let index, _): return own[index].name
+        }
     }
 
     private func isFree(_ name: String, for item: ImportPlanner.ExerciseItem, given decisions: ImportDecisions) -> Bool {
         let arriving = exercises.compactMap { other -> String? in
             guard other.id != item.id else { return nil }
             switch other.outcome {
-            case .add:
+            case .add, .own, .question:
                 // The user's own here even with a key: one the catalog lacks.
                 return other.record.name
-            case .conflict:
-                guard case .rename(let name) = decisions.resolution(for: other.id) else { return nil }
+            case .catalog:
+                return decisions.keepsOwn.contains(other.id) ? other.record.name : nil
+            case .another:
+                return nextName(for: other)
+            case .merge:
+                guard case .rename(let name) = decisions.merges[other.id] else { return nil }
                 return name
             case .same, .review:
                 return nil
             }
         }
-        return ExerciseNaming.isFree(name, amongOwn: (ownNames + arriving).map { ($0, nil) })
+        let own = existing.filter { $0.record.catalogKey == nil }.map(\.record.name)
+        return ExerciseNaming.isFree(name, amongOwn: (own + arriving).map { ($0, nil) })
     }
 }
 
@@ -185,23 +296,30 @@ extension ImportPlanner {
     enum Outcome {
         /// Nothing on the device is this exercise.
         case add
-        /// The same exercise, attribute for attribute. Nothing to do.
+        /// The same exercise. Nothing to do.
         case same(Existing)
         /// The same exercise, disagreeing on things that are not its identity.
         case review(Existing, [Difference])
-        /// Another exercise under the same name — different fields or a
-        /// different kind. The user says whether to merge, rename or skip.
-        case conflict(Existing)
+        /// The catalog's, with every field in its place, but filed otherwise:
+        /// the catalog's unless the user wants it as their own.
+        case catalog(Existing, [Difference])
+        /// The catalog's, or the user's own: only the user can say.
+        case question(Existing, FieldFit, ImportQuestion)
+        /// Not the catalog's of its name: the user's own beside it.
+        case own(Existing, Misfit)
+        /// The user's own of its name, with fields that one lacks: they are
+        /// merged unless the user wants two.
+        case merge(Existing)
+        /// Neither can it be merged into the user's own of its name: another,
+        /// under the next name.
+        case another(Existing, Misfit)
 
-        var needsDecision: Bool {
+        /// Whether there is something to say of it before it comes in.
+        var isShown: Bool {
             switch self {
-            case .add, .same: return false
-            case .review, .conflict: return true
+            case .add, .same, .question: return false
+            case .review, .catalog, .own, .merge, .another: return true
             }
-        }
-
-        var isNew: Bool {
-            if case .add = self { true } else { false }
         }
     }
 
@@ -236,30 +354,27 @@ extension ImportPlanner {
 struct ImportDecisions {
     /// For every `.review` item: which side wins, per difference.
     var attributes: [ExerciseIdentity: [ImportPlanner.Difference: Side]] = [:]
-    /// For every `.conflict` item.
-    var conflicts: [ExerciseIdentity: ConflictResolution] = [:]
+    /// The answers to `ImportPlan.questions`.
+    var answers: [ImportQuestion.ID: ImportQuestion.Answer] = [:]
+    /// The `.catalog` items that are to be the user's own all the same.
+    var keepsOwn: Set<ExerciseIdentity> = []
+    /// For every `.merge` item; without one it is merged as suggested.
+    var merges: [ExerciseIdentity: MergeResolution] = [:]
 
     enum Side: Hashable {
         case mine
         case file
     }
 
-    enum ConflictResolution: Equatable {
+    enum MergeResolution: Equatable {
+        /// Fold the file's exercise into the one here, field by field.
+        case merge(FieldMapping)
         /// Import the file's exercise under another name; both exist
         /// afterwards. Only a name that is free — see `ImportPlan.refusal`.
         case rename(String)
-        /// Leave the file's exercise out. Its logged entries attach to the
-        /// exercise of that name already here, by name.
-        case skip
-        /// Fold the file's exercise into the one here, field by field.
-        case merge(FieldMapping)
     }
 
     func side(for exercise: ExerciseIdentity, _ difference: ImportPlanner.Difference) -> Side {
         attributes[exercise]?[difference] ?? .mine
-    }
-
-    func resolution(for exercise: ExerciseIdentity) -> ConflictResolution? {
-        conflicts[exercise]
     }
 }

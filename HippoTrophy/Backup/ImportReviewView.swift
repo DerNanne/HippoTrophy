@@ -1,69 +1,117 @@
 import SwiftUI
 
-/// One row per exercise the planner could not settle: same exercise with a
-/// detail that differs, or another exercise under a taken name.
+/// What the import does with the exercises of the file that are not simply
+/// new or the same: what the user has to say first, and below it what
+/// happens to the rest, each with the answer that is taken unless another is
+/// picked.
 struct ImportReviewView: View {
     let plan: ImportPlan
+    let selection: ImportSelection
     @Binding var decisions: ImportDecisions
     let onImport: () -> Void
 
-    @State private var mappingItem: ImportPlanner.ExerciseItem?
-
-    /// What is on screen is what happens: an untouched conflict shows its
-    /// first answer ticked, and the importer takes it (`?? .skip`), so it
-    /// counts as answered. Only a rename to a name that is empty or taken
-    /// holds the import up.
-    private var isComplete: Bool {
-        plan.openItems.allSatisfy { refusal(for: $0) == nil }
-    }
-
-    /// Why the name typed for an exercise does not do, nil when there is none
-    /// or it does.
-    private func refusal(for item: ImportPlanner.ExerciseItem) -> String? {
-        guard case .rename(let name) = decisions.resolution(for: item.id) else { return nil }
-        return plan.refusal(of: name, for: item, given: decisions)
-    }
-
+    /// Read here once a change, not for every row.
     var body: some View {
+        let questions = plan.questions(with: selection, given: decisions)
+        let open = questions.filter { !$0.isSettled(by: decisions.answers[$0.id]) }
+        let items = plan.openItems(with: selection)
+
         List {
-            ForEach(plan.openItems) { item in
+            ForEach(questions) { question in
+                ImportQuestionSection(question: question, answer: $decisions.answers[question.id])
+            }
+            ForEach(items) { item in
                 switch item.outcome {
-                case .review(let local, let differences):
-                    reviewSection(item, local: local, differences: differences)
-                case .conflict(let local):
-                    conflictSection(item, local: local)
-                case .add, .same:
+                case .review(_, let differences):
+                    reviewSection(item, differences: differences)
+                case .catalog(_, let differences):
+                    catalogSection(item, differences: differences)
+                case .own(let local, let misfit):
+                    settledSection(
+                        item, why: misfit.text(name: local.record.name, isCatalogs: true),
+                        what: "It comes in as an exercise of your own, next to the catalog's."
+                    )
+                case .another(let local, let misfit):
+                    settledSection(
+                        item, why: misfit.text(name: local.record.name, isCatalogs: false),
+                        what: "It comes in as \"\(plan.nextName(for: item))\"."
+                    )
+                case .merge(let local):
+                    ImportMergeSection(plan: plan, item: item, target: local.record, decisions: $decisions)
+                case .add, .same, .question:
                     EmptyView()
                 }
             }
         }
         .navigationTitle("Review")
+        .navigationSubtitle(open.isEmpty ? "" : "\(CountFormat.text(open.count, "exercise", "exercises")) to decide")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 Button("Import", action: onImport)
-                    .disabled(!isComplete)
+                    .disabled(!open.isEmpty || items.contains { refusal(for: $0) != nil })
             }
         }
-        .sheet(item: $mappingItem) { item in
-            if case .conflict(let local) = item.outcome {
-                MergeMappingSheet(source: item.record, target: local.record) { mapping in
-                    decisions.conflicts[item.id] = .merge(mapping)
+    }
+
+    /// Why the name typed for an exercise does not do, nil when there is none
+    /// or it does.
+    private func refusal(for item: ImportPlanner.ExerciseItem) -> String? {
+        guard case .rename(let name) = decisions.merges[item.id] else { return nil }
+        return plan.refusal(of: name, for: item, given: decisions)
+    }
+
+    // MARK: - Nothing to answer
+
+    private func settledSection(_ item: ImportPlanner.ExerciseItem, why: String, what: String) -> some View {
+        Section(item.record.name) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(what)
+                Text(why)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    // MARK: - The catalog's, filed otherwise
+
+    private func catalogSection(_ item: ImportPlanner.ExerciseItem, differences: [ImportPlanner.Difference]) -> some View {
+        let keepsOwn = decisions.keepsOwn.contains(item.id)
+        return Section {
+            ForEach(differences, id: \.self) { difference in
+                // Stacked, not trailing: a muscle filing is long, and
+                // two wrapped lines side by side did not line up.
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title(for: difference))
+                    Group {
+                        Text("Catalog: \(mine(difference))")
+                        Text("File: \(theirs(difference))")
+                    }
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
                 }
             }
+            AnswerRow(title: "Use the catalog exercise", isChosen: !keepsOwn) { decisions.keepsOwn.remove(item.id) }
+            AnswerRow(title: "Keep it as my own exercise", isChosen: keepsOwn) { decisions.keepsOwn.insert(item.id) }
+        } header: {
+            Text(item.record.name)
+        } footer: {
+            Text(keepsOwn
+                 ? "Becomes one of My Exercises with the file's details, and the file's workouts are logged under it. The catalog exercise stays as it is."
+                 : "The file's workouts are logged under the catalog exercise; its details stay the catalog's.")
         }
     }
 
     // MARK: - Same exercise, different details
 
     @ViewBuilder
-    private func reviewSection(_ item: ImportPlanner.ExerciseItem, local: ImportPlanner.Existing, differences: [ImportPlanner.Difference]) -> some View {
-        let mineLabel = Self.ownSide(of: local)
+    private func reviewSection(_ item: ImportPlanner.ExerciseItem, differences: [ImportPlanner.Difference]) -> some View {
         ForEach(differences, id: \.self) { difference in
             Section {
                 // A row each, so either can be tapped back to: one picker
                 // spread over a single row took every tap as the same choice.
-                choice("\(mineLabel): \(mine(difference))", side: .mine, item.id, difference)
+                choice("Mine: \(mine(difference))", side: .mine, item.id, difference)
                 choice("File: \(theirs(difference))", side: .file, item.id, difference)
             } header: {
                 Text("\(item.record.name) · \(title(for: difference))")
@@ -76,29 +124,9 @@ struct ImportReviewView: View {
     }
 
     private func choice(_ text: String, side: ImportDecisions.Side, _ exercise: ExerciseIdentity, _ difference: ImportPlanner.Difference) -> some View {
-        let binding = sideBinding(exercise, difference)
-        return Button {
-            binding.wrappedValue = side
-        } label: {
-            HStack {
-                Text(text)
-                    .foregroundStyle(.primary)
-                Spacer()
-                if binding.wrappedValue == side {
-                    Image(systemName: "checkmark")
-                        .foregroundStyle(Color.accentColor)
-                        .fontWeight(.semibold)
-                }
-            }
-            .contentShape(Rectangle())
+        AnswerRow(title: text, isChosen: decisions.side(for: exercise, difference) == side) {
+            decisions.attributes[exercise, default: [:]][difference] = side
         }
-        .accessibilityAddTraits(binding.wrappedValue == side ? .isSelected : [])
-    }
-
-    /// What the device's side is called: a catalog exercise is the catalog's,
-    /// not the user's.
-    private static func ownSide(of local: ImportPlanner.Existing) -> String {
-        local.record.catalogKey == nil ? "Mine" : "Catalog"
     }
 
     private func title(for difference: ImportPlanner.Difference) -> String {
@@ -144,193 +172,38 @@ struct ImportReviewView: View {
         guard !secondary.isEmpty else { return main }
         return (main.isEmpty ? "" : main + "; ") + "secondary: " + secondary.joined(separator: ", ")
     }
-
-    private func sideBinding(_ exercise: ExerciseIdentity, _ difference: ImportPlanner.Difference) -> Binding<ImportDecisions.Side> {
-        Binding(
-            get: { decisions.side(for: exercise, difference) },
-            set: { decisions.attributes[exercise, default: [:]][difference] = $0 }
-        )
-    }
-
-    // MARK: - Another exercise under the same name
-
-    @ViewBuilder
-    private func conflictSection(_ item: ImportPlanner.ExerciseItem, local: ImportPlanner.Existing) -> some View {
-        let key = item.id
-        Section {
-            let isCatalog = local.record.catalogKey != nil
-            LabeledContent(Self.ownSide(of: local), value: describe(local.record))
-            LabeledContent("File", value: describe(item.record))
-            // Same fields on both sides: what tells them apart is a detail,
-            // and without it the two lines above read the same.
-            if local.record.shape == item.record.shape {
-                ForEach(ImportPlanner.differences(between: local.record, and: item.record), id: \.self) { difference in
-                    // Stacked, not trailing: a muscle filing is long, and
-                    // two wrapped lines side by side did not line up.
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(title(for: difference))
-                        Group {
-                            Text("\(Self.ownSide(of: local)): \(mine(difference))")
-                            Text("File: \(theirs(difference))")
-                        }
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                    }
-                }
-            }
-
-            // A catalog exercise keeps what the catalog says, so the file can
-            // only be left to it or become an exercise of the user's own.
-            Picker("What happens", selection: kindBinding(item)) {
-                Text(isCatalog ? "Use the Catalog exercise (Recommended)" : "Skip the file's").tag(ConflictKind.skip)
-                Text(isCatalog ? "Import as my own exercise" : "Import under another name").tag(ConflictKind.rename)
-                if !isCatalog {
-                    Text("Merge into mine").tag(ConflictKind.merge)
-                }
-            }
-            .pickerStyle(.inline)
-            .labelsHidden()
-
-            if case .rename = decisions.conflicts[key] {
-                TextField("New name", text: renameBinding(item))
-            }
-            if case .merge(let mapping) = decisions.conflicts[key] {
-                Button {
-                    mappingItem = item
-                } label: {
-                    LabeledContent("Fields", value: mappingSummary(mapping, source: item.record, target: local.record))
-                }
-            }
-        } header: {
-            Text(item.record.name)
-        } footer: {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(conflictFooter(for: key, catalog: local.record.catalogKey != nil))
-                if let refusal = refusal(for: item) {
-                    Text(refusal)
-                        .foregroundStyle(.red)
-                }
-            }
-        }
-    }
-
-    private func describe(_ record: ExerciseRecord) -> String {
-        let fields = record.fields.map(\.label)
-        let sets = record.tracksSets ? "sets" : "no sets"
-        return fields.isEmpty ? sets : "\(sets) · \(fields.joined(separator: ", "))"
-    }
-
-    private enum ConflictKind: Hashable { case skip, rename, merge }
-
-    private func kindBinding(_ item: ImportPlanner.ExerciseItem) -> Binding<ConflictKind> {
-        let key = item.id
-        return Binding(
-            get: {
-                switch decisions.conflicts[key] {
-                case .rename: return .rename
-                case .merge: return .merge
-                case .skip, nil: return .skip
-                }
-            },
-            set: { kind in
-                switch kind {
-                case .skip:
-                    decisions.conflicts[key] = .skip
-                case .rename:
-                    decisions.conflicts[key] = .rename(plan.suggestedName(for: item, given: decisions))
-                case .merge:
-                    guard case .conflict(let local) = item.outcome else { return }
-                    decisions.conflicts[key] = .merge(.suggested(from: item.record, into: local.record))
-                }
-            }
-        )
-    }
-
-    private func renameBinding(_ item: ImportPlanner.ExerciseItem) -> Binding<String> {
-        let key = item.id
-        return Binding(
-            get: {
-                if case .rename(let name) = decisions.conflicts[key] { return name }
-                return ""
-            },
-            set: { decisions.conflicts[key] = .rename($0) }
-        )
-    }
-
-    private func mappingSummary(_ mapping: FieldMapping, source: ExerciseRecord, target: ExerciseRecord) -> String {
-        if case .failure = DefinitionMerge.merge(source: source, into: target, mapping: mapping) {
-            return "Needs a look"
-        }
-        let carried = mapping.destinations.values.filter { $0 == .newField }.count
-        let mapped = source.fields.count - carried
-        return "\(mapped) matched, \(carried) new"
-    }
-
-    private func conflictFooter(for key: ExerciseIdentity, catalog: Bool) -> String {
-        if catalog {
-            switch decisions.conflicts[key] {
-            case .rename:
-                return "Becomes one of My Exercises with the file's details, and the file's workouts are logged under it. The Catalog exercise stays as it is."
-            case .skip:
-                return "The file's workouts are logged under the Catalog exercise; its details stay the catalog's."
-            default:
-                return "The Catalog exercise keeps the catalog's details. Choose where the file's workouts go."
-            }
-        }
-        switch decisions.conflicts[key] {
-        case .rename:
-            return "Both exercises exist afterwards. Merge them later from Settings if they turn out to be the same."
-        case .merge:
-            return "The file's fields fold into yours. Workouts from the file are logged under your exercise."
-        case .skip, nil:
-            return "The file's exercise is not brought in. Its workouts are still imported and logged under your exercise, with the values as they were."
-        }
-    }
 }
 
-/// The field mapping for one merge, in a sheet of its own so the review list
-/// does not have to hold every picker for every conflict at once.
-private struct MergeMappingSheet: View {
-    let source: ExerciseRecord
-    let target: ExerciseRecord
-    let onDone: (FieldMapping) -> Void
-
-    @Environment(\.dismiss) private var dismiss
-    @State private var mapping: FieldMapping
-
-    init(source: ExerciseRecord, target: ExerciseRecord, onDone: @escaping (FieldMapping) -> Void) {
-        self.source = source
-        self.target = target
-        self.onDone = onDone
-        _mapping = State(initialValue: .suggested(from: source, into: target))
-    }
+/// One of several answers, each a row of its own: one picker spread over a
+/// single row took every tap as the same choice.
+struct AnswerRow: View {
+    let title: String
+    var detail: String?
+    let isChosen: Bool
+    let choose: () -> Void
 
     var body: some View {
-        NavigationStack {
-            Form {
-                FieldMappingView(source: source, target: target, mapping: $mapping)
-            }
-            .navigationTitle("Merge Fields")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") {
-                        onDone(mapping)
-                        dismiss()
+        Button(action: choose) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .foregroundStyle(.primary)
+                    if let detail {
+                        Text(detail)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
                     }
-                    .disabled(problem != nil)
+                }
+                Spacer()
+                if isChosen {
+                    Image(systemName: "checkmark")
+                        .foregroundStyle(Color.accentColor)
+                        .fontWeight(.semibold)
                 }
             }
+            .contentShape(Rectangle())
         }
-    }
-
-    private var problem: DefinitionMerge.Problem? {
-        if case .failure(let problem) = DefinitionMerge.merge(source: source, into: target, mapping: mapping) {
-            return problem
-        }
-        return nil
+        .tint(.primary)
+        .accessibilityAddTraits(isChosen ? .isSelected : [])
     }
 }

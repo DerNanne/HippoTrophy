@@ -38,7 +38,7 @@ struct BackupPackageTests {
             existing: existing.map { ImportPlanner.Existing(id: $0.id, record: BackupExporter.record($0)) },
             knownWorkoutIDs: []
         )
-        let summary = BackupImporter(context: context).apply(plan, decisions: ImportDecisions(), selection: ImportSelection(), photos: photos)
+        let summary = try BackupImporter(context: context).apply(plan, decisions: ImportDecisions(), selection: ImportSelection(), photos: photos)
         try context.save()
         return summary
     }
@@ -191,7 +191,7 @@ struct BackupPackageTests {
             existing: [ImportPlanner.Existing(id: definition.id, record: BackupExporter.record(definition))],
             knownWorkoutIDs: []
         )
-        #expect(!plan.needsReview)
+        #expect(!plan.needsReview())
     }
 
     // MARK: - Editing and merging
@@ -260,7 +260,7 @@ struct BackupPackageTests {
         _ records: [MachineRecord], photos: [String: Data], into context: ModelContext
     ) throws -> ImportSummary {
         let plan = ImportPlanner.plan(file: BackupFile(exportedAt: .now, machines: records), existing: [], knownWorkoutIDs: [])
-        let summary = BackupImporter(context: context).apply(plan, decisions: ImportDecisions(), selection: ImportSelection(), photos: photos)
+        let summary = try BackupImporter(context: context).apply(plan, decisions: ImportDecisions(), selection: ImportSelection(), photos: photos)
         try context.save()
         return summary
     }
@@ -383,7 +383,7 @@ struct BackupPackageTests {
 
         let other = try self.context()
         let plan = ImportPlanner.plan(file: package.file, existing: [], knownWorkoutIDs: [])
-        _ = BackupImporter(context: other).apply(plan, decisions: ImportDecisions(), selection: ImportSelection(), photos: package.photos)
+        _ = try BackupImporter(context: other).apply(plan, decisions: ImportDecisions(), selection: ImportSelection(), photos: package.photos)
         try other.save()
         #expect(try other.fetch(FetchDescriptor<ExercisePhoto>()).map(\.framing) == [framing])
         #expect(try other.fetch(FetchDescriptor<MachinePhoto>()).map(\.framing) == [framing])

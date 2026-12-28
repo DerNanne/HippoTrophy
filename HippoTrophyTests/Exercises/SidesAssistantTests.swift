@@ -141,7 +141,7 @@ struct SidesAssistantTests {
 
         let after = ModelContext(try ModelContainer(for: schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true)))
         let plan = ImportPlanner.plan(file: file, existing: [], knownWorkoutIDs: [])
-        _ = BackupImporter(context: after).apply(plan, decisions: ImportDecisions(), selection: ImportSelection())
+        _ = try BackupImporter(context: after).apply(plan, decisions: ImportDecisions(), selection: ImportSelection())
         try after.save()
         #expect(SidesAssistant.isNeeded(in: after))
     }

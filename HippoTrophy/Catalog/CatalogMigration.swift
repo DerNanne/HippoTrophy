@@ -9,37 +9,44 @@ import Foundation
 /// two-sided exercise move into a one-sided one or back. Which one
 /// it *is* stays the user's call; the names only rank the suggestions.
 enum CatalogMigration {
+    /// Whether an exercise is the one of the catalog: only where every field
+    /// has its place there, and sets and sides are the same.
+    enum Fit: Equatable {
+        case fits(FieldMapping)
+        /// Fields of the same kind under other titles: the user's to say.
+        case maybe(FieldFit)
+        case not(Misfit)
+    }
+
+    static func fit(of own: ExerciseRecord, into target: ExerciseRecord) -> Fit {
+        if let kind = OwnExercises.misfitOfKind(own, target) { return .not(kind) }
+        let fit = FieldFit(own.fields, into: target.fields)
+        switch fit.verdict {
+        case .fits: return .fits(FieldMapping(own.fields, fit))
+        case .maybe: return .maybe(fit)
+        case .doesNotFit:
+            return .not(.fields(zip(own.fields, fit.places).filter { $0.1 == .nowhere }.map(\.0.label)))
+        }
+    }
+
     /// The way the own exercise's fields would map onto `target`, or nil when
     /// they cannot without adding a field. A field of the same title and kind
-    /// is taken first, then any free one of the same kind.
+    /// is taken first, then any free one of the same kind: what the review
+    /// proposes, and the user says yes to.
     static func mapping(from own: ExerciseRecord, into target: ExerciseRecord) -> FieldMapping? {
-        guard own.tracksSets == target.tracksSets else { return nil }
-        // A one-sided exercise's entries do not belong in a two-sided one's
-        // history, nor the other way round.
-        guard (ExerciseSides(rawValue: own.sides) ?? .either).canMerge(into: ExerciseSides(rawValue: target.sides) ?? .either) else {
-            return nil
-        }
-        var destinations: [String: FieldMapping.Destination] = [:]
-        var taken = Set<String>()
-        var unmatched: [FieldRecord] = []
-        for field in own.fields {
-            if let match = target.fields.first(where: {
-                !taken.contains($0.key) && $0.type == field.type && $0.label.exerciseKey == field.label.exerciseKey
-            }) {
-                taken.insert(match.key)
-                destinations[field.key] = .field(targetKey: match.key)
-            } else {
-                unmatched.append(field)
+        switch fit(of: own, into: target) {
+        case .fits(let mapping): return mapping
+        case .not: return nil
+        case .maybe(let fit):
+            var mapping = FieldMapping(own.fields, fit)
+            var taken = Set(mapping.keyRewrite.values)
+            for (field, place) in zip(own.fields, fit.places) {
+                guard case .maybe(let candidates) = place, let key = candidates.first(where: { !taken.contains($0) }) else { continue }
+                taken.insert(key)
+                mapping.destinations[field.key] = .field(targetKey: key)
             }
+            return mapping
         }
-        for field in unmatched {
-            guard let match = target.fields.first(where: { !taken.contains($0.key) && $0.type == field.type }) else {
-                return nil
-            }
-            taken.insert(match.key)
-            destinations[field.key] = .field(targetKey: match.key)
-        }
-        return FieldMapping(destinations: destinations)
     }
 
     /// The catalog exercises `own` could move to, best guess first: the ones
