@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -84,7 +85,8 @@ private fun NoticeRow(item: SyncNotice.Item, isEnabled: Boolean, onUndo: () -> U
         if (item.differences.isNotEmpty()) Detail("Different: ${item.differences.inWords()}")
         if (item.isOvertaken) Detail("You changed it here since.")
         item.action?.let { action ->
-            TextButton({ if (item.asksFirst) isAsking = true else onUndo() }, enabled = isEnabled, contentPadding = PaddingValues(0.dp, 8.dp)) { Text(action.title) }
+            // Its words stand under the title's.
+            TextButton({ if (item.asksFirst) isAsking = true else onUndo() }, Modifier.offset(x = (-12).dp), isEnabled) { Text(action.title) }
             if (isAsking) Question(
                 if (item.isOvertaken) "Replace what you changed since?" else "Delete it on all your devices?", item.title, action.title, { isAsking = false }, losesData = true,
             ) {

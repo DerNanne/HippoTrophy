@@ -3,6 +3,7 @@ package io.github.dernanne.hippotrophy.ui
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -99,7 +100,7 @@ fun UndoQuestion(notice: SyncNotice, onClose: () -> Unit, onUndo: () -> Unit) {
 
 @Composable
 private fun NoticeCard(
-    title: String, @DrawableRes icon: Int, close: () -> Unit, actions: @Composable () -> Unit = {}, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+    title: String, @DrawableRes icon: Int, close: () -> Unit, actions: @Composable () -> Unit = {}, content: @Composable ColumnScope.() -> Unit,
 ) = Surface(
     Modifier.fillMaxWidth().padding(12.dp, 0.dp, 12.dp, 8.dp), color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.large,
 ) {
@@ -111,6 +112,6 @@ private fun NoticeCard(
             IconButton(close) { Icon(painterResource(R.drawable.ic_close), contentDescription = "Close", Modifier.size(20.dp)) }
         }
         // The list behind it is to stay in sight.
-        Column(Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState()).padding(end = 12.dp), Arrangement.spacedBy(6.dp), content = content)
+        Column(Modifier.fillMaxWidth().heightIn(max = 260.dp).verticalScroll(rememberScrollState()).padding(end = 12.dp), Arrangement.spacedBy(6.dp), content = content)
     }
 }

@@ -30,7 +30,12 @@ import io.github.dernanne.hippotrophy.sync.SyncCoding
 import io.github.dernanne.hippotrophy.training.Training
 import io.github.dernanne.hippotrophy.ui.HippoTrophyRoot
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.URL
 import java.time.Instant
+import kotlin.concurrent.thread
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -196,6 +201,11 @@ class ServerTest {
         val policy = NetworkSecurityPolicy.getInstance()
         for (local in listOf("localhost", "127.0.0.1")) assertTrue(local, policy.isCleartextTrafficPermitted(local))
         for (other in listOf("example.com", "10.0.2.2", "192.168.0.2", "localhost.example.com")) assertFalse(other, policy.isCleartextTrafficPermitted(other))
+        // What the policy is asked for `http://[::1]` is up to the system, so it is tried.
+        ServerSocket(0, 1, InetAddress.getByName("::1")).use { socket ->
+            thread { runCatching { socket.accept().use { it.getOutputStream().write("HTTP/1.1 418 OK\r\nContent-Length: 0\r\n\r\n".toByteArray()) } } }
+            assertEquals(418, (URL("http://[::1]:${socket.localPort}/").openConnection() as HttpURLConnection).responseCode)
+        }
     }
 
     /** Every run hashes every photo. */
