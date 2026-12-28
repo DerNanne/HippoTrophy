@@ -74,7 +74,7 @@ private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) 
 }
 
 @Composable
-private fun Choice(text: String, selected: Boolean, detail: String? = null, modifier: Modifier = Modifier, onSelect: () -> Unit) {
+private fun Choice(text: String, selected: Boolean, modifier: Modifier = Modifier, detail: String? = null, onSelect: () -> Unit) {
     Row(
         modifier.fillMaxWidth().selectable(selected, role = Role.RadioButton, onClick = onSelect).padding(vertical = 4.dp),
         Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
@@ -95,7 +95,7 @@ private fun Detail(text: String) = Text(text, style = MaterialTheme.typography.b
 private fun Question(question: ImportQuestion, answer: Answer?, onAnswer: (Answer) -> Unit) {
     val picked = (answer as? Answer.Catalog)?.picked
     Text(question.text)
-    Choice("Use the catalog exercise", picked != null, question.catalogText) { if (picked == null) onAnswer(question.catalogsAnswer) }
+    Choice("Use the catalog exercise", picked != null, detail = question.catalogText) { if (picked == null) onAnswer(question.catalogsAnswer) }
     if (picked != null) {
         question.fields.filter { it.candidates.size > 1 }.forEach { field ->
             Text("${field.label} becomes", Modifier.padding(start = 32.dp), style = MaterialTheme.typography.labelLarge)
@@ -106,7 +106,7 @@ private fun Question(question: ImportQuestion, answer: Answer?, onAnswer: (Answe
             }
         }
     }
-    Choice("Keep it as my own exercise", answer == Answer.Own, question.ownText) { onAnswer(Answer.Own) }
+    Choice("Keep it as my own exercise", answer == Answer.Own, detail = question.ownText) { onAnswer(Answer.Own) }
 }
 
 /** Nothing to answer. */
@@ -138,8 +138,8 @@ private fun CatalogChoices(item: ImportPlan.Item, outcome: Outcome.Catalog, stat
         Detail("Catalog: $catalogs\nFile: $theirs")
     }
     val keepsOwn = item.id in state.decisions.keepsOwn
-    Choice("Use the catalog exercise", !keepsOwn, "Its details stay the catalog's") { model.decide { it.copy(keepsOwn = it.keepsOwn - item.id) } }
-    Choice("Keep it as my own exercise", keepsOwn, "With the file's details") { model.decide { it.copy(keepsOwn = it.keepsOwn + item.id) } }
+    Choice("Use the catalog exercise", !keepsOwn, detail = "Its details stay the catalog's") { model.decide { it.copy(keepsOwn = it.keepsOwn - item.id) } }
+    Choice("Keep it as my own exercise", keepsOwn, detail = "With the file's details") { model.decide { it.copy(keepsOwn = it.keepsOwn + item.id) } }
 }
 
 /** The user's own of its name logs different things: one of them from now on, with the fields of both, unless the user wants two. */
@@ -148,8 +148,8 @@ private fun MergeChoices(item: ImportPlan.Item, outcome: Outcome.Merge, state: I
     val name = state.decisions.renames[item.id]
     fun rename(name: String) = model.decide { it.copy(renames = it.renames + (item.id to name)) }
     Detail("Mine: ${outcome.local.describe()}\nFile: ${item.record.describe()}")
-    Choice("Merge into mine", name == null, "Yours gains the fields it lacks") { model.decide { it.copy(renames = it.renames - item.id) } }
-    Choice("Import under another name", name != null, "Both exist afterwards") { if (name == null) rename(state.plan.suggestedName(item, state.decisions)) }
+    Choice("Merge into mine", name == null, detail = "Yours gains the fields it lacks") { model.decide { it.copy(renames = it.renames - item.id) } }
+    Choice("Import under another name", name != null, detail = "Both exist afterwards") { if (name == null) rename(state.plan.suggestedName(item, state.decisions)) }
     if (name != null) {
         val refusal = state.refusal(item)
         OutlinedTextField(

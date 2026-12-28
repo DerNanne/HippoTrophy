@@ -27,6 +27,7 @@ Everything is under `app/src/main/java/io/github/dernanne/hippotrophy/`:
 | --------- | ------------------------------------------------------------- |
 | `model`   | Room entities and the values of a set                         |
 | `backup`  | Reading, planning, importing and exporting backup files       |
+| `exercises` | Whether an exercise's values have a field in another, and where they go if not |
 | `catalog` | The catalog and how it is matched with the exercises on file  |
 | `data`    | The database, `Library`, which applies changes to it, settings |
 | `training`| The rules of logging, and `Training`, the workout running     |
@@ -51,13 +52,28 @@ export with the one the iOS app writes (`export/coverage-backup.json`);
 `RecordsTest` does the same for the records (`export/coverage-expected.json`). When
 the backup format changes, both apps have to change.
 
+`exercises` holds the rules all three apps share: a field is its title and its
+kind, never its key; an exercise of a file is the catalog's only when every
+field fits, and where one only may fit, the import asks. `FieldFitTest` and
+`SharedImportsTest` run the cases of `export/` that the iOS app writes
+(`field-fits.json`, `coverage-document-imports.json`,
+`coverage-extra-values.json`), so the questions, their words and what comes of
+each answer are the same everywhere.
+
 ## Different from the iPhone app
 
 - Reads backup format 31 only. Older files have to be exported again from a
   current iPhone app.
 - An import adds to what is there; it cannot replace the workouts.
-- Merging an exercise into another uses the suggested fields, without a way to
-  change them.
+- What an import asks and what it does with the other exercises are on one page
+  with its options. The field a value goes to is picked from a list of choices.
+- Merging an exercise of a file into one's own uses the suggested fields,
+  without a way to change them.
+- Exercises that are here already cannot be merged or gone through one by one,
+  so an exercise kept as one's own in an import is not remembered as such.
+- Values that earlier imports left without a field are settled at the first
+  start of the new version, and after every import. There is no sync to wait
+  for yet.
 - Templates are moved with their menu, not dragged.
 - An exercise's history has no graph yet, and does not work out what one side
   lifted of a weight shared by both.
