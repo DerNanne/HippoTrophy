@@ -62,6 +62,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.dernanne.hippotrophy.R
 import io.github.dernanne.hippotrophy.Services
 import io.github.dernanne.hippotrophy.backup.countText
+import io.github.dernanne.hippotrophy.gyms.GymChoices
 import io.github.dernanne.hippotrophy.model.Entry
 import io.github.dernanne.hippotrophy.model.Exercise
 import io.github.dernanne.hippotrophy.model.Gym
@@ -208,6 +209,7 @@ private fun EditorList(
     val history by model.history.collectAsStateWithLifecycle()
     val gyms by model.gyms.collectAsStateWithLifecycle()
     val machines by model.machines.collectAsStateWithLifecycle()
+    val standing by model.standing.collectAsStateWithLifecycle()
     val byId = remember(exercises) { exercises.associateBy { it.id } }
     val lines = remember(workout) { workout.lines() }
     val currentLines by rememberUpdatedState(lines)
@@ -292,11 +294,14 @@ private fun EditorList(
 
     workout.entries.find { it.id == openEntry }?.let { entry ->
         ExerciseSheet(
-            entry, byId[entry.exerciseId], machines,
+            entry, byId[entry.exerciseId],
+            MachinePick(machines.find { it.id == entry.machineId }, GymChoices.machines(workout.workout.gymId, machines, standing), gyms.find { it.id == workout.workout.gymId }?.name),
             partners = if (entry.canJoinSuperset()) workout.sortedEntries.filter { it.id != entry.id && it.canJoinSuperset() } else emptyList(),
             settings.rest, workout.workout.isTemplate,
             EntryActions(
                 change = { change -> model.update { it.withEntry(entry.id, change) } },
+                pickMachine = { model.pickMachine(entry.id, it?.id) },
+                nameMachine = { model.pickMachineNamed(entry.id, it) },
                 setRest = { model.setRest(entry.exerciseId, it) },
                 move = { by -> model.update { it.movingGroup(entry.id, by) } },
                 pairWith = { partner -> model.update { it.pairing(entry.id, partner.id, byId) } },
@@ -351,11 +356,7 @@ private fun Top(workout: WorkoutWithEntries, gyms: List<Gym>, model: EditorModel
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (isTemplate) DayChoice(workout, model) else OutlinedButton({ isPickingDate = true }) { Text(workout.workout.date.dayText()) }
-            if (gyms.isNotEmpty()) {
-                Pick("Gym", listOf<Gym?>(null) + gyms.sortedBy { it.name }, gyms.find { it.id == workout.workout.gymId }, { it?.name ?: "None" }) { gym ->
-                    model.update { it.copy(workout = it.workout.copy(gymId = gym?.id)) }
-                }
-            }
+            GymMenu(gyms.find { it.id == workout.workout.gymId }, gyms, onPick = { model.pickGym(it?.id) }, onName = model::pickGymNamed)
         }
         if (isTemplate) {
             Text(

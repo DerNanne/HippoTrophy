@@ -7,12 +7,14 @@ import io.github.dernanne.hippotrophy.model.ExerciseSides
 import io.github.dernanne.hippotrophy.model.FieldType
 import io.github.dernanne.hippotrophy.model.WorkoutWithEntries
 import io.github.dernanne.hippotrophy.model.exerciseKey
+import kotlinx.serialization.Serializable
 
 /**
  * An exercise of the user's own as the editor holds it. Two are equal when
  * leaving would lose nothing between them. The rules are those of
  * `ExerciseEditorView.swift`.
  */
+@Serializable
 data class ExerciseDraft(
     val name: String,
     val kind: ExerciseLogKind,

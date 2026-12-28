@@ -3,9 +3,10 @@
 The native Android version, in Kotlin with Jetpack Compose and Room. It is
 being built step by step. So far it logs workouts with ratings, supersets, a
 rest timer and what was done the last time, keeps templates and planned
-workouts, has the user's own exercises beside the catalog's, shows an
-exercise's history with its records, imports and exports the iPhone app's
-backups, and syncs with a HippoTrophy server. The graphs come later.
+workouts, has the user's own exercises beside the catalog's, gyms with their
+machines, and photos of machines and own exercises, shows an exercise's history
+with its records, imports and exports the iPhone app's backups, and syncs with
+a HippoTrophy server. The graphs come later.
 
 ## Build
 
@@ -37,6 +38,8 @@ Everything is under `app/src/main/java/io/github/dernanne/hippotrophy/`:
 | `exercises` | Editing, merging and reviewing exercises, and where their values go when they change |
 | `catalog` | The catalog and how it is matched with the exercises on file  |
 | `data`    | The database, `Library`, which applies changes to it, settings |
+| `gyms`    | Names, order and what a deletion does, for gyms and machines  |
+| `photos`  | The part of a photo that is shown, and what an edit does to it |
 | `training`| The rules of logging, and `Training`, the workout running     |
 | `rest`    | The rest on the lock screen and the alarm at its end          |
 | `sync`    | The store as a document, back into the store, merging, and `SyncRun`, one run against a server |
@@ -75,6 +78,19 @@ What an edited exercise does to the workouts is worked out twice from one
 it. `EditExerciseTest` checks with random edits that as much is gone afterwards
 as was said before. A change that reaches into every workout goes through
 `Training.reaching`, so that the running one follows too.
+
+A gym or machine is found by its name the way an exercise is, with
+`exerciseKey`. `GymChoices` says which names are free, how the lists stand and
+what the question before a deletion says; `LibraryGyms` does it.
+
+A photo is stored as the iPhone app stores it, so that a backup carries it both
+ways unchanged: a JPEG of at most 1600 pixels on the long side, upright and
+without what the camera wrote into it (`PhotoFile`), with the middle of the part
+shown and its zoom beside it (`PhotoFraming`). One that arrives in a backup in
+that form is kept byte for byte. A photo has no foreign key: whoever deletes its
+exercise or machine deletes it too. The app asks for no permission for photos.
+Android's photo picker and file picker hand over the one that was picked, and
+the camera app takes one into a file in the cache that `FileProvider` lends it.
 
 ## The document and merging
 
@@ -210,7 +226,12 @@ The app does not start then, and the file can still be rescued.
   does, and the review says which value will stand under another title.
 - An exercise nobody has decided the sides of stays undecided when it is
   edited, until one is picked. There is no assistant for it.
-- An exercise's photo is shown but cannot be set or changed yet.
+- A photo can be taken from within the app, with the phone's camera app.
+- A gym or machine is deleted on its page, not by swiping. A new gym is a name
+  in a dialog. In a workout the machine is picked in the exercise's menu, those
+  of other gyms further down in the same list.
+- A photo picked for a new exercise or machine that is not saved yet is lost if
+  Android ends the app in the background. What was typed is kept.
 - Exercise lists cannot be imported, and there is no grid of exercises.
 - Values that earlier imports left without a field are settled at the first
   start of the new version, and after every import; with a server, after the

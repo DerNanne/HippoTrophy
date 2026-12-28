@@ -57,6 +57,11 @@ class Settings(private val store: SharedPreferences) {
         get() = MuscleFilter.of(store.getString(PICKER_MUSCLE, null))
         set(value) = store.edit { if (value == null) remove(PICKER_MUSCLE) else putString(PICKER_MUSCLE, value.stored) }
 
+    /** Whether the Gyms tab shows the machines rather than the gyms. */
+    var gymsTabShowsMachines: Boolean
+        get() = store.getString(GYMS_TAB_PART, null) == "Machines"
+        set(value) = store.edit { putString(GYMS_TAB_PART, if (value) "Machines" else "Gyms") }
+
     fun change(change: (EditorSettings) -> EditorSettings) {
         val new = change(current.value)
         current.value = new
@@ -79,5 +84,6 @@ class Settings(private val store: SharedPreferences) {
         const val KEPT = "keptOwnExercises"
         const val EXTRA_VALUES = "extraValuesSettled"
         const val PICKER_MUSCLE = "pickerMuscleFilter"
+        const val GYMS_TAB_PART = "gymsTabPart"
     }
 }

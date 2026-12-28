@@ -25,6 +25,8 @@ import io.github.dernanne.hippotrophy.model.ExerciseSides
 import io.github.dernanne.hippotrophy.model.Photo
 import io.github.dernanne.hippotrophy.model.WorkoutWithEntries
 import io.github.dernanne.hippotrophy.model.exerciseKey
+import io.github.dernanne.hippotrophy.photos.PhotoEdit
+import io.github.dernanne.hippotrophy.sync.DocumentDao
 import io.github.dernanne.hippotrophy.training.History
 import io.github.dernanne.hippotrophy.training.TemplateShelf
 import java.time.Instant
@@ -45,6 +47,7 @@ class Library(
     private val leavesExtraValues: () -> Boolean = { false },
 ) {
     val dao: LibraryDao = database.library()
+    internal val documents: DocumentDao = database.documents()
 
     suspend fun syncCatalog() = onKeptOwn(change { applyCatalog() })
 
@@ -184,13 +187,14 @@ class Library(
      * logged with it: the one with [id], or a new one. Null when another has the
      * name, and nothing is changed then.
      */
-    suspend fun saveExercise(draft: ExerciseDraft, id: String?): Exercise? = change {
+    suspend fun saveExercise(draft: ExerciseDraft, id: String?, photo: PhotoEdit = PhotoEdit.Keep): Exercise? = change {
         val exercises = dao.exercises()
         val before = exercises.find { it.id == id && it.catalogKey == null }
         if (!draft.canSave || !ExerciseNaming.isFree(draft.name, exercises, except = before?.id) || (id != null && before == null)) return@change null
         val after = if (before == null) draft.created((exercises.maxOfOrNull { it.orderIndex } ?: -1) + 1) else draft.applied(before)
         dao.putExercises(listOf(after))
         if (before != null) putChanged(dao.workouts()) { it.following(before, after) }
+        applyPhoto(after.id, photo)
         after
     }
 
@@ -245,5 +249,5 @@ class Library(
         return true
     }
 
-    private suspend fun <T> change(block: suspend () -> T): T = withContext(Dispatchers.Default) { database.withTransaction { block() } }
+    internal suspend fun <T> change(block: suspend () -> T): T = withContext(Dispatchers.Default) { database.withTransaction { block() } }
 }

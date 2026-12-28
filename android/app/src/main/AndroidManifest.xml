@@ -38,5 +38,17 @@
         <receiver
             android:name=".rest.RestEndReceiver"
             android:exported="false" />
+        <!-- Where the camera app puts the picture it takes. The app itself
+             needs no permission for the camera then, and does not ask for one:
+             declaring it would make it necessary. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.photos"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/photo_paths" />
+        </provider>
     </application>
 </manifest>

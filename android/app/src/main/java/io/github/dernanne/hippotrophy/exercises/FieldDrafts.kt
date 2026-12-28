@@ -4,6 +4,7 @@ import io.github.dernanne.hippotrophy.model.Exercise
 import io.github.dernanne.hippotrophy.model.ExerciseCategory
 import io.github.dernanne.hippotrophy.model.Field
 import io.github.dernanne.hippotrophy.model.FieldType
+import kotlinx.serialization.Serializable
 
 // The rules are those of `ExerciseFieldDrafts.swift`.
 
@@ -28,6 +29,7 @@ enum class ExerciseLogKind(val title: String, val detail: String, val startingCa
 }
 
 /** A field in the editor, known by its key. It only becomes one of the exercise when that is saved. */
+@Serializable
 data class FieldDraft(
     val key: String,
     val label: String,
@@ -49,6 +51,7 @@ data class FieldDraft(
  * removed. One that is stored is marked instead: what is about to be thrown
  * away stays on screen, and can be put back.
  */
+@Serializable
 data class FieldDrafts(val all: List<FieldDraft> = emptyList()) {
     /** Those that will be there. */
     val active: List<FieldDraft> get() = all.filter { !it.isRemoved }

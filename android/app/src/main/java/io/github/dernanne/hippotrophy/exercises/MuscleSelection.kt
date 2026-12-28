@@ -2,12 +2,14 @@ package io.github.dernanne.hippotrophy.exercises
 
 import io.github.dernanne.hippotrophy.model.ExerciseCategory
 import io.github.dernanne.hippotrophy.model.MuscleGroup
+import kotlinx.serialization.Serializable
 
 /**
  * The muscles picked for an exercise, by their raw values and in the order they
  * were picked. One is main or secondary or neither, never both. The rules are
  * those of `MuscleSelection.swift`.
  */
+@Serializable
 data class MuscleSelection(val main: List<String> = emptyList(), val secondary: List<String> = emptyList()) {
     enum class Level { Main, Secondary }
 
