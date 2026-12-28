@@ -116,6 +116,7 @@ enum WebExport {
             ("planned-expiry.json", try encoder.encode(plannedExpiry()) + Data("\n".utf8)),
             ("coverage-document-merges.json", try encoder.encode(documentMerges()) + Data("\n".utf8)),
             ("coverage-document-imports.json", try encoder.encode(documentImports()) + Data("\n".utf8)),
+            ("field-fits.json", try encoder.encode(FieldFitCases.file) + Data("\n".utf8)),
         ] + (try mergeCases(encoder))
     }
 
