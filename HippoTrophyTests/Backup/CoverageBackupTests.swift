@@ -1199,6 +1199,11 @@ struct CoverageBackupTests {
         #expect(intervals.contains { entry in
             zip(entry.sets, entry.sets.dropFirst()).contains { $0.doneAt != nil && $0.doneAt == $1.timing?.startedAt }
         }, "an interval that begins where the one before it ended")
+        #expect(intervals.contains { entry in
+            let phases = zip(entry.sets, entry.sets.map { IntervalPhase($0.values) })
+            return phases.contains { $0.timing?.heartRate != nil && $1?.target != nil } && phases.contains { !$0.done && $1?.target != nil }
+                && phases.contains { $1?.target == nil }
+        }, "a target heart rate: measured against, still to do, and none")
 
         // Workouts
         #expect(workouts.contains { $0.name.isEmpty }, "no name")

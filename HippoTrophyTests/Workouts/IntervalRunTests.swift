@@ -237,6 +237,14 @@ struct IntervalRunTests {
         #expect(signals[4].body == "Bike")
     }
 
+    @Test func aSignalSaysWhatToAimFor() throws {
+        let plan = IntervalPlan(block: [.init(.easy, seconds: 60), .init(.hard, seconds: 30, target: 165)], rounds: 1)
+        var run = planned(plan)
+        run.start(now: start)
+        let signals = IntervalSignal.upcoming(try #require(IntervalStatus(phases: plan.phases, run: run, at: start)), exerciseName: "Bike", at: start)
+        #expect(signals.first?.body == "Target 165 bpm · Round 1 of 1 · Bike")
+    }
+
     /// Asked again they are the same to the last bit, or every one of them
     /// would be taken back and set anew.
     @Test func theSignalsStayTheSameWhateverTheMoment() throws {

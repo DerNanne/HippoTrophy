@@ -88,6 +88,63 @@ struct IntervalEntryTests {
         #expect(entry.plannedIntervals == plan)
     }
 
+    @Test(arguments: ["exercise-bike-intervals", "cycling-intervals", "treadmill-intervals", "running-intervals"])
+    func aTargetIsPlannedAndCopied(_ key: String) throws {
+        let context = try context()
+        let aimed = IntervalPlan(warmUp: .init(.warmUp, seconds: 300, target: 110), block: [.init(.hard, seconds: 30, target: 165), .init(.easy, seconds: 90)], rounds: 2)
+        let (entry, definition) = try entry(key, in: context, plan: aimed)
+        #expect(entry.plannedIntervals == aimed)
+        #expect(entry.sortedSets.map { $0.intervalDetailText(unit: .kilograms) } == ["Target 110 bpm", "Target 165 bpm", nil, "Target 165 bpm", nil])
+        entry.intervalRun.start(now: start)
+        entry.intervalRun.advance(to: start + 9_999)
+        let copy = try #require(entry.session).copy(dated: start + 86_400)
+        context.insert(copy)
+        #expect(copy.exercises.first?.plannedIntervals == aimed)
+        // Taken out again, nothing of it stays.
+        entry.plan(.standard, definition: definition, in: context)
+        #expect(entry.intervalPhases.allSatisfy { $0.target == nil })
+    }
+
+    /// The watch's average goes beside the target, and without a watch the
+    /// target is still no heart rate.
+    @Test func whatWasMeasuredStandsAgainstTheTarget() throws {
+        let aimed = IntervalPlan(block: [.init(.hard, seconds: 60, setting: 9, target: 150), .init(.easy, seconds: 60, target: 120)], rounds: 1)
+        let (entry, _) = try entry(in: try context(), plan: aimed)
+        entry.intervalRun.start(now: start)
+        let measured = HeartRate(average: 148, maximum: 148, parts: [HeartRatePart(startedAt: start, secondsPerValue: 10, values: Array(repeating: 148, count: 6))])
+        entry.intervalRun.advance(to: start + 60, measured: measured)
+        entry.intervalRun.advance(to: start + 120)
+        #expect(entry.sortedSets.map { $0.clocked.heartRate } == [148, nil])
+        #expect(entry.sortedSets.map { $0.intervalDetailText(unit: .kilograms) } == ["Level 9 · 148 of 150 bpm", "Target 120 bpm"])
+        entry.sortedSets[1].value(of: .heartRate)?.beatsPerMinute = 118
+        #expect(entry.sortedSets[1].intervalDetailText(unit: .kilograms) == "118 of 120 bpm")
+        #expect(entry.plannedIntervals == aimed)
+    }
+
+    /// Ticked off by hand on the watch, an interval would take over what the
+    /// last time had where its own plan says nothing.
+    @Test func theWatchOffersNothingFromTheLastTime() throws {
+        let context = try context()
+        let (last, definition) = try entry(in: context)
+        last.intervalRun.start(now: start)
+        last.intervalRun.advance(to: start + 9_999)
+        last.sets.forEach { set in set.values.first { $0.label == "Distance (km)" }?.numberValue = 0.4 }
+        let session = WorkoutSession(date: start + 86_400)
+        context.insert(session)
+        let entry = ExerciseEntry(name: definition.name, orderIndex: 0, definitionID: definition.id, effortScale: .off, catalogKey: definition.catalogKey, session: session)
+        context.insert(entry)
+        session.exercises.append(entry)
+        entry.plan(.standard, definition: definition, in: context)
+        try context.save()
+        let defaults = try #require(UserDefaults(suiteName: "IntervalEntryTests-\(UUID())"))
+        let center = RunningWorkoutCenter(defaults: defaults)
+        center.start(session.id, at: start + 86_400, usesUpID: nil, initialSnapshot: nil)
+        let made = try WatchContextBuilder(context: context, defaults: defaults).make(running: center.running, watchWorkoutID: nil, applied: [:])
+        let sets = try #require(made.running?.sets)
+        #expect(sets.count == 12)
+        #expect(sets.flatMap(\.values).allSatisfy { $0.hint == nil })
+    }
+
     @Test func lastTimeSaysTheRoundsAndNotTheCoolDown() throws {
         let (entry, _) = try entry(in: try context())
         entry.intervalRun.start(now: start)

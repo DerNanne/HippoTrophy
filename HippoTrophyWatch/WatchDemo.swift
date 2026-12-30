@@ -94,14 +94,14 @@ extension WatchLog {
     private static func intervals(_ state: String, in received: WatchLog) -> WatchLog {
         var log = received
         let run = WatchExercise(id: UUID(), name: "Exercise Bike Intervals", orderIndex: 0, definitionID: UUID(), catalogKey: "exercise-bike-intervals", instructions: "", supersetID: nil, modeRawValue: "bilateral", effortScale: .off, assistanceRawValue: "unassisted", startSideRawValue: nil, machineID: nil, tracksSets: true, restSeconds: nil, categoryRawValue: WorkoutKind.cardioCategory)
-        let plan = IntervalPlan(warmUp: IntervalPlan.standardWarmUp, block: [.init(.medium, seconds: 60, setting: 7), .init(.allOut, seconds: 20, setting: 12.5), .init(.easy, seconds: 100, setting: 3)], rounds: 8, coolDown: IntervalPlan.standardCoolDown)
+        let plan = IntervalPlan(warmUp: IntervalPlan.standardWarmUp, block: [.init(.medium, seconds: 60, setting: 7, target: 140), .init(.allOut, seconds: 20, setting: 12.5, target: 172), .init(.easy, seconds: 100, setting: 3)], rounds: 8, coolDown: IntervalPlan.standardCoolDown)
         let sets = plan.phases.enumerated().map { index, phase in
             func value(_ key: String, _ label: String, _ kind: WatchFieldKind, _ number: Double?, text: String? = nil) -> WatchValue {
                 WatchValue(fieldKey: key, label: label, kindRawValue: kind.rawValue, orderIndex: index, text: text, number: number, hint: nil)
             }
             return WatchSet(id: UUID(), exerciseID: run.id, setNumber: index + 1, sideRawValue: "both", sideOrder: nil, supersetPosition: nil, isDone: false, doneAt: nil, effortValue: nil, values: [
                 value("f1", "Round", .number, phase.round.map(Double.init)), value("f2", "Intensity", .text, nil, text: phase.intensity),
-                value("f3", "Duration", .time, phase.seconds.map(Double.init)), value("f5", "Level", .number, phase.setting), value("f6", "Heart Rate", .heartRate, nil)
+                value("f3", "Duration", .time, phase.seconds.map(Double.init)), value("f5", "Level", .number, phase.setting), value("f7", "Target HR", .number, phase.target.map(Double.init)), value("f6", "Heart Rate", .heartRate, nil)
             ])
         }
         let start = Date.now.addingTimeInterval(state == "intervalspause" ? -47 : -365)

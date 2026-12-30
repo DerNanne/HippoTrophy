@@ -60,6 +60,10 @@ struct IntervalBar: View {
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
+                    if let target = status.phase.target {
+                        TargetHeartRateLabel(target: target)
+                            .font(.subheadline.weight(.semibold))
+                    }
                 }
                 Spacer(minLength: 8)
                 Text(DurationFormat.text(forSeconds: status.secondsLeft(at: now) ?? status.secondsPassed(at: now)))
@@ -80,6 +84,27 @@ struct IntervalBar: View {
             .foregroundStyle(.secondary)
             .lineLimit(1)
         }
+    }
+}
+
+/// The heart rate to train at, and beside it the one there is, as long as the
+/// watch sends it: `142 of 150 bpm`.
+private struct TargetHeartRateLabel: View {
+    let target: Int
+    private let live = LiveHeartRateCenter.shared
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: live.beatsPerMinute == nil ? "heart" : "heart.fill")
+                .imageScale(.small)
+                .foregroundStyle(.red)
+            Text(live.beatsPerMinute.map { "\($0) of \(target) bpm" } ?? "Target \(target) bpm")
+                .monospacedDigit()
+                .contentTransition(.numericText())
+        }
+        .lineLimit(1)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(live.beatsPerMinute.map { "Heart rate \($0), target \(target)" } ?? "Target heart rate \(target)")
     }
 }
 

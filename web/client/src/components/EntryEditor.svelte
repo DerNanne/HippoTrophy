@@ -9,7 +9,7 @@
   import { setEffort, setEffortScale } from '../lib/editing'
   import ValueInput from './ValueInput.svelte'
   import IntervalPlanEditor from './IntervalPlanEditor.svelte'
-  import { phasesOf, planned, planOf, settingLabel, standardPlan, trainsIntervals } from '../lib/intervals'
+  import { phasesOf, planned, planOf, settingLabel, standardPlan, takesTarget, trainsIntervals } from '../lib/intervals'
 
   let {
     entry, exercise, photoAddress, superset, first, last, logging = false, plans = true, onchange, onmove, onremove,
@@ -128,7 +128,7 @@
   </label>
 
   {#if plan}
-    <IntervalPlanEditor {plan} setting={settingLabel(entry)} onchange={(next) => onchange(planned(entry, exercise, next, logging))} />
+    <IntervalPlanEditor {plan} setting={settingLabel(entry)} target={takesTarget(entry)} onchange={(next) => onchange(planned(entry, exercise, next, logging))} />
     <details>
       <summary class="muted small">Every interval by itself</summary>
       {@render rows()}

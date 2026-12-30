@@ -160,9 +160,10 @@ struct WatchContextBuilder {
     /// What the field held in the same set the last time, or in the last set
     /// on that side if there were fewer. Only of the same kind: help is not a
     /// weight to start from. A heart rate is measured or typed: last time's
-    /// is none to log again.
+    /// is none to log again. An interval says what is planned: what it leaves
+    /// open was not forgotten.
     private func hint(for value: FieldValue, in set: SetEntry, history: [ExerciseIdentity: ExerciseEntry]) -> Double? {
-        guard value.type != .text, value.type != .heartRate, let entry = set.exercise, let last = history[entry.identity] else { return nil }
+        guard value.type != .text, value.type != .heartRate, set.intervalPhase == nil, let entry = set.exercise, let last = history[entry.identity] else { return nil }
         let sets = last.doneSets.filter { $0.side == set.side }
         let source = sets.first { $0.setNumber == set.setNumber } ?? sets.last
         let earlier = source?.values.first { $0.fieldKey == value.fieldKey }

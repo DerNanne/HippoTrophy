@@ -47,14 +47,19 @@ nonisolated enum IntervalIntensity: String, CaseIterable, Identifiable {
 nonisolated enum IntervalField {
     static let round = "Round"
     static let intensity = "Intensity"
+    /// Beats per minute to train at. A number and no heart rate: what is
+    /// planned must never pass for what was measured.
+    static let target = "Target HR"
 
     enum Role: Equatable {
         case round
         case intensity
         case duration
         /// What is set on the machine, level or incline: planned like the
-        /// duration. The first number that is neither the round nor a distance.
+        /// duration. The first number that is nothing else here.
         case setting
+        /// The heart rate to train at.
+        case target
         /// Distance, heart rate and the like: known only afterwards.
         case result
     }
@@ -65,8 +70,9 @@ nonisolated enum IntervalField {
             fields.firstIndex { $0.kind == kind && (title == nil || $0.label.exerciseKey == title?.exerciseKey) }
         }
         guard let round = index("number", round), let intensity = index("text", intensity), let duration = index("time", nil) else { return nil }
+        let target = index("number", target)
         let setting = fields.indices.first { index in
-            index != round && fields[index].kind == "number" && !fields[index].label.exerciseKey.hasPrefix("distance")
+            index != round && index != target && fields[index].kind == "number" && !fields[index].label.exerciseKey.hasPrefix("distance")
         }
         return fields.indices.map { index in
             switch index {
@@ -74,6 +80,7 @@ nonisolated enum IntervalField {
             case intensity: return .intensity
             case duration: return .duration
             case setting: return .setting
+            case target: return .target
             default: return .result
             }
         }
@@ -92,6 +99,8 @@ nonisolated struct IntervalPhase: Codable, Hashable {
     var setting: Double?
     /// What that field is called; a plan does not say.
     var settingLabel: String?
+    /// The heart rate to train at, in beats per minute.
+    var target: Int?
 
     var level: IntervalIntensity? { IntervalIntensity(text: intensity) }
 
@@ -110,6 +119,17 @@ nonisolated struct IntervalPhase: Codable, Hashable {
         setting.map { "\(settingLabel ?? "") \($0.formatted(.number.grouping(.never)))" }
     }
 
+    /// `Target 150 bpm`; nil without one.
+    var targetText: String? {
+        target.map { "Target \($0) bpm" }
+    }
+
+    /// The heart rate of a phase that was measured or typed in: `148 bpm`, or
+    /// `148 of 150 bpm` against a target.
+    func heartRateText(_ beats: Int) -> String {
+        "\(beats)\(target.map { " of \($0)" } ?? "") bpm"
+    }
+
     /// `Hard 0:30`.
     var text: String {
         seconds.map { "\(name) \(DurationFormat.text(forSeconds: $0))" } ?? name
@@ -122,11 +142,18 @@ extension IntervalPhase {
         guard let roles = IntervalField.roles(of: values.map { ($0.label, $0.kindRawValue) }) else { return nil }
         func value(_ role: IntervalField.Role) -> Value? { roles.firstIndex(of: role).map { values[$0] } }
         self.init(
-            round: value(.round)?.number.map { Int($0) },
+            round: value(.round)?.number.flatMap(Self.whole),
             intensity: (value(.intensity)?.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines),
-            seconds: value(.duration)?.number.flatMap { $0 > 0 ? Int($0) : nil },
+            seconds: value(.duration)?.number.flatMap(Self.whole).flatMap { $0 > 0 ? $0 : nil },
             setting: value(.setting)?.number,
-            settingLabel: value(.setting)?.label
+            settingLabel: value(.setting)?.label,
+            target: value(.target)?.number.flatMap(Self.whole).flatMap { $0 > 0 ? $0 : nil }
         )
+    }
+
+    /// A field takes any number that can be typed, and `Int` ends the app over
+    /// one it cannot hold.
+    private static func whole(_ number: Double) -> Int? {
+        Int(exactly: number.rounded(.towardZero))
     }
 }

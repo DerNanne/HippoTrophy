@@ -19,12 +19,13 @@ struct IntervalPlanTests {
         #expect(found.map(\.key) == ["exercise-bike-intervals", "treadmill-intervals", "cycling-intervals", "running-intervals"])
         for exercise in found {
             #expect(exercise.logsSets, "\(exercise.key)")
-            #expect(exercise.fieldRecords.count <= 6, "\(exercise.key)")
             let base = try #require(Catalog.exercise(forKey: exercise.key.replacing("-intervals", with: "")))
             #expect(exercise.name == "\(base.name) Intervals")
             #expect(exercise.muscleGroupNames == base.muscleGroupNames && exercise.secondaryMuscleGroupNames == base.secondaryMuscleGroupNames)
             #expect(exercise.categoryName == base.categoryName)
-            #expect(Array(exercise.fieldRecords.dropFirst(2).map(\.label)) == base.fieldRecords.map(\.label))
+            let added = ["Round", "Intensity", "Target HR"]
+            #expect(exercise.fieldRecords.map(\.label).filter { !added.contains($0) } == base.fieldRecords.map(\.label))
+            #expect(IntervalField.roles(of: exercise.fieldRecords.map { ($0.label, $0.type) })?.contains(.target) == true)
             #expect(exercise.fieldRecords.last?.type == "heartRate")
         }
     }
@@ -39,6 +40,27 @@ struct IntervalPlanTests {
     @Test func theLevelIsPlannedAndTheDistanceIsNot() {
         #expect(roles(("Round", "number"), ("Intensity", "text"), ("Duration", "time"), ("Distance (km)", "number"), ("Level", "number"), ("Heart Rate", "heartRate"))
             == [.round, .intensity, .duration, .result, .setting, .result])
+    }
+
+    /// Wherever it stands, and never as a heart rate: that is what is measured.
+    @Test func theTargetIsNoLevelAndNoHeartRate() {
+        #expect(roles(("Round", "number"), ("Intensity", "text"), ("Duration", "time"), ("target hr ", "number"), ("Level", "number"), ("Heart Rate", "heartRate"))
+            == [.round, .intensity, .duration, .target, .setting, .result])
+        #expect(roles(("Round", "number"), ("Intensity", "text"), ("Duration", "time"), ("Target HR", "heartRate"))
+            == [.round, .intensity, .duration, .result])
+    }
+
+    /// A field takes twenty digits, and a file any number at all.
+    @Test func aNumberTooLargeToCountIsNone() throws {
+        func value(_ key: Int, _ label: String, _ kind: WatchFieldKind, _ number: Double? = nil) -> WatchValue {
+            WatchValue(fieldKey: "f\(key)", label: label, kindRawValue: kind.rawValue, orderIndex: key, text: nil, number: number, hint: nil)
+        }
+        for number in [1e20, -1e20, .infinity, .nan] {
+            let phase = try #require(IntervalPhase([
+                value(1, "Round", .number, number), value(2, "Intensity", .text), value(3, "Duration", .time, number), value(4, "Target HR", .number, number)
+            ]))
+            #expect(phase.round == nil && phase.seconds == nil && phase.target == nil)
+        }
     }
 
     // MARK: - The plan
@@ -61,7 +83,7 @@ struct IntervalPlanTests {
         for warmUp in [nil, IntervalPlan.standardWarmUp] {
             for coolDown in [nil, IntervalPlan.standardCoolDown] {
                 // Two intervals alike are still two.
-                for block in [IntervalPlan.standard.block, [.init(.hard, seconds: 30), .init(.hard, seconds: 30)], [.init(.easy, seconds: 0)]] {
+                for block in [IntervalPlan.standard.block, [.init(.hard, seconds: 30, setting: 9, target: 165), .init(.easy, seconds: 90, target: 120)], [.init(.hard, seconds: 30), .init(.hard, seconds: 30)], [.init(.easy, seconds: 0)]] {
                     for rounds in [1, 2, 6] {
                         let plan = IntervalPlan(warmUp: warmUp, block: block, rounds: rounds, coolDown: coolDown)
                         #expect(IntervalPlan(plan.phases) == plan)

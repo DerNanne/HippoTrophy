@@ -48,7 +48,8 @@ struct IntervalPage: View {
                     .foregroundStyle(.secondary)
                     .minimumScaleFactor(0.6)
                 Spacer(minLength: 4)
-                HeartRateLine(isLarge: true)
+                HeartRateLine(isLarge: true, target: status.phase.target)
+                    .layoutPriority(1)
             }
             .padding(.horizontal, 8)
             Text(DurationFormat.text(forSeconds: status.secondsLeft(at: now) ?? status.secondsPassed(at: now)))
@@ -129,6 +130,11 @@ struct IntervalStartPage: View {
                                 Circle().fill(IntervalPhase.color(of: step.intensity)).frame(width: 7, height: 7)
                                 Text(step.intensity)
                                 Spacer(minLength: 2)
+                                if let target = step.target {
+                                    Text("\(Image(systemName: "heart")) \(target)")
+                                        .foregroundStyle(.secondary)
+                                        .accessibilityLabel("Target heart rate \(target)")
+                                }
                                 Text(DurationFormat.text(forSeconds: step.seconds)).monospacedDigit()
                             }
                             .font(.footnote)

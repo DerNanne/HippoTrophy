@@ -89,6 +89,7 @@ struct IntervalSets: View {
                 plan: current ?? .standard,
                 exerciseName: exercise.name,
                 settingLabel: exercise.sortedSets.first?.intervalSettingLabel,
+                takesTarget: exercise.sortedSets.first?.takesIntervalTarget ?? false,
                 onSave: plan
             )
         }
