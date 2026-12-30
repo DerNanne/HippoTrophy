@@ -4,6 +4,8 @@ import io.github.dernanne.hippotrophy.model.Field
 import io.github.dernanne.hippotrophy.model.FieldType
 import io.github.dernanne.hippotrophy.model.LoggedValue
 import io.github.dernanne.hippotrophy.model.exerciseKey
+import java.util.Locale
+import kotlin.random.Random
 
 // The rules are those of `FieldFit.swift`; `export/field-fits.json` holds what
 // has to come out in every app.
@@ -20,6 +22,9 @@ private val drawnKey = Regex("f_[0-9a-f]{8}")
 
 /** Whether a key was drawn at random: only then two that are the same mean the same field. */
 private fun isDrawn(key: String) = drawnKey.matches(key)
+
+/** A key for a field of the user's own, drawn so that two devices never give one key to two fields. */
+fun drawKey(): String = "f_%08x".format(Locale.ROOT, Random.nextInt())
 
 /** The first of `f1`, `f2`, … from [number] on that is not taken: the same on every device that does the same thing. */
 fun freeKey(number: Int, taken: Set<String>): String = generateSequence(number) { it + 1 }.map { "f$it" }.first { it !in taken }
@@ -145,10 +150,16 @@ class EntryFit(
     /** One a field of [logged]. */
     val places: List<FieldFit.Place>
 
+    /** What was logged under a field that is gone → the key that had. */
+    val dropped: Map<LoggedId, String>
+
     init {
-        val known = FieldFit(logged.fields, source, isOneExercise = isOwn).places.map { place ->
+        val sources = FieldFit(logged.fields, source, isOneExercise = isOwn).places
+        val known = sources.map { place ->
             (place as? FieldFit.Place.Sure)?.let { sure -> keyRewrite[sure.key]?.let { FieldFit.Place.Sure(it) } ?: FieldFit.Place.Nowhere }
         }
+        dropped = logged.ids.zip(sources).mapNotNull { (id, place) -> (place as? FieldFit.Place.Sure)?.let { id to it.key } }
+            .filter { it.second !in keyRewrite }.toMap()
         // The rest was logged under no field of its exercise.
         val used = known.mapNotNull { (it as? FieldFit.Place.Sure)?.key }.toSet()
         val rest = known.indices.filter { known[it] == null }
@@ -158,7 +169,9 @@ class EntryFit(
 
     val hasNowhere: Boolean get() = FieldFit.Place.Nowhere in places
 
-    /** Where the values go, if all of them have their place for sure. */
-    val moves: Map<LoggedId, String>?
-        get() = logged.moves(sureKeys(logged.fields, places)).takeIf { it.size == logged.ids.size }
+    /** Where the values go that have their place for sure. */
+    val sureMoves: Map<LoggedId, String> get() = logged.moves(sureKeys(logged.fields, places))
+
+    /** The same where that is all of them. */
+    val moves: Map<LoggedId, String>? get() = sureMoves.takeIf { it.size == logged.ids.size }
 }

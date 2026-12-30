@@ -239,6 +239,23 @@ class ImportKeepsValuesTest {
     }
 
     @Test
+    fun whatIsKeptAsTheUsersOwnIsRemembered() {
+        val described = file("Running", listOf(value("f2", "Duration", "time", 1745.0), value("f3", "Avg. Pulse", "heartRate", 151.0)))
+        for (file in listOf(described, described.copy(exercises = null, workouts = listOf(described.workouts!!.single().let { it.copy(exercises = it.exercises.map { entry -> entry.copy(catalogKey = "running") }) })))) {
+            val device = Device()
+            val question = device.plan(file).question
+            val summary = device.bring(file, ImportDecisions(answers = mapOf(question.id to Answer.Own)))
+            assertEquals(setOf(device.store.own.single().id), summary.keptAsOwn)
+            val other = Device()
+            assertTrue(other.bring(file, ImportDecisions(answers = mapOf(question.id to question.catalogsAnswer))).keptAsOwn.isEmpty())
+            // Nobody said so.
+            assertTrue(Device().bring(file).keptAsOwn.isEmpty())
+        }
+        // Neither where only the fields did.
+        assertTrue(Device().bring(file("Running", climb)).keptAsOwn.isEmpty())
+    }
+
+    @Test
     fun aFieldIsOfferedOnlyWhatItMayBeInEveryWorkout() {
         val file = file(
             null, entry("Exercise Bike", ride, key = "exercise-bike"),

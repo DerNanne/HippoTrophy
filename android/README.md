@@ -3,9 +3,10 @@
 The native Android version, in Kotlin with Jetpack Compose and Room. It is
 being built step by step. So far it logs workouts with ratings, supersets, a
 rest timer and what was done the last time, keeps templates and planned
-workouts, shows an exercise's history with its records, and imports and
-exports the iPhone app's backups. The graphs come later. Of the sync there is
-the part that needs no network: the document and the merging.
+workouts, has the user's own exercises beside the catalog's, shows an
+exercise's history with its records, and imports and exports the iPhone app's
+backups. The graphs come later. Of the sync there is the part that needs no
+network: the document and the merging.
 
 ## Build
 
@@ -34,7 +35,7 @@ Everything is under `app/src/main/java/io/github/dernanne/hippotrophy/`:
 | --------- | ------------------------------------------------------------- |
 | `model`   | Room entities and the values of a set                         |
 | `backup`  | Reading, planning, importing and exporting backup files       |
-| `exercises` | Whether an exercise's values have a field in another, and where they go if not |
+| `exercises` | Editing, merging and reviewing exercises, and where their values go when they change |
 | `catalog` | The catalog and how it is matched with the exercises on file  |
 | `data`    | The database, `Library`, which applies changes to it, settings |
 | `training`| The rules of logging, and `Training`, the workout running     |
@@ -66,7 +67,14 @@ field fits, and where one only may fit, the import asks. `FieldFitTest` and
 `SharedImportsTest` run the cases of `export/` that the iOS app writes
 (`field-fits.json`, `coverage-document-imports.json`,
 `coverage-extra-values.json`), so the questions, their words and what comes of
-each answer are the same everywhere.
+each answer are the same everywhere. `MergeExercisesTest` does the same for
+exercises merged by hand (`coverage-document-merges.json`).
+
+What an edited exercise does to the workouts is worked out twice from one
+`EntryFit`: `FieldChangeImpact` says it in the editor, and `LoggedChanges` does
+it. `EditExerciseTest` checks with random edits that as much is gone afterwards
+as was said before. A change that reaches into every workout goes through
+`Training.reaching`, so that the running one follows too.
 
 ## The document and merging
 
@@ -144,10 +152,15 @@ The app does not start then, and the file can still be rescued.
 - An import adds to what is there; it cannot replace the workouts.
 - What an import asks and what it does with the other exercises are on one page
   with its options. The field a value goes to is picked from a list of choices.
-- Merging an exercise of a file into one's own uses the suggested fields,
-  without a way to change them.
-- Exercises that are here already cannot be merged or gone through one by one,
-  so an exercise kept as one's own in an import is not remembered as such.
+- The exercises to merge and the catalog exercise to move to are picked from
+  the exercise list with its search and filters. An exercise is deleted on its
+  page, not by swiping.
+- The editor for exercises counts templates too when it says what a change
+  does, and the review says which value will stand under another title.
+- An exercise nobody has decided the sides of stays undecided when it is
+  edited, until one is picked. There is no assistant for it.
+- An exercise's photo is shown but cannot be set or changed yet.
+- Exercise lists cannot be imported, and there is no grid of exercises.
 - Values that earlier imports left without a field are settled at the first
   start of the new version, and after every import. There is no sync to wait
   for yet.
@@ -163,7 +176,5 @@ The app does not start then, and the file can still be rescued.
 - No Start button that times a set of cardio; its duration is typed.
 - A finished workout can be edited but not resumed, and one left running does
   not end by itself.
-- A new exercise of one's own starts with weight and reps; there is no editor
-  for exercises yet.
 - No health data and no watch. Heart rate and calories in a backup are kept,
   shown and exported again.

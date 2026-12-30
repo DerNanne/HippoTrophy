@@ -3,21 +3,16 @@ package io.github.dernanne.hippotrophy.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import io.github.dernanne.hippotrophy.backup.ExerciseRecord
 import io.github.dernanne.hippotrophy.backup.ImportPlan
@@ -72,23 +67,6 @@ private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) 
         content()
     }
 }
-
-@Composable
-private fun Choice(text: String, selected: Boolean, modifier: Modifier = Modifier, detail: String? = null, onSelect: () -> Unit) {
-    Row(
-        modifier.fillMaxWidth().selectable(selected, role = Role.RadioButton, onClick = onSelect).padding(vertical = 4.dp),
-        Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
-    ) {
-        RadioButton(selected, onClick = null)
-        Column {
-            Text(text)
-            if (detail != null) Detail(detail)
-        }
-    }
-}
-
-@Composable
-private fun Detail(text: String) = Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 /** Nothing is picked beforehand: a guess here would be a value under the wrong title. */
 @Composable
@@ -148,7 +126,12 @@ private fun MergeChoices(item: ImportPlan.Item, outcome: Outcome.Merge, state: I
     val name = state.decisions.renames[item.id]
     fun rename(name: String) = model.decide { it.copy(renames = it.renames + (item.id to name)) }
     Detail("Mine: ${outcome.local.describe()}\nFile: ${item.record.describe()}")
-    Choice("Merge into mine", name == null, detail = "Yours gains the fields it lacks") { model.decide { it.copy(renames = it.renames - item.id) } }
+    Choice("Merge into mine", name == null, detail = "Yours keeps its name and its fields") { model.decide { it.copy(renames = it.renames - item.id) } }
+    if (name == null) Column(Modifier.padding(start = 32.dp), Arrangement.spacedBy(8.dp)) {
+        FieldMappingPart(item.record.fields, outcome.local, state.mapping(item, outcome.local), state.mappingProblem(item)) { mapping ->
+            model.decide { it.copy(mappings = it.mappings + (item.id to mapping)) }
+        }
+    }
     Choice("Import under another name", name != null, detail = "Both exist afterwards") { if (name == null) rename(state.plan.suggestedName(item, state.decisions)) }
     if (name != null) {
         val refusal = state.refusal(item)

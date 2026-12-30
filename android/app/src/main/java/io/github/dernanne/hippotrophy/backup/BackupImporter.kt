@@ -147,14 +147,15 @@ class BackupImporter(
                 taken.forEach { take(it, record, target) }
                 if (taken.isEmpty()) summary.exercisesUnchanged++ else summary.exercisesUpdated++
             }
-            is ImportPlan.Outcome.Catalog -> if (item.id in decisions.keepsOwn) settle(record) else {
+            is ImportPlan.Outcome.Catalog -> if (item.id in decisions.keepsOwn) settle(record).also { summary.keptAsOwn += it.exerciseId } else {
                 summary.exercisesMatchedToCatalog++
                 same(record, outcome.local.id)
             }
             is ImportPlan.Outcome.Question -> {
-                val rewrite = outcome.question.keyRewrite(record.fields, outcome.places, decisions.answers[outcome.question.id])
+                val answer = decisions.answers[outcome.question.id]
+                val rewrite = outcome.question.keyRewrite(record.fields, outcome.places, answer)
                 // Without an answer nobody guesses: it stays what it was.
-                if (rewrite == null) settle(record) else {
+                if (rewrite == null) settle(record).also { if (answer == ImportQuestion.Answer.Own) summary.keptAsOwn += it.exerciseId } else {
                     summary.exercisesMatchedToCatalog++
                     same(record, outcome.local.id, rewrite)
                 }
@@ -162,7 +163,9 @@ class BackupImporter(
             is ImportPlan.Outcome.Own, is ImportPlan.Outcome.Another -> settle(record)
             is ImportPlan.Outcome.Merge -> {
                 val name = decisions.renames[item.id]?.takeIf { plan.refusal(it, item, decisions) == null }
-                settle(if (name == null) record else record.copy(name = name.trim()), isRenamed = name != null)
+                val mapping = decisions.mappings[item.id].takeIf { name == null }
+                val merged = mapping?.let { shelf.merge(known(record), into = shelf[outcome.local.id]!!, it) }
+                if (merged != null) settled(record, merged) else settle(if (name == null) record else record.copy(name = name.trim()), isRenamed = name != null)
             }
         }
     }
@@ -177,8 +180,9 @@ class BackupImporter(
     }
 
     /** The user's own exercise that the file's is here. */
-    private fun settle(record: ExerciseRecord, isRenamed: Boolean = false): Target {
-        val settled = shelf.settle(known(record))
+    private fun settle(record: ExerciseRecord, isRenamed: Boolean = false): Target = settled(record, shelf.settle(known(record)), isRenamed)
+
+    private fun settled(record: ExerciseRecord, settled: ExerciseShelf.Settled, isRenamed: Boolean = false): Target {
         val exercise = settled.exercise
         if (settled.isNew) {
             adoptPhoto(record.photo, record.photoFraming, exercise.id)
@@ -291,8 +295,14 @@ class BackupImporter(
         // Several sets of what the catalog has logged once: only where nothing
         // but the entry says what it is.
         val fitsSets = exercise.tracksSets || target.isDescribed || record.catalogKey != null || record.sets.size < 2
-        val hung = shelf.hang(entry, exercise, target.source, target.keyRewrite, target.isOwn, fitsSets) { questions[id]?.moves(it, decisions.answers[id]) }
+        val answer = decisions.answers[id]
+        var isAsked = false
+        val hung = shelf.hang(entry, exercise, target.source, target.keyRewrite, target.isOwn, fitsSets) {
+            isAsked = !it.hasNowhere
+            questions[id]?.moves(it, answer)
+        }
         if (hung.instead?.isNew == true) summary.exercisesAdded++
+        if (isAsked && answer == ImportQuestion.Answer.Own && shelf.isCatalogs(exercise)) hung.instead?.let { summary.keptAsOwn += it.exercise.id }
         return hung.entry
     }
 

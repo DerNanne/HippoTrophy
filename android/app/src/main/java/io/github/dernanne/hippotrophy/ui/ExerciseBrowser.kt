@@ -22,60 +22,91 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.dernanne.hippotrophy.data.Library
+import io.github.dernanne.hippotrophy.exercises.CategoryFilter
+import io.github.dernanne.hippotrophy.exercises.ExerciseFilter
+import io.github.dernanne.hippotrophy.exercises.MuscleFilter
 import io.github.dernanne.hippotrophy.model.Exercise
 import io.github.dernanne.hippotrophy.model.MuscleGroup
-import io.github.dernanne.hippotrophy.model.exerciseKey
-import java.text.Collator
 
-/** The exercises to look through, by name and by muscle. */
+private val filterSaver = listSaver<ExerciseFilter, String>(
+    save = { listOf(it.query, it.category?.title.orEmpty(), it.muscle?.stored.orEmpty(), "${it.onlyOwn}") },
+    restore = { (query, category, muscle, onlyOwn) ->
+        ExerciseFilter(query, CategoryFilter.all.find { it.title == category }, MuscleFilter.of(muscle), onlyOwn.toBoolean())
+    },
+)
+
+/**
+ * The exercises to look through, narrowed by name, muscle, category and to the
+ * user's own. [onNew] is offered what was searched for as a new exercise's name.
+ */
 @Composable
-fun ExerciseBrowser(library: Library, exercises: List<Exercise>?, modifier: Modifier = Modifier, onNew: ((String) -> Unit)? = null, onPick: ((Exercise) -> Unit)? = null) {
-    var search by rememberSaveable { mutableStateOf("") }
-    var muscle by rememberSaveable { mutableStateOf<MuscleGroup?>(null) }
+fun ExerciseBrowser(
+    library: Library, exercises: List<Exercise>?, modifier: Modifier = Modifier, muscle: MuscleFilter? = null, onMuscle: (MuscleFilter?) -> Unit = {},
+    onNew: ((String) -> Unit)? = null, trailing: (@Composable (Exercise) -> Unit)? = null, onPick: (Exercise) -> Unit,
+) {
+    var filter by rememberSaveable(stateSaver = filterSaver) { mutableStateOf(ExerciseFilter(muscle = muscle)) }
+    fun narrow(muscle: MuscleFilter?) {
+        filter = filter.copy(muscle = muscle)
+        onMuscle(muscle)
+    }
     Column(modifier.fillMaxSize()) {
         OutlinedTextField(
-            search, { search = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp), placeholder = { Text("Search") }, singleLine = true,
+            filter.query, { filter = filter.copy(query = it) }, Modifier.fillMaxWidth().padding(horizontal = 16.dp), placeholder = { Text("Search") }, singleLine = true,
         )
-        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(MuscleGroup.entries) { group -> FilterChip(muscle == group, { muscle = if (muscle == group) null else group }, { Text(group.name) }) }
-        }
         val list = exercises ?: return@Column
-        val found = remember(list, search, muscle) {
-            list.filter { exercise -> search.exerciseKey in exercise.name.exerciseKey && (muscle == null || exercise.muscles.any { MuscleGroup.of(it) == muscle }) }
-                .sortedWith(compareBy(Collator.getInstance()) { it.name })
+        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (filter.offersOnlyOwn(list)) item { FilterChip(filter.onlyOwn, { filter = filter.copy(onlyOwn = !filter.onlyOwn) }, { Text("My Exercises") }) }
+            item {
+                PickFrom(listOf<MuscleFilter?>(null) + MuscleFilter.all, { it?.title ?: "All Muscles" }, ::narrow) { open ->
+                    FilterChip(filter.muscle != null, open, { Text("Muscle: ${filter.muscle?.title ?: "All"}") })
+                }
+            }
+            items(filter.categories(list)) { category ->
+                val isPicked = category == filter.category
+                FilterChip(isPicked, { filter = filter.copy(category = if (isPicked) null else category) }, { Text(category.title) })
+            }
         }
-        val name = search.trim()
+        val found = remember(list, filter) { filter.apply(list) }
         LazyColumn(Modifier.fillMaxSize()) {
-            if (onNew != null && name.isNotEmpty() && list.none { it.name.exerciseKey == name.exerciseKey }) {
+            if (onNew != null) filter.newName(list)?.let { name ->
                 item { TextButton({ onNew(name) }, Modifier.padding(horizontal = 8.dp)) { Text("Add “$name” as Your Own Exercise") } }
             }
-            if (found.isEmpty()) item { Text("No exercise found.", Modifier.padding(16.dp)) }
-            items(found, key = { it.id }) { exercise ->
-                ListItem(
-                    supportingContent = { Text(exercise.details()) },
-                    leadingContent = { ExercisePicture(library, exercise) },
-                    modifier = if (onPick == null) Modifier else Modifier.clickable { onPick(exercise) },
-                ) { Text(exercise.name) }
+            if (found.isEmpty()) item {
+                Column(Modifier.padding(16.dp)) {
+                    Text("No exercises found")
+                    if (filter.isNarrowed) TextButton({ filter = ExerciseFilter(); onMuscle(null) }) { Text("Clear Filters") }
+                }
             }
+            items(found, key = { it.id }) { exercise -> ExerciseRow(library, exercise, trailing = trailing?.let { { it(exercise) } }) { onPick(exercise) } }
         }
     }
 }
 
-/** The exercises over the workout, to add one. */
+@Composable
+fun ExerciseRow(library: Library, exercise: Exercise, detail: String = exercise.details(), trailing: (@Composable () -> Unit)? = null, onClick: () -> Unit) = ListItem(
+    supportingContent = { Text(detail) }, leadingContent = { ExercisePicture(library, exercise) }, trailingContent = trailing, modifier = Modifier.clickable(onClick = onClick),
+) { Text(exercise.name) }
+
+/** The exercises over another screen, to pick one of them. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ExercisePicker(library: Library, exercises: List<Exercise>, onClose: () -> Unit, onNew: (String) -> Unit, onPick: (Exercise) -> Unit) {
-    Scaffold(topBar = { TopAppBar(title = { Text("Add Exercise") }, navigationIcon = { BackButton(onClose) }) }) { padding ->
-        ExerciseBrowser(library, exercises, Modifier.padding(padding), onNew, onPick)
+fun ExerciseChooser(title: String, library: Library, exercises: List<Exercise>, onClose: () -> Unit, onPick: (Exercise) -> Unit) {
+    Scaffold(topBar = { TopAppBar(title = { Text(title) }, navigationIcon = { BackButton(onClose) }) }) { padding ->
+        ExerciseBrowser(library, exercises, Modifier.padding(padding), onPick = onPick)
     }
 }
 
-private fun Exercise.details(): String {
+fun Exercise.details(): String {
     val muscles = muscles.mapNotNull { MuscleGroup.of(it)?.name }.joinToString()
-    return listOf(muscles.ifEmpty { category }, if (catalogKey == null) "User defined" else "").filter { it.isNotEmpty() }.joinToString(" · ")
+    // Weight and reps go without saying.
+    val fields = if (isPlainSetsAndReps) "" else fieldText()
+    return listOf(muscles.ifEmpty { category }, fields, if (catalogKey == null) "User defined" else "").filter { it.isNotEmpty() }.joinToString(" · ")
 }
+
+fun Exercise.fieldText(): String = fields.joinToString { it.label } + if (tracksSets) "" else ", no sets"

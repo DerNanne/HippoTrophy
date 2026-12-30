@@ -3,7 +3,6 @@ package io.github.dernanne.hippotrophy.exercises
 import io.github.dernanne.hippotrophy.backup.ExerciseRecord
 import io.github.dernanne.hippotrophy.model.Exercise
 import io.github.dernanne.hippotrophy.model.ExerciseSides
-import io.github.dernanne.hippotrophy.model.Field
 import io.github.dernanne.hippotrophy.model.exerciseKey
 
 /** Why an exercise cannot go into another as it is. */
@@ -22,7 +21,7 @@ sealed interface Misfit {
 }
 
 /** Sets and no sets are different kinds of entry, and the histories of a bilateral and a unilateral exercise are kept apart. */
-private fun misfitOfKind(exercise: ExerciseRecord, target: ExerciseRecord): Misfit? = when {
+fun misfitOfKind(exercise: ExerciseRecord, target: ExerciseRecord): Misfit? = when {
     exercise.tracksSets != target.tracksSets -> Misfit.Sets
     !ExerciseSides.of(exercise.sides).canMerge(into = ExerciseSides.of(target.sides)) -> Misfit.Sides
     else -> null
@@ -48,25 +47,6 @@ sealed interface CatalogFit {
             }
         }
     }
-}
-
-/** The fields of a merged exercise, and where each of the merged one's went. */
-class MergedFields(val fields: List<Field>, val keyRewrite: Map<String, String>)
-
-/** Those of [target], and behind them the ones of [source] it lacks. */
-fun mergedFields(source: List<Field>, target: List<Field>): MergedFields {
-    val sure = sureKeys(source, FieldFit(source, target).places)
-    val fields = target.toMutableList()
-    val rewrite = source.associate { field ->
-        field.key to (sure[field.key] ?: run {
-            // A key the target uses for something else cannot be kept.
-            val taken = fields.map { it.key }.toSet()
-            val key = if (field.key in taken) freeKey(taken.size + 1, taken) else field.key
-            fields += field.copy(key = key)
-            key
-        })
-    }
-    return MergedFields(fields, rewrite)
 }
 
 /**
@@ -97,7 +77,7 @@ object OwnExercises {
     /** Why the one cannot go into the other, which would take over the fields it lacks; null where it can. */
     fun misfit(exercise: ExerciseRecord, target: ExerciseRecord): Misfit? {
         misfitOfKind(exercise, target)?.let { return it }
-        val count = mergedFields(exercise.fields, target.fields).fields.size
+        val count = target.fields.size + FieldMapping.suggested(exercise.fields, target.fields).newCount
         // One that has more already may stay so: an import leaves nothing out.
         return if (count > maxOf(Exercise.MAX_FIELDS, target.fields.size)) Misfit.TooManyFields(count) else null
     }

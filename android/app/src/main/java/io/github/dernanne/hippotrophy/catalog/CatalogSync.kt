@@ -26,6 +26,8 @@ class CatalogSync(
         val deletedExerciseIds: Set<String>,
         val entries: List<Entry>,
         val deletedEntryIds: Set<String>,
+        /** Exercises of the user's own that were made here, beside the catalog's. */
+        val madeOwn: Set<String>,
     ) {
         val isEmpty: Boolean get() = exercises.isEmpty() && deletedExerciseIds.isEmpty() && entries.isEmpty() && deletedEntryIds.isEmpty()
     }
@@ -41,6 +43,7 @@ class CatalogSync(
             deletedExerciseIds = exercisesBefore.keys - exercises.keys,
             entries = entries.values.filter { it != entriesBefore[it.id] },
             deletedEntryIds = entriesBefore.keys - entries.keys,
+            madeOwn = exercises.values.filter { it.catalogKey == null }.map { it.id }.toSet() - exercisesBefore.keys,
         )
     }
 

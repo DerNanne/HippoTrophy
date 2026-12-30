@@ -10,6 +10,7 @@ import io.github.dernanne.hippotrophy.backup.ImportState
 import io.github.dernanne.hippotrophy.backup.SetRecord
 import io.github.dernanne.hippotrophy.backup.WorkoutRecord
 import io.github.dernanne.hippotrophy.backup.record
+import io.github.dernanne.hippotrophy.exercises.FieldMapping
 import io.github.dernanne.hippotrophy.model.Exercise
 import io.github.dernanne.hippotrophy.model.ExerciseSides
 import io.github.dernanne.hippotrophy.model.Field
@@ -89,6 +90,21 @@ class ImportDecisionsTest {
     }
 
     @Test
+    fun theUserSaysWhichFieldsAreTheSame() {
+        val mine = exercise("Press", weight, reps, Field("t", "Rhythm", "text"))
+        val file = file(exercise("Press", tempo, reps), LoggedValue("w", "Tempo", "text", text = "slow"))
+        fun imported(vararg destinations: Pair<String, String?>) =
+            import(mine, file) { ImportDecisions(mappings = mapOf(it.exercises.single().id to FieldMapping(destinations.toMap()))) }
+
+        val result = imported("w" to "t", "r" to "r")
+        assertEquals(mine.fields, result.exercises.single().fields)
+        assertEquals(LoggedValue("t", "Rhythm", "text", text = "slow"), result.entry.sets.single().values.last())
+        assertEquals(1, result.summary.exercisesMerged)
+        // One that does not hold up is none: the tempo is no weight.
+        assertEquals(listOf("Weight", "Reps", "Rhythm", "Tempo"), imported("w" to "w", "r" to "r").exercises.single().fields.map { it.label })
+    }
+
+    @Test
     fun orItIsAnotherOneUnderAnotherName() {
         val mine = exercise("Press", weight, reps)
         val value = LoggedValue("w", "Tempo", "text", text = "slow")
@@ -122,6 +138,9 @@ class ImportDecisionsTest {
         val kept = import(catalogs, file) { ImportDecisions(keepsOwn = setOf(it.openItems().single().id)) }
         assertEquals(listOf("Strength", "Mobility"), kept.exercises.map { it.category })
         assertEquals(kept.exercises.last().id, kept.entry.exerciseId)
+        // Said once, and the review does not ask again.
+        assertEquals(setOf(kept.exercises.last().id), kept.summary.keptAsOwn)
+        assertTrue(matched.summary.keptAsOwn.isEmpty())
     }
 
     @Test
@@ -131,6 +150,8 @@ class ImportDecisionsTest {
         assertEquals(510.0, text("830", "time"))
         assertEquals(12.5, text("12,5 kg", "number"))
         assertNull(text("3 x 8", "number"))
+        // A half goes up, as in the iOS app.
+        assertEquals(listOf(3.0, 4.0), listOf(2.5, 3.5).map { LoggedValue("k", "", "number", number = it).converted("heartRate").number })
         assertNull(text("slow", "time"))
         assertEquals("8:30", LoggedValue("k", "", "time", number = 510.0).converted("text").text)
     }

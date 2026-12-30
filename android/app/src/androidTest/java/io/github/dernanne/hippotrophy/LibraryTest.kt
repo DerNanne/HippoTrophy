@@ -11,15 +11,24 @@ import io.github.dernanne.hippotrophy.catalog.Catalog
 import io.github.dernanne.hippotrophy.data.Library
 import io.github.dernanne.hippotrophy.data.LibraryDatabase
 import io.github.dernanne.hippotrophy.data.PhotoFile
+import io.github.dernanne.hippotrophy.exercises.ExerciseDraft
+import io.github.dernanne.hippotrophy.exercises.FieldMapping
 import io.github.dernanne.hippotrophy.model.Entry
+import io.github.dernanne.hippotrophy.model.Exercise
+import io.github.dernanne.hippotrophy.model.ExerciseSides
+import io.github.dernanne.hippotrophy.model.Field
+import io.github.dernanne.hippotrophy.model.FieldType
 import io.github.dernanne.hippotrophy.model.LoggedSet
 import io.github.dernanne.hippotrophy.model.LoggedValue
+import io.github.dernanne.hippotrophy.model.Photo
 import io.github.dernanne.hippotrophy.model.Workout
 import io.github.dernanne.hippotrophy.model.WorkoutWithEntries
 import java.time.Instant
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -84,6 +93,76 @@ class LibraryTest {
         library.settleExtraValues()
         assertEquals(before, library.dao.exercises() to library.dao.workouts())
     }
+
+    private val laps = Field("f_00000001", "Laps", "number")
+    private val shoes = Field("f_00000002", "Shoes", "text")
+
+    private fun own(name: String, vararg fields: Field) = Exercise(
+        name = name, orderIndex = 500, category = "Cardio", muscles = emptyList(), secondaryMuscles = emptyList(), tracksSets = false, sides = ExerciseSides.Both,
+        offersAssistance = false, fields = fields.toList(),
+    )
+
+    private suspend fun log(exercise: Exercise, vararg values: LoggedValue) {
+        val workout = Workout(name = "Outside", date = Instant.parse("2026-12-20T08:00:00Z"), notes = "")
+        val entry = Entry(workoutId = workout.id, orderIndex = 0, exerciseId = exercise.id, name = exercise.name, sets = listOf(LoggedSet(number = 1, values = values.toList())))
+        library.save(WorkoutWithEntries(workout, listOf(entry)))
+    }
+
+    @Test
+    fun anExerciseIsSavedWithItsWorkoutsAndDeletedWithoutThem() = runBlocking {
+        library.syncCatalog()
+        assertNull("A field has no title.", library.saveExercise(ExerciseDraft.new("Fox Run").let { it.copy(fields = it.fields.adding(FieldType.Text)) }, null))
+        val made = library.saveExercise(ExerciseDraft.new("Fox Run"), null)!!
+        assertEquals(library.dao.exercises().last(), made)
+        val run = own("Otter Swim", laps, shoes)
+        library.dao.putExercises(listOf(run))
+        library.dao.putPhotos(listOf(Photo(run.id, byteArrayOf(1))))
+        log(run, laps.value(12.0), shoes.value("red"))
+
+        val draft = ExerciseDraft.of(run)
+        assertNull(library.saveExercise(draft.copy(name = "fox run"), run.id))
+        assertEquals(run, library.dao.exercises().first { it.id == run.id })
+        val saved = library.saveExercise(draft.copy(name = "Otter Dive", fields = draft.fields.removing(shoes.key)), run.id)!!
+        assertEquals(run.copy(name = "Otter Dive", fields = listOf(laps)), saved)
+        val entry = library.dao.entries().single()
+        assertEquals("Otter Dive" to listOf(laps.value(12.0)), entry.name to entry.sets.single().values)
+
+        library.deleteExercise(library.dao.exercises().first { it.catalogKey != null }.id)
+        library.deleteExercise(run.id)
+        assertEquals(listOf(made.id), library.dao.exercises().filter { it.catalogKey == null }.map { it.id })
+        assertEquals(entry, library.dao.entries().single())
+        assertTrue(library.dao.photoOwners().isEmpty())
+        assertEquals(catalog.exercises.size + 1, library.dao.exercises().size)
+    }
+
+    @Test
+    fun aMergedExerciseLeavesItsWorkoutsAndItsPhoto() = runBlocking {
+        val (swim, dive, run) = listOf(own("Otter Swim", laps), own("Otter Dive", shoes), own("Fox Run", laps))
+        library.dao.putExercises(listOf(swim, dive, run))
+        library.dao.putPhotos(listOf(Photo(swim.id, byteArrayOf(1), 0.2, 0.3, 2.0), Photo(run.id, byteArrayOf(2))))
+        log(swim, laps.value(12.0))
+        log(run, laps.value(5.0))
+
+        assertFalse(library.mergeExercises(swim.id, dive.id, FieldMapping(mapOf(laps.key to shoes.key))))
+        assertEquals(3, library.dao.exercises().size)
+        assertTrue(library.mergeExercises(swim.id, dive.id, FieldMapping(mapOf(laps.key to null))))
+        val merged = library.dao.exercises().first { it.id == dive.id }
+        assertEquals(dive.copy(fields = listOf(shoes, laps)), merged)
+        val photo = library.dao.photo(dive.id)!!
+        assertEquals(listOf(0.2, 0.3, 2.0), listOf(photo.x, photo.y, photo.zoom))
+        assertNull(library.dao.photo(swim.id))
+
+        // This one has a photo by now, and keeps it.
+        assertTrue(library.mergeExercises(run.id, dive.id, FieldMapping.suggested(run.fields, merged.fields)))
+        assertEquals(listOf<Byte>(1), library.dao.photo(dive.id)!!.data.toList())
+        assertEquals(listOf(dive.id), library.dao.photoOwners())
+        assertEquals(listOf(merged), library.dao.exercises())
+        assertEquals(setOf(5.0, 12.0), library.dao.entries().map { it.sets.single().values.last().number }.toSet())
+        assertTrue(library.dao.entries().all { it.exerciseId == dive.id && it.name == "Otter Dive" })
+    }
+
+    private fun Field.value(number: Double) = LoggedValue(key, label, type, number = number)
+    private fun Field.value(text: String) = LoggedValue(key, label, type, text = text)
 
     @Test
     fun whatIsNoPictureIsNone() = assertEquals(null, PhotoFile.arriving(byteArrayOf(1, 2, 3)))

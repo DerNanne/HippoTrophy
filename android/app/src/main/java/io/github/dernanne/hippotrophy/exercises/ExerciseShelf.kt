@@ -50,13 +50,16 @@ class ExerciseShelf(stored: List<Exercise>, private val catalogKeys: Set<String>
         return when (val place = OwnExercises.place(record, own.map { it.record() })) {
             is OwnExercises.Place.New ->
                 Settled(insert(record.copy(catalogKey = null), place.name), record.fields.associate { it.key to it.key }, isNew = true)
-            is OwnExercises.Place.Into -> {
-                val merged = mergedFields(record.fields, own[place.index].fields)
-                val exercise = own[place.index].copy(fields = merged.fields)
-                put(exercise)
-                Settled(exercise, merged.keyRewrite, isNew = false)
-            }
+            is OwnExercises.Place.Into -> merge(record, own[place.index], FieldMapping.suggested(record.fields, own[place.index].fields))!!
         }
+    }
+
+    /** Gives an exercise the fields that come along from another, and nothing else. Null where the mapping does not hold up. */
+    fun merge(record: ExerciseRecord, into: Exercise, mapping: FieldMapping): Settled? {
+        val merged = mergedFields(record.fields, into.fields, mapping) as? FieldMerge.Merged ?: return null
+        val exercise = into.copy(fields = merged.fields)
+        put(exercise)
+        return Settled(exercise, merged.keyRewrite, isNew = false)
     }
 
     /** An entry on its exercise, and the own exercise it went to instead, if it did. */
@@ -98,7 +101,8 @@ private fun EntryFit.asCalledIn(there: List<Field>): List<Field> {
     return called
 }
 
-private fun Entry.on(exercise: Exercise, moves: Map<LoggedId, String>) = copy(
+/** The entry as one of [exercise], with its values where [moves] says. */
+fun Entry.on(exercise: Exercise, moves: Map<LoggedId, String>) = copy(
     exerciseId = exercise.id, name = exercise.name, catalogKey = exercise.catalogKey,
     sets = sets.map { it.copy(values = aligned(it.values, exercise.fields, moves, assistance)) },
 )

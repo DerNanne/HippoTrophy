@@ -29,6 +29,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 import kotlinx.serialization.Serializable
+import org.junit.Assert.assertEquals
 
 val repository = File(System.getProperty("repository")!!)
 val catalog = Catalog.read(repository.resolve("HippoTrophy/Catalog/Catalog.json").readText())
@@ -188,4 +189,17 @@ data class Document(
             )
         }
     }
+}
+
+fun assertSame(expected: Document, actual: Document) {
+    val (a, b) = expected.byNames() to actual.byNames()
+    // Part by part, so a difference says where it is.
+    assertEquals(a.exercises.keys, b.exercises.keys)
+    a.exercises.forEach { (name, exercise) -> assertEquals(exercise, b.exercises[name]) }
+    a.workouts.forEach { (id, workout) -> workout.exercises.zip(b.workouts.getValue(id).exercises).forEach { (one, other) -> assertEquals(one, other) } }
+    assertEquals(a.gyms to a.machines, b.gyms to b.machines)
+    assertEquals(a.templateOrder to a.templates, b.templateOrder to b.templates)
+    assertEquals(a.catalogSettings to a.measurements, b.catalogSettings to b.measurements)
+    a.workouts.forEach { (id, workout) -> assertEquals(workout.copy(exercises = emptyList()), b.workouts[id]?.copy(exercises = emptyList())) }
+    assertEquals(a, b)
 }

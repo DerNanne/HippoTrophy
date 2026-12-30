@@ -210,7 +210,7 @@ class TemplatesScreenTest {
         wait("Search")
         rule.onNodeWithText("Search").performTextInput("Back Squat")
         rule.waitUntilAtLeastOneExists(hasText("Quads", substring = true), 5_000)
-        rule.onNode(hasText("Back Squat") and hasText("Quads", substring = true)).performClick()
+        rule.onNodeWithContentDescription("History of Back Squat").performClick()
         wait("Personal Record")
         rule.onNodeWithText("Heavy", substring = true).assertIsDisplayed()
         rule.onNodeWithText("Light", substring = true).assertIsDisplayed()

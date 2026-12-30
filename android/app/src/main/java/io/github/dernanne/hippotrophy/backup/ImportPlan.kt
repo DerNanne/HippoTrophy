@@ -3,6 +3,7 @@ package io.github.dernanne.hippotrophy.backup
 import io.github.dernanne.hippotrophy.exercises.CatalogFit
 import io.github.dernanne.hippotrophy.exercises.EntryFit
 import io.github.dernanne.hippotrophy.exercises.FieldFit
+import io.github.dernanne.hippotrophy.exercises.FieldMapping
 import io.github.dernanne.hippotrophy.exercises.Misfit
 import io.github.dernanne.hippotrophy.exercises.OwnExercises
 import io.github.dernanne.hippotrophy.exercises.freeKey
@@ -273,4 +274,6 @@ data class ImportDecisions(
     val keepsOwn: Set<ExerciseIdentity> = emptySet(),
     /** Another name for one that would be merged into the user's own of its name. */
     val renames: Map<ExerciseIdentity, String> = emptyMap(),
+    /** Where the fields go of one that is merged; without one, as [FieldMapping.suggested] has it. */
+    val mappings: Map<ExerciseIdentity, FieldMapping> = emptyMap(),
 )

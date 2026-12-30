@@ -2,6 +2,8 @@ package io.github.dernanne.hippotrophy.data
 
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import io.github.dernanne.hippotrophy.exercises.KeptOwnExercises
+import io.github.dernanne.hippotrophy.exercises.MuscleFilter
 import io.github.dernanne.hippotrophy.model.EffortScale
 import io.github.dernanne.hippotrophy.training.RestSettings
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,6 +37,26 @@ class Settings(private val store: SharedPreferences) {
         )
     }
 
+    private val kept = MutableStateFlow(KeptOwnExercises.read(store.getString(KEPT, null)))
+
+    /** The exercises of the user's own that the review does not ask about any more. */
+    val keptOwnExercises: StateFlow<Set<String>> = kept.asStateFlow()
+
+    fun keepOwn(ids: Set<String>) = setKept(kept.value + ids)
+
+    fun askAgain(id: String) = setKept(kept.value - id)
+
+    private fun setKept(ids: Set<String>) {
+        if (ids == kept.value) return
+        kept.value = ids
+        store.edit { putString(KEPT, KeptOwnExercises.text(ids)) }
+    }
+
+    /** The muscle the exercises to add are narrowed to, from one workout to the next. */
+    var pickerMuscle: MuscleFilter?
+        get() = MuscleFilter.of(store.getString(PICKER_MUSCLE, null))
+        set(value) = store.edit { if (value == null) remove(PICKER_MUSCLE) else putString(PICKER_MUSCLE, value.stored) }
+
     fun change(change: (EditorSettings) -> EditorSettings) {
         val new = change(current.value)
         current.value = new
@@ -53,5 +75,10 @@ class Settings(private val store: SharedPreferences) {
         if (store.getBoolean(key, false)) return
         work()
         store.edit { putBoolean(key, true) }
+    }
+
+    private companion object {
+        const val KEPT = "keptOwnExercises"
+        const val PICKER_MUSCLE = "pickerMuscleFilter"
     }
 }
