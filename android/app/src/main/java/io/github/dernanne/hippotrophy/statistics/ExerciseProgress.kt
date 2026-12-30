@@ -5,6 +5,7 @@ import io.github.dernanne.hippotrophy.model.FieldType
 import io.github.dernanne.hippotrophy.model.LoggedSet
 import io.github.dernanne.hippotrophy.model.SetSide
 import io.github.dernanne.hippotrophy.model.UnilateralMode
+import io.github.dernanne.hippotrophy.model.WeightUnit
 import io.github.dernanne.hippotrophy.training.History
 import java.math.RoundingMode
 import java.text.NumberFormat
@@ -19,27 +20,30 @@ enum class ProgressMetric(val raw: String, val title: String) {
     val isWeight: Boolean get() = this != MostReps
 
     /** On the graph's own scale. */
-    fun shown(value: Double): Double = if (isWeight) StatisticsWeight.shown(value) else value
+    fun shown(value: Double, unit: WeightUnit): Double = if (isWeight) unit.value(value) else value
+
+    /** Around the values as they are shown: what is round in kilograms is not in pounds. */
+    fun axis(points: List<ExerciseProgress.Point>, unit: WeightUnit): ValueAxis = ValueAxis.around(points.map { shown(it.value, unit) }, inWholeSteps = !isWeight)
 
     /** An estimate in whole units: a decimal would claim a precision the formula does not have. */
-    fun text(value: Double): String = when (this) {
-        EstimatedMax -> "≈ ${whole(value, isGrouped = false)} ${StatisticsWeight.SYMBOL}"
-        MaxWeight -> StatisticsWeight.text(value)
-        Volume -> "${whole(value, isGrouped = true)} ${StatisticsWeight.SYMBOL}"
+    fun text(value: Double, unit: WeightUnit): String = when (this) {
+        EstimatedMax -> "≈ ${whole(unit.value(value), isGrouped = false)} ${unit.symbol}"
+        MaxWeight -> unit.formatted(value)
+        Volume -> "${whole(unit.value(value), isGrouped = true)} ${unit.symbol}"
         MostReps -> countText(value.toInt(), "rep")
     }
 
-    private fun whole(kilograms: Double, isGrouped: Boolean): String = NumberFormat.getIntegerInstance().apply {
+    private fun whole(value: Double, isGrouped: Boolean): String = NumberFormat.getIntegerInstance().apply {
         roundingMode = RoundingMode.HALF_EVEN
         isGroupingUsed = isGrouped
-    }.format(StatisticsWeight.shown(kilograms))
+    }.format(value)
 
-    fun explanation(countsAssistance: Boolean): String = when (this) {
+    fun explanation(countsAssistance: Boolean, unit: WeightUnit): String = when (this) {
         EstimatedMax -> "The best set of each workout, as an estimated one-rep max: weight × (1 + reps ÷ 30). Warm-up sets do not pull it down." +
             if (countsAssistance) " Assisted sets are left out." else ""
         MaxWeight ->
             if (!countsAssistance) "The heaviest weight of each workout, lifted for at least one rep."
-            else "The heaviest load of each workout, lifted for at least one rep. Help counts below zero: 20 kg of assistance is −20, bodyweight is 0."
+            else "The heaviest load of each workout, lifted for at least one rep. Help counts below zero: 20 ${unit.symbol} of assistance is −20, bodyweight is 0."
         Volume -> "Weight × reps, added up over every set of each workout. One-sided sets count one side, as logged." +
             if (countsAssistance) " Assisted sets add nothing." else ""
         MostReps -> "The most reps in a single set of each workout."
@@ -72,13 +76,12 @@ class ExerciseProgress(history: List<History.Logged>) {
     /** [value] in kilograms or reps. [best] is the set it comes from; null for the volume, which comes from all [setCount]. */
     data class Point(val date: Instant, val line: SetSide, val mode: UnilateralMode, val value: Double, val best: Lift?, val setCount: Int) {
         /** "60 kg × 8"; null for a set without weight, whose reps are the value already. */
-        val source: String?
-            get() = when {
-                best == null -> countText(setCount, "set")
-                best.assistanceKg != null -> "${StatisticsWeight.text(best.assistanceKg)} assist × ${best.reps}"
-                best.weightKg > 0 -> "${StatisticsWeight.text(best.weightKg)} × ${best.reps}"
-                else -> null
-            }
+        fun source(unit: WeightUnit): String? = when {
+            best == null -> countText(setCount, "set")
+            best.assistanceKg != null -> "${unit.formatted(best.assistanceKg)} assist × ${best.reps}"
+            best.weightKg > 0 -> "${unit.formatted(best.weightKg)} × ${best.reps}"
+            else -> null
+        }
     }
 
     private data class Key(val workoutId: String, val line: SetSide, val mode: UnilateralMode)

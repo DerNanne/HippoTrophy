@@ -5,9 +5,9 @@ being built step by step. So far it logs workouts with ratings, supersets, a
 rest timer, a clock for cardio and isometrics and what was done the last time,
 in kilograms or pounds, keeps templates and planned workouts, has the user's
 own exercises beside the catalog's, gyms with their machines, and photos of
-machines and own exercises, shows an exercise's history with its records,
-imports and exports the iPhone app's backups, and syncs with a HippoTrophy
-server. The graphs come later.
+machines and own exercises, shows an exercise's history with its records and
+its progress, when and which muscles were trained, imports and exports the
+iPhone app's backups, and syncs with a HippoTrophy server.
 
 ## Build
 
@@ -43,12 +43,14 @@ Everything is under `app/src/main/java/io/github/dernanne/hippotrophy/`:
 | `photos`  | The part of a photo that is shown, and what an edit does to it |
 | `training`| The rules of logging, and `Training`, the workout running     |
 | `rest`    | The rest and the clock on the lock screen, their alarms, and what is asked there |
+| `statistics` | What the graphs show: progress, activity, sets per muscle, and their axes |
 | `sync`    | The store as a document, back into the store, merging, and `SyncRun`, one run against a server |
 | `server`  | The server itself: its address, signing in, the requests, and when it is synced with |
 | `ui`      | The screens                                                   |
 
 `Catalog.json` and the pictograms are not copied into this folder: the build
-takes them from the iOS app, so both apps have the same catalog.
+takes them from the iOS app, so both apps have the same catalog. The figures of
+the heat map come from `export/outlines.json` the same way.
 
 The rules in `training` are pure functions on `WorkoutWithEntries`, except for
 `Training`: it holds the one workout being trained, stores it with every
@@ -111,6 +113,36 @@ that form is kept byte for byte. A photo has no foreign key: whoever deletes its
 exercise or machine deletes it too. The app asks for no permission for photos.
 Android's photo picker and file picker hand over the one that was picked, and
 the camera app takes one into a file in the cache that `FileProvider` lends it.
+
+## The statistics
+
+`statistics` counts, in pure types that know neither the database nor Compose;
+the screens draw with Compose's own canvas, without a library for charts.
+`ExpectedStatisticsTest` compares with every part of
+`export/coverage-expected.json`, in the time zone and with the first weekday
+the file names, and turns red when the file has a part it does not read.
+
+- `Trained` is every workout with the exercises as they are filed today. It is
+  read once for all screens and away from the main thread, because reading is
+  what takes time, not counting. A screen takes it from `services.trained` and
+  counts in `calculated { … }`, which stays off the main thread too.
+- Everything is counted in kilograms. `ProgressMetric` turns it into the unit
+  shown with `WeightUnit`, and the axis is laid out in that unit.
+- A graph is one element for TalkBack: it reads its title and the workout or
+  day it stands at, and is moved like a slider (`steppedThrough`).
+
+To see how the app copes with a lot, fill it with a thousand made-up workouts.
+They are added to what is there, so use an emulator:
+
+```sh
+./gradlew installDebug installDebugAndroidTest
+adb shell am instrument -w -e fillApp 1 \
+  -e class io.github.dernanne.hippotrophy.StatisticsScreenTest#fillTheApp \
+  io.github.dernanne.hippotrophy.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+`aThousandWorkoutsAreCountedInTime` writes what reading and counting take into
+the log, under `Statistics`.
 
 ## The document and merging
 
@@ -276,8 +308,14 @@ The app does not start then, and the file can still be rescued.
 - Exercises and sets are put in another order on a page of their own, as on the
   iPhone, with TalkBack through the row's actions. A template is held for a
   moment and dragged.
-- An exercise's history has no graph yet, and does not work out what one side
-  lifted of a weight shared by both.
+- An exercise's history does not work out what one side lifted of a weight
+  shared by both.
+- The statistics are a tab of their own, and their settings stand among the
+  others. The period of the heat map is picked from buttons, not a slider.
+- The list of workouts has no summary of the week and no filter for a period.
+- The right side's line in a progress graph is dashed, workouts with one side's
+  weight are marked with a diamond, and a long history has no markers.
+- The example in the explanation of the top weight is in the unit shown.
 - No backup is made or read while a workout is being trained.
 - Left and right are always one list. The editor has no Guide Through Workout
   and no Collapse Other Exercises.

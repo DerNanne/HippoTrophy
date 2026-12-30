@@ -51,12 +51,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.dernanne.hippotrophy.data.StatisticsSettings
 import io.github.dernanne.hippotrophy.model.SetSide
 import io.github.dernanne.hippotrophy.model.UnilateralMode
+import io.github.dernanne.hippotrophy.model.WeightUnit
 import io.github.dernanne.hippotrophy.statistics.DayAxis
 import io.github.dernanne.hippotrophy.statistics.ExerciseProgress
 import io.github.dernanne.hippotrophy.statistics.ProgressMetric
 import io.github.dernanne.hippotrophy.statistics.StatisticsClock
-import io.github.dernanne.hippotrophy.statistics.StatisticsWeight
-import io.github.dernanne.hippotrophy.statistics.ValueAxis
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -68,6 +67,7 @@ fun ProgressCard(progress: ExerciseProgress, settings: StatisticsSettings) {
     val choices by settings.choices.collectAsStateWithLifecycle()
     val metric = progress.metric(choices.metric) ?: return
     val points = remember(progress, metric) { progress.points(metric) }
+    val unit = LocalWeightUnit.current
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
         Column(Modifier.padding(16.dp, 8.dp, 16.dp, 16.dp), Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
@@ -76,8 +76,8 @@ fun ProgressCard(progress: ExerciseProgress, settings: StatisticsSettings) {
                 // Kept for every exercise; one that cannot show it leaves the choice alone.
                 else PickFrom(progress.metrics, ProgressMetric::title, { picked -> settings.change { it.copy(metric = picked) } }) { open -> OutlinedButton(open) { Text(metric.title) } }
             }
-            ProgressChart(points, metric)
-            Footnote(metric.explanation(progress.countsAssistance))
+            ProgressChart(points, metric, unit)
+            Footnote(metric.explanation(progress.countsAssistance, unit))
         }
     }
 }
@@ -100,7 +100,7 @@ private val ExerciseProgress.Point.isOneSides: Boolean get() = mode != Unilatera
 
 /** Below a line on the workout touched, or the latest one while none is. A touch stays: under the finger it could not be read. */
 @Composable
-private fun ProgressChart(points: List<ExerciseProgress.Point>, metric: ProgressMetric) {
+private fun ProgressChart(points: List<ExerciseProgress.Point>, metric: ProgressMetric, unit: WeightUnit) {
     val clock = rememberStatisticsClock()
     var touched by rememberSaveable { mutableStateOf<Instant?>(null) }
     val dates = remember(points) { points.map { it.date }.distinct() }
@@ -110,10 +110,10 @@ private fun ProgressChart(points: List<ExerciseProgress.Point>, metric: Progress
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // Room for both sides at all times, so that a touch moves nothing.
-        Column(Modifier.heightIn(min = (if (lines.size > 1) 60.dp else 40.dp) * textScale())) { ShownWorkout(shown, metric) }
+        Column(Modifier.heightIn(min = (if (lines.size > 1) 60.dp else 40.dp) * textScale())) { ShownWorkout(shown, metric, unit) }
         ProgressLines(
-            points, lines, metric, clock, hasShapes, shown.first().date.takeIf { touched != null }, { touched = it },
-            Modifier.steppedThrough("Progress, ${metric.title}", workoutText(shown, metric), dates.indexOf(shown.first().date), dates.size) { touched = dates[it] },
+            points, lines, metric, unit, clock, hasShapes, shown.first().date.takeIf { touched != null }, { touched = it },
+            Modifier.steppedThrough("Progress, ${metric.title}", workoutText(shown, metric, unit), dates.indexOf(shown.first().date), dates.size) { touched = dates[it] },
         )
         if (lines.size > 1 || hasShapes) FlowRow(Modifier.clearAndSetSemantics {}, Arrangement.spacedBy(16.dp)) {
             if (lines.size > 1) lines.keys.forEach { Key(it.title, it.color(), isLine = true, isDashed = it == SetSide.Right) }
@@ -126,18 +126,18 @@ private fun ProgressChart(points: List<ExerciseProgress.Point>, metric: Progress
     }
 }
 
-private fun pointText(point: ExerciseProgress.Point, metric: ProgressMetric): Triple<String, String, String> =
-    Triple(if (point.line == SetSide.Both) "" else "${point.line.title}: ", metric.text(point.value), point.source?.let { " · $it" }.orEmpty())
+private fun pointText(point: ExerciseProgress.Point, metric: ProgressMetric, unit: WeightUnit): Triple<String, String, String> =
+    Triple(if (point.line == SetSide.Both) "" else "${point.line.title}: ", metric.text(point.value, unit), point.source(unit)?.let { " · $it" }.orEmpty())
 
-private fun workoutText(points: List<ExerciseProgress.Point>, metric: ProgressMetric): String =
-    (listOf(points.first().date.dayText()) + points.map { pointText(it, metric).toList().joinToString("") }).joinToString()
+private fun workoutText(points: List<ExerciseProgress.Point>, metric: ProgressMetric, unit: WeightUnit): String =
+    (listOf(points.first().date.dayText()) + points.map { pointText(it, metric, unit).toList().joinToString("") }).joinToString()
 
 @Composable
-private fun ShownWorkout(points: List<ExerciseProgress.Point>, metric: ProgressMetric) {
+private fun ShownWorkout(points: List<ExerciseProgress.Point>, metric: ProgressMetric, unit: WeightUnit) {
     val faint = MaterialTheme.colorScheme.onSurfaceVariant
     Text(points.first().date.dayText(), style = MaterialTheme.typography.labelMedium, color = faint)
     points.forEach { point ->
-        val (side, value, source) = pointText(point, metric)
+        val (side, value, source) = pointText(point, metric, unit)
         Text(
             buildAnnotatedString {
                 append(side)
@@ -151,16 +151,16 @@ private fun ShownWorkout(points: List<ExerciseProgress.Point>, metric: ProgressM
 
 @Composable
 private fun ProgressLines(
-    points: List<ExerciseProgress.Point>, lines: Map<SetSide, List<ExerciseProgress.Point>>, metric: ProgressMetric, clock: StatisticsClock, hasShapes: Boolean,
+    points: List<ExerciseProgress.Point>, lines: Map<SetSide, List<ExerciseProgress.Point>>, metric: ProgressMetric, unit: WeightUnit, clock: StatisticsClock, hasShapes: Boolean,
     touched: Instant?, onTouch: (Instant) -> Unit, modifier: Modifier,
 ) {
     val scale = textScale()
-    val values = rememberValueLines(remember(points) { ValueAxis.around(points.map { metric.shown(it.value) }, inWholeSteps = !metric.isWeight) })
+    val values = rememberValueLines(remember(points, metric, unit) { metric.axis(points, unit) })
     val days = remember(points, clock, scale) { DayAxis.around(points.map { clock.day(it.date) }, if (scale > 1.3f) 3 else 4, clock) }
     val measurer = rememberTextMeasurer()
     val style = axisStyle()
     val names = remember(days, style, measurer) { days.ticks.map { it to measurer.measure(it.tickText(days.unit), style) } }
-    val unit = remember(metric, style, measurer) { measurer.measure(if (metric.isWeight) StatisticsWeight.SYMBOL else "reps", style) }
+    val symbol = remember(metric, unit, style, measurer) { measurer.measure(if (metric.isWeight) unit.symbol else "reps", style) }
     val colors = lines.keys.associateWith { it.color() }
     val surface = MaterialTheme.colorScheme.surfaceContainerLow
     val rule = MaterialTheme.colorScheme.outline
@@ -176,10 +176,10 @@ private fun ProgressLines(
         },
     ) {
         val plot = Plot(size.width - values.width, density)
-        val above = unit.size.height.toFloat()
+        val above = symbol.size.height.toFloat()
         val bottom = size.height - above - names.maxOf { it.second.size.height } - 6.dp.toPx()
         fun x(day: LocalDate) = plot.start + plot.width * days.share(day)
-        drawText(unit, topLeft = Offset(size.width - unit.size.width, 0f))
+        drawText(symbol, topLeft = Offset(size.width - symbol.size.width, 0f))
         translate(top = above) {
             with(values) { draw(bottom) }
             names.forEach { (day, name) ->
@@ -189,7 +189,7 @@ private fun ProgressLines(
             touched?.let { date -> x(clock.day(date)).let { drawLine(rule, Offset(it, values.top), Offset(it, bottom), 1.5.dp.toPx()) } }
             lines.forEach { (line, itsPoints) ->
                 val color = colors.getValue(line)
-                val at = itsPoints.map { Offset(x(clock.day(it.date)), values.y(metric.shown(it.value), bottom)) }
+                val at = itsPoints.map { Offset(x(clock.day(it.date)), values.y(metric.shown(it.value, unit), bottom)) }
                 val path = Path().apply { at.forEachIndexed { index, point -> if (index == 0) moveTo(point.x, point.y) else lineTo(point.x, point.y) } }
                 drawPath(path, color, style = lineStroke(isDashed = line == SetSide.Right && lines.size > 1))
                 // With more workouts than there is room for, markers would be one thick smear.
@@ -199,7 +199,7 @@ private fun ProgressLines(
                     if (isDense && !hasShapes && !isTouched && index != itsPoints.lastIndex) return@forEachIndexed
                     val radius = if (isTouched) 6.dp else if (isDense && index != itsPoints.lastIndex) 2.5.dp else 4.dp
                     // Around the right side's, which is drawn on top and often the same.
-                marker(at[index], if (line == SetSide.Left) radius + 2.dp else radius, color, surface, isDiamond = hasShapes && point.isOneSides)
+                    marker(at[index], if (line == SetSide.Left) radius + 2.dp else radius, color, surface, isDiamond = hasShapes && point.isOneSides)
                 }
             }
         }
