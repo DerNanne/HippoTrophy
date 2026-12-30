@@ -24,11 +24,14 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import io.github.dernanne.hippotrophy.R
 import io.github.dernanne.hippotrophy.Services
+import io.github.dernanne.hippotrophy.exercises.CategoryFilter
 import io.github.dernanne.hippotrophy.gyms.PlaceKind
 import io.github.dernanne.hippotrophy.model.Entry
 import io.github.dernanne.hippotrophy.model.Exercise
+import io.github.dernanne.hippotrophy.model.MuscleGroup
 import io.github.dernanne.hippotrophy.server.LocalOpenEdits
 import io.github.dernanne.hippotrophy.server.LooksAfterSync
+import io.github.dernanne.hippotrophy.statistics.stored
 import java.time.LocalDate
 import kotlinx.serialization.Serializable
 
@@ -58,11 +61,17 @@ import kotlinx.serialization.Serializable
 @Serializable private data class ReviewExerciseRoute(val id: String)
 @Serializable private data object DeletedRoute
 @Serializable private data object ExportRoute
+@Serializable private data object StatisticsRoute
+@Serializable private data class MuscleRoute(val muscle: String)
+@Serializable private data object UnfiledRoute
+/** Every year of the activity graph, opened on one category. */
+@Serializable private data class ActivityYearsRoute(val category: String)
 
 private enum class Tab(val route: Any, val title: String, val icon: Int) {
     Workouts(WorkoutsRoute, "Workouts", R.drawable.ic_home),
     Exercises(ExercisesRoute, "Exercises", R.drawable.ic_dumbbell),
     Gyms(GymsRoute, "Gyms", R.drawable.ic_gyms),
+    Statistics(StatisticsRoute, "Statistics", R.drawable.ic_statistics),
 }
 
 @Composable
@@ -76,6 +85,7 @@ private fun Screens(services: Services) {
     val current by navigation.currentBackStackEntryAsState()
     fun showHistory(entry: Entry, excluding: String) = navigation.navigate(HistoryRoute(entry.name, entry.catalogKey, excluding))
     fun showHistory(exercise: Exercise) = navigation.navigate(HistoryRoute(exercise.name, exercise.catalogKey))
+    fun open(exercise: Exercise) = navigation.navigate(if (exercise.catalogKey == null) ExerciseRoute(exercise.id) else CatalogExerciseRoute(exercise.id))
     // Closed only while it is on top: the end of a workout may say so twice.
     fun close(entry: NavBackStackEntry) { if (navigation.currentBackStackEntry == entry) navigation.popBackStack() }
     val selected = Tab.entries.find { tab -> current?.destination?.route == tab.route::class.qualifiedName }
@@ -113,7 +123,7 @@ private fun Screens(services: Services) {
                     services, onOpen = { navigation.navigate(WorkoutRoute(it)) }, onTrain = { navigation.navigate(EditorRoute(it)) },
                     onEditTemplate = { navigation.navigate(EditorRoute(it)) }, onNewTemplate = { navigation.navigate(NewTemplateRoute()) },
                     onPlan = { from, day -> navigation.navigate(NewTemplateRoute(from, day.toString())) }, onShowDeleted = { navigation.navigate(DeletedRoute) },
-                    onImport = { navigation.navigate(ImportRoute) }, onExport = { navigation.navigate(ExportRoute) }, onSettings = { navigation.navigate(SettingsRoute) },
+                    onImport = { navigation.navigate(ImportRoute) }, onExport = { navigation.navigate(ExportRoute) }, onSettings = { navigation.navigate(SettingsRoute) }, onShowYears = { navigation.navigate(ActivityYearsRoute(it.stored)) },
                 )
             }
             composable<WorkoutRoute> { entry ->
@@ -133,7 +143,7 @@ private fun Screens(services: Services) {
             }
             composable<HistoryRoute> {
                 val route = it.toRoute<HistoryRoute>()
-                ExerciseHistoryScreen(library, route.name, route.catalogKey, route.excluding, onBack = navigation::popBackStack)
+                ExerciseHistoryScreen(services, route.name, route.catalogKey, route.excluding, onBack = navigation::popBackStack)
             }
             composable<DeletedRoute> { RecentlyDeletedScreen(library, onBack = navigation::popBackStack) }
             composable<SettingsRoute> { entry ->
@@ -143,7 +153,7 @@ private fun Screens(services: Services) {
             composable<ServerNoticeRoute> { entry -> LooksAfterSync { ServerNoticeScreen(services.sync.center, onBack = { close(entry) }) } }
             composable<ExercisesRoute> {
                 ExercisesScreen(
-                    services, onOpen = { navigation.navigate(if (it.catalogKey == null) ExerciseRoute(it.id) else CatalogExerciseRoute(it.id)) }, onShowHistory = ::showHistory,
+                    services, onOpen = ::open, onShowHistory = ::showHistory,
                     onNew = { navigation.navigate(NewExerciseRoute) }, onReview = { navigation.navigate(ReviewRoute) }, onMerge = { navigation.navigate(MergeRoute) },
                 )
             }
@@ -169,6 +179,16 @@ private fun Screens(services: Services) {
             }
             composable<MachineRoute> { entry -> PlaceScreen(services, PlaceKind.Machine, entry.toRoute<MachineRoute>().id, onNewMachine = {}, onClose = { close(entry) }) }
             composable<NewMachineRoute> { entry -> NewMachineScreen(services, entry.toRoute<NewMachineRoute>().gymId, onClose = { close(entry) }) }
+            composable<StatisticsRoute> { StatisticsScreen(services, onMuscle = { navigation.navigate(MuscleRoute(it.raw)) }, onShowUnfiled = { navigation.navigate(UnfiledRoute) }) }
+            composable<MuscleRoute> { entry ->
+                val muscle = MuscleGroup.of(entry.toRoute<MuscleRoute>().muscle) ?: return@composable
+                MuscleHistoryScreen(services, muscle, onShowHistory = { navigation.navigate(HistoryRoute(it.name, it.catalogKey)) }, onBack = { close(entry) })
+            }
+            composable<UnfiledRoute> { entry -> UnfiledExercisesScreen(services, ::open, onBack = { close(entry) }) }
+            composable<ActivityYearsRoute> { entry ->
+                val opensOn = CategoryFilter.all.find { it.stored == entry.toRoute<ActivityYearsRoute>().category } ?: CategoryFilter.all.first()
+                ActivityYearsScreen(services, opensOn, onOpen = { navigation.navigate(WorkoutRoute(it)) }, onClose = { close(entry) })
+            }
             composable<ExportRoute> { ExportScreen(library, onClose = navigation::popBackStack) }
             composable<ImportRoute> { ImportScreen(services, onClose = navigation::popBackStack) }
         }

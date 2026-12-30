@@ -61,9 +61,10 @@ android {
 
 ksp { arg("room.schemaLocation", "$projectDir/schemas") }
 
-/** The exercise catalog and its pictograms, taken from the iOS app so there is one of each. */
+/** The exercise catalog, its pictograms and the figures of the heat map, taken from the iOS app so there is one of each. */
 abstract class SharedAssets : DefaultTask() {
     @get:InputFile @get:PathSensitive(PathSensitivity.NONE) abstract val catalog: RegularFileProperty
+    @get:InputFile @get:PathSensitive(PathSensitivity.NONE) abstract val outlines: RegularFileProperty
     @get:InputFiles @get:PathSensitive(PathSensitivity.NAME_ONLY) abstract val pictograms: ConfigurableFileCollection
     @get:OutputDirectory abstract val output: DirectoryProperty
 
@@ -72,12 +73,14 @@ abstract class SharedAssets : DefaultTask() {
         folder.deleteRecursively()
         folder.resolve("pictograms").mkdirs()
         catalog.get().asFile.copyTo(folder.resolve("Catalog.json"))
+        outlines.get().asFile.copyTo(folder.resolve("outlines.json"))
         pictograms.forEach { it.copyTo(folder.resolve("pictograms/${it.name.removePrefix("pictogram-")}")) }
     }
 }
 
 val sharedAssets = tasks.register<SharedAssets>("sharedAssets") {
     catalog.set(repository.resolve("HippoTrophy/Catalog/Catalog.json"))
+    outlines.set(repository.resolve("export/outlines.json"))
     pictograms.from(fileTree(repository.resolve("HippoTrophy/Resources/Assets.xcassets/Pictograms")) { include("**/*.svg") })
 }
 androidComponents.onVariants { it.sources.assets?.addGeneratedSourceDirectory(sharedAssets, SharedAssets::output) }
