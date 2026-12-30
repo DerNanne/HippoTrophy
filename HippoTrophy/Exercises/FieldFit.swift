@@ -165,8 +165,9 @@ nonisolated struct EntryFit {
     let logged: LoggedFields
     /// One a field of `logged`.
     let places: [FieldFit.Place]
-    /// What was logged under a field that goes, and goes with it.
-    let dropped: Set<LoggedFields.ID>
+    /// What was logged under a field that goes, and goes with it: that field's
+    /// key.
+    let dropped: [LoggedFields.ID: String]
 
     /// - Parameters:
     ///   - source: the fields of the exercise the entry was logged with, as
@@ -180,7 +181,7 @@ nonisolated struct EntryFit {
         let logged = LoggedFields(entry)
         var places = [FieldFit.Place?](repeating: nil, count: logged.fields.count)
         var used = Set<String>()
-        var dropped = Set<LoggedFields.ID>()
+        var dropped: [LoggedFields.ID: String] = [:]
         for (index, place) in FieldFit(logged.fields, into: source, isOneExercise: isOwn).places.enumerated() {
             guard case .sure(let key) = place else { continue }
             if let to = keyRewrite[key] {
@@ -188,7 +189,7 @@ nonisolated struct EntryFit {
                 used.insert(to)
             } else {
                 places[index] = .nowhere
-                dropped.insert(logged.ids[index])
+                dropped[logged.ids[index]] = key
             }
         }
         // The rest was logged under no field of its exercise.
