@@ -1,8 +1,9 @@
 package io.github.dernanne.hippotrophy
 
+import android.content.Context
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasScrollToNodeAction
@@ -26,13 +27,20 @@ import io.github.dernanne.hippotrophy.catalog.Catalog
 import io.github.dernanne.hippotrophy.data.Library
 import io.github.dernanne.hippotrophy.data.LibraryDatabase
 import io.github.dernanne.hippotrophy.data.PhotoFile
+import io.github.dernanne.hippotrophy.data.Settings
 import io.github.dernanne.hippotrophy.model.Field
 import io.github.dernanne.hippotrophy.model.LoggedValue
 import io.github.dernanne.hippotrophy.model.newId
+import io.github.dernanne.hippotrophy.training.Training
 import io.github.dernanne.hippotrophy.ui.ImportModel
 import io.github.dernanne.hippotrophy.ui.ImportScreen
 import java.time.Instant
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -47,11 +55,19 @@ class ImportScreenTest {
         Catalog.read(instrumentation.targetContext.assets.open("Catalog.json").bufferedReader().readText()), PhotoFile::arriving,
     )
 
+    private val process = CoroutineScope(Job() + Dispatchers.Main)
+    private val settings = Settings(testContext.getSharedPreferences("test-settings", Context.MODE_PRIVATE))
+    private val services = Services(
+        library, settings, Training(library, settings, testContext.getSharedPreferences("test-import", Context.MODE_PRIVATE), {}, process), syncing(emptyDatabase(), process),
+    )
+
+    @After fun stop() = process.cancel()
+
     @Test
     fun aFileIsReadShownAndImported() {
-        val model = ImportModel(library)
+        val model = ImportModel(library, services.sync)
         var isClosed = false
-        rule.setContent { ImportScreen(library, onClose = { isClosed = true }, model) }
+        rule.setContent { ImportScreen(services, onClose = { isClosed = true }, model) }
         rule.runOnUiThread { model.read { instrumentation.context.assets.open("CoverageBackup.zip") } }
         rule.waitUntilAtLeastOneExists(hasText("Import"), 10_000)
         rule.onNodeWithText("Import").performClick()
@@ -92,8 +108,8 @@ class ImportScreenTest {
     @Test
     fun nothingIsImportedBeforeEveryQuestionIsAnswered() {
         runBlocking { library.syncCatalog() }
-        val model = ImportModel(library)
-        rule.setContent { ImportScreen(library, onClose = {}, model) }
+        val model = ImportModel(library, services.sync)
+        rule.setContent { ImportScreen(services, onClose = {}, model) }
         rule.runOnUiThread { model.read { BackupCoding.json.encodeToString(fileWithQuestions).byteInputStream() } }
         rule.waitUntilAtLeastOneExists(hasText("2 exercises to decide"), 10_000)
         rule.onNodeWithText("Import").assertIsNotEnabled()
@@ -130,8 +146,8 @@ class ImportScreenTest {
 
     @Test
     fun anOldFileSaysWhatToDo() {
-        val model = ImportModel(library)
-        rule.setContent { ImportScreen(library, onClose = {}, model) }
+        val model = ImportModel(library, services.sync)
+        rule.setContent { ImportScreen(services, onClose = {}, model) }
         rule.runOnUiThread { model.read { instrumentation.context.assets.open("CoverageBackup-v30.json") } }
         rule.waitUntilAtLeastOneExists(hasText("export the backup again", substring = true), 10_000)
         rule.onNodeWithText("Choose Another File").assertIsDisplayed()

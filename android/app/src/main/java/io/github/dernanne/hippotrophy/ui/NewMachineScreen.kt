@@ -44,6 +44,7 @@ import io.github.dernanne.hippotrophy.gyms.GymChoices
 import io.github.dernanne.hippotrophy.gyms.NameOrder
 import io.github.dernanne.hippotrophy.model.Gym
 import io.github.dernanne.hippotrophy.photos.PhotoDraft
+import io.github.dernanne.hippotrophy.server.holdSync
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -70,6 +71,10 @@ class NewMachineModel(private val services: Services, private val saved: SavedSt
 
     private val stage = MutableStateFlow(Stage.Open)
     val state: StateFlow<Stage> = stage.asStateFlow()
+
+    init {
+        viewModelScope.launch { holdSync(services.sync.edits) }
+    }
 
     enum class Stage { Open, Saving, Failed, Done }
 

@@ -5,9 +5,8 @@ being built step by step. So far it logs workouts with ratings, supersets, a
 rest timer and what was done the last time, keeps templates and planned
 workouts, has the user's own exercises beside the catalog's, gyms with their
 machines, and photos of machines and own exercises, shows an exercise's history
-with its records, and imports and exports the iPhone app's backups. The graphs
-come later. Of the sync there is the part that needs no network: the document
-and the merging.
+with its records, imports and exports the iPhone app's backups, and syncs with
+a HippoTrophy server. The graphs come later.
 
 ## Build
 
@@ -43,7 +42,8 @@ Everything is under `app/src/main/java/io/github/dernanne/hippotrophy/`:
 | `photos`  | The part of a photo that is shown, and what an edit does to it |
 | `training`| The rules of logging, and `Training`, the workout running     |
 | `rest`    | The rest on the lock screen and the alarm at its end          |
-| `sync`    | The store as a document, back into the store, and merging     |
+| `sync`    | The store as a document, back into the store, merging, and `SyncRun`, one run against a server |
+| `server`  | The server itself: its address, signing in, the requests, and when it is synced with |
 | `ui`      | The screens                                                   |
 
 `Catalog.json` and the pictograms are not copied into this folder: the build
@@ -95,7 +95,7 @@ the camera app takes one into a file in the cache that `FileProvider` lends it.
 ## The document and merging
 
 `sync` is this app's version of `HippoTrophy/Sync`: everything of an account as
-one JSON document (`SyncDocument`, format 3). Nothing in the app calls it yet.
+one JSON document (`SyncDocument`, format 3).
 
 - `DocumentReader` makes the document of what is stored, `DocumentApplier` says
   what the store has to hold for a document, and `DocumentMerge` puts three
@@ -118,6 +118,63 @@ one JSON document (`SyncDocument`, format 3). Nothing in the app calls it yet.
 it does not check. `DocumentReaderTest` and `DocumentApplierTest` compare with
 `coverage-document.json` and `web-edited-document.json`, and `DocumentStoreTest`
 does so on the device, with the real database.
+
+## The sync
+
+`SyncRun` is one run: fetch, merge into the store, upload. It knows the store
+only as `SyncStore` and the server as `SyncServer`, so its tests run it in
+memory and break it off at every step. What it remembers between runs is the
+anchor: what both sides had in common, when each record was changed, and what
+was asked of the user. `SyncFiles` keeps it in `files/sync`; a run that was
+broken off, by whatever, is brought in order at the next start before anything
+else writes into the store. So a change to the store has to be on the disk
+when it is reported as saved, which is why `LibraryStore` sets `synchronous`
+to `FULL`.
+
+`ServerCenter` decides when a run starts and holds what the screens show. It
+syncs when the app opens or is left, when a workout ends and when a list is
+pulled down, never while a workout runs or something is being edited. A screen
+that holds a draft says so in one line, before it reads anything, and so does
+every dialog that is not on such a screen:
+
+```kotlin
+init { viewModelScope.launch { holdSync(services.sync.edits); … } }  // in a ViewModel
+HoldsSync(services.sync.edits)                                       // in a composable
+HoldsSync()                                                          // in a dialog
+```
+
+`Question` and the dialogs for a name and a day have it. The server's own pages
+and cards are under `LooksAfterSync`, where a dialog holds nothing: its answer
+asks for a run.
+
+A screen that shows one record has to put up with the record being gone after
+a sync, and closes then.
+
+The token lies in `no_backup`, sealed with a key of the Android Keystore. A
+phone set up from a backup has neither, and signs in anew. The password is not
+kept.
+
+What a server is reached by:
+
+- `https`, with the certificates of the system and those the user installed,
+  in release builds too. `http` only for this very device. `ServerAddress` and
+  `res/xml/network_security_config.xml` say the same and change together.
+- From Android 17 on (API 37, and an app that targets it) an address in the
+  local network needs `ACCESS_LOCAL_NETWORK`, which Android asks for as
+  "nearby devices". Without it a connection does not fail at once but after
+  the timeout. The app explains it and asks when a server is set up whose
+  address is local, and names it when a server cannot be reached. `localhost`,
+  as over `adb reverse`, does not need it.
+
+To try it, run the server (`web/server/README.md`), then:
+
+```sh
+adb reverse tcp:8080 tcp:8080     # and connect to http://localhost:8080
+```
+
+`src/sharedTest` holds what the tests on the computer and on the device both
+use, among it `FakeSyncHTTP`, a server in the test's process that can lose an
+answer, cut it short or be ahead.
 
 ## A new version of the database
 
@@ -183,8 +240,17 @@ The app does not start then, and the file can still be rescued.
   Android ends the app in the background. What was typed is kept.
 - Exercise lists cannot be imported, and there is no grid of exercises.
 - Values that earlier imports left without a field are settled at the first
-  start of the new version, and after every import. There is no sync to wait
-  for yet.
+  start of the new version, and after every import; with a server, after the
+  next sync.
+- Sync goes over a HippoTrophy server only, not over WebDAV.
+- Android may stop the app soon after it is left, and a sync with it. The next
+  start goes on where it stopped.
+- Every run reads the whole store and hashes its photos; nothing remembers
+  that it has not changed. 60 photos of 400 kB take about 150 ms.
+- A backup with an id that is not a UUID is refused, and the message names the
+  entry.
+- What a run cannot do has its own message where the iPhone has none: the same
+  entry twice on the server, no access to the local network, no space left.
 - An entry's id is unique in the whole store. A document with the same entry in
   two workouts is refused as a whole and nothing is written.
 - Templates are moved with their menu, not dragged.

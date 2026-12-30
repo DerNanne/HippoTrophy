@@ -1,8 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- No INTERNET permission: what is logged stays on the device. For the
-         same reason nothing goes into Google's cloud backup; moving to a new
-         device directly takes everything along. -->
+    <!-- Only for a server of the user's own, once they connect one: what is
+         logged goes nowhere else. For the same reason nothing goes into
+         Google's cloud backup; moving to a new device directly takes
+         everything along but the sign-in to that server. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- From Android 17, for such a server at home. Asked for with a word on
+         why, and only when the address leads there. -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- The end of a rest has to be on time. From Android 13 a timer app has
@@ -17,6 +22,7 @@
         android:fullBackupContent="@xml/full_backup_content"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
+        android:networkSecurityConfig="@xml/network_security_config"
         android:supportsRtl="true"
         android:theme="@style/Theme.HippoTrophy">
         <activity

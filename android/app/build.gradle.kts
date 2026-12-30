@@ -42,6 +42,8 @@ android {
     }
     // The iOS app's test backups are the yardstick for this app's import.
     sourceSets["androidTest"].assets.directories += listOf("$repository/export", "$repository/HippoTrophyTests/Backup", "$projectDir/stores")
+    // The stand-in for the server, for the tests on this machine and on a device.
+    listOf("test", "androidTest").forEach { sourceSets[it].kotlin.directories += "$projectDir/src/sharedTest/java" }
     testOptions.unitTests.all {
         it.systemProperty("repository", repository.path)
         // What the tests read from there. Gradle takes their last result for

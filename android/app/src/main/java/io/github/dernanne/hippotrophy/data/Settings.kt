@@ -75,15 +75,14 @@ class Settings(private val store: SharedPreferences) {
         }
     }
 
-    /** Does [work] once and never again, unless it failed. */
-    suspend fun once(key: String, work: suspend () -> Unit) {
-        if (store.getBoolean(key, false)) return
-        work()
-        store.edit { putBoolean(key, true) }
-    }
+    /** Whether a workout may have values its exercise has no field for: at first, as imports once left them, and with everything that comes in. */
+    var extraValuesAreDue: Boolean
+        get() = !store.getBoolean(EXTRA_VALUES, false)
+        set(value) = store.edit { putBoolean(EXTRA_VALUES, !value) }
 
     private companion object {
         const val KEPT = "keptOwnExercises"
+        const val EXTRA_VALUES = "extraValuesSettled"
         const val PICKER_MUSCLE = "pickerMuscleFilter"
         const val GYMS_TAB_PART = "gymsTabPart"
     }

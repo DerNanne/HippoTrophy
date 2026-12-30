@@ -15,6 +15,8 @@ import io.github.dernanne.hippotrophy.exercises.FieldMapping
 import io.github.dernanne.hippotrophy.exercises.FieldMerge
 import io.github.dernanne.hippotrophy.exercises.mergedFields
 import io.github.dernanne.hippotrophy.model.Exercise
+import io.github.dernanne.hippotrophy.server.Syncing
+import io.github.dernanne.hippotrophy.server.holdSync
 import java.io.IOException
 import java.io.InputStream
 import kotlinx.coroutines.CancellationException
@@ -27,7 +29,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** An import from picking the file to what it did. */
-class ImportModel(private val library: Library) : ViewModel() {
+class ImportModel(private val library: Library, private val sync: Syncing) : ViewModel() {
     sealed interface State {
         data object Pick : State
         data object Working : State
@@ -66,12 +68,20 @@ class ImportModel(private val library: Library) : ViewModel() {
     private val _state = MutableStateFlow<State>(State.Pick)
     val state: StateFlow<State> = _state.asStateFlow()
 
+    init {
+        // What the import will do is worked out from what is here.
+        viewModelScope.launch { holdSync(sync.edits) }
+    }
+
     fun read(resolver: ContentResolver, uri: Uri) = read { resolver.openInputStream(uri) ?: throw IOException("No content.") }
 
     fun read(open: () -> InputStream) = work("The file could not be read.") {
         val backup = withContext(Dispatchers.IO) { open().use(BackupPackage::read) }
         if (backup.file.bringsNothing) State.Done("This backup does not contain anything to import.", failed = true)
-        else State.Ready(backup, library.plan(backup))
+        else {
+            sync.edits.afterTheSync()
+            State.Ready(backup, library.plan(backup))
+        }
     }
 
     fun change(change: (State.Ready) -> State.Ready) = _state.update { if (it is State.Ready) change(it) else it }
@@ -81,7 +91,9 @@ class ImportModel(private val library: Library) : ViewModel() {
     fun import() {
         val ready = (_state.value as? State.Ready)?.takeIf { it.canImport } ?: return
         work("The import failed, and nothing was changed.") {
-            State.Done(library.import(ready.backup, ready.plan, ready.decisions, ready.selection).message, failed = false)
+            val summary = library.import(ready.backup, ready.plan, ready.decisions, ready.selection)
+            sync.center.syncAfterChanges()
+            State.Done(summary.message, failed = false)
         }
     }
 

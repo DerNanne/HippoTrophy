@@ -35,6 +35,7 @@ import io.github.dernanne.hippotrophy.exercises.FieldMapping
 import io.github.dernanne.hippotrophy.model.Exercise
 import io.github.dernanne.hippotrophy.model.Field
 import io.github.dernanne.hippotrophy.model.FieldType
+import io.github.dernanne.hippotrophy.server.holdSync
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -61,7 +62,10 @@ class MergeModel(private val services: Services) : ViewModel() {
     val content: StateFlow<Content> = shown.asStateFlow()
 
     init {
-        viewModelScope.launch { services.library.dao.watchExercises().collect { exercises -> shown.update { if (it.isMerging) it else it.copy(exercises = exercises) } } }
+        viewModelScope.launch {
+            holdSync(services.sync.edits)
+            services.library.dao.watchExercises().collect { exercises -> shown.update { if (it.isMerging) it else it.copy(exercises = exercises) } }
+        }
     }
 
     fun pickSource(id: String) = shown.update { it.copy(sourceId = id, targetId = it.targetId.takeIf { target -> target != id }, picked = null) }

@@ -13,6 +13,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -24,7 +25,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.dernanne.hippotrophy.backup.countText
 import io.github.dernanne.hippotrophy.data.Library
-import io.github.dernanne.hippotrophy.model.Workout
 import io.github.dernanne.hippotrophy.training.TemplateShelf
 import io.github.dernanne.hippotrophy.training.Trash
 import io.github.dernanne.hippotrophy.training.plannedDay
@@ -37,14 +37,14 @@ import kotlinx.coroutines.launch
 fun RecentlyDeletedScreen(library: Library, onBack: () -> Unit) {
     val templates by remember { library.dao.watchTemplates() }.collectAsStateWithLifecycle(null)
     val scope = rememberCoroutineScope()
-    var toDelete by remember { mutableStateOf<List<Workout>>(emptyList()) }
+    var asked by remember { mutableStateOf<Set<String>>(emptySet()) }
     val all = templates.orEmpty()
     val deleted = remember(templates) { TemplateShelf(all.map { it.workout }).deleted }
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("Recently Deleted") }, navigationIcon = { BackButton(onBack) },
-                actions = { TextButton({ toDelete = deleted }, enabled = deleted.isNotEmpty()) { Text("Delete All") } },
+                actions = { TextButton({ asked = deleted.map { it.id }.toSet() }, enabled = deleted.isNotEmpty()) { Text("Delete All") } },
             )
         },
     ) { padding ->
@@ -61,7 +61,7 @@ fun RecentlyDeletedScreen(library: Library, onBack: () -> Unit) {
                             Text("${countText(days, "day")} left")
                             Row {
                                 TextButton({ scope.launch { library.restoreTemplate(template.id) } }) { Text("Restore") }
-                                TextButton({ toDelete = listOf(template) }) { Text("Delete Now", color = MaterialTheme.colorScheme.error) }
+                                TextButton({ asked = setOf(template.id) }) { Text("Delete Now", color = MaterialTheme.colorScheme.error) }
                             }
                         }
                     },
@@ -75,11 +75,14 @@ fun RecentlyDeletedScreen(library: Library, onBack: () -> Unit) {
             }
         }
     }
+    // Restored meanwhile by a sync that was under way, it is not asked about any more.
+    val toDelete = deleted.filter { it.id in asked }
+    LaunchedEffect(toDelete.isEmpty()) { if (toDelete.isEmpty()) asked = emptySet() }
     if (toDelete.isNotEmpty()) {
         val what = toDelete.singleOrNull()?.let { "“${it.name}”" } ?: countText(toDelete.size, "template")
-        Question("Delete $what for good?", "This cannot be undone. Workouts started from it stay as they are.", "Delete", { toDelete = emptyList() }) {
-            val ids = toDelete.map { it.id }
-            toDelete = emptyList()
+        Question("Delete $what for good?", "This cannot be undone. Workouts started from it stay as they are.", "Delete", { asked = emptySet() }) {
+            val ids = toDelete.map { it.id }.toSet()
+            asked = emptySet()
             scope.launch { library.deleteForGood(ids) }
         }
     }

@@ -14,6 +14,7 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import io.github.dernanne.hippotrophy.server.HoldsSync
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -26,6 +27,7 @@ private val Long.day: LocalDate get() = Instant.ofEpochMilli(this).atZone(ZoneOf
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DayDialog(day: LocalDate, onClose: () -> Unit, onPick: (LocalDate) -> Unit, earliest: LocalDate? = null, confirm: String = "Done", text: String? = null) {
+    HoldsSync()
     val state = rememberDatePickerState(
         day.millis,
         selectableDates = object : SelectableDates {

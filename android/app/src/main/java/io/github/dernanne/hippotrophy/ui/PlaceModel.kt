@@ -17,6 +17,7 @@ import io.github.dernanne.hippotrophy.model.GymMachine
 import io.github.dernanne.hippotrophy.model.Machine
 import io.github.dernanne.hippotrophy.photos.PhotoDraft
 import io.github.dernanne.hippotrophy.photos.draft
+import io.github.dernanne.hippotrophy.server.holdSync
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -52,6 +53,10 @@ class PlaceModel(private val services: Services, val kind: PlaceKind, private va
     sealed interface Asked {
         data class Delete(val name: String, val note: String) : Asked
         data class Message(val text: String) : Asked
+    }
+
+    init {
+        viewModelScope.launch { holdSync(services.sync.edits) }
     }
 
     private val library get() = services.library

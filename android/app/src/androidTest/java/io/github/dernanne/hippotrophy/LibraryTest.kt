@@ -11,8 +11,12 @@ import io.github.dernanne.hippotrophy.catalog.Catalog
 import io.github.dernanne.hippotrophy.data.Library
 import io.github.dernanne.hippotrophy.data.LibraryDatabase
 import io.github.dernanne.hippotrophy.data.PhotoFile
+import io.github.dernanne.hippotrophy.data.addGym
+import io.github.dernanne.hippotrophy.data.addMachine
+import io.github.dernanne.hippotrophy.data.delete
 import io.github.dernanne.hippotrophy.exercises.ExerciseDraft
 import io.github.dernanne.hippotrophy.exercises.FieldMapping
+import io.github.dernanne.hippotrophy.gyms.PlaceKind
 import io.github.dernanne.hippotrophy.model.Entry
 import io.github.dernanne.hippotrophy.model.Exercise
 import io.github.dernanne.hippotrophy.model.ExerciseSides
@@ -23,6 +27,7 @@ import io.github.dernanne.hippotrophy.model.LoggedValue
 import io.github.dernanne.hippotrophy.model.Photo
 import io.github.dernanne.hippotrophy.model.Workout
 import io.github.dernanne.hippotrophy.model.WorkoutWithEntries
+import io.github.dernanne.hippotrophy.training.TemplateShelf
 import java.time.Instant
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -92,6 +97,65 @@ class LibraryTest {
         val before = library.dao.exercises() to library.dao.workouts()
         library.settleExtraValues()
         assertEquals(before, library.dao.exercises() to library.dao.workouts())
+    }
+
+    /** With a server they wait until this device holds what the others do. */
+    @Test
+    fun anImportLeavesValuesWithoutAFieldWhereTheyAreToWait() = runBlocking {
+        var waits = true
+        val library = Library(database, catalog, PhotoFile::arriving) { waits }
+        library.syncCatalog()
+        val running = library.dao.exercises().first { it.catalogKey == "running" }
+        val workout = Workout(name = "Outside", date = Instant.parse("2026-12-20T08:00:00Z"), notes = "")
+        val values = listOf(LoggedValue("f4", "Route", "text", text = "Old Mill"))
+        val entry = Entry(
+            workoutId = workout.id, orderIndex = 0, exerciseId = running.id, name = running.name, catalogKey = running.catalogKey, sets = listOf(LoggedSet(number = 1, values = values)),
+        )
+        library.save(WorkoutWithEntries(workout, listOf(entry)))
+        val nothing = library.export().let { BackupPackage(it.file.copy(workouts = emptyList()), emptyMap()) }
+        suspend fun own(): List<String> {
+            library.import(nothing, library.plan(nothing), ImportDecisions(), ImportSelection())
+            return library.dao.exercises().filter { it.catalogKey == null }.map { it.name }
+        }
+        assertEquals(emptyList<String>(), own())
+        assertEquals(entry, library.dao.entries().single())
+        waits = false
+        assertEquals(listOf("Running"), own())
+    }
+
+    /** Deleted on another device while the workout was open here. */
+    @Test
+    fun aWorkoutIsSavedWithoutTheGymAndMachineThatAreGone() = runBlocking {
+        val exercise = own("Otter Swim", laps).also { library.dao.putExercises(listOf(it)) }
+        val (gym, gone) = library.addGym("Otter Gym")!! to library.addGym("Heron Gym")!!
+        val (machine, broken) = library.addMachine("Otter Press", emptySet())!! to library.addMachine("Heron Press", emptySet())!!
+        library.delete(PlaceKind.Gym, gone.id)
+        library.delete(PlaceKind.Machine, broken.id)
+        suspend fun save(gymId: String, vararg machineIds: String): WorkoutWithEntries {
+            val workout = Workout(name = "Outside", date = Instant.parse("2026-12-20T08:00:00Z"), notes = "", gymId = gymId)
+            val entries = machineIds.mapIndexed { index, id -> Entry(workoutId = workout.id, orderIndex = index, exerciseId = exercise.id, name = exercise.name, machineId = id, sets = emptyList()) }
+            library.save(WorkoutWithEntries(workout, entries))
+            return library.dao.workout(workout.id)!!
+        }
+        val stored = save(gone.id, machine.id, broken.id)
+        assertEquals(null to listOf(machine.id, null), stored.workout.gymId to stored.sortedEntries.map { it.machineId })
+        assertEquals(gym.id, save(gym.id).workout.gymId)
+    }
+
+    /** "Delete All" was asked with a list, and one of it was restored on another device by the time of the answer. */
+    @Test
+    fun aTemplateRestoredMeanwhileIsNotDeletedForGood() = runBlocking {
+        fun template(name: String) = WorkoutWithEntries(Workout(name = name, date = Instant.parse("2026-12-20T08:00:00Z"), notes = "", isTemplate = true), emptyList())
+        val (legs, pull) = template("Legs") to template("Pull")
+        for (template in listOf(legs, pull)) {
+            library.addTemplate(template)
+            library.deleteTemplate(template.workout.id)
+        }
+        val asked = TemplateShelf(library.dao.templates()).deleted.map { it.id }.toSet()
+        library.restoreTemplate(pull.workout.id)
+        library.deleteForGood(asked)
+        assertEquals(setOf(legs.workout.id, pull.workout.id), asked)
+        assertEquals(listOf("Pull"), library.dao.templates().map { it.name })
     }
 
     private val laps = Field("f_00000001", "Laps", "number")

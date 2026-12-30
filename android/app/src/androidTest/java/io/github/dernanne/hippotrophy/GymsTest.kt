@@ -22,6 +22,8 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -49,6 +51,7 @@ import io.github.dernanne.hippotrophy.data.Settings
 import io.github.dernanne.hippotrophy.data.addGym
 import io.github.dernanne.hippotrophy.data.addMachine
 import io.github.dernanne.hippotrophy.gyms.PlaceKind
+import io.github.dernanne.hippotrophy.data.delete
 import io.github.dernanne.hippotrophy.data.rename
 import io.github.dernanne.hippotrophy.data.setMachinePhoto
 import io.github.dernanne.hippotrophy.model.Exercise
@@ -120,7 +123,7 @@ class GymsTest {
         settings.gymsTabShowsMachines = false
         settings.change { EditorSettings() }
         val training = Training(library, settings, store, {}, process).also { it.open() }
-        services = Services(library, settings, training)
+        services = Services(library, settings, training, syncing(emptyDatabase(), process))
         runBlocking { training.isRestored.first { it } }
     }
 
@@ -296,6 +299,35 @@ class GymsTest {
         val press = machines().first { it.name == "Heron Press" }
         assertEquals(press.id, running().entries.single().machineId)
         assertEquals(setOf(GymMachine(otter.id, elsewhere.id), GymMachine(otter.id, press.id)), standing())
+    }
+
+    /** What is typed on a page is not to be mixed with what comes from another device. */
+    @Test
+    fun theSyncRestsWhileAPageIsOpen() {
+        val gym = runBlocking { library.addGym("Otter Gym")!! }
+        val edits = services.sync.edits
+        fun waitFor(areThere: Boolean) = rule.waitUntil(5_000) { edits.areThere == areThere }
+        open("Gyms")
+        wait("Otter Gym")
+        assertFalse(edits.areThere)
+        click("Otter Gym")
+        wait("Delete Gym")
+        waitFor(true)
+        described("Back").performClick()
+        waitFor(false)
+        click("Machines")
+        described("Add Machine").performClick()
+        wait("New Machine")
+        waitFor(true)
+        described("Back").performClick()
+        waitFor(false)
+
+        // Gone by a sync that was under way when the page was opened.
+        rule.onNode(hasText("Gyms") and !isSelected() and isSelectable()).performClick()
+        click("Otter Gym")
+        wait("Delete Gym")
+        runBlocking { library.delete(PlaceKind.Gym, gym.id) }
+        wait("Add the gyms you train at")
     }
 
     @Test

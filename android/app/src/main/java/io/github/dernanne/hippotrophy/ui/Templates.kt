@@ -14,8 +14,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import io.github.dernanne.hippotrophy.R
 import io.github.dernanne.hippotrophy.data.Library
 import io.github.dernanne.hippotrophy.model.WorkoutWithEntries
+import io.github.dernanne.hippotrophy.server.HoldsSync
 import io.github.dernanne.hippotrophy.training.PlannedDay
 import io.github.dernanne.hippotrophy.training.TemplateShelf
 import io.github.dernanne.hippotrophy.training.Trash
@@ -160,6 +161,7 @@ private fun PlanDialog(name: String, today: LocalDate, onClose: () -> Unit, onPi
 
 @Composable
 private fun NameDialog(name: String, onClose: () -> Unit, onPick: (String) -> Unit) {
+    HoldsSync()
     var text by remember { mutableStateOf(name) }
     AlertDialog(
         onClose, title = { Text("Rename") }, text = { OutlinedTextField(text, { text = it }, label = { Text("Name") }, singleLine = true) },

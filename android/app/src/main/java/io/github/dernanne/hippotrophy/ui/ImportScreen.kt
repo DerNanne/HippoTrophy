@@ -32,13 +32,13 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import io.github.dernanne.hippotrophy.Services
 import io.github.dernanne.hippotrophy.backup.countText
 import io.github.dernanne.hippotrophy.backup.record
-import io.github.dernanne.hippotrophy.data.Library
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ImportScreen(library: Library, onClose: () -> Unit, model: ImportModel = viewModel { ImportModel(library) }) {
+fun ImportScreen(services: Services, onClose: () -> Unit, model: ImportModel = viewModel { ImportModel(services.library, services.sync) }) {
     val state by model.state.collectAsStateWithLifecycle()
     val resolver = LocalContext.current.contentResolver
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { model.read(resolver, it) } }

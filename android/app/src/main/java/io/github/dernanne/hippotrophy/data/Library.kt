@@ -43,14 +43,16 @@ class Library(
     private val arrivingPhoto: (ByteArray) -> ByteArray?,
     /** Told of exercises that are the user's own for good, so that the review does not ask about them. */
     private val onKeptOwn: (Set<String>) -> Unit = {},
+    /** Whether the extra values of an import wait for a sync, which settles them then; without a server they are settled with it. */
+    private val leavesExtraValues: () -> Boolean = { false },
 ) {
     val dao: LibraryDao = database.library()
     internal val documents: DocumentDao = database.documents()
 
     suspend fun syncCatalog() = onKeptOwn(change { applyCatalog() })
 
-    /** Gives every value in a workout or template a field of its exercise — see [ExtraValues]. */
-    suspend fun settleExtraValues() = change { applyExtraValues() }
+    /** Gives every value in a workout or template a field of its exercise — see [ExtraValues]. True where one had none. */
+    suspend fun settleExtraValues(): Boolean = change { applyExtraValues() }
 
     suspend fun plan(backup: BackupPackage): ImportPlan = withContext(Dispatchers.Default) {
         ImportPlan.of(
@@ -79,7 +81,7 @@ class Library(
         dao.insertWorkouts(result.workouts.map { it.workout })
         dao.putEntries(result.workouts.flatMap { it.entries })
         val made = applyCatalog()
-        applyExtraValues()
+        if (!leavesExtraValues()) applyExtraValues()
         // The file may bring what has had its time.
         tidyUp(at)
         return result.summary to made
@@ -137,7 +139,8 @@ class Library(
 
     suspend fun restoreTemplate(id: String) = change { dao.putWorkouts(shelf().restoring(id, LocalDate.now())) }
 
-    suspend fun deleteForGood(ids: List<String>) = change { ids.forEach { dao.deleteWorkout(it) } }
+    /** Of [ids] those still in Recently Deleted: one may have been restored since they were listed, here or on another device. */
+    suspend fun deleteForGood(ids: Set<String>) = change { shelf().deleted.map { it.id }.filter { it in ids }.forEach { dao.deleteWorkout(it) } }
 
     suspend fun tidyUpTemplates(at: Instant = Instant.now()) = change { tidyUp(at) }
 
@@ -147,12 +150,19 @@ class Library(
         result.gone.forEach { dao.deleteWorkout(it) }
     }
 
-    private suspend fun store(workout: WorkoutWithEntries) {
+    private suspend fun store(asked: WorkoutWithEntries) {
+        val workout = asked.where(gyms = dao.gyms().map { it.id }.toSet(), machines = dao.machines().map { it.id }.toSet())
         dao.putWorkout(workout.workout)
         val kept = workout.entries.map { it.id }.toSet()
         dao.entryIds(workout.workout.id).filter { it !in kept }.forEach { dao.deleteEntry(it) }
         dao.putEntries(workout.entries)
     }
+
+    /** Without a gym or machine that another device deleted a moment ago, as the store itself leaves them out. */
+    private fun WorkoutWithEntries.where(gyms: Set<String>, machines: Set<String>) = copy(
+        workout = if (workout.gymId in gyms) workout else workout.copy(gymId = null),
+        entries = entries.map { if (it.machineId in machines) it else it.copy(machineId = null) },
+    )
 
     suspend fun deleteWorkout(id: String) = change { dao.deleteWorkout(id) }
 
@@ -232,11 +242,12 @@ class Library(
         return changes.madeOwn
     }
 
-    private suspend fun applyExtraValues() {
+    private suspend fun applyExtraValues(): Boolean {
         val changes = ExtraValues(dao.exercises(), dao.workouts(), catalog.byKey.keys).settle()
-        if (changes.isEmpty) return
+        if (changes.isEmpty) return false
         dao.putExercises(changes.exercises)
         dao.putEntries(changes.entries)
+        return true
     }
 
     internal suspend fun <T> change(block: suspend () -> T): T = withContext(Dispatchers.Default) { database.withTransaction { block() } }

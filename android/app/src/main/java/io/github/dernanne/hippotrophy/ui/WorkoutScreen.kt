@@ -26,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,6 +49,7 @@ import io.github.dernanne.hippotrophy.model.LoggedSet
 import io.github.dernanne.hippotrophy.model.SetSide
 import io.github.dernanne.hippotrophy.model.UnilateralMode
 import io.github.dernanne.hippotrophy.model.Workout
+import io.github.dernanne.hippotrophy.model.WorkoutWithEntries
 import io.github.dernanne.hippotrophy.model.displayText
 import io.github.dernanne.hippotrophy.training.canBeKeptAsTemplate
 import io.github.dernanne.hippotrophy.training.kindName
@@ -57,6 +59,7 @@ import io.github.dernanne.hippotrophy.training.templateCopy
 import io.github.dernanne.hippotrophy.training.templateName
 import io.github.dernanne.hippotrophy.training.trainingCopy
 import java.time.Instant
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /** A workout trained, or a template to start one from. */
@@ -71,7 +74,11 @@ fun WorkoutScreen(
     var isMenuOpen by remember { mutableStateOf(false) }
     var isDeleting by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
-    val found by remember(id) { library.dao.watchWorkout(id) }.collectAsStateWithLifecycle(null)
+    val looked by remember(id) { library.dao.watchWorkout(id).map { Looked(it) } }.collectAsStateWithLifecycle(null)
+    val found = looked?.found
+    // Deleted: here, or on another device while it was open.
+    val isGone = looked != null && found == null
+    LaunchedEffect(isGone) { if (isGone) onBack() }
     val gyms by remember { library.dao.watchGyms() }.collectAsStateWithLifecycle(emptyList())
     val machines by remember { library.dao.watchMachines() }.collectAsStateWithLifecycle(emptyList())
     val kind = found?.workout?.kindName.orEmpty()
@@ -108,13 +115,12 @@ fun WorkoutScreen(
             // One workout is trained at a time.
             if (running == null && found?.entries?.isNotEmpty() == true) {
                 ExtendedFloatingActionButton({
-                    val workout = found ?: return@ExtendedFloatingActionButton
                     scope.launch {
-                        val copy = workout.trainingCopy(Instant.now(), library.history(excluding = null))
-                        services.training.start(copy, source = workout.workout)
+                        val copy = found.trainingCopy(Instant.now(), library.history(excluding = null))
+                        services.training.start(copy, source = found.workout)
                         onTrain(copy.workout.id)
                     }
-                }) { Text(if (found?.workout?.isTemplate == true) "Start Workout" else "Train Again") }
+                }) { Text(if (found.workout.isTemplate) "Start Workout" else "Train Again") }
             }
         },
     ) { padding ->
@@ -136,7 +142,7 @@ fun WorkoutScreen(
         }
     }
     if (isDeleting && found?.workout?.isTemplate == true) {
-        DeleteTemplateQuestion(found?.workout?.name.orEmpty(), { isDeleting = false }) {
+        DeleteTemplateQuestion(found.workout.name, { isDeleting = false }) {
             scope.launch {
                 library.deleteTemplate(id)
                 onBack()
@@ -145,13 +151,13 @@ fun WorkoutScreen(
     } else if (isDeleting) {
         Question("Delete Workout?", "This cannot be undone.", "Delete", onDismiss = { isDeleting = false }) {
             isDeleting = false
-            scope.launch {
-                library.deleteWorkout(id)
-                onBack()
-            }
+            scope.launch { library.deleteWorkout(id) }
         }
     }
 }
+
+/** Null in here is not there; no answer yet is something else. */
+private class Looked(val found: WorkoutWithEntries?)
 
 private fun Workout.details(gym: String?): String = listOfNotNull(
     date.dayText(), durationSeconds?.let(DurationText::of), gym,

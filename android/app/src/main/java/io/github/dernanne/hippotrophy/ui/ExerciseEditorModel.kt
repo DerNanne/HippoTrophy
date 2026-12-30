@@ -16,6 +16,7 @@ import io.github.dernanne.hippotrophy.model.WorkoutWithEntries
 import io.github.dernanne.hippotrophy.photos.PhotoDraft
 import io.github.dernanne.hippotrophy.photos.PhotoEdit
 import io.github.dernanne.hippotrophy.photos.draft
+import io.github.dernanne.hippotrophy.server.holdSync
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -85,6 +86,7 @@ class ExerciseEditorModel(private val services: Services, private val source: Ex
         // The camera may need the memory: what was typed outlives the app being closed behind it.
         saved.setSavedStateProvider(DRAFT) { bundleOf(DRAFT to shown.value?.draft?.let { Json.encodeToString(it) }) }
         viewModelScope.launch {
+            holdSync(services.sync.edits)
             val library = services.library
             val exercises = library.dao.exercises()
             fun find(id: String) = exercises.find { it.id == id }

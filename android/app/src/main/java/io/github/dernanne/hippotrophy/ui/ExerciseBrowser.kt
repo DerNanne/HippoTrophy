@@ -43,12 +43,13 @@ private val filterSaver = listSaver<ExerciseFilter, String>(
 
 /**
  * The exercises to look through, narrowed by name, muscle, category and to the
- * user's own. [onNew] is offered what was searched for as a new exercise's name.
+ * user's own. [onNew] is offered what was searched for as a new exercise's name;
+ * [around] is what the list alone lies in.
  */
 @Composable
 fun ExerciseBrowser(
     library: Library, exercises: List<Exercise>?, modifier: Modifier = Modifier, muscle: MuscleFilter? = null, onMuscle: (MuscleFilter?) -> Unit = {},
-    onNew: ((String) -> Unit)? = null, trailing: (@Composable (Exercise) -> Unit)? = null, onPick: (Exercise) -> Unit,
+    onNew: ((String) -> Unit)? = null, around: @Composable (list: @Composable () -> Unit) -> Unit = { it() }, trailing: (@Composable (Exercise) -> Unit)? = null, onPick: (Exercise) -> Unit,
 ) {
     var filter by rememberSaveable(stateSaver = filterSaver) { mutableStateOf(ExerciseFilter(muscle = muscle)) }
     fun narrow(muscle: MuscleFilter?) {
@@ -73,7 +74,7 @@ fun ExerciseBrowser(
             }
         }
         val found = remember(list, filter) { filter.apply(list) }
-        LazyColumn(Modifier.fillMaxSize()) {
+        around { LazyColumn(Modifier.fillMaxSize()) {
             if (onNew != null) filter.newName(list)?.let { name ->
                 item { TextButton({ onNew(name) }, Modifier.padding(horizontal = 8.dp)) { Text("Add “$name” as Your Own Exercise") } }
             }
@@ -84,7 +85,7 @@ fun ExerciseBrowser(
                 }
             }
             items(found, key = { it.id }) { exercise -> ExerciseRow(library, exercise, trailing = trailing?.let { { it(exercise) } }) { onPick(exercise) } }
-        }
+        } }
     }
 }
 

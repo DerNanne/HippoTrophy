@@ -16,7 +16,7 @@ class DocumentStore(
     private val database: LibraryDatabase,
     private val catalogBuild: Int = BuildConfig.CATALOG_BUILD,
     private val zone: () -> ZoneId = ZoneId::systemDefault,
-) {
+) : SyncStore {
     private val library = database.library()
     private val documents = database.documents()
 
@@ -24,22 +24,35 @@ class DocumentStore(
      * One transaction around several of the calls below, so that nothing typed
      * comes between reading, merging and applying.
      */
-    suspend fun <T> inOneGo(block: suspend () -> T): T = withContext(Dispatchers.Default) { database.withTransaction { block() } }
+    override suspend fun <T> inOneGo(block: suspend () -> T): T = withContext(Dispatchers.Default) { database.withTransaction { block() } }
 
-    suspend fun read(): SyncDocument = inOneGo { DocumentReader(contents(), catalogBuild, zone()).read() }
+    override suspend fun read(): SyncDocument = inOneGo { DocumentReader(contents(), catalogBuild, zone()).read() }
 
     /** The hashes of the photos an [apply] will ask for — see [DocumentApplier.photosNeeded]. */
-    suspend fun photosNeeded(target: SyncDocument, current: SyncDocument): Set<String> =
+    override suspend fun photosNeeded(target: SyncDocument, current: SyncDocument): Set<String> =
         inOneGo { DocumentApplier(target, current, contents(), zone(), isAtHand = { false }).photosNeeded() }
 
     /** Makes the store hold [target], where that differs from [current]. [photo] has the bytes of a photo by its hash, or null. */
-    suspend fun apply(target: SyncDocument, current: SyncDocument, photo: (String) -> ByteArray? = { null }): DocumentApplier.Report = inOneGo {
+    override suspend fun apply(target: SyncDocument, current: SyncDocument, photo: (String) -> ByteArray?): DocumentApplier.Report = inOneGo {
         // Only bytes that are the photo named: a wrong picture under an
         // exercise would go on to every device.
         fun picture(hash: String) = photo(hash)?.takeIf { photoHash(it) == hash }
         val result = DocumentApplier(target, current, contents(), zone(), isAtHand = { picture(it) != null }).run()
         write(result.changes) { picture(it) ?: throw StoreProblem.PhotoGone(it) }
         result.report
+    }
+
+    override suspend fun photos(hashes: Set<String>, each: suspend (hash: String, data: ByteArray) -> Unit): Set<String> {
+        val missing = hashes.toMutableSet()
+        if (missing.isEmpty()) return missing
+        // One at a time: all of them together are too much to hold.
+        for (framed in documents.framings()) {
+            val data = library.photo(framed.ownerId)?.data ?: continue
+            val hash = photoHash(data)
+            if (missing.remove(hash)) each(hash, data)
+            if (missing.isEmpty()) break
+        }
+        return missing
     }
 
     private suspend fun contents(): StoreContents = StoreContents(
