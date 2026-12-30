@@ -316,7 +316,9 @@ final class SetClockCenter {
             content.sound = .default
             center.add(request(Self.plannedID, content, at: at, now: now))
         }
-        if let at = clock.timing.asksAt, at > now {
+        // An interval with an end needs no question: the next one follows, and
+        // the app may sleep through all of them.
+        if clock.intervals == nil || clock.timing.plannedEnd == nil, let at = clock.timing.asksAt, at > now {
             let content = UNMutableNotificationContent()
             content.title = "\(clock.exerciseName): Still Going?"
             content.body = Self.question(elapsed: clock.timing.asksAtSeconds, planned: clock.timing.plannedSeconds)

@@ -119,10 +119,13 @@ struct IntervalPlanSheet: View {
                 }
             }
             .labelsHidden()
+            .tint(.primary)
             .fixedSize()
             Spacer(minLength: 0)
             values(step, .block(index))
         }
+        // Or the line below would start at the duration.
+        .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
     }
 
     private func valueRow(_ step: IntervalPlan.Step, _ id: StepID) -> some View {
@@ -131,6 +134,7 @@ struct IntervalPlanSheet: View {
             Spacer(minLength: 0)
             values(step, id)
         }
+        .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
     }
 
     @ViewBuilder

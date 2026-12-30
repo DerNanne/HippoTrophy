@@ -87,8 +87,10 @@ private struct LockScreenIntervals: View {
                 }
                 Spacer(minLength: 8)
                 if current != nil {
+                    // A counting text takes all the room it is offered.
                     Countdown(phase: current, pausedSeconds: state.pausedSeconds)
                         .font(.system(size: 40, weight: .semibold).monospacedDigit())
+                        .frame(maxWidth: 130)
                 }
             }
             if state.pausedSeconds == nil, let start = current?.startsAt, let end = current?.endsAt, start < end {
@@ -144,7 +146,8 @@ private struct Countdown: View {
             if let pausedSeconds {
                 Text(Duration.seconds(pausedSeconds).formatted(.time(pattern: .minuteSecond)))
             } else if let phase, let end = phase.endsAt, phase.startsAt < end {
-                Text(timerInterval: phase.startsAt...end, countsDown: true)
+                // The system says a second more than there is until it begins.
+                Text(timerInterval: min(phase.startsAt.addingTimeInterval(0.9), end)...end, countsDown: true)
             } else if let phase {
                 Text(timerInterval: phase.startsAt...phase.startsAt.addingTimeInterval(24 * 3600), countsDown: false)
             } else {

@@ -33,7 +33,7 @@ nonisolated struct IntervalSignal: Equatable {
                 return IntervalSignal(at: end, sound: sound, title: "Intervals Done", body: exerciseName)
             }
             let round = next.round.map { "Round \($0) of \(status.rounds)" }
-            return IntervalSignal(at: end, sound: sound, title: next.text, body: [round, exerciseName].compactMap(\.self).joined(separator: " · "))
+            return IntervalSignal(at: end, sound: sound, title: next.text, body: [next.settingText, round, exerciseName].compactMap(\.self).joined(separator: " · "))
         }
     }
 }

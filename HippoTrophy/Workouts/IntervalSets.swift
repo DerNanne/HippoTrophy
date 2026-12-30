@@ -27,7 +27,7 @@ struct IntervalSets: View {
                 Button {
                     withAnimation { openSetID = openSetID == set.id ? nil : set.id }
                 } label: {
-                    IntervalPhaseRow(set: set, unit: weightUnit, clock: runningClock(on: set))
+                    IntervalPhaseRow(set: set, unit: weightUnit, clock: runningClock(on: set), showsState: !exercise.isInTemplate)
                         .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
@@ -56,7 +56,7 @@ struct IntervalSets: View {
 
     private var planRow: some View {
         let canPlan = exercise.canPlanIntervals
-        let current = exercise.intervalPlan
+        let current = exercise.plannedIntervals
         return Button {
             showsPlan = true
         } label: {
@@ -81,7 +81,9 @@ struct IntervalSets: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .disabled(!canPlan)
+        // Disabled it would be gray, and it is still what was planned.
+        .allowsHitTesting(canPlan)
+        .accessibilityRemoveTraits(canPlan ? [] : .isButton)
         .sheet(isPresented: $showsPlan) {
             IntervalPlanSheet(
                 plan: current ?? .standard,
@@ -104,9 +106,16 @@ struct IntervalSets: View {
         Button {
             clockStart.start(first)
         } label: {
-            Label(exercise.doneSets.isEmpty ? "Start Intervals" : "Go On", systemImage: "play.fill")
-                .font(.headline)
-                .frame(maxWidth: .infinity)
+            // Not a `Label`: in a list it keeps the app's blue for the symbol
+            // and spreads the two apart.
+            HStack(spacing: 8) {
+                Image(systemName: "play.fill")
+                    .imageScale(.small)
+                Text(exercise.doneSets.isEmpty ? "Start Intervals" : "Go On")
+            }
+            .font(.headline)
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity)
         }
         .buttonStyle(.borderedProminent)
         .tint(.green)
@@ -121,7 +130,8 @@ struct IntervalPhaseRow: View {
     let unit: WeightUnit
     /// The clock, while it runs on this one.
     var clock: SetTiming?
-    /// Off where every phase shown was done, or none is meant to be.
+    /// Off where every phase shown was done, or none is meant to be, as in a
+    /// template.
     var showsState = true
 
     @ScaledMetric(relativeTo: .body) private var roundWidth: CGFloat = 20
@@ -177,15 +187,16 @@ struct IntervalBlock: View {
                 .font(.subheadline.weight(.semibold))
                 .padding(.bottom, 2)
             ForEach(sets) { set in
-                IntervalPhaseRow(set: set, unit: unit, showsState: false)
-                    .plannedSet(set)
+                let row = IntervalPhaseRow(set: set, unit: unit, showsState: false)
+                // In a template nothing is done, and nothing is missing.
+                if exercise.isInTemplate { row } else { row.plannedSet(set) }
             }
         }
         .padding(.vertical, 10)
     }
 
     private var title: String {
-        guard !exercise.isInTemplate, let result = exercise.intervalResult else { return exercise.intervalPlan?.text ?? "" }
+        guard !exercise.isInTemplate, let result = exercise.intervalResult else { return exercise.plannedIntervals?.text ?? "" }
         return "\(result.roundsText) · \(DurationFormat.text(forSeconds: result.seconds)) trained"
     }
 }

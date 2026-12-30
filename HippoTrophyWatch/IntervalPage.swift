@@ -16,7 +16,7 @@ struct IntervalPage: View {
             TimelineView(.periodic(from: status.countsFrom(at: .now), by: 1)) { context in
                 countdown(status.at(context.date) ?? status, at: context.date)
             }
-            Spacer(minLength: 0)
+            Spacer(minLength: 2)
             HStack(spacing: 4) {
                 button(status.isPaused ? "play.fill" : "pause.fill", status.isPaused ? "Resume" : "Pause") {
                     status.isPaused ? $0.resumeClock(at: .now) : $0.pauseClock(at: .now)
@@ -33,7 +33,12 @@ struct IntervalPage: View {
                 Text(status.phase.name)
                     .font(.headline)
                     .foregroundStyle(status.phase.color)
-                    .minimumScaleFactor(0.7)
+                    .layoutPriority(1)
+                if let setting = status.phase.settingText {
+                    Text(setting)
+                        .font(.footnote.weight(.semibold).monospacedDigit())
+                        .minimumScaleFactor(0.6)
+                }
                 Spacer(minLength: 50)
             }
             .padding(.leading, 8)
@@ -41,6 +46,7 @@ struct IntervalPage: View {
                 Text(status.isPaused ? "Paused" : status.roundText ?? "")
                     .font(.footnote.monospacedDigit())
                     .foregroundStyle(.secondary)
+                    .minimumScaleFactor(0.6)
                 Spacer(minLength: 4)
                 HeartRateLine(isLarge: true)
             }
@@ -50,7 +56,8 @@ struct IntervalPage: View {
                 .contentTransition(.numericText(countsDown: true))
                 .minimumScaleFactor(0.5)
                 .foregroundStyle(status.isPaused ? Color.secondary : status.phase.color)
-                .frame(maxHeight: .infinity)
+                .padding(.vertical, -6)
+                .layoutPriority(1)
             ProgressView(value: status.fraction(at: now))
                 .tint(status.phase.color)
                 .padding(.horizontal, 8)
@@ -77,7 +84,7 @@ struct IntervalPage: View {
             WKInterfaceDevice.current().play(.click)
         } label: {
             Image(systemName: symbol)
-                .frame(maxWidth: .infinity, minHeight: 30)
+                .frame(maxWidth: .infinity, minHeight: 20)
         }
         .buttonStyle(.bordered)
         .controlSize(.small)
@@ -87,14 +94,13 @@ struct IntervalPage: View {
 }
 
 /// Before an interval training: what is planned, and Start. The plan is made on
-/// the iPhone; a single phase can be changed from here.
+/// the iPhone; a single phase can be changed from the list.
 struct IntervalStartPage: View {
     let set: WatchSet
-    let showPhase: () -> Void
     private let store = WatchStore.shared
 
     private var phases: [IntervalPhase] {
-        store.log.workout?.sets(of: set.exerciseID).compactMap(\.intervalPhase) ?? []
+        store.log.workout?.sets(of: set.exerciseID).compactMap { $0.intervalPhase?.planned(by: $0.timing) } ?? []
     }
 
     var body: some View {
@@ -109,8 +115,15 @@ struct IntervalStartPage: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
                     if let plan {
-                        Text(CountFormat.text(plan.rounds, "Round", "Rounds"))
-                            .font(.headline)
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(CountFormat.text(plan.rounds, "Round", "Rounds"))
+                                .font(.headline)
+                            Spacer(minLength: 2)
+                            Text(DurationFormat.text(forSeconds: plan.totalSeconds))
+                                .font(.footnote.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                                .accessibilityLabel("\(DurationFormat.text(forSeconds: plan.totalSeconds)) in all")
+                        }
                         ForEach(Array(plan.block.enumerated()), id: \.offset) { _, step in
                             HStack(spacing: 5) {
                                 Circle().fill(IntervalPhase.color(of: step.intensity)).frame(width: 7, height: 7)
@@ -120,15 +133,7 @@ struct IntervalStartPage: View {
                             }
                             .font(.footnote)
                         }
-                        Text("\(DurationFormat.text(forSeconds: plan.totalSeconds)) in all")
-                            .font(.caption2.monospacedDigit())
-                            .foregroundStyle(.secondary)
                     }
-                    Button("Change This Interval", action: showPhase)
-                        .font(.caption2)
-                        .buttonStyle(.plain)
-                        .foregroundStyle(.blue)
-                        .padding(.top, 2)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }

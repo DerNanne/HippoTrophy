@@ -41,6 +41,7 @@ extension WatchLog {
         if state.hasPrefix("cardio") {
             return cardio(state, in: log) { value("f1", "Duration", .time, 600) }
         }
+        if state.hasPrefix("intervals") { return intervals(state, in: log) }
         log.start(template, at: .now.addingTimeInterval(-1260))
         if let first = log.currentSetID { log.tick(first, at: .now) }
         if state != "rest", state != "pulserest" { log.endRest() }
@@ -87,6 +88,28 @@ extension WatchLog {
             row.definitionID: [time(1, .rir, [set("27,5 kg", 10, 2), set("27,5 kg", 10, 0.5), set("27,5 kg", 9, 0)])],
             curl.definitionID: [time(2, .levels, [set("12,5 kg", 12, 1, side: .left), set("15 kg", 12, 0, side: .right), set("12,5 kg", 10, 2, side: .left), set("15 kg", 11, 1, side: .right)])]
         ]
+    }
+
+    /// Intervals before Start, in the middle, and paused in the warm-up.
+    private static func intervals(_ state: String, in received: WatchLog) -> WatchLog {
+        var log = received
+        let run = WatchExercise(id: UUID(), name: "Exercise Bike Intervals", orderIndex: 0, definitionID: UUID(), catalogKey: "exercise-bike-intervals", instructions: "", supersetID: nil, modeRawValue: "bilateral", effortScale: .off, assistanceRawValue: "unassisted", startSideRawValue: nil, machineID: nil, tracksSets: true, restSeconds: nil, categoryRawValue: WorkoutKind.cardioCategory)
+        let plan = IntervalPlan(warmUp: IntervalPlan.standardWarmUp, block: [.init(.medium, seconds: 60, setting: 7), .init(.allOut, seconds: 20, setting: 12.5), .init(.easy, seconds: 100, setting: 3)], rounds: 8, coolDown: IntervalPlan.standardCoolDown)
+        let sets = plan.phases.enumerated().map { index, phase in
+            func value(_ key: String, _ label: String, _ kind: WatchFieldKind, _ number: Double?, text: String? = nil) -> WatchValue {
+                WatchValue(fieldKey: key, label: label, kindRawValue: kind.rawValue, orderIndex: index, text: text, number: number, hint: nil)
+            }
+            return WatchSet(id: UUID(), exerciseID: run.id, setNumber: index + 1, sideRawValue: "both", sideOrder: nil, supersetPosition: nil, isDone: false, doneAt: nil, effortValue: nil, values: [
+                value("f1", "Round", .number, phase.round.map(Double.init)), value("f2", "Intensity", .text, nil, text: phase.intensity),
+                value("f3", "Duration", .time, phase.seconds.map(Double.init)), value("f5", "Level", .number, phase.setting), value("f6", "Heart Rate", .heartRate, nil)
+            ])
+        }
+        let start = Date.now.addingTimeInterval(state == "intervalspause" ? -47 : -365)
+        log.start(WatchWorkout(id: UUID(), name: "Intervals", notes: "", gymID: nil, startedAt: nil, usesUpID: nil, defaultRestSeconds: 120, betweenSidesRestSeconds: 30, exercises: [run], sets: sets), at: start)
+        guard state != "intervals", let id = log.currentSetID else { return log }
+        log.startClock(on: id, at: start)
+        if state == "intervalspause" { log.pauseClock(at: .now) } else { log.advanceIntervals(to: .now) }
+        return log
     }
 
     /// A ride to time: before Start, with the clock running, paused, past its

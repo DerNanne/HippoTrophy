@@ -90,11 +90,25 @@ nonisolated struct IntervalPhase: Codable, Hashable {
     var seconds: Int?
     /// The level, the incline.
     var setting: Double?
+    /// What that field is called; a plan does not say.
+    var settingLabel: String?
 
     var level: IntervalIntensity? { IntervalIntensity(text: intensity) }
 
+    /// The phase as long as it was meant, where its clock ended early.
+    func planned(by timing: SetTiming?) -> IntervalPhase {
+        var phase = self
+        if let planned = timing?.plannedSeconds { phase.seconds = planned }
+        return phase
+    }
+
     /// What to call it; one planned without a word is still something to do.
     var name: String { intensity.isEmpty ? "Interval" : intensity }
+
+    /// `Level 9`; nil where there is nothing to set.
+    var settingText: String? {
+        setting.map { "\(settingLabel ?? "") \($0.formatted(.number.grouping(.never)))" }
+    }
 
     /// `Hard 0:30`.
     var text: String {
@@ -111,7 +125,8 @@ extension IntervalPhase {
             round: value(.round)?.number.map { Int($0) },
             intensity: (value(.intensity)?.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines),
             seconds: value(.duration)?.number.flatMap { $0 > 0 ? Int($0) : nil },
-            setting: value(.setting)?.number
+            setting: value(.setting)?.number,
+            settingLabel: value(.setting)?.label
         )
     }
 }

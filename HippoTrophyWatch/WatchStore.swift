@@ -307,7 +307,7 @@ final class WatchStore: NSObject {
             if intervals == nil, let planned = clock.plannedSeconds, let at = clock.plannedEnd, at > now {
                 notify(Self.plannedNotificationID, "\(DurationFormat.text(forSeconds: planned)) Reached", "\(name) goes on until you tap Done.", at: at, now: now)
             }
-            if let at = clock.asksAt, at > now {
+            if intervals == nil || clock.plannedEnd == nil, let at = clock.asksAt, at > now {
                 notify(Self.questionNotificationID, "\(name): Still Going?", "Open the app to answer.", at: at, now: now)
             }
         }
@@ -415,9 +415,10 @@ final class WatchStore: NSObject {
     /// `restlong`, `restlongover`, `list` or `templates`.
     func loadDemo(_ state: String) {
         log = .demo(state)
-        if state.hasPrefix("pulse") || state == "cardiorun" { meter.showDemo(118) }
+        if state.hasPrefix("pulse") || state == "cardiorun" || state == "intervalsrun" { meter.showDemo(118) }
         persist()
         waitForTheEndOfRest()
+        checkIdle()
         checkMeasuring()
     }
     #endif

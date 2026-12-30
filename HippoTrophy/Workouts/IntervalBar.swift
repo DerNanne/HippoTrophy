@@ -56,7 +56,7 @@ struct IntervalBar: View {
                         .foregroundStyle(status.phase.color)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
-                    Text([status.isPaused ? "Paused" : nil, status.roundText, status.roundText == nil ? exerciseName : nil].compactMap(\.self).joined(separator: " · "))
+                    Text([status.isPaused ? "Paused" : nil, status.roundText, status.phase.settingText, status.roundText == nil ? exerciseName : nil].compactMap(\.self).joined(separator: " · "))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -72,7 +72,7 @@ struct IntervalBar: View {
             ProgressView(value: status.fraction(at: now))
                 .tint(status.phase.color)
             HStack {
-                Text(status.nextPhase.map { "Next: \($0.text)" } ?? "Last one")
+                Text(status.nextPhase.map { "Next: \([$0.text, $0.settingText].compactMap(\.self).joined(separator: " · "))" } ?? "Last one")
                 Spacer(minLength: 8)
                 Text("\(DurationFormat.text(forSeconds: status.totalSecondsLeft(at: now))) left")
             }

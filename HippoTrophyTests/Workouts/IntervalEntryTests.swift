@@ -33,7 +33,7 @@ struct IntervalEntryTests {
         #expect(definition.trainsIntervals && entry.trainsIntervals)
         #expect(entry.sets.count == 12)
         #expect(entry.sets.allSatisfy { !$0.isDone })
-        #expect(entry.intervalPlan == .standard)
+        #expect(entry.plannedIntervals == .standard)
         #expect(entry.sortedSets.map(\.setNumber) == Array(1...12))
     }
 
@@ -45,9 +45,9 @@ struct IntervalEntryTests {
         shorter.rounds = 1
         entry.plan(shorter, definition: definition, in: context)
         #expect(entry.sortedSets.map(\.id) == Array(ids.prefix(3)))
-        #expect(entry.intervalPlan == shorter)
+        #expect(entry.plannedIntervals == shorter)
         entry.plan(plan, definition: definition, in: context)
-        #expect(entry.intervalPlan == plan)
+        #expect(entry.plannedIntervals == plan)
         #expect(entry.sortedSets.prefix(3).map(\.id) == Array(ids.prefix(3)))
     }
 
@@ -82,7 +82,7 @@ struct IntervalEntryTests {
         let copy = session.copy(dated: start + 86_400)
         context.insert(copy)
         let copied = try #require(copy.exercises.first)
-        #expect(copied.intervalPlan == plan)
+        #expect(copied.plannedIntervals == plan)
         #expect(copied.sets.allSatisfy { !$0.isDone && $0.timing == nil })
         #expect(copied.sets.flatMap { $0.intervalDetails.dropFirst() }.filter { !$0.isEmpty }.isEmpty)
         #expect(entry.plannedIntervals == plan)

@@ -28,18 +28,10 @@ extension ExerciseEntry {
         }
     }
 
-    /// The plan its sets come to; nil where they are no intervals.
-    var intervalPlan: IntervalPlan? {
-        trainsIntervals ? IntervalPlan(intervalPhases) : nil
-    }
-
-    /// The same with every phase as long as it was meant, for another time.
+    /// The plan its sets come to, every phase as long as it was meant; nil
+    /// where they are no intervals.
     var plannedIntervals: IntervalPlan? {
-        IntervalPlan(sortedSets.compactMap { set in
-            var phase = set.intervalPhase
-            if let planned = set.timing?.plannedSeconds { phase?.seconds = planned }
-            return phase
-        })
+        IntervalPlan(sortedSets.compactMap { $0.intervalPhase?.planned(by: $0.timing) })
     }
 
     /// What was trained of it; nil where nothing was, or it has no intervals.

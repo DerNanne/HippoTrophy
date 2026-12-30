@@ -43,44 +43,7 @@
   })
 </script>
 
-<section class="card entry">
-  <div class="spread">
-    <h3>
-      {#if superset}<span class="badge" title="Superset">{superset}</span>{/if}
-      {entry.exercise}
-      <span class="muted small">{modes[entry.mode] ?? entry.mode}</span>
-    </h3>
-    <div class="row">
-      <button onclick={() => onmove(-1)} disabled={first} aria-label="Move up" title={superset ? 'Moves the superset' : 'Move up'}>↑</button>
-      <button onclick={() => onmove(1)} disabled={last} aria-label="Move down" title={superset ? 'Moves the superset' : 'Move down'}>↓</button>
-      <button onclick={onremove} aria-label="Remove {entry.exercise}" title="Remove from the template">✕</button>
-    </div>
-  </div>
-  {#if !exercise}
-    <p class="warning small">⚠️ This exercise is no longer in your list. Its sets can be changed, new ones copy the last.</p>
-  {/if}
-
-  <div class="texts">
-    <label>
-      <span class="muted small">Notes</span>
-      <textarea rows="1" value={entry.notes} oninput={(e) => onchange({ ...entry, notes: e.currentTarget.value })}></textarea>
-    </label>
-    <label>
-      <span class="muted small">Instructions</span>
-      <textarea rows="1" value={entry.instructions} oninput={(e) => onchange({ ...entry, instructions: e.currentTarget.value })}></textarea>
-    </label>
-  </div>
-
-  <label class="scale">
-    <span class="muted small">Effort</span>
-    <select value={entry.effortScale} onchange={(e) => onchange(setEffortScale(entry, e.currentTarget.value))}>
-      {#each Object.entries(scaleNames) as [key, name] (key)}<option value={key}>{name}</option>{/each}
-    </select>
-  </label>
-
-  {#if plan}
-    <IntervalPlanEditor {plan} setting={settingLabel(entry)} onchange={(next) => onchange(planned(entry, exercise, next, logging))} />
-  {/if}
+{#snippet rows()}
   {#if entry.sets.length}
     <table>
       <tbody>
@@ -122,6 +85,54 @@
   {:else}
     <p class="muted small">The sets of a superset take turns with its partner's; add or remove them on the iPhone.</p>
   {/if}
+{/snippet}
+
+<section class="card entry">
+  <div class="spread">
+    <h3>
+      {#if superset}<span class="badge" title="Superset">{superset}</span>{/if}
+      {entry.exercise}
+      <span class="muted small">{modes[entry.mode] ?? entry.mode}</span>
+    </h3>
+    <div class="row">
+      <button onclick={() => onmove(-1)} disabled={first} aria-label="Move up" title={superset ? 'Moves the superset' : 'Move up'}>↑</button>
+      <button onclick={() => onmove(1)} disabled={last} aria-label="Move down" title={superset ? 'Moves the superset' : 'Move down'}>↓</button>
+      <button onclick={onremove} aria-label="Remove {entry.exercise}" title="Remove from the template">✕</button>
+    </div>
+  </div>
+  {#if !exercise}
+    <p class="warning small">⚠️ This exercise is no longer in your list. Its sets can be changed, new ones copy the last.</p>
+  {/if}
+
+  <div class="texts">
+    <label>
+      <span class="muted small">Notes</span>
+      <textarea rows="1" value={entry.notes} oninput={(e) => onchange({ ...entry, notes: e.currentTarget.value })}></textarea>
+    </label>
+    <label>
+      <span class="muted small">Instructions</span>
+      <textarea rows="1" value={entry.instructions} oninput={(e) => onchange({ ...entry, instructions: e.currentTarget.value })}></textarea>
+    </label>
+  </div>
+
+  <label class="scale">
+    <span class="muted small">Effort</span>
+    <select value={entry.effortScale} onchange={(e) => onchange(setEffortScale(entry, e.currentTarget.value))}>
+      {#each Object.entries(scaleNames) as [key, name] (key)}<option value={key}>{name}</option>{/each}
+    </select>
+  </label>
+
+  {#if plan}
+    <IntervalPlanEditor {plan} setting={settingLabel(entry)} onchange={(next) => onchange(planned(entry, exercise, next, logging))} />
+  {/if}
+  {#if plan}
+    <details>
+      <summary class="muted small">Every interval by itself</summary>
+      {@render rows()}
+    </details>
+  {:else}
+    {@render rows()}
+  {/if}
 </section>
 
 <style>
@@ -144,6 +155,7 @@
   .scale { display: flex; gap: 0.5rem; align-items: center; align-self: flex-start; }
   .effort { vertical-align: bottom; }
   .add { align-self: flex-start; }
+  summary { cursor: pointer; }
   .warning { margin: 0; }
   @media (max-width: 760px) { .texts { grid-template-columns: 1fr; } }
 </style>

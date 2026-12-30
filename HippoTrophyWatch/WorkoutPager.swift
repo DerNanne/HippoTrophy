@@ -38,7 +38,7 @@ struct WorkoutPager: View {
                     } else if let set = store.log.currentSet, set.clocked.clock != nil, let status = store.log.workout?.intervals(at: .now) {
                         IntervalPage(status: status)
                     } else if let set = store.log.currentSet, store.log.workout?.offersStart(set) == true, set.intervalPhase != nil, !showsPhase {
-                        IntervalStartPage(set: set) { showsPhase = true }
+                        IntervalStartPage(set: set)
                     } else if let set = store.log.currentSet, let timing = set.clocked.clock {
                         ClockPage(set: set, timing: timing)
                     } else if store.log.offersFinish {

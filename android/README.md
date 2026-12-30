@@ -324,5 +324,8 @@ The app does not start then, and the file can still be rescued.
   them; there is no note button.
 - A forgotten workout ends when the app is next running, as of its last set.
   Until then its notification asks.
+- Interval exercises are logged like any others, a set for each interval, each
+  with its own clock. There is no timer that goes from one to the next, and no
+  plan to edit as a whole.
 - No health data and no watch. Heart rate and calories in a backup are kept,
   shown and exported again.
