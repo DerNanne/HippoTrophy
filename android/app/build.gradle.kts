@@ -25,8 +25,19 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     // The iOS app's test backups are the yardstick for this app's import.
-    sourceSets["androidTest"].assets.directories += listOf("$repository/export", "$repository/HippoTrophyTests/Backup")
-    testOptions.unitTests.all { it.systemProperty("repository", repository.path) }
+    sourceSets["androidTest"].assets.directories += listOf("$repository/export", "$repository/HippoTrophyTests/Backup", "$projectDir/stores")
+    testOptions.unitTests.all {
+        it.systemProperty("repository", repository.path)
+        // What the tests read from there. Gradle takes their last result for
+        // the current one when nothing it knows of has changed. A file from
+        // elsewhere belongs here and in `.github/workflows/android.yml`.
+        it.inputs.files(
+            fileTree(repository.resolve("export")),
+            fileTree(repository.resolve("HippoTrophyTests/Backup")) { include("CoverageBackup*.json", "CoverageBackup*.zip") },
+            repository.resolve("HippoTrophy/Catalog/Catalog.json"),
+            fileTree("stores"), fileTree("schemas"),
+        ).withPropertyName("sharedFiles").withPathSensitivity(PathSensitivity.RELATIVE)
+    }
 }
 
 ksp { arg("room.schemaLocation", "$projectDir/schemas") }
@@ -68,6 +79,7 @@ dependencies {
     implementation(libs.coil.svg)
 
     testImplementation(libs.junit)
+    testImplementation(libs.sqlite.jdbc)
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.compose.ui.test)
     androidTestImplementation(libs.test.junit)

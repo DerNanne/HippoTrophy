@@ -19,6 +19,12 @@ cd android
 ./gradlew connectedDebugAndroidTest    # tests on the device
 ```
 
+GitHub runs the tests on the computer with every push that touches something
+they depend on (`.github/workflows/android.yml`), those on the device it does
+not. Files the tests read from outside this folder are named in that workflow
+and in `app/build.gradle.kts`; one that is missing there can change without a
+test noticing.
+
 ## How it is laid out
 
 Everything is under `app/src/main/java/io/github/dernanne/hippotrophy/`:
@@ -59,6 +65,48 @@ field fits, and where one only may fit, the import asks. `FieldFitTest` and
 (`field-fits.json`, `coverage-document-imports.json`,
 `coverage-extra-values.json`), so the questions, their words and what comes of
 each answer are the same everywhere.
+
+## A new version of the database
+
+What is on a device was written by some version of the app, and every later one
+has to open it. So the database has versions, and `app/stores/` has a store of
+each: `1.db`, with everything the app knew then, and `1.zip`, the backup it
+made of that. `StoreFixtureTest` opens them all with today's app.
+`StoreVersionsTest` turns red when the database is no longer the one its
+newest store was written in, be it a table or a key inside a JSON column,
+which Room does not look into.
+
+A change to what is stored therefore takes these steps, all in one branch:
+
+1. Change the entity, and raise `version` in `data/Database.kt`.
+2. Add the step from the version before to `migrations` in
+   `data/LibraryStore.kt`. For a new key inside a JSON column it does nothing,
+   but it is there; a key that is renamed has to be renamed in the rows. A
+   default for what is there already has to be true ("not said"), not just
+   make the store open.
+3. Have the coverage backup hold the new thing, or add it in
+   `writeTheNewestStore` if no backup has it.
+4. Build. Room writes `schemas/…/<version>.json`. If it rewrote the one of the
+   version before, because the entity was changed first, take that back:
+   `git checkout app/schemas/…/<version before>.json`.
+5. Write the store, once, on Android 11 or later, and copy it here:
+
+   ```sh
+   ./gradlew connectedDebugAndroidTest \
+     -Pandroid.testInstrumentationRunnerArguments.class=io.github.dernanne.hippotrophy.StoreFixtureTest#writeTheNewestStore \
+     -Pandroid.testInstrumentationRunnerArguments.writeStore=true
+   cp -n app/build/outputs/connected_android_test_additional_output/debugAndroidTest/connected/*/<version>.* app/stores/
+   ```
+
+6. Run all tests, on the computer and on the device. What the migration changes
+   on purpose, `StoreFixtureTest` has to be told for the stores before.
+
+A store that is written is never written again, whatever is found missing in
+it: there are devices that hold one like it.
+
+The app never starts over with an empty database. There is no destructive
+migration, and `LibraryStore` keeps a damaged file, which Android would delete.
+The app does not start then, and the file can still be rescued.
 
 ## Different from the iPhone app
 

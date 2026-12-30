@@ -2,10 +2,9 @@ package io.github.dernanne.hippotrophy
 
 import android.app.Application
 import android.util.Log
-import androidx.room.Room
 import io.github.dernanne.hippotrophy.catalog.Catalog
 import io.github.dernanne.hippotrophy.data.Library
-import io.github.dernanne.hippotrophy.data.LibraryDatabase
+import io.github.dernanne.hippotrophy.data.LibraryStore
 import io.github.dernanne.hippotrophy.data.PhotoFile
 import io.github.dernanne.hippotrophy.data.Settings
 import io.github.dernanne.hippotrophy.rest.RestNotifications
@@ -24,7 +23,7 @@ class HippoTrophyApp : Application() {
 
     val services: Services by lazy {
         val catalog = Catalog.read(assets.open("Catalog.json").bufferedReader().use { it.readText() })
-        val library = Library(Room.databaseBuilder(this, LibraryDatabase::class.java, "library.db").build(), catalog, PhotoFile::arriving)
+        val library = Library(LibraryStore.open(this), catalog, PhotoFile::arriving)
         val settings = Settings(getSharedPreferences("settings", MODE_PRIVATE))
         Services(library, settings, Training(library, settings, getSharedPreferences("training", MODE_PRIVATE), RestNotifications(this), scope))
     }
