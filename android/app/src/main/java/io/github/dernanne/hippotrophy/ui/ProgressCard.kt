@@ -15,8 +15,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -74,7 +74,7 @@ fun ProgressCard(progress: ExerciseProgress, settings: StatisticsSettings) {
                 Text("Progress", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall)
                 if (progress.metrics.size == 1) Text(metric.title, style = MaterialTheme.typography.labelLarge)
                 // Kept for every exercise; one that cannot show it leaves the choice alone.
-                else PickFrom(progress.metrics, ProgressMetric::title, { picked -> settings.change { it.copy(metric = picked) } }) { open -> TextButton(open) { Text("${metric.title} ▾") } }
+                else PickFrom(progress.metrics, ProgressMetric::title, { picked -> settings.change { it.copy(metric = picked) } }) { open -> OutlinedButton(open) { Text(metric.title) } }
             }
             ProgressChart(points, metric)
             Footnote(metric.explanation(progress.countsAssistance))
@@ -164,7 +164,7 @@ private fun ProgressLines(
     val colors = lines.keys.associateWith { it.color() }
     val surface = MaterialTheme.colorScheme.surfaceContainerLow
     val rule = MaterialTheme.colorScheme.outline
-    val grid = MaterialTheme.colorScheme.outlineVariant
+    val grid = gridColor()
     val touch by rememberUpdatedState(onTouch)
     Canvas(
         modifier.fillMaxWidth().height(200.dp * scale).pointerInput(points, days, values) {
@@ -198,7 +198,8 @@ private fun ProgressLines(
                     val isTouched = point.date == touched
                     if (isDense && !hasShapes && !isTouched && index != itsPoints.lastIndex) return@forEachIndexed
                     val radius = if (isTouched) 6.dp else if (isDense && index != itsPoints.lastIndex) 2.5.dp else 4.dp
-                    marker(at[index], radius, color, surface, isDiamond = hasShapes && point.isOneSides)
+                    // Around the right side's, which is drawn on top and often the same.
+                marker(at[index], if (line == SetSide.Left) radius + 2.dp else radius, color, surface, isDiamond = hasShapes && point.isOneSides)
                 }
             }
         }
@@ -235,7 +236,7 @@ private fun DrawScope.marker(at: Offset, radius: Dp, color: Color, ring: Color, 
         },
         color,
     )
-    draw((radius + 2.dp).toPx(), ring)
+    draw((radius + 1.dp).toPx(), ring)
     draw(radius.toPx(), color)
 }
 

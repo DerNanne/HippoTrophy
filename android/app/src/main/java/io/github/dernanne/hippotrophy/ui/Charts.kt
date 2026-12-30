@@ -25,6 +25,7 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextLayoutResult
@@ -65,9 +66,13 @@ class ValueLines(val axis: ValueAxis, measurer: TextMeasurer, private val style:
 fun rememberValueLines(axis: ValueAxis): ValueLines {
     val measurer = rememberTextMeasurer()
     val style = axisStyle()
-    val line = MaterialTheme.colorScheme.outlineVariant
+    val line = gridColor()
     return remember(axis, measurer, style, line) { ValueLines(axis, measurer, style, line) }
 }
+
+/** There to be read along, not to be looked at. */
+@Composable
+fun gridColor(): Color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
 
 @Composable
 fun axisStyle(): TextStyle = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -76,7 +81,8 @@ fun axisStyle(): TextStyle = MaterialTheme.typography.labelSmall.copy(color = Ma
 @Composable
 fun WeeklySetsChart(weeks: List<MuscleHistory.Week>, modifier: Modifier = Modifier) {
     val main = MaterialTheme.colorScheme.primary
-    val secondary = main.copy(alpha = 0.35f)
+    // Without the lines behind it showing through.
+    val secondary = main.copy(alpha = 0.35f).compositeOver(MaterialTheme.colorScheme.surfaceContainerLow)
     val hasSecondary = weeks.any { it.sets.secondary > 0 }
     val lines = rememberValueLines(remember(weeks) { ValueAxis.counts(weeks.maxOf { it.sets.main + it.sets.secondary }) })
     val measurer = rememberTextMeasurer()
@@ -99,9 +105,13 @@ fun WeeklySetsChart(weeks: List<MuscleHistory.Week>, modifier: Modifier = Modifi
                 // Two shades that touch need a gap to be two.
                 if (week.sets.secondary > 0) bar(secondary, left, top, bar, if (week.sets.main > 0) mainTop - 2.dp.toPx() else bottom, isTop = true)
             }
-            names.forEach { (index, name) ->
+            // This week's first; of the others those that large text leaves room for.
+            var free = Float.MAX_VALUE
+            names.asReversed().forEach { (index, name) ->
                 val x = (slot * index + (slot - name.size.width) / 2).coerceIn(0f, size.width - name.size.width)
+                if (x + name.size.width > free) return@forEach
                 drawText(name, topLeft = Offset(x, size.height - name.size.height))
+                free = x - 8.dp.toPx()
             }
         }
         if (hasSecondary) Row(Modifier.clearAndSetSemantics {}, Arrangement.spacedBy(16.dp)) {

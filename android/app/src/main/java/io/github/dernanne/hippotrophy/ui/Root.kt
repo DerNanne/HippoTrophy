@@ -4,7 +4,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -14,6 +16,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -74,6 +77,13 @@ private enum class Tab(val route: Any, val title: String, val icon: Int) {
     Statistics(StatisticsRoute, "Statistics", R.drawable.ic_statistics),
 }
 
+/** On one line whatever the size of the text: four tabs leave a word no room to double. */
+@Composable
+private fun TabTitle(text: String) {
+    val size = LocalTextStyle.current.fontSize
+    Text(text, maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(minFontSize = size * 0.4f, maxFontSize = size, stepSize = 0.5.sp))
+}
+
 @Composable
 fun HippoTrophyRoot(services: Services) = CompositionLocalProvider(LocalOpenEdits provides services.sync.edits) { Screens(services) }
 
@@ -109,7 +119,7 @@ private fun Screens(services: Services) {
                                 }
                             },
                             icon = { Icon(painterResource(tab.icon), contentDescription = null) },
-                            label = { Text(tab.title) },
+                            label = { TabTitle(tab.title) },
                         )
                     }
                 }
