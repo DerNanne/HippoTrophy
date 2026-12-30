@@ -31,7 +31,6 @@ import io.github.dernanne.hippotrophy.model.WorkoutWithEntries
 import io.github.dernanne.hippotrophy.training.OpenSets
 import io.github.dernanne.hippotrophy.training.kindName
 import io.github.dernanne.hippotrophy.training.loggedSets
-import io.github.dernanne.hippotrophy.training.openSets
 import io.github.dernanne.hippotrophy.training.orderingGroups
 import io.github.dernanne.hippotrophy.training.orderingSets
 import java.time.Instant
