@@ -1,7 +1,8 @@
 <script lang="ts">
   import Measurements from '../components/Measurements.svelte'
   import EffortBadge from '../components/EffortBadge.svelte'
-  import type { BackupFile, EntryRecord, SetRecord } from '../lib/backup'
+  import type { EntryRecord, SetRecord } from '../lib/backup'
+  import type { Loaded } from '../lib/load'
   import type { SyncWorkout } from '../lib/sync'
   import { counts, entrySetCount, identity, workoutSetCount } from '../lib/training'
   import { count, date, duration, time, value, sideLabel } from '../lib/format'
@@ -15,14 +16,15 @@
   import SaveProblem from '../components/SaveProblem.svelte'
 
   /** The workouts, each to read, change or delete; new ones logged afterwards. */
-  let { file, contents, selected, save }: {
-    file: BackupFile
+  let { data, contents, selected, save }: {
+    data: Loaded
     /** The same, to look up and to change. */
     contents: Contents
     selected?: string
     save: Save
   } = $props()
 
+  const file = $derived(data.file)
   const busy = $derived(saving.busy)
   const isNew = $derived(selected === 'new')
   let fresh = $state.raw<SyncWorkout | undefined>()
@@ -144,6 +146,7 @@
           session={isNew ? fresh! : contents.workouts.get(idKey(workout!.id))!}
           {isNew}
           {file}
+          photoAddress={data.photoAddress}
           {busy}
           bind:dirty={saving.dirty}
           onsave={(next) => onsave(next as SyncWorkout)}

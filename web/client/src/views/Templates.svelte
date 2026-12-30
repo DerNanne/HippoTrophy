@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { BackupFile } from '../lib/backup'
+  import type { Loaded } from '../lib/load'
   import type { SyncTemplate } from '../lib/sync'
   import { idKey, inOrder, type Contents } from '../lib/contents'
   import { newTemplate } from '../lib/editing'
@@ -13,8 +13,8 @@
   import { daysLeft, deleted, restored, trashDays } from '../lib/trash'
 
   /** The templates, planned and deleted ones too: each to change, delete or restore, and their order. */
-  let { file, contents, selected, save }: {
-    file: BackupFile
+  let { data, contents, selected, save }: {
+    data: Loaded
     /** The same, to look up and to change. */
     contents: Contents
     selected?: string
@@ -35,6 +35,7 @@
   let trashOpen = $state(false)
   const inTrash = $derived(!isNew && trash.length > 0 && (picked ? picked.deletedAt != null : trashOpen))
   const template = $derived(isNew ? fresh : (picked ?? (inTrash ? trash[0] : (upcoming[0] ?? kept[0]))))
+  const file = $derived(data.file)
   const busy = $derived(saving.busy)
 
   function startNew(event: MouseEvent) {
@@ -209,6 +210,7 @@
           session={template}
           {isNew}
           {file}
+          photoAddress={data.photoAddress}
           {busy}
           bind:dirty={saving.dirty}
           onsave={(next) => onsave(next as SyncTemplate)}

@@ -3,6 +3,7 @@
   import type { BackupFile, ExerciseRecord } from '../lib/backup'
   import { syncDate, type SyncTemplate, type SyncWorkout } from '../lib/sync'
   import { same } from '../lib/contents'
+  import type { Loaded } from '../lib/load'
   import { afterSaving } from '../lib/saving.svelte'
   import {
     addEntry, blocks, choosableExercises, exerciseOf, fromLocalInput, localInput, moveEntry, newEntry, removeEntry, setDuration, unreadable,
@@ -21,13 +22,14 @@
    * long it took, and its sets are done or not.
    */
   let {
-    kind, session, isNew, file, busy, dirty = $bindable(false), onsave, onplan, ondelete,
+    kind, session, isNew, file, photoAddress, busy, dirty = $bindable(false), onsave, onplan, ondelete,
   }: {
     kind: 'template' | 'workout'
     /** As it is saved: what a change builds on. */
     session: Session
     isNew: boolean
     file: BackupFile
+    photoAddress: Loaded['photoAddress']
     busy: boolean
     dirty?: boolean
     onsave: (session: Session) => void
@@ -192,10 +194,12 @@
   </div>
 
   {#each draft.exercises as entry, i (i)}
+    {@const exercise = exerciseOf(entry, file)}
     <EntryEditor
       {entry}
       {logging}
-      exercise={exerciseOf(entry, file)}
+      {exercise}
+      photo={exercise?.photo != null ? photoAddress(exercise.photo) : undefined}
       superset={superset[i]}
       first={blockOf[i] === 0}
       last={blockOf[i] === blockCount - 1}
