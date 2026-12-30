@@ -21,7 +21,9 @@
   /** An address that gave no picture: the initial stands in for it. */
   let failed = $state<string | undefined>()
   const url = $derived(photo === failed ? undefined : photo)
-  let aspect = $state<number | undefined>()
+  /** With its address: another photo in the same tile has another shape. */
+  let loaded = $state.raw<{ url?: string; aspect: number } | undefined>()
+  const aspect = $derived(loaded && loaded.url === url ? loaded.aspect : undefined)
   const rect = $derived(aspect ? visibleRect(framing ?? centered, aspect, 3 / 2) : undefined)
   /** A catalog exercise the app has no pictogram for is drawn like an own one. */
   const drawn = $derived(catalogKey != null ? pictogram(catalogKey) : undefined)
@@ -37,7 +39,7 @@
       alt=""
       loading="lazy"
       onerror={() => (failed = url)}
-      onload={(e) => { const img = e.currentTarget as HTMLImageElement; aspect = img.naturalWidth / Math.max(img.naturalHeight, 1) }}
+      onload={(e) => { const img = e.currentTarget as HTMLImageElement; loaded = { url, aspect: img.naturalWidth / Math.max(img.naturalHeight, 1) } }}
       style:visibility={rect ? 'visible' : 'hidden'}
       style:width="{rect ? 100 / rect.width : 100}%"
       style:height="{rect ? 100 / rect.height : 100}%"

@@ -128,11 +128,11 @@
   {:else if router.route.page === 'overview'}
     <Overview file={data.file} />
   {:else if router.route.page === 'workouts'}
-    <Workouts file={data.file} {contents} selected={router.route.id} {save} />
+    <Workouts {data} {contents} selected={router.route.id} {save} />
   {:else if router.route.page === 'exercises'}
     <Exercises {data} {contents} selected={router.route.identity} {save} />
   {:else if router.route.page === 'templates'}
-    <Templates file={data.file} {contents} selected={router.route.id} {save} />
+    <Templates {data} {contents} selected={router.route.id} {save} />
   {:else if router.route.page === 'gyms'}
     <Gyms {contents} selected={router.route.id} {save} />
   {:else}

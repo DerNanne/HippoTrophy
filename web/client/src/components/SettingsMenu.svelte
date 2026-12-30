@@ -6,7 +6,7 @@
 
   /**
    * What is picked or done now and then, behind the gear: the weight unit,
-   * Import and Export, and who is signed in. It lies over the page, so what is
+   * the exercise pictures, Import and Export, and who is signed in. It lies over the page, so what is
    * being typed there stays. On a phone it comes from below.
    */
   let { page, onimport, onexport, onsignout }: {
@@ -44,6 +44,17 @@
     <div class="units" role="group" aria-label="Weight unit">
       {#each ['kg', 'lb'] as const as unit (unit)}
         <button aria-pressed={settings.unit === unit} onclick={() => { settings.unit = unit; keep('unit') }}>{unit}</button>
+      {/each}
+    </div>
+  </div>
+  <div class="line">
+    <span>
+      Exercise Pictures
+      <span class="why muted small">While editing templates and workouts</span>
+    </span>
+    <div class="units" role="group" aria-label="Exercise pictures while editing templates and workouts">
+      {#each [['show', 'On'], ['hide', 'Off']] as const as [choice, title] (choice)}
+        <button aria-pressed={settings.pictures === choice} onclick={() => { settings.pictures = choice; keep('pictures') }}>{title}</button>
       {/each}
     </div>
   </div>
@@ -86,7 +97,7 @@
     display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;
     min-height: 2.9rem; padding: 0 0.4rem 0 0.75rem;
   }
-  .units { display: flex; padding: 3px; border-radius: 10px; background: var(--bg); }
+  .units { flex: none; display: flex; padding: 3px; border-radius: 10px; background: var(--bg); }
   .units button { padding: 0.3rem 1.1rem; }
   .units button[aria-pressed='false'] { background: none; }
   .action { background: none; border-radius: 10px; min-height: 2.9rem; }

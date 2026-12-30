@@ -31,7 +31,8 @@ your own that gains the fields it lacks. A workout goes under a catalog
 exercise only where every value has a field there; where that is not certain,
 the page asks first.
 
-Both are behind the gear at the top right, with the weight unit and Sign Out.
+Both are behind the gear at the top right, with the weight unit, Sign Out and
+whether templates and workouts show the exercises' pictures while you edit them.
 
 ## Run it
 

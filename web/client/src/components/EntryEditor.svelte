@@ -3,17 +3,22 @@
   import type { SyncEntry } from '../lib/sync'
   import { addSet, canChangeSets, removeSet, setDone, setValue } from '../lib/editing'
   import { scaleNames } from '../lib/effort'
+  import { settings } from '../lib/settings.svelte'
+  import { category } from '../lib/training'
   import EffortPicker from './EffortPicker.svelte'
+  import ExerciseTile from './ExerciseTile.svelte'
   import { setEffort, setEffortScale } from '../lib/editing'
   import ValueInput from './ValueInput.svelte'
 
   let {
-    entry, exercise, superset, first, last, logging = false, onchange, onmove, onremove,
+    entry, exercise, photo, superset, first, last, logging = false, onchange, onmove, onremove,
   }: {
     entry: SyncEntry
     /** In a trained workout: each set is done or not, and a new one is done. */
     logging?: boolean
     exercise: ExerciseRecord | undefined
+    /** The address of the exercise's photo. */
+    photo?: string
     /** "A" or "B" in a superset. */
     superset?: string
     first: boolean
@@ -37,13 +42,25 @@
 </script>
 
 <section class="card entry">
-  <div class="spread">
+  <div class="spread head">
+    {#if settings.pictures === 'show'}
+      <ExerciseTile
+        catalogKey={entry.catalogKey}
+        {photo}
+        framing={exercise?.photoFraming}
+        name={entry.exercise}
+        category={category(exercise?.category)}
+        width={60}
+      />
+    {/if}
     <h3>
-      {#if superset}<span class="badge" title="Superset">{superset}</span>{/if}
-      {entry.exercise}
+      <span>
+        {#if superset}<span class="badge" title="Superset">{superset}</span>{/if}
+        {entry.exercise}
+      </span>
       <span class="muted small">{modes[entry.mode] ?? entry.mode}</span>
     </h3>
-    <div class="row">
+    <div class="row buttons">
       <button onclick={() => onmove(-1)} disabled={first} aria-label="Move up" title={superset ? 'Moves the superset' : 'Move up'}>↑</button>
       <button onclick={() => onmove(1)} disabled={last} aria-label="Move down" title={superset ? 'Moves the superset' : 'Move down'}>↓</button>
       <button onclick={onremove} aria-label="Remove {entry.exercise}" title="Remove from the template">✕</button>
@@ -116,7 +133,10 @@
 
 <style>
   .entry { display: flex; flex-direction: column; gap: 0.6rem; }
-  h3 { display: flex; align-items: baseline; gap: 0.5rem; }
+  .head { align-items: center; gap: 0.75rem; }
+  /* The mode goes below a name that needs the line for itself. */
+  h3 { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.5rem; overflow-wrap: anywhere; }
+  .buttons { flex: none; flex-wrap: nowrap; }
   .badge {
     display: inline-block; min-width: 1.4rem; text-align: center; border-radius: 6px;
     background: var(--fill); font-size: 0.8rem; padding: 0 0.3rem;
