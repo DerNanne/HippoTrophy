@@ -97,8 +97,11 @@ fun RunningBanner(running: Running, onOpen: () -> Unit) {
             Icon(painterResource(R.drawable.ic_play), contentDescription = null)
             Column(Modifier.weight(1f)) {
                 Text(running.workout.workout.name.ifBlank { "Workout" }, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val clock = running.clock?.let { clock ->
+                    "${running.found(clock.setId)?.entry?.name.orEmpty()}${if (clock.isPaused) " paused" else ""} · ${DurationText.of(clock.shownSeconds(now))}"
+                }
                 Text(
-                    running.rest?.let { "${it.titleText()} · ${DurationText.of(it.shownSeconds(now))}" } ?: "In progress",
+                    clock ?: running.rest?.let { "${it.titleText()} · ${DurationText.of(it.shownSeconds(now))}" } ?: "In progress", maxLines = 1, overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }

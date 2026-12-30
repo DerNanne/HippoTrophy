@@ -24,6 +24,7 @@ import io.github.dernanne.hippotrophy.model.Exercise
 import io.github.dernanne.hippotrophy.model.Gym
 import io.github.dernanne.hippotrophy.model.WorkoutWithEntries
 import io.github.dernanne.hippotrophy.training.PlannedDay
+import io.github.dernanne.hippotrophy.training.groups
 import io.github.dernanne.hippotrophy.training.plannedDay
 import io.github.dernanne.hippotrophy.training.plannedFor
 import java.time.LocalDate
@@ -72,11 +73,15 @@ private fun DayChoice(workout: WorkoutWithEntries, model: EditorModel) {
 }
 
 @Composable
-internal fun EditorBottom(workout: WorkoutWithEntries, model: EditorModel, onAddExercise: () -> Unit) {
+internal fun EditorBottom(workout: WorkoutWithEntries, model: EditorModel, onAddExercise: () -> Unit, onReorder: () -> Unit) {
     Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        FilledTonalButton(onAddExercise, Modifier.fillMaxWidth()) {
-            Icon(painterResource(R.drawable.ic_add), contentDescription = null)
-            Text("Add Exercise", Modifier.padding(start = 8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilledTonalButton(onAddExercise, Modifier.weight(1f)) {
+                Icon(painterResource(R.drawable.ic_add), contentDescription = null)
+                Text("Add Exercise", Modifier.padding(start = 8.dp))
+            }
+            // There from the start; with one exercise it has nothing to do.
+            OutlinedButton(onReorder, enabled = workout.groups.size > 1) { Text("Reorder") }
         }
         OutlinedTextField(
             workout.workout.notes, { notes -> model.update { it.copy(workout = it.workout.copy(notes = notes)) } }, Modifier.fillMaxWidth(),

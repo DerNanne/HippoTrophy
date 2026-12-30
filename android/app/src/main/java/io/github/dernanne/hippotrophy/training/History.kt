@@ -7,6 +7,7 @@ import io.github.dernanne.hippotrophy.model.FieldType
 import io.github.dernanne.hippotrophy.model.LoggedSet
 import io.github.dernanne.hippotrophy.model.SetSide
 import io.github.dernanne.hippotrophy.model.UnilateralMode
+import io.github.dernanne.hippotrophy.model.WeightUnit
 import io.github.dernanne.hippotrophy.model.Workout
 import io.github.dernanne.hippotrophy.model.WorkoutWithEntries
 import io.github.dernanne.hippotrophy.model.displayText
@@ -43,8 +44,8 @@ class History(workouts: List<WorkoutWithEntries>, excluding: String? = null) {
 }
 
 /** "3 days ago: 60 kg × 8, 8 · 62.5 kg × 6"; null when nothing was logged. */
-fun History.Logged.lastTimeText(today: LocalDate, zone: ZoneId = ZoneId.systemDefault()): String? =
-    entry.performance()?.let { "${dayAge(date.atZone(zone).toLocalDate(), today)}: $it" }
+fun History.Logged.lastTimeText(today: LocalDate, unit: WeightUnit, zone: ZoneId = ZoneId.systemDefault()): String? =
+    entry.performance(unit)?.let { "${dayAge(date.atZone(zone).toLocalDate(), today)}: $it" }
 
 fun dayAge(day: LocalDate, today: LocalDate): String {
     val days = ChronoUnit.DAYS.between(day, today).toInt()
@@ -58,18 +59,18 @@ fun dayAge(day: LocalDate, today: LocalDate): String {
 }
 
 /** What was done in one line. Weight training reads as sets, anything else as the values of its last set. */
-fun Entry.performance(): String? {
+fun Entry.performance(unit: WeightUnit): String? {
     val done = sortedSets.filter { it.done }
     val lifts = done.filter { it.isLift }
     if (lifts.isEmpty()) {
-        return done.lastOrNull()?.values?.filter { !it.isEmpty }?.joinToString(" · ") { "${it.label} ${it.displayText()}" }?.ifEmpty { null }
+        return done.lastOrNull()?.values?.filter { !it.isEmpty }?.joinToString(" · ") { "${it.label} ${it.displayText(unit)}" }?.ifEmpty { null }
     }
     return when (mode) {
-        UnilateralMode.Bilateral -> lifts.liftText()
-        UnilateralMode.OneSided -> "${lifts.liftText()} per side"
+        UnilateralMode.Bilateral -> lifts.liftText(unit)
+        UnilateralMode.OneSided -> "${lifts.liftText(unit)} per side"
         UnilateralMode.PerSide -> listOf(SetSide.Left, SetSide.Right)
             .map { side -> side to lifts.filter { it.side == side.raw } }.filter { it.second.isNotEmpty() }
-            .joinToString(" — ") { (side, sets) -> "${side.short}\u00A0${sets.liftText()}" }.ifEmpty { lifts.liftText() }
+            .joinToString(" — ") { (side, sets) -> "${side.short}\u00A0${sets.liftText(unit)}" }.ifEmpty { lifts.liftText(unit) }
     }
 }
 
@@ -87,17 +88,17 @@ private val LoggedSet.isLift: Boolean
     }
 
 /** "60 kg", "20 kg assist"; null at bodyweight, as "0 kg" would claim a measurement. */
-private val LoggedSet.load: String?
-    get() = values.find { it.type == FieldType.Assistance.raw && it.number != null }?.let { "${it.displayText()} assist" }
-        ?: values.find { it.type == FieldType.Weight.raw && (it.number ?: 0.0) > 0 }?.displayText()
+private fun LoggedSet.load(unit: WeightUnit): String? =
+    values.find { it.type == FieldType.Assistance.raw && it.number != null }?.let { "${it.displayText(unit)} assist" }
+        ?: values.find { it.type == FieldType.Weight.raw && (it.number ?: 0.0) > 0 }?.displayText(unit)
 
 /** Sets in a row at the same weight share it. */
-private fun List<LoggedSet>.liftText(): String {
+private fun List<LoggedSet>.liftText(unit: WeightUnit): String {
     val runs = mutableListOf<MutableList<LoggedSet>>()
-    forEach { set -> if (runs.lastOrNull()?.last()?.let { it.load == set.load } == true) runs.last() += set else runs += mutableListOf(set) }
+    forEach { set -> if (runs.lastOrNull()?.last()?.let { it.load(unit) == set.load(unit) } == true) runs.last() += set else runs += mutableListOf(set) }
     return runs.joinToString(" · ") { run ->
         val reps = run.map { (it.number(FieldType.Reps) ?: 0.0).toInt() }
-        val load = run.first().load
+        val load = run.first().load(unit)
         when {
             load == null -> if (reps.size == 1) countText(reps.single(), "rep") else "${reps.joinToString()} reps"
             reps.all { it == 0 } -> load

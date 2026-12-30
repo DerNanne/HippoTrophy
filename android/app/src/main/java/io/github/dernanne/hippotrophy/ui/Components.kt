@@ -22,6 +22,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,6 +37,10 @@ import coil3.compose.AsyncImage
 import io.github.dernanne.hippotrophy.R
 import io.github.dernanne.hippotrophy.data.Library
 import io.github.dernanne.hippotrophy.model.Exercise
+import io.github.dernanne.hippotrophy.model.WeightUnit
+
+/** The unit weights are shown and typed in, as set in the settings. */
+val LocalWeightUnit = staticCompositionLocalOf { WeightUnit.Kilograms }
 
 @Composable
 fun BackButton(onClick: () -> Unit) {

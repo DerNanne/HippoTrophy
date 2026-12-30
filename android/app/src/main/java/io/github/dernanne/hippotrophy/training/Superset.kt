@@ -28,7 +28,7 @@ data class Superset(val a: Entry, val b: Entry) {
         }
 
     /** Both with positions and numbers as in [order], which names every set there is. */
-    private fun numbered(order: List<String>): Superset {
+    fun numbered(order: List<String>): Superset {
         val positions = order.withIndex().associate { (index, id) -> id to index + 1 }
         fun Entry.numbered() = copy(
             sets = sets.sortedBy { positions[it.id] }.mapIndexed { index, set -> set.copy(supersetPosition = positions[set.id], number = index + 1) },

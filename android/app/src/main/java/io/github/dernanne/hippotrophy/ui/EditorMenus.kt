@@ -48,12 +48,16 @@ internal fun StartRestMenu(onStart: (Int) -> Unit) {
 }
 
 @Composable
-internal fun DiscardMenu(onDiscard: () -> Unit) {
+internal fun MoreMenu(onSettings: () -> Unit, onDiscard: (() -> Unit)?) {
     var isOpen by remember { mutableStateOf(false) }
     Box {
         IconButton({ isOpen = true }) { Icon(painterResource(R.drawable.ic_more), "More") }
         DropdownMenu(isOpen, { isOpen = false }) {
-            DropdownMenuItem({ Text("Discard Workout") }, {
+            DropdownMenuItem({ Text("Editor Settings") }, {
+                isOpen = false
+                onSettings()
+            })
+            if (onDiscard != null) DropdownMenuItem({ Text("Discard Workout") }, {
                 isOpen = false
                 onDiscard()
             })
@@ -78,7 +82,7 @@ internal fun OpenSetsDialog(count: Int, onClose: () -> Unit, onChoose: (OpenSets
     )
 }
 
-/** With the first rest, as its end is what there is to notify of. Android asks no more than twice. */
+/** With the first rest or clock, as its end is what there is to notify of. Android asks no more than twice. */
 @Composable
 internal fun AskForNotifications() {
     val context = LocalContext.current

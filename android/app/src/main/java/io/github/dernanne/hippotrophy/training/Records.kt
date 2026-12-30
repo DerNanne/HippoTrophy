@@ -6,6 +6,7 @@ import io.github.dernanne.hippotrophy.model.LoggedSet
 import io.github.dernanne.hippotrophy.model.LoggedValue
 import io.github.dernanne.hippotrophy.model.SetSide
 import io.github.dernanne.hippotrophy.model.UnilateralMode
+import io.github.dernanne.hippotrophy.model.WeightUnit
 import io.github.dernanne.hippotrophy.model.displayText
 import java.time.Instant
 
@@ -14,7 +15,7 @@ data class PersonalRecord(val date: Instant, val mode: UnilateralMode, val side:
     val weightKg: Double get() = weight?.number ?: 0.0
 
     /** "65 kg × 10", or "12 reps" without weight. */
-    val text: String get() = if (weightKg > 0) "${weight!!.displayText()} × $reps" else countText(reps, "rep")
+    fun text(unit: WeightUnit): String = if (weightKg > 0) "${weight!!.displayText(unit)} × $reps" else countText(reps, "rep")
 }
 
 /**

@@ -61,15 +61,14 @@ private fun numberIn(text: String): Double? {
 }
 
 /** What a set shows: "80 kg", "8", "1:30"; "—" for an empty value. */
-fun LoggedValue.displayText(): String {
+fun LoggedValue.displayText(unit: WeightUnit): String {
     if (isEmpty) return "—"
     val number = number ?: return text.orEmpty()
-    fun localized(value: Double) = canonicalText(value).replace('.', DecimalFormatSymbols.getInstance().decimalSeparator)
     return when (FieldType.of(type)) {
-        FieldType.Weight, FieldType.Assistance -> localized(Math.rint(number * 100) / 100) + " kg"
+        FieldType.Weight, FieldType.Assistance -> unit.formatted(number)
         FieldType.Reps -> "${number.toLong()}"
         FieldType.HeartRate -> "${number.toLong()} bpm"
         FieldType.Time -> DurationText.of(number.toInt())
-        else -> localized(number)
+        else -> canonicalText(number).replace('.', DecimalFormatSymbols.getInstance().decimalSeparator)
     }
 }

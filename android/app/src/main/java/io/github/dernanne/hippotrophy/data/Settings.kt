@@ -5,20 +5,13 @@ import androidx.core.content.edit
 import io.github.dernanne.hippotrophy.exercises.KeptOwnExercises
 import io.github.dernanne.hippotrophy.exercises.MuscleFilter
 import io.github.dernanne.hippotrophy.model.EffortScale
+import io.github.dernanne.hippotrophy.model.WeightUnit
+import io.github.dernanne.hippotrophy.training.EditorSettings
 import io.github.dernanne.hippotrophy.training.RestSettings
+import io.github.dernanne.hippotrophy.training.TickOff
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-
-/** What every workout goes by. */
-data class EditorSettings(
-    val rest: RestSettings = RestSettings(),
-    /** How exercises added from now on are rated. */
-    val effortScale: EffortScale = EffortScale.Levels,
-    /** Whether a new exercise comes with its first set. */
-    val startWithOneSet: Boolean = false,
-    val showLastTime: Boolean = true,
-)
 
 /** The settings, under the names they have in the iOS app. */
 class Settings(private val store: SharedPreferences) {
@@ -34,6 +27,8 @@ class Settings(private val store: SharedPreferences) {
             ),
             store.getString("effortScale", null)?.let(EffortScale::of) ?: defaults.effortScale,
             store.getBoolean("startWithOneSet", defaults.startWithOneSet), store.getBoolean("showLastPerformance", defaults.showLastTime),
+            store.getBoolean("showExerciseTexts", defaults.showTexts), TickOff.of(store.getString("tickOff", null)) ?: defaults.tickOff,
+            store.getBoolean("timesCardio", defaults.timesSets),
         )
     }
 
@@ -72,7 +67,20 @@ class Settings(private val store: SharedPreferences) {
             putString("effortScale", new.effortScale.raw)
             putBoolean("startWithOneSet", new.startWithOneSet)
             putBoolean("showLastPerformance", new.showLastTime)
+            putBoolean("showExerciseTexts", new.showTexts)
+            putString("tickOff", new.tickOff.raw)
+            putBoolean("timesCardio", new.timesSets)
         }
+    }
+
+    private val unit = MutableStateFlow(WeightUnit.of(store.getString(WEIGHT_UNIT, null)) ?: WeightUnit.Kilograms)
+
+    /** What weights are shown and typed in. They are stored in kilograms either way. */
+    val weightUnit: StateFlow<WeightUnit> = unit.asStateFlow()
+
+    fun setWeightUnit(new: WeightUnit) {
+        unit.value = new
+        store.edit { putString(WEIGHT_UNIT, new.symbol) }
     }
 
     /** Whether a workout may have values its exercise has no field for: at first, as imports once left them, and with everything that comes in. */
@@ -83,6 +91,7 @@ class Settings(private val store: SharedPreferences) {
     private companion object {
         const val KEPT = "keptOwnExercises"
         const val EXTRA_VALUES = "extraValuesSettled"
+        const val WEIGHT_UNIT = "weightUnit"
         const val PICKER_MUSCLE = "pickerMuscleFilter"
         const val GYMS_TAB_PART = "gymsTabPart"
     }

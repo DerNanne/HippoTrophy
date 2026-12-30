@@ -26,9 +26,15 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.dernanne.hippotrophy.Services
 import io.github.dernanne.hippotrophy.backup.countText
 import io.github.dernanne.hippotrophy.model.Entry
+import io.github.dernanne.hippotrophy.model.SetSide
+import io.github.dernanne.hippotrophy.model.WorkoutWithEntries
 import io.github.dernanne.hippotrophy.training.OpenSets
 import io.github.dernanne.hippotrophy.training.kindName
+import io.github.dernanne.hippotrophy.training.loggedSets
 import io.github.dernanne.hippotrophy.training.openSets
+import io.github.dernanne.hippotrophy.training.orderingGroups
+import io.github.dernanne.hippotrophy.training.orderingSets
+import java.time.Instant
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -39,14 +45,21 @@ fun EditorScreen(
     val content by model.content.collectAsStateWithLifecycle()
     val isClosed by model.isClosed.collectAsStateWithLifecycle()
     val exercises by model.exercises.collectAsStateWithLifecycle()
-    val running by services.training.running.collectAsStateWithLifecycle()
+    val rules by model.rules.collectAsStateWithLifecycle()
+    val active by services.training.running.collectAsStateWithLifecycle()
     var isPicking by rememberSaveable { mutableStateOf(false) }
+    var reordered by rememberSaveable { mutableStateOf<String?>(null) }
     var asked by remember { mutableStateOf<Asked?>(null) }
     LaunchedEffect(isClosed) { if (isClosed) onClose() }
 
     val shown = content ?: return
     val list = rememberLazyListState()
-    // The list stays where it was behind the picker.
+    val running = active?.takeIf { shown.isTraining }
+    // The list stays where it was behind the pages that take its place.
+    reordered?.let { what ->
+        Reorder(shown.workout, what, model) { reordered = null }
+        return
+    }
     if (isPicking) {
         ExercisePicker(services, exercises, onClose = { isPicking = false }, onNew = { isPicking = false; model.addNew(it) }) {
             isPicking = false
@@ -57,42 +70,57 @@ fun EditorScreen(
     val kind = shown.workout.workout.kindName
     fun leave() = if (shown.hasChanges) asked = Asked.LoseChanges else onClose()
     BackHandler(shown.hasChanges) { leave() }
-    val rest = running?.rest?.takeIf { shown.isTraining }
-    if (rest != null) AskForNotifications()
+    val rest = running?.rest
+    val clock = running?.clock
+    if (rest != null || clock != null) AskForNotifications()
+    val openSets = running?.openSets(rules.defaults).orEmpty()
+    fun finish() {
+        val now = Instant.now()
+        if (openSets.isEmpty()) model.finish(OpenSets.Keep, now) else asked = Asked.OpenSets(now)
+    }
 
     Scaffold(
         Modifier.imePadding(),
         topBar = {
             TopAppBar(
                 title = {
-                    val startedAt = running?.startedAt?.takeIf { shown.isTraining }
+                    val startedAt = running?.startedAt
                     Text(startedAt?.let { clockText(it, currentTime()) } ?: if (shown.isTraining) kind else if (shown.isNew) "New $kind" else "Edit $kind", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 },
                 navigationIcon = { BackButton(::leave) },
                 actions = {
                     if (shown.isTraining) {
-                        StartRestMenu(services.training::startRest)
-                        Button({ if (shown.workout.openSets.isEmpty()) model.finish(OpenSets.Keep) else asked = Asked.OpenSets }) { Text("Finish") }
-                        DiscardMenu { asked = Asked.Discard }
+                        if (rules.settings.rest.isOn && clock == null) StartRestMenu(services.training::startRest)
+                        Button(::finish) { Text("Finish") }
                     } else {
                         TextButton(model::save, enabled = shown.isNew || shown.hasChanges) { Text("Save") }
                     }
+                    MoreMenu(onSettings = { asked = Asked.Settings }, onDiscard = if (shown.isTraining) ({ asked = Asked.Discard }) else null)
                 },
             )
         },
-        bottomBar = { if (rest != null) RestBar(rest, services.training, Modifier.navigationBarsPadding().padding(12.dp, 4.dp)) },
+        bottomBar = {
+            val place = Modifier.navigationBarsPadding().padding(12.dp, 4.dp)
+            // One at a time: a rest taken while a clock runs is seen once that is over.
+            if (clock != null) running.found(clock.setId)?.let { (entry, set) -> SetClockBar(clock, entry.name, SetSide.of(set.side), services.training, place) }
+            else if (rest != null) RestBar(rest, services.training, place)
+        },
     ) { padding ->
-        EditorList(services, model, shown, exercises, list, running?.halfDone.orEmpty(), padding, onAddExercise = { isPicking = true }, onShowHistory = { onShowHistory(it, shown.workout.workout.id) })
+        EditorList(
+            services, model, shown, rules, running, exercises, list, padding,
+            EditorPages(addExercise = { isPicking = true }, reorder = { reordered = it?.id ?: EXERCISES }, showHistory = { onShowHistory(it, shown.workout.workout.id) }),
+        )
     }
 
-    when (asked) {
+    when (val now = asked) {
         null -> {}
-        Asked.OpenSets -> OpenSetsDialog(shown.workout.openSets.size, onClose = { asked = null }) {
+        is Asked.OpenSets -> OpenSetsDialog(openSets.size, onClose = { asked = null }) {
             asked = null
-            model.finish(it)
+            model.finish(it, now.at)
         }
+        Asked.Settings -> EditorSettingsSheet(rules, shown.isTraining, shown.workout.workout.isTemplate, model::setOverrides) { asked = null }
         Asked.Discard -> {
-            val logged = shown.workout.entries.sumOf { it.loggedSetCount }
+            val logged = shown.workout.loggedSets(rules.ticksSets)
             Question(
                 "Discard Workout?", if (logged > 0) "This deletes the workout with ${countText(logged, "logged set")}." else "This deletes the workout.",
                 "Discard", onDismiss = { asked = null },
@@ -105,4 +133,18 @@ fun EditorScreen(
     }
 }
 
-private enum class Asked { OpenSets, Discard, LoseChanges }
+/** What [Reorder] is of when it is not the sets of an exercise. */
+private const val EXERCISES = "exercises"
+
+@Composable
+private fun Reorder(workout: WorkoutWithEntries, what: String, model: EditorModel, onClose: () -> Unit) {
+    if (what == EXERCISES) ReorderScreen("Reorder Exercises", workout.exerciseRows(), { order -> model.update { it.orderingGroups(order) } }, onClose)
+    else ReorderScreen("Reorder Sets", workout.setRows(what, LocalWeightUnit.current), { order -> model.update { it.orderingSets(what, order) } }, onClose)
+}
+
+private sealed interface Asked {
+    class OpenSets(val at: Instant) : Asked
+    data object Settings : Asked
+    data object Discard : Asked
+    data object LoseChanges : Asked
+}

@@ -45,7 +45,10 @@ import io.github.dernanne.hippotrophy.model.LoggedSet
 import io.github.dernanne.hippotrophy.model.SetSide
 import io.github.dernanne.hippotrophy.model.UnilateralMode
 import io.github.dernanne.hippotrophy.model.WorkoutWithEntries
+import io.github.dernanne.hippotrophy.training.EditorRules
 import io.github.dernanne.hippotrophy.training.Guide
+import io.github.dernanne.hippotrophy.training.Running
+import io.github.dernanne.hippotrophy.training.SetClock
 import io.github.dernanne.hippotrophy.training.addingSet
 import io.github.dernanne.hippotrophy.training.canJoinSuperset
 import io.github.dernanne.hippotrophy.training.copyingSet
@@ -55,12 +58,10 @@ import io.github.dernanne.hippotrophy.training.firstSide
 import io.github.dernanne.hippotrophy.training.groups
 import io.github.dernanne.hippotrophy.training.identity
 import io.github.dernanne.hippotrophy.training.lastTimeText
-import io.github.dernanne.hippotrophy.training.movingGroup
 import io.github.dernanne.hippotrophy.training.pairing
 import io.github.dernanne.hippotrophy.training.setsInOrder
 import io.github.dernanne.hippotrophy.training.setsOfGroup
 import io.github.dernanne.hippotrophy.training.withEntry
-import io.github.dernanne.hippotrophy.training.withSet
 import java.time.LocalDate
 import kotlinx.coroutines.launch
 
@@ -87,14 +88,24 @@ private fun WorkoutWithEntries.lines(): List<Line> = buildList {
     add(Line.Bottom)
 }
 
+/** What takes the list's place for a while. */
+internal class EditorPages(
+    val addExercise: () -> Unit,
+    /** The sets of an exercise and its partner, or with null the exercises. */
+    val reorder: (Entry?) -> Unit,
+    val showHistory: (Entry) -> Unit,
+)
+
 @Composable
 internal fun EditorList(
-    services: Services, model: EditorModel, shown: EditorModel.Content, exercises: List<Exercise>,
-    list: LazyListState, halfDone: Set<String>, padding: PaddingValues, onAddExercise: () -> Unit,
-    onShowHistory: (Entry) -> Unit,
+    services: Services, model: EditorModel, shown: EditorModel.Content, rules: EditorRules, running: Running?, exercises: List<Exercise>,
+    list: LazyListState, padding: PaddingValues, pages: EditorPages,
 ) {
     val workout = shown.workout
-    val settings by services.settings.editor.collectAsStateWithLifecycle()
+    val settings = rules.settings
+    val clock = running?.clock
+    // There is one clock at a time, and none in a workout logged afterwards.
+    val offersClocks = settings.timesSets && running?.startedAt != null && clock == null
     val history by model.history.collectAsStateWithLifecycle()
     val gyms by model.gyms.collectAsStateWithLifecycle()
     val machines by model.machines.collectAsStateWithLifecycle()
@@ -102,8 +113,9 @@ internal fun EditorList(
     val byId = remember(exercises) { exercises.associateBy { it.id } }
     val lines = remember(workout) { workout.lines() }
     val currentLines by rememberUpdatedState(lines)
-    val current = remember(workout) { if (shown.isTraining) Guide.current(workout.setsInOrder)?.set?.id else null }
+    val current = remember(workout, rules.ticksSets, clock) { if (shown.isTraining && rules.ticksSets) clock?.setId ?: Guide.current(workout.setsInOrder)?.set?.id else null }
     val focus = LocalFocusManager.current
+    val unit = LocalWeightUnit.current
     val scope = rememberCoroutineScope()
     var target by remember { mutableStateOf<FieldTarget?>(null) }
     var openEntry by rememberSaveable { mutableStateOf<String?>(null) }
@@ -124,7 +136,9 @@ internal fun EditorList(
             target = FieldTarget(setId, it.key)
             return
         }
-        if (shown.isTraining && !set.done) services.training.finishSet(setId)
+        // Done says when it is over, not the keyboard.
+        if (setId == clock?.setId) return focus.clearFocus()
+        if (shown.isTraining && rules.ticksSets && !set.done) services.training.finishSet(setId)
         val following = order.getOrNull(order.indexOfFirst { it.set.id == setId } + 1)?.set
         val field = following?.typedFields?.firstOrNull()
         // A rest takes the keyboard away; its end shows the next set.
@@ -141,7 +155,7 @@ internal fun EditorList(
         items(lines, key = { it.key }, contentType = { it::class }) { line ->
             when (line) {
                 Line.Top -> EditorTop(workout, gyms, model)
-                Line.Bottom -> EditorBottom(workout, model, onAddExercise)
+                Line.Bottom -> EditorBottom(workout, model, pages.addExercise) { pages.reorder(null) }
                 is Line.InCard -> {
                     val shape = MaterialTheme.shapes.large
                     val square = CornerSize(0.dp)
@@ -155,21 +169,23 @@ internal fun EditorList(
                     ) {
                         when (line) {
                             is Line.Title -> EntryTitle(
-                                line.entry, line.letter, machines.find { it.id == line.entry.machineId }?.name,
+                                line.entry, line.letter, showsTexts = settings.showTexts, machines.find { it.id == line.entry.machineId }?.name,
                                 isCurrent = line.entry.sets.any { it.id == current },
-                                lastTime = if (settings.showLastTime) history.last(line.entry.identity)?.lastTimeText(LocalDate.now()) else null,
+                                lastTime = if (settings.showLastTime) history.last(line.entry.identity)?.lastTimeText(LocalDate.now(), unit) else null,
                             ) { openEntry = line.entry.id }
                             is Line.Set -> SetRow(
                                 line.entry, line.set, line.label, byId[line.entry.exerciseId]?.tracksSets ?: true,
-                                hasTick = !workout.workout.isTemplate, line.set.id in halfDone,
+                                hasTick = rules.ticksSets && !workout.workout.isTemplate, line.set.id in running?.halfDone.orEmpty(),
                                 target, onTargeted = { target = null },
                                 SetActions(
-                                    change = { change -> model.update { it.withSet(line.set.id, change) } },
+                                    change = { change -> model.changeSet(line.set.id, change) },
                                     tick = { model.tick(line.set.id) },
                                     copy = { model.update { it.copyingSet(line.entry.id, line.set.id) } },
                                     delete = { model.update { it.deletingSet(line.set.id) } },
                                     next = { next(line.set.id, it) },
+                                    start = { services.training.startClock(line.set.id) }.takeIf { offersClocks && !line.set.done && byId[line.entry.exerciseId]?.let(SetClock::times) == true },
                                 ),
+                                clock?.takeIf { it.setId == line.set.id },
                             )
                             is Line.AddSet -> AddSet(line.group, canAdd = { entry -> byId[entry.exerciseId]?.tracksSets ?: true || entry.sets.isEmpty() }) { entry, side ->
                                 model.update { it.addingSet(entry.id, side, byId[entry.exerciseId]) }
@@ -192,9 +208,9 @@ internal fun EditorList(
                 pickMachine = { model.pickMachine(entry.id, it?.id) },
                 nameMachine = { model.pickMachineNamed(entry.id, it) },
                 setRest = { model.setRest(entry.exerciseId, it) },
-                move = { by -> model.update { it.movingGroup(entry.id, by) } },
+                reorderSets = { pages.reorder(entry) }.takeIf { workout.groups.find { group -> entry in group }.orEmpty().setsOfGroup.size > 1 },
                 pairWith = { partner -> model.update { it.pairing(entry.id, partner.id, byId) } },
-                showHistory = { onShowHistory(entry) },
+                showHistory = { pages.showHistory(entry) },
                 delete = { model.update { it.deletingEntry(entry.id) } },
             ),
             onClose = { openEntry = null },
@@ -203,7 +219,7 @@ internal fun EditorList(
 }
 
 @Composable
-private fun EntryTitle(entry: Entry, letter: String?, machine: String?, isCurrent: Boolean, lastTime: String?, onOpen: () -> Unit) {
+private fun EntryTitle(entry: Entry, letter: String?, showsTexts: Boolean, machine: String?, isCurrent: Boolean, lastTime: String?, onOpen: () -> Unit) {
     Row(Modifier.clickable(onClickLabel = "Exercise Options", onClick = onOpen), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
             Text(
@@ -212,7 +228,7 @@ private fun EntryTitle(entry: Entry, letter: String?, machine: String?, isCurren
             )
             val quiet = MaterialTheme.colorScheme.onSurfaceVariant
             val details = listOfNotNull(entry.mode.shortTitle.takeIf { entry.mode != UnilateralMode.Bilateral }, machine).joinToString(" · ")
-            listOfNotNull(details, entry.instructions, entry.notes, lastTime).filter { it.isNotBlank() }.forEach {
+            listOfNotNull(details, entry.instructions.takeIf { showsTexts }, entry.notes.takeIf { showsTexts }, lastTime).filter { it.isNotBlank() }.forEach {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = quiet, maxLines = 3, overflow = TextOverflow.Ellipsis)
             }
         }

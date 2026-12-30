@@ -69,12 +69,18 @@ class TemplatesTest {
     }
 
     @Test
-    fun onlyTemplatesKeptForGoodAreMovedAndNotPastTheEnds() {
-        assertEquals(listOf("B", "A", "C"), abc.with(TemplateShelf(abc).moving("A", 1)).names())
-        assertTrue(TemplateShelf(abc).moving("A", -1).isEmpty() && TemplateShelf(abc).moving("C", 1).isEmpty())
-        val withPlanned = abc + template("Monday", 3, day(10, 26))
-        assertTrue(TemplateShelf(withPlanned).moving("Monday", 1).isEmpty())
-        assertTrue(TemplateShelf(withPlanned).moving("A", -1).isEmpty())
+    fun onlyTemplatesKeptForGoodArePutInOrder() {
+        val ordered = abc.with(TemplateShelf(abc).ordering(listOf("C", "A", "B")))
+        assertEquals(listOf("C", "A", "B"), ordered.names())
+        assertEquals(listOf(0, 1, 2), ordered.orders())
+        assertTrue(TemplateShelf(abc).ordering(listOf("A", "B", "C")).isEmpty())
+        val withPlanned = abc + template("Monday", 0, day(10, 26))
+        assertEquals(listOf("Monday", "B", "A", "C"), withPlanned.with(TemplateShelf(withPlanned).ordering(listOf("B", "Monday", "A", "C"))).names())
+    }
+
+    @Test
+    fun oneThatCameWhileAnotherWasDraggedStaysInFront() {
+        assertEquals(listOf("A", "C", "B"), abc.with(TemplateShelf(abc).ordering(listOf("C", "B", "gone"))).names())
     }
 
     @Test
