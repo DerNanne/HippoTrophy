@@ -826,6 +826,53 @@ struct WatchLogTests {
         #expect(log.effortLayout == .grid)
     }
 
+    // MARK: - Words that overtake each other
+
+    private func word(_ unit: String, madeAt: Date?) -> WatchContext {
+        WatchContext(weightUnitRawValue: unit, templates: [], running: nil, watchWorkout: nil, applied: [:], madeAt: madeAt)
+    }
+
+    @Test func anOlderWordIsNoWord() {
+        var log = WatchLog()
+        log.receive(word("lb", madeAt: now + 10), isAnswer: true)
+        log.receive(word("kg", madeAt: now))
+        #expect(log.weightUnitRawValue == "lb")
+        log.receive(word("kg", madeAt: now + 11))
+        #expect(log.weightUnitRawValue == "kg")
+    }
+
+    /// The same one again may bring the history an answer had no room for.
+    @Test func theSameWordAgainIsTaken() {
+        var log = WatchLog()
+        let answer = word("kg", madeAt: now)
+        log.receive(answer, isAnswer: true)
+        #expect(log.history == nil)
+        var whole = answer
+        whole.history = [UUID(): []]
+        log.receive(whole)
+        #expect(log.history == whole.history)
+    }
+
+    /// The iPhone's clock was set back an hour: what it answers is still now,
+    /// and what follows is measured by that.
+    @Test func anAnswerCountsWhateverTheClockSays() {
+        var log = WatchLog()
+        log.receive(word("kg", madeAt: now + 3600))
+        log.receive(word("lb", madeAt: now), isAnswer: true)
+        #expect(log.weightUnitRawValue == "lb")
+        log.receive(word("kg", madeAt: now + 1))
+        #expect(log.weightUnitRawValue == "kg")
+    }
+
+    /// The watch app is updated apart from the iPhone's, which then says no
+    /// moment.
+    @Test func aWordWithoutAMomentIsTakenAsEver() {
+        var log = WatchLog()
+        log.receive(word("kg", madeAt: now))
+        log.receive(word("lb", madeAt: nil))
+        #expect(log.weightUnitRawValue == "lb")
+    }
+
     // MARK: - On screen
 
     @Test func anEmptyFieldShowsWhatIsOffered() {

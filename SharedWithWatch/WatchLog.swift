@@ -67,6 +67,9 @@ struct WatchLog: Codable, Equatable {
     /// anything done here they go along. Optional, so a log kept by an earlier
     /// build reads.
     private var concluded: Set<UUID>?
+    /// When the iPhone made the last word heard: `WatchContext.madeAt`.
+    /// Optional, so a log kept by an earlier build reads.
+    private(set) var iPhoneSpokeAt: Date?
     /// The setting on the iPhone; nil as long as nobody was asked.
     private(set) var measuresHeartRate: Bool?
     private(set) var savesToHealth: Bool?
@@ -664,7 +667,14 @@ struct WatchLog: Codable, Equatable {
     /// here, and the workout is the iPhone's, with what it has not heard yet
     /// done over again on top. A workout it no longer has, and knew, ended
     /// over there.
-    mutating func receive(_ context: WatchContext, at now: Date = .now) {
+    ///
+    /// One made before the last one heard is no word at all. Taken for one, it
+    /// would put back what was done since, and pass for a change made over
+    /// there, which hands the signals to the iPhone. `isAnswer` is one given
+    /// just now, which counts whatever the clocks say.
+    mutating func receive(_ context: WatchContext, isAnswer: Bool = false, at now: Date = .now) {
+        if !isAnswer, let madeAt = context.madeAt, let iPhoneSpokeAt, madeAt < iPhoneSpokeAt { return }
+        iPhoneSpokeAt = context.madeAt ?? iPhoneSpokeAt
         let before = workout
         defer {
             // What differs from what was here, the iPhone changed.

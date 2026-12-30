@@ -178,6 +178,32 @@ struct WatchIntervalTests {
         #expect(log.currentSetID == here.currentSetID)
     }
 
+    /// The watch app opened again reads the application context, which an answer
+    /// has long overtaken. Taken for a change on the iPhone it cost the signals
+    /// of the whole training: the watch took them back, and the iPhone went on
+    /// leaving them to the watch.
+    @Test func aWordFromBeforeStartDoesNotTakeTheSignalsAway() throws {
+        var log = try log()
+        var old = context(try #require(log.workout), applied: 1)
+        old.madeAt = now - 5
+        old.measuresHeartRate = nil
+        log.receive(old, at: now)
+        log.startClock(on: try sets(log)[0].id, at: now + 1)
+        log.touch(at: now + 1)
+        var answer = context(try #require(log.workout), applied: 99)
+        answer.madeAt = now + 2
+        log.receive(answer, isAnswer: true, at: now + 2)
+        #expect(log.pending.isEmpty && log.lastActivityHere == true)
+        log.advanceIntervals(to: now + 40)
+
+        let before = log
+        log.receive(old, at: now + 41)
+        #expect(log == before)
+        #expect(log.lastActivityHere == true)
+        #expect(log.workout?.intervals(at: now + 41)?.phase.name == "Easy")
+        #expect(!log.asksAboutHeartRate, "answered is answered")
+    }
+
     /// A heart rate is nothing anybody did, and must not move the signals from
     /// the iPhone to the watch.
     @Test func aHeartRateFilledInIsMarkedAsOne() throws {
