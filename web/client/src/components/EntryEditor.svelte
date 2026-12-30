@@ -1,16 +1,18 @@
 <script lang="ts">
   import type { ExerciseRecord } from '../lib/backup'
+  import type { Loaded } from '../lib/load'
   import type { SyncEntry } from '../lib/sync'
   import { addSet, canChangeSets, removeSet, setDone, setValue } from '../lib/editing'
   import { scaleNames } from '../lib/effort'
   import EffortPicker from './EffortPicker.svelte'
+  import ExerciseCard from './ExerciseCard.svelte'
   import { setEffort, setEffortScale } from '../lib/editing'
   import ValueInput from './ValueInput.svelte'
   import IntervalPlanEditor from './IntervalPlanEditor.svelte'
   import { phasesOf, planned, planOf, settingLabel, standardPlan, trainsIntervals } from '../lib/intervals'
 
   let {
-    entry, exercise, superset, first, last, logging = false, plans = true, onchange, onmove, onremove,
+    entry, exercise, photoAddress, superset, first, last, logging = false, plans = true, onchange, onmove, onremove,
   }: {
     entry: SyncEntry
     /** In a trained workout: each set is done or not, and a new one is done. */
@@ -18,6 +20,7 @@
     /** Whether it is still to be planned, or was only just added here. */
     plans?: boolean
     exercise: ExerciseRecord | undefined
+    photoAddress: Loaded['photoAddress']
     /** "A" or "B" in a superset. */
     superset?: string
     first: boolean
@@ -87,19 +90,21 @@
   {/if}
 {/snippet}
 
-<section class="card entry">
-  <div class="spread">
+<ExerciseCard name={entry.exercise} catalogKey={entry.catalogKey} {exercise} {photoAddress}>
+  {#snippet head()}
     <h3>
-      {#if superset}<span class="badge" title="Superset">{superset}</span>{/if}
-      {entry.exercise}
+      <span>
+        {#if superset}<span class="badge" title="Superset">{superset}</span>{/if}
+        {entry.exercise}
+      </span>
       <span class="muted small">{modes[entry.mode] ?? entry.mode}</span>
     </h3>
-    <div class="row">
+    <div class="row buttons">
       <button onclick={() => onmove(-1)} disabled={first} aria-label="Move up" title={superset ? 'Moves the superset' : 'Move up'}>↑</button>
       <button onclick={() => onmove(1)} disabled={last} aria-label="Move down" title={superset ? 'Moves the superset' : 'Move down'}>↓</button>
       <button onclick={onremove} aria-label="Remove {entry.exercise}" title="Remove from the template">✕</button>
     </div>
-  </div>
+  {/snippet}
   {#if !exercise}
     <p class="warning small">⚠️ This exercise is no longer in your list. Its sets can be changed, new ones copy the last.</p>
   {/if}
@@ -124,8 +129,6 @@
 
   {#if plan}
     <IntervalPlanEditor {plan} setting={settingLabel(entry)} onchange={(next) => onchange(planned(entry, exercise, next, logging))} />
-  {/if}
-  {#if plan}
     <details>
       <summary class="muted small">Every interval by itself</summary>
       {@render rows()}
@@ -133,11 +136,12 @@
   {:else}
     {@render rows()}
   {/if}
-</section>
+</ExerciseCard>
 
 <style>
-  .entry { display: flex; flex-direction: column; gap: 0.6rem; }
-  h3 { display: flex; align-items: baseline; gap: 0.5rem; }
+  /* The mode goes below a name that needs the line for itself. */
+  h3 { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.5rem; overflow-wrap: anywhere; }
+  .buttons { flex: none; flex-wrap: nowrap; }
   .badge {
     display: inline-block; min-width: 1.4rem; text-align: center; border-radius: 6px;
     background: var(--fill); font-size: 0.8rem; padding: 0 0.3rem;

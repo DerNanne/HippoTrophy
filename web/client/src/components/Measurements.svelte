@@ -9,7 +9,9 @@
   const heartRate = $derived(workout.heartRate)
   const energy = $derived(workout.energy)
 
-  const width = 640
+  /** The room there is: a wider page draws a wider course, a narrow one the same smaller. */
+  let room = $state(0)
+  const width = $derived(Math.max(640, room))
   const height = 150
   const right = 34
   const bottom = 18
@@ -47,18 +49,20 @@
     </div>
     {#if heartRate && curve}
       <p class="line"><span class="heart" aria-hidden="true">♥</span> Ø {heartRate.average} · Max {heartRate.maximum} bpm</p>
-      <svg viewBox="0 0 {width} {height}" role="img" aria-label="Heart rate over the workout">
-        {#each curve.levels as level (level.bpm)}
-          <line x1="0" x2={width - right} y1={level.y} y2={level.y} class="grid" />
-          <text x={width - right + 6} y={level.y + 3.5}>{level.bpm}</text>
-        {/each}
-        {#each curve.marks as mark (mark.minute)}
-          <text x={mark.x} y={height - 4}>{mark.minute === 0 ? '0 min' : mark.minute}</text>
-        {/each}
-        {#each curve.paths as path, i (i)}
-          <path d={path} />
-        {/each}
-      </svg>
+      <div class="course" bind:clientWidth={room}>
+        <svg viewBox="0 0 {width} {height}" role="img" aria-label="Heart rate over the workout">
+          {#each curve.levels as level (level.bpm)}
+            <line x1="0" x2={width - right} y1={level.y} y2={level.y} class="grid" />
+            <text x={width - right + 6} y={level.y + 3.5}>{level.bpm}</text>
+          {/each}
+          {#each curve.marks as mark (mark.minute)}
+            <text x={mark.x} y={height - 4}>{mark.minute === 0 ? '0 min' : mark.minute}</text>
+          {/each}
+          {#each curve.paths as path, i (i)}
+            <path d={path} />
+          {/each}
+        </svg>
+      </div>
     {/if}
     {#if energy && settings.calories === 'show'}<p class="line">🔥 {energyText(energy)}</p>{/if}
   </section>
@@ -67,7 +71,8 @@
 <style>
   .line { margin: 0.5rem 0 0; font-variant-numeric: tabular-nums; }
   .heart { color: var(--sys-red); }
-  svg { display: block; width: 100%; max-width: 48rem; margin-top: 0.5rem; }
+  .course { margin-top: 0.5rem; }
+  svg { display: block; width: 100%; height: auto; }
   .grid { stroke: var(--line); }
   text { font-size: 10px; fill: var(--muted); font-variant-numeric: tabular-nums; }
   path { fill: none; stroke: var(--sys-red); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }

@@ -86,7 +86,7 @@
 {#snippet cells(grid: ActivityColumns & { year?: number }, label: string)}
   {@const width = left + grid.columns.length * (cell + gap) + right}
   <div class="scroll" use:latest={!grid.year}>
-    <svg viewBox="0 0 {width} {height}" {width} {height} role="group" aria-label={label}>
+    <svg viewBox="0 0 {width} {height}" style:min-width="{width}px" role="group" aria-label={label}>
       {#each grid.months as month (month.column)}
         <text x={left + month.column * (cell + gap)} y="10" class="label">{month.first.toLocaleDateString(undefined, { month: 'short' })}</text>
       {/each}
@@ -169,7 +169,8 @@
   figcaption button[aria-pressed='false']:hover { color: var(--text); }
   .year { margin: 1rem 0 0.25rem; }
   .scroll { overflow-x: auto; }
-  svg { display: block; }
+  /* As wide as the card; where that is too narrow to tell the days apart, it scrolls. */
+  svg { display: block; width: 100%; height: auto; }
   .label { font-size: 10px; fill: var(--muted); }
   .trained { cursor: pointer; }
   rect:focus-visible { outline: none; stroke: var(--accent); stroke-width: 2; }
