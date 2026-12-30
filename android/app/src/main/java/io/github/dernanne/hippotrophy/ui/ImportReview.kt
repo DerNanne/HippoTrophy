@@ -72,7 +72,7 @@ private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) 
 @Composable
 private fun Question(question: ImportQuestion, answer: Answer?, onAnswer: (Answer) -> Unit) {
     val picked = (answer as? Answer.Catalog)?.picked
-    Text(question.text)
+    Text(question.text(LocalWeightUnit.current))
     Choice("Use the catalog exercise", picked != null, detail = question.catalogText) { if (picked == null) onAnswer(question.catalogsAnswer) }
     if (picked != null) {
         question.fields.filter { it.candidates.size > 1 }.forEach { field ->

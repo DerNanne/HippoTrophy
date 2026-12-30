@@ -60,7 +60,8 @@ class EntryActions(
     val nameMachine: (String) -> Unit,
     /** The rest after its sets, for the exercise everywhere; null follows the setting. */
     val setRest: (Int?) -> Unit,
-    val move: (Int) -> Unit,
+    /** Null where there is no other order. */
+    val reorderSets: (() -> Unit)?,
     val pairWith: (Entry) -> Unit,
     val showHistory: () -> Unit,
     val delete: () -> Unit,
@@ -159,8 +160,7 @@ fun ExerciseSheet(
                 }
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton({ actions.move(-1) }) { Text("Move Up") }
-                OutlinedButton({ actions.move(1) }) { Text("Move Down") }
+                if (actions.reorderSets != null) OutlinedButton({ onClose(); actions.reorderSets() }) { Text("Reorder Sets…") }
                 TextButton({
                     val logged = entry.loggedSetCount
                     val delete = { onClose(); actions.delete() }

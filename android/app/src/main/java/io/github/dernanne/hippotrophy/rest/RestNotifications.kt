@@ -50,7 +50,7 @@ class RestNotifications(private val context: Context) : RestDisplay {
         notifications.cancel(OVER_ID)
         val now = Instant.now()
         val left = rest.remainingMillis(now)
-        if (rest.isPaused || left <= 0) alarms.cancel(endIntent(null)) else setAlarm(rest)
+        if (rest.isPaused || left <= 0) alarms.cancel(endIntent(null)) else alarms.wake(rest.endsAt, endIntent(rest))
         val builder = Notification.Builder(context, RUNNING).setSmallIcon(R.drawable.ic_timer).setContentIntent(openIntent(context))
             .setOngoing(true).setOnlyAlertOnce(true).setVisibility(Notification.VISIBILITY_PUBLIC).setCategory(Notification.CATEGORY_PROGRESS)
             .setContentTitle(if (rest.isPaused) "Paused · ${DurationText.of(rest.shownSeconds(now))}" else rest.kind.title)
@@ -65,15 +65,6 @@ class RestNotifications(private val context: Context) : RestDisplay {
             if (!rest.countsUp) builder.setTimeoutAfter(left.coerceAtLeast(1))
         }
         post(context, RUNNING_ID, builder.build())
-    }
-
-    private fun setAlarm(rest: RestTimer) {
-        val (at, intent) = rest.endsAt.toEpochMilli() to endIntent(rest)
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarms.canScheduleExactAlarms()) {
-            alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, intent)
-        } else {
-            alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, intent)
-        }
     }
 
     /** The same intent for every rest, so that a new one replaces the last. */
@@ -91,14 +82,14 @@ class RestNotifications(private val context: Context) : RestDisplay {
         internal const val TITLE = "title"
         internal const val TEXT = "text"
 
-        private fun openIntent(context: Context): PendingIntent = PendingIntent.getActivity(
+        internal fun openIntent(context: Context): PendingIntent = PendingIntent.getActivity(
             context, 0, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE,
         )
 
         fun mayPost(context: Context): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
-        private fun post(context: Context, id: Int, notification: Notification) {
+        internal fun post(context: Context, id: Int, notification: Notification) {
             if (mayPost(context)) context.getSystemService(NotificationManager::class.java).notify(id, notification)
         }
 
@@ -108,6 +99,15 @@ class RestNotifications(private val context: Context) : RestDisplay {
                 .setVisibility(Notification.VISIBILITY_PUBLIC).setCategory(Notification.CATEGORY_ALARM)
                 .setContentTitle(title).setContentText(text).setTimeoutAfter(10 * 60 * 1000L).build(),
         )
+    }
+}
+
+/** Goes off at [at], with the phone asleep too, and as exactly as the app may. */
+internal fun AlarmManager.wake(at: Instant, intent: PendingIntent) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || canScheduleExactAlarms()) {
+        setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toEpochMilli(), intent)
+    } else {
+        setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toEpochMilli(), intent)
     }
 }
 

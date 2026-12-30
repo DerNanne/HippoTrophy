@@ -62,8 +62,9 @@ import io.github.dernanne.hippotrophy.model.FieldType
 import io.github.dernanne.hippotrophy.model.LoggedSet
 import io.github.dernanne.hippotrophy.model.LoggedValue
 import io.github.dernanne.hippotrophy.model.SetSide
+import io.github.dernanne.hippotrophy.model.WeightUnit
 import io.github.dernanne.hippotrophy.model.canonicalText
-import io.github.dernanne.hippotrophy.model.displayText
+import io.github.dernanne.hippotrophy.training.SetClock
 import io.github.dernanne.hippotrophy.training.accepted
 import io.github.dernanne.hippotrophy.training.editText
 import io.github.dernanne.hippotrophy.training.settled
@@ -83,11 +84,14 @@ class SetActions(
     val delete: () -> Unit,
     /** Next on the keyboard, from the field with this key. */
     val next: (String) -> Unit,
+    /** Starts its clock; null where there is none to start. */
+    val start: (() -> Unit)? = null,
 )
 
 /** One set to log. [label] says which one it is; [hasControls] is false for an exercise logged once, [hasTick] in a template. */
 @Composable
-fun SetRow(entry: Entry, set: LoggedSet, label: String, hasControls: Boolean, hasTick: Boolean, isHalfDone: Boolean, target: FieldTarget?, onTargeted: () -> Unit, actions: SetActions) {
+fun SetRow(entry: Entry, set: LoggedSet, label: String, hasControls: Boolean, hasTick: Boolean, isHalfDone: Boolean, target: FieldTarget?, onTargeted: () -> Unit, actions: SetActions, clock: SetClock? = null) {
+    val unit = LocalWeightUnit.current
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.Top) {
         Text(label, Modifier.width(32.dp).padding(top = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -99,11 +103,14 @@ fun SetRow(entry: Entry, set: LoggedSet, label: String, hasControls: Boolean, ha
                     ValueCell(
                         value, target?.setId == set.id && target.key == value.key, onTargeted,
                         // Read when typed, as another field may have changed since.
-                        onType = { text -> actions.change { it.copy(values = it.values.map { old -> if (old.key == value.key) old.typed(text) else old }) } },
+                        onType = { text -> actions.change { it.copy(values = it.values.map { old -> if (old.key == value.key) old.typed(text, unit) else old }) } },
                         onNext = { actions.next(value.key) },
                     )
                 }
             }
+        }
+        if (actions.start != null) IconButton(actions.start, Modifier.width(40.dp)) {
+            Icon(painterResource(R.drawable.ic_play), "Start Set $label", tint = MaterialTheme.colorScheme.tertiary)
         }
         if (entry.effortScale != EffortScale.Off) EffortButton(entry.effortScale, set.effort) { effort -> actions.change { it.copy(effort = effort) } }
         if (hasTick) IconButton(actions.tick) {
@@ -116,6 +123,7 @@ fun SetRow(entry: Entry, set: LoggedSet, label: String, hasControls: Boolean, ha
         }
         if (hasControls) SetMenu(label, actions)
     }
+    if (clock != null) InlineClock(clock)
 }
 
 @Composable
@@ -132,14 +140,13 @@ private fun SetMenu(label: String, actions: SetActions) {
     }
 }
 
-private val LoggedValue.placeholder: String
-    get() = when (FieldType.of(type)) {
-        FieldType.Weight, FieldType.Assistance -> "kg"
-        FieldType.Reps -> "reps"
-        FieldType.Text -> "text"
-        FieldType.HeartRate -> "bpm"
-        else -> "0"
-    }
+private fun LoggedValue.placeholder(unit: WeightUnit): String = when (FieldType.of(type)) {
+    FieldType.Weight, FieldType.Assistance -> unit.symbol
+    FieldType.Reps -> "reps"
+    FieldType.Text -> "text"
+    FieldType.HeartRate -> "bpm"
+    else -> "0"
+}
 
 @Composable
 private fun CellFrame(label: String, isFocused: Boolean, isWide: Boolean, onClick: (() -> Unit)? = null, content: @Composable () -> Unit) {
@@ -159,7 +166,8 @@ private fun CellFrame(label: String, isFocused: Boolean, isWide: Boolean, onClic
 @Composable
 private fun ValueCell(value: LoggedValue, isTarget: Boolean, onTargeted: () -> Unit, onType: (String) -> Unit, onNext: () -> Unit) {
     val type = FieldType.of(value.type) ?: FieldType.Number
-    val state = rememberTextFieldState(value.editText())
+    val unit = LocalWeightUnit.current
+    val state = rememberTextFieldState(value.editText(unit))
     // What the app wrote into the field, which is nothing typed: a weight shown rounded stays as it is stored.
     var written by remember { mutableStateOf(state.text.toString()) }
     fun write(text: String) {
@@ -178,9 +186,9 @@ private fun ValueCell(value: LoggedValue, isTarget: Boolean, onTargeted: () -> U
         }
     }
     // In step with a value changed elsewhere, without disturbing what is typed.
-    LaunchedEffect(value.number, value.text, value.type) {
-        val shown = value.typed(state.text.toString())
-        if (state.text.toString() == written && (shown.number != value.number || shown.text != value.text)) write(value.editText())
+    LaunchedEffect(value.number, value.text, value.type, unit) {
+        val shown = value.typed(state.text.toString(), unit)
+        if (state.text.toString() == written && (shown.number != value.number || shown.text != value.text)) write(value.editText(unit))
     }
     LaunchedEffect(isTarget) {
         if (isTarget) {
@@ -217,7 +225,7 @@ private fun ValueCell(value: LoggedValue, isTarget: Boolean, onTargeted: () -> U
             ),
             onKeyboardAction = { onNext() },
             decorator = { field ->
-                if (state.text.isEmpty()) Text(value.placeholder, Modifier.fillMaxWidth(), style = style, color = MaterialTheme.colorScheme.outline)
+                if (state.text.isEmpty()) Text(value.placeholder(unit), Modifier.fillMaxWidth(), style = style, color = MaterialTheme.colorScheme.outline)
                 field()
             },
         )
@@ -229,7 +237,7 @@ private fun DurationCell(value: LoggedValue, onChange: (LoggedValue) -> Unit) {
     var isOpen by remember { mutableStateOf(false) }
     CellFrame(value.label, isFocused = false, isWide = false, onClick = { isOpen = true }) {
         Text(
-            if (value.isEmpty) "0:00" else value.displayText(), maxLines = 1,
+            if (value.isEmpty) "0:00" else DurationText.of(value.number?.toInt() ?: 0), maxLines = 1,
             color = if (value.isEmpty) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.onSurface,
         )
     }
@@ -240,18 +248,19 @@ private fun DurationCell(value: LoggedValue, onChange: (LoggedValue) -> Unit) {
     }
 }
 
-/** "830" is 8:30, as on a kitchen timer. */
+/** "830" is 8:30, as on a kitchen timer. With a [limit] there has to be a time, and none longer. */
 @Composable
-private fun DurationDialog(title: String, seconds: Int?, onClose: () -> Unit, onPick: (Int?) -> Unit) {
+fun DurationDialog(title: String, seconds: Int?, onClose: () -> Unit, limit: Int? = null, onPick: (Int?) -> Unit) {
     val before = seconds?.let(DurationText::of).orEmpty()
     var text by remember { mutableStateOf(TextFieldValue(before, TextRange(0, before.length))) }
     val typed = DurationText.seconds(text.text)
-    val isValid = text.text.isBlank() || typed != null
+    val isValid = if (limit == null) text.text.isBlank() || typed != null else typed != null && typed <= limit
     val focus = remember { FocusRequester() }
     fun pick() {
         if (!isValid) return
-        onPick(typed)
+        // Closed first: what is picked may be what it is open for.
         onClose()
+        onPick(typed)
     }
     AlertDialog(
         onDismissRequest = onClose,
@@ -259,7 +268,9 @@ private fun DurationDialog(title: String, seconds: Int?, onClose: () -> Unit, on
         text = {
             OutlinedTextField(
                 text, { text = it }, Modifier.focusRequester(focus), singleLine = true, isError = !isValid, placeholder = { Text("0:00") },
-                supportingText = { Text(typed?.let { "= ${DurationText.of(it)}" } ?: "Type 830 for 8:30") },
+                supportingText = {
+                    Text(if (limit != null) "No more than ${DurationText.of(limit)}, the time on the clock." else typed?.let { "= ${DurationText.of(it)}" } ?: "Type 830 for 8:30")
+                },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { pick() }),
             )

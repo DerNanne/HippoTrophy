@@ -10,6 +10,7 @@ import io.github.dernanne.hippotrophy.model.LoggedSet
 import io.github.dernanne.hippotrophy.model.LoggedValue
 import io.github.dernanne.hippotrophy.model.SetSide
 import io.github.dernanne.hippotrophy.model.UnilateralMode
+import io.github.dernanne.hippotrophy.model.WeightUnit
 import io.github.dernanne.hippotrophy.model.Workout
 import io.github.dernanne.hippotrophy.model.WorkoutWithEntries
 import io.github.dernanne.hippotrophy.training.Guide
@@ -27,8 +28,9 @@ import io.github.dernanne.hippotrophy.training.deletingSet
 import io.github.dernanne.hippotrophy.training.identity
 import io.github.dernanne.hippotrophy.training.lastTimeText
 import io.github.dernanne.hippotrophy.training.marked
-import io.github.dernanne.hippotrophy.training.movingGroup
 import io.github.dernanne.hippotrophy.training.openSets
+import io.github.dernanne.hippotrophy.training.orderingGroups
+import io.github.dernanne.hippotrophy.training.orderingSets
 import io.github.dernanne.hippotrophy.training.pairing
 import io.github.dernanne.hippotrophy.training.performance
 import io.github.dernanne.hippotrophy.training.restAfter
@@ -178,8 +180,40 @@ class TrainingLogicTest {
 
     @Test
     fun aSupersetMovesAsOne() {
-        assertEquals(listOf("c", "a", "b"), pair().movingGroup("c", -1).sortedEntries.map { it.name })
-        assertEquals(pair().sequence(), pair().movingGroup("a", -1).sequence())
+        assertEquals(listOf("c", "a", "b"), pair().orderingGroups(listOf("c", "a")).sortedEntries.map { it.name })
+        assertEquals(pair().sequence(), pair().orderingGroups(listOf("c", "a")).orderingGroups(listOf("a", "c")).sequence())
+        val pair = pair()
+        assertEquals("one that is gone is of another list", pair, pair.orderingGroups(listOf("c", "a", "d")))
+        assertEquals(pair, pair.orderingGroups(listOf("c")))
+    }
+
+    @Test
+    fun setsAreNumberedInTheirNewOrder() {
+        val three = workout(entry("x", set("1", 1), set("2", 2), set("3", 3)))
+        val ordered = three.orderingSets("x", listOf("3", "1", "2"))
+        assertEquals(listOf("3" to 1, "1" to 2, "2" to 3), ordered.setsInOrder.map { it.set.id to it.set.number })
+        assertTrue("one list has no order beside its numbers", ordered.setsInOrder.all { it.set.sideOrder == null })
+        assertEquals(three, three.orderingSets("x", listOf("3", "1")))
+        assertEquals(three, three.orderingSets("gone", listOf("3", "1", "2")))
+    }
+
+    /** As `moveSetsInList` of the iOS app. */
+    @Test
+    fun leftAndRightApartASetStaysOnItsSide() {
+        assertEquals("x1L x1R x2L x2R x3L", workout(sides).sequence())
+        val ordered = workout(sides).orderingSets("x", listOf("r2", "l1", "l3", "r1", "l2"))
+        assertEquals(listOf("r2", "l1", "l3", "r1", "l2"), ids(ordered))
+        assertEquals("x1R x1L x2L x2R x3L", ordered.sequence())
+        assertEquals("the first one says which side starts", SetSide.Right.raw, ordered.entries.single().startSide)
+    }
+
+    @Test
+    fun theSetsOfASupersetMoveAcrossBoth() {
+        val order = listOf("a3", "a1", "b2", "a2", "b1")
+        val ordered = pair().orderingSets("b", order)
+        assertEquals(order + "c1", ids(ordered))
+        assertEquals("a1 a2 b1 a3 b2 c1", ordered.sequence())
+        assertEquals("the same from the other's menu", ordered, ordered.orderingSets("a", order))
     }
 
     // The guide and the rests
@@ -283,18 +317,18 @@ class TrainingLogicTest {
     fun theLastTimeReadsAsOneLine() {
         assertEquals(
             "60 kg × 8, 8 · 62.5 kg × 6",
-            entry("x", done("1", 1, 60.0, 8), done("2", 2, 60.0, 8), done("3", 3, 62.5, 6), set("4", 4, kg = 70.0, reps = 1)).performance(),
+            entry("x", done("1", 1, 60.0, 8), done("2", 2, 60.0, 8), done("3", 3, 62.5, 6), set("4", 4, kg = 70.0, reps = 1)).performance(WeightUnit.Kilograms),
         )
-        assertEquals("12 reps", entry("x", done("1", 1, 0.0, 12)).performance())
-        assertEquals("20 kg × 10 per side", entry("x", done("1", 1, 20.0, 10), mode = UnilateralMode.OneSided).performance())
+        assertEquals("12 reps", entry("x", done("1", 1, 0.0, 12)).performance(WeightUnit.Kilograms))
+        assertEquals("20 kg × 10 per side", entry("x", done("1", 1, 20.0, 10), mode = UnilateralMode.OneSided).performance(WeightUnit.Kilograms))
         assertEquals(
             "L\u00A020 kg × 10 — R\u00A018 kg × 9",
-            entry("x", done("1", 1, 20.0, 10, SetSide.Left), done("2", 1, 18.0, 9, SetSide.Right), mode = UnilateralMode.PerSide).performance(),
+            entry("x", done("1", 1, 20.0, 10, SetSide.Left), done("2", 1, 18.0, 9, SetSide.Right), mode = UnilateralMode.PerSide).performance(WeightUnit.Kilograms),
         )
-        assertEquals("20 kg assist × 8", entry("x", done("1", 1, 20.0, 8)).withAssistance(Assistance.Machine).performance())
+        assertEquals("20 kg assist × 8", entry("x", done("1", 1, 20.0, 8)).withAssistance(Assistance.Machine).performance(WeightUnit.Kilograms))
         val run = LoggedSet(number = 1, values = listOf(LoggedValue("d", "Duration", "time", number = 600.0), LoggedValue("k", "Distance", "number", number = 5.0)))
-        assertEquals("Duration 10:00 · Distance 5", entry("x", run).performance())
-        assertNull(entry("x", set("1", 1, kg = 60.0, reps = 8)).performance())
+        assertEquals("Duration 10:00 · Distance 5", entry("x", run).performance(WeightUnit.Kilograms))
+        assertNull(entry("x", set("1", 1, kg = 60.0, reps = 8)).performance(WeightUnit.Kilograms))
     }
 
     @Test
@@ -310,7 +344,7 @@ class TrainingLogicTest {
             excluding = "here",
         )
         val today = LocalDate.of(2026, 12, 20)
-        assertEquals("3 days ago: 60 kg × 8", history.last(entry("x").identity)?.lastTimeText(today, ZoneOffset.UTC))
+        assertEquals("3 days ago: 60 kg × 8", history.last(entry("x").identity)?.lastTimeText(today, WeightUnit.Kilograms, ZoneOffset.UTC))
         assertEquals(listOf("today", "yesterday", "13 days ago", "2 weeks ago", "8 weeks ago"), listOf(0L, 1, 13, 14, 62).map { dayAge(today.minusDays(it), today) })
     }
 
@@ -324,8 +358,8 @@ class TrainingLogicTest {
         assertEquals("12", FieldType.Reps.settled("12-"))
         assertEquals("", FieldType.Reps.accepted("abc", ""))
         val weight = LoggedValue("weight", "Weight", "weight", number = 60.0)
-        assertEquals(12.5, weight.typed("12,5").number!!, 0.0)
-        assertNull(weight.typed("").number)
-        assertEquals("3-1-1", LoggedValue("t", "Tempo", "text").typed("3-1-1").text)
+        assertEquals(12.5, weight.typed("12,5", WeightUnit.Kilograms).number!!, 0.0)
+        assertNull(weight.typed("", WeightUnit.Kilograms).number)
+        assertEquals("3-1-1", LoggedValue("t", "Tempo", "text").typed("3-1-1", WeightUnit.Kilograms).text)
     }
 }

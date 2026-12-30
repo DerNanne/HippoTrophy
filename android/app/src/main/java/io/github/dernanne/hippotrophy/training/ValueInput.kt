@@ -2,6 +2,7 @@ package io.github.dernanne.hippotrophy.training
 
 import io.github.dernanne.hippotrophy.model.FieldType
 import io.github.dernanne.hippotrophy.model.LoggedValue
+import io.github.dernanne.hippotrophy.model.WeightUnit
 import io.github.dernanne.hippotrophy.model.canonicalText
 import java.text.DecimalFormatSymbols
 
@@ -35,16 +36,21 @@ fun FieldType.accepted(input: String, previous: String): String {
 /** What a field shows once it is left. */
 fun FieldType.settled(input: String): String = allowsFraction?.let { numberPart(input, it) } ?: input
 
-/** The value with what was typed. */
-fun LoggedValue.typed(input: String): LoggedValue {
+/** Whether it is stored in kilograms and typed in the user's unit. */
+private val LoggedValue.isWeight: Boolean get() = type == FieldType.Weight.raw || type == FieldType.Assistance.raw
+
+/** The value with what was typed, a weight in [unit]. One that only says what is stored already, written shorter, changes nothing. */
+fun LoggedValue.typed(input: String, unit: WeightUnit): LoggedValue {
     val type = FieldType.of(type) ?: FieldType.Number
     val allowsFraction = type.allowsFraction ?: return if (type == FieldType.Text) copy(text = input.ifEmpty { null }) else this
-    return copy(number = numberPart(input, allowsFraction)?.replace(',', '.')?.toDoubleOrNull())
+    val typed = numberPart(input, allowsFraction)?.replace(',', '.')?.toDoubleOrNull()
+    if (!isWeight || typed == null) return copy(number = typed)
+    val kilograms = unit.kilograms(typed)
+    return if (number != null && unit.isSame(kilograms, number)) this else copy(number = kilograms)
 }
 
 /** What the field shows for a stored value. */
-fun LoggedValue.editText(): String {
+fun LoggedValue.editText(unit: WeightUnit): String {
     val number = number ?: return text.orEmpty()
-    val isWeight = type == FieldType.Weight.raw || type == FieldType.Assistance.raw
-    return canonicalText(if (isWeight) Math.rint(number * 100) / 100 else number).replace('.', DecimalFormatSymbols.getInstance().decimalSeparator)
+    return if (isWeight) unit.number(number) else canonicalText(number).replace('.', DecimalFormatSymbols.getInstance().decimalSeparator)
 }

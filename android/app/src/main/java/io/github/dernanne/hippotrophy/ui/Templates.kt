@@ -1,18 +1,19 @@
 package io.github.dernanne.hippotrophy.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -36,7 +37,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -81,19 +84,27 @@ fun TemplateRow(
     }
     // Room for the same lines at any text size.
     val height = with(LocalDensity.current) { 128.sp.toDp() }.coerceAtLeast(128.dp)
-    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        items(shelf.templates, key = { it.id }) { template ->
+    val list = rememberLazyListState()
+    val dragging = rememberDragOrder(list, shelf.kept.map { it.id }) { scope.launch { library.orderTemplates(it) } }
+    // While one is dragged, the others make room.
+    val shown = shelf.planned + dragging.order.keys.mapNotNull { id -> shelf.kept.find { it.id == id } }
+    LazyRow(state = list, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        items(shown, key = { it.id }) { template ->
             val content = byId.getValue(template.id)
-            TemplateCard(content, today, Modifier.animateItem().size(172.dp, height), onOpen = { onOpen(template.id) }) { close ->
+            val place = shelf.kept.indexOf(template)
+            // A planned workout stands by its day.
+            val moves = if (place < 0) Modifier.animateItem() else {
+                val actions = listOf("Move Left" to -1, "Move Right" to 1).filter { (_, by) -> place + by in shelf.kept.indices }
+                    .map { (name, by) -> CustomAccessibilityAction(name) { dragging.step(template.id, by) } }
+                dragged(dragging, template.id, Orientation.Horizontal).dragHandle(dragging, template.id, Orientation.Horizontal, afterHolding = true).semantics { customActions = actions }
+            }
+            TemplateCard(content, today, moves.size(172.dp, height), onOpen = { onOpen(template.id) }) { close ->
                 @Composable
                 fun Action(title: String, action: () -> Unit) = DropdownMenuItem({ Text(title) }, { close(); action() })
                 Action("Edit") { onEdit(template.id) }
                 Action("Plan Workout…") { asked = AskedOf.Day(content) }
                 Action("Rename") { asked = AskedOf.Name(content) }
                 Action("Duplicate") { scope.launch { library.addTemplate(content.templateCopy("${template.name} Copy", Instant.now()), after = template.id) } }
-                val place = shelf.kept.indexOf(template)
-                if (place > 0) Action("Move Left") { scope.launch { library.moveTemplate(template.id, -1) } }
-                if (place in 0..<shelf.kept.lastIndex) Action("Move Right") { scope.launch { library.moveTemplate(template.id, 1) } }
                 Action("Delete") { asked = AskedOf.Deletion(content) }
             }
         }

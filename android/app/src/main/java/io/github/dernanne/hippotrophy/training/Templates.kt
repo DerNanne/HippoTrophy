@@ -42,13 +42,13 @@ class TemplateShelf(workouts: List<Workout>) {
         return numbering(order)
     }
 
-    /** Moves one kept for good; a planned workout stands by its day. */
-    fun moving(id: String, by: Int): List<Workout> {
-        val order = kept.toMutableList()
-        val from = order.indexOfFirst { it.id == id }
-        if (from < 0 || from + by !in order.indices) return emptyList()
-        order.add(from + by, order.removeAt(from))
-        return numbering(planned + order)
+    /**
+     * Puts those kept for good in the order of [ids]; a planned workout stands
+     * by its day. One that came in the meantime stays in front.
+     */
+    fun ordering(ids: List<String>): List<Workout> {
+        val (named, others) = kept.partition { it.id in ids }
+        return numbering(planned + others + named.sortedBy { ids.indexOf(it.id) })
     }
 
     fun deleting(id: String, at: Instant): List<Workout> =

@@ -2,11 +2,12 @@
 
 The native Android version, in Kotlin with Jetpack Compose and Room. It is
 being built step by step. So far it logs workouts with ratings, supersets, a
-rest timer and what was done the last time, keeps templates and planned
-workouts, has the user's own exercises beside the catalog's, gyms with their
-machines, and photos of machines and own exercises, shows an exercise's history
-with its records, imports and exports the iPhone app's backups, and syncs with
-a HippoTrophy server. The graphs come later.
+rest timer, a clock for cardio and isometrics and what was done the last time,
+in kilograms or pounds, keeps templates and planned workouts, has the user's
+own exercises beside the catalog's, gyms with their machines, and photos of
+machines and own exercises, shows an exercise's history with its records,
+imports and exports the iPhone app's backups, and syncs with a HippoTrophy
+server. The graphs come later.
 
 ## Build
 
@@ -33,7 +34,7 @@ Everything is under `app/src/main/java/io/github/dernanne/hippotrophy/`:
 
 | Folder    | Holds                                                         |
 | --------- | ------------------------------------------------------------- |
-| `model`   | Room entities and the values of a set                         |
+| `model`   | Room entities, the values of a set and the unit of weights    |
 | `backup`  | Reading, planning, importing and exporting backup files       |
 | `exercises` | Editing, merging and reviewing exercises, and where their values go when they change |
 | `catalog` | The catalog and how it is matched with the exercises on file  |
@@ -41,7 +42,7 @@ Everything is under `app/src/main/java/io/github/dernanne/hippotrophy/`:
 | `gyms`    | Names, order and what a deletion does, for gyms and machines  |
 | `photos`  | The part of a photo that is shown, and what an edit does to it |
 | `training`| The rules of logging, and `Training`, the workout running     |
-| `rest`    | The rest on the lock screen and the alarm at its end          |
+| `rest`    | The rest and the clock on the lock screen, their alarms, and what is asked there |
 | `sync`    | The store as a document, back into the store, merging, and `SyncRun`, one run against a server |
 | `server`  | The server itself: its address, signing in, the requests, and when it is synced with |
 | `ui`      | The screens                                                   |
@@ -54,6 +55,25 @@ The rules in `training` are pure functions on `WorkoutWithEntries`, except for
 change, and takes it up again after the app was killed. A rest needs no
 running app either: the system counts the notification down, and an exact
 alarm announces the end.
+
+The same goes for the clock of a set. `SetClock` counts from a moment and is
+kept with the running workout in `Training`'s own record, not in the database:
+neither a backup nor the sync has a place for a set that is still going on.
+Once it is over the set has a `Timing`, and `TimedSets` says what becomes of
+its fields. `SetClockTest` runs every case of `export/coverage-timed-sets.json`.
+`Running` says when to ask whether a set or a workout still goes on, and how
+one ends that was forgotten; `Training` carries it out, at the next start if
+the app was gone by then. What a workout changed of the editor's settings
+(`EditorOverrides`) and whether it can be taken up again are in the record too.
+
+Weights are stored in kilograms. `WeightUnit` is the only place that converts,
+rounds and writes them, with the rules of `WeightUnit.swift`; a screen takes
+the unit from `LocalWeightUnit`. A field shows a weight rounded, and what is
+stored changes only when something else is typed.
+
+What is dragged goes through `rememberDragOrder`: the new order is shown while
+the finger is down and stored once it lets go. Every row that can be dragged
+has accessibility actions that move it by one place.
 
 Templates and planned workouts are workouts with `isTemplate`. `TemplateShelf`
 says in which order they stand and what each move changes, and when a planned
@@ -253,15 +273,18 @@ The app does not start then, and the file can still be rescued.
   entry twice on the server, no access to the local network, no space left.
 - An entry's id is unique in the whole store. A document with the same entry in
   two workouts is refused as a whole and nothing is written.
-- Templates are moved with their menu, not dragged.
+- Exercises and sets are put in another order on a page of their own, as on the
+  iPhone, with TalkBack through the row's actions. A template is held for a
+  moment and dragged.
 - An exercise's history has no graph yet, and does not work out what one side
   lifted of a weight shared by both.
 - No backup is made or read while a workout is being trained.
-- Weights are shown in kg.
-- Left and right are always one list, sets cannot be dragged into another
-  order, and every workout has ticks.
-- No Start button that times a set of cardio; its duration is typed.
-- A finished workout can be edited but not resumed, and one left running does
-  not end by itself.
+- Left and right are always one list. The editor has no Guide Through Workout
+  and no Collapse Other Exercises.
+- The clock of a set is in a notification of its own in place of a Live
+  Activity. With instructions and notes hidden, the exercise's options have
+  them; there is no note button.
+- A forgotten workout ends when the app is next running, as of its last set.
+  Until then its notification asks.
 - No health data and no watch. Heart rate and calories in a backup are kept,
   shown and exported again.

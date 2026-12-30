@@ -70,7 +70,7 @@ private fun Records(records: List<PersonalRecord>) {
                 Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
                     // With one for a shared weight and one per side, the mode tells them apart.
                     val which = if (record.side != SetSide.Both) record.side.name else if (records.size > 1) record.mode.shortTitle else null
-                    Text(listOfNotNull(which, record.text).joinToString("  "), Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                    Text(listOfNotNull(which, record.text(LocalWeightUnit.current)).joinToString("  "), Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
                     Text(record.date.dayText())
                 }
             }

@@ -54,15 +54,6 @@ fun WorkoutWithEntries.deletingSet(setId: String): WorkoutWithEntries {
 
 private fun List<List<Entry>>.numbered(): List<Entry> = flatten().mapIndexed { index, entry -> entry.copy(orderIndex = index) }
 
-/** Moves a card one place up or down; a superset moves as one. */
-fun WorkoutWithEntries.movingGroup(entryId: String, by: Int): WorkoutWithEntries {
-    val groups = groups.toMutableList()
-    val from = groups.indexOfFirst { group -> group.any { it.id == entryId } }
-    if (from < 0 || from + by !in groups.indices) return this
-    groups.add(from + by, groups.removeAt(from))
-    return copy(entries = groups.numbered())
-}
-
 fun WorkoutWithEntries.deletingEntry(id: String): WorkoutWithEntries {
     val partner = entries.find { it.id == id }?.let(::supersetOf)?.let { if (it.a.id == id) it.b else it.a }
     val left = (if (partner == null) this else putting(partner.withoutSuperset()))

@@ -9,6 +9,8 @@ import io.github.dernanne.hippotrophy.exercises.sureKeys
 import io.github.dernanne.hippotrophy.model.ExerciseIdentity
 import io.github.dernanne.hippotrophy.model.Field
 import io.github.dernanne.hippotrophy.model.FieldType
+import io.github.dernanne.hippotrophy.model.LoggedValue
+import io.github.dernanne.hippotrophy.model.WeightUnit
 import io.github.dernanne.hippotrophy.model.displayText
 
 /**
@@ -39,7 +41,7 @@ class ImportQuestion private constructor(
     data class FieldId(val shape: FieldShape, val number: Int)
 
     /** [example] is the first value the file has for it, and [candidates] are the fields of the catalog's exercise it may be. */
-    class Asked(val id: FieldId, val label: String, val example: String?, val candidates: List<Field>)
+    class Asked(val id: FieldId, val label: String, val example: LoggedValue?, val candidates: List<Field>)
 
     sealed interface Answer {
         /** It stays the user's own. */
@@ -91,11 +93,12 @@ class ImportQuestion private constructor(
     // In words
 
     /** "Running has Avg. Pulse (e.g. 151). The catalog's Running has no field of that name." */
-    val text: String
-        get() {
-            val named = fields.map { field -> field.label + field.example?.let { " (e.g. $it)" }.orEmpty() }
-            return "$name has ${listText(named)}. The catalog's $name has no ${if (fields.size == 1) "field of that name" else "fields of those names"}."
-        }
+    fun text(unit: WeightUnit): String {
+        // Beats without their unit, as the iPhone asks it.
+        fun shown(value: LoggedValue) = (if (value.type == FieldType.HeartRate.raw) value.copy(type = FieldType.Reps.raw) else value).displayText(unit)
+        val named = fields.map { field -> field.label + field.example?.let { " (e.g. ${shown(it)})" }.orEmpty() }
+        return "$name has ${listText(named)}. The catalog's $name has no ${if (fields.size == 1) "field of that name" else "fields of those names"}."
+    }
 
     /** "Avg. Pulse becomes Heart Rate", as far as there is one answer. */
     val catalogText: String
@@ -163,11 +166,9 @@ class ImportQuestion private constructor(
             return first.candidates.any { it.key !in taken && canAll(fields.drop(1), taken + it.key) }
         }
 
-        private fun example(field: Field, entries: List<EntryRecord>): String? {
+        private fun example(field: Field, entries: List<EntryRecord>): LoggedValue? {
             val filled = entries.flatMap { it.sets }.flatMap { it.values }.filter { !it.isEmpty }
-            val value = filled.find { LoggedId.of(it) == LoggedId.of(field) } ?: filled.find { LoggedId.of(it).shape == field.shape }
-            // Without the unit, as the iPhone asks it.
-            return value?.let { if (it.type == FieldType.HeartRate.raw) it.copy(type = FieldType.Reps.raw) else it }?.displayText()
+            return filled.find { LoggedId.of(it) == LoggedId.of(field) } ?: filled.find { LoggedId.of(it).shape == field.shape }
         }
     }
 }

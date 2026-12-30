@@ -85,7 +85,13 @@ private fun TabTitle(text: String) {
 }
 
 @Composable
-fun HippoTrophyRoot(services: Services) = CompositionLocalProvider(LocalOpenEdits provides services.sync.edits) { Screens(services) }
+fun HippoTrophyRoot(services: Services) {
+    val unit by services.settings.weightUnit.collectAsStateWithLifecycle()
+    CompositionLocalProvider(LocalOpenEdits provides services.sync.edits, LocalWeightUnit provides unit) {
+        Screens(services)
+        TrainingQuestions(services.training)
+    }
+}
 
 @Composable
 private fun Screens(services: Services) {
@@ -106,6 +112,7 @@ private fun Screens(services: Services) {
                 LooksAfterSync {
                     NoticeCards(services.sync, running != null, onServer = { navigation.navigate(ServerRoute) }, onDetails = { navigation.navigate(ServerNoticeRoute) })
                 }
+                EndedWorkoutNotice(services) { navigation.navigate(EditorRoute(it)) { popUpTo<WorkoutsRoute>() } }
                 running?.let { RunningBanner(it) { navigation.navigate(EditorRoute(it.workout.workout.id)) } }
                 NavigationBar {
                     Tab.entries.forEach { tab ->

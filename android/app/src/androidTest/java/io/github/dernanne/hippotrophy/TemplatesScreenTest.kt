@@ -28,6 +28,7 @@ import io.github.dernanne.hippotrophy.data.LibraryDatabase
 import io.github.dernanne.hippotrophy.data.PhotoFile
 import io.github.dernanne.hippotrophy.data.Settings
 import io.github.dernanne.hippotrophy.model.EffortScale
+import io.github.dernanne.hippotrophy.model.WeightUnit
 import io.github.dernanne.hippotrophy.model.Workout
 import io.github.dernanne.hippotrophy.model.WorkoutWithEntries
 import io.github.dernanne.hippotrophy.training.History
@@ -99,7 +100,7 @@ class TemplatesScreenTest {
         val empty = WorkoutWithEntries(Workout(name = name, date = Instant.now(), notes = "", isTemplate = isTemplate), emptyList())
         val exercise = library.dao.exercises().first { it.name == "Back Squat" }
         val workout = empty.adding(exercise, EffortScale.Off, History(emptyList()), withSet = true)
-        workout.withSet(workout.entries.single().sets.single().id) { set -> set.copy(done = !isTemplate, values = set.values.map { it.typed(if (it.key == "weight") kg else "5") }) }
+        workout.withSet(workout.entries.single().sets.single().id) { set -> set.copy(done = !isTemplate, values = set.values.map { it.typed(if (it.key == "weight") kg else "5", WeightUnit.Kilograms) }) }
             .plannedFor(day)
     }
 

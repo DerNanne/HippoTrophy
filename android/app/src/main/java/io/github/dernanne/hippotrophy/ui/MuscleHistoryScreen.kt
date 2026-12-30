@@ -79,7 +79,7 @@ private fun TrainedCard(trained: MuscleHistory.Trained, muscle: MuscleGroup, onS
         ) {
             Column(Modifier.weight(1f)) {
                 Text(logged.entry.name)
-                val performance = logged.entry.performance()
+                val performance = logged.entry.performance(LocalWeightUnit.current)
                 val note = logged.entry.notes.trim()
                 if (performance != null) Detail(performance) else if (note.isEmpty()) Detail("Nothing logged", color = MaterialTheme.colorScheme.outline)
                 if (note.isNotEmpty()) Text(note, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, fontStyle = FontStyle.Italic)
