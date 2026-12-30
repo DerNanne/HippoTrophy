@@ -283,7 +283,7 @@ struct IntervalRunTests {
         let running = try #require(status(started(), after: 335))
         let state = IntervalActivity.state(of: running, exerciseName: "Bike", at: start + 335)
         #expect(state.phases.map(\.name) == ["Easy", "Hard", "Easy", "Cool-Down"])
-        #expect(state.phases.map(\.round) == ["Round 1 of 2", "Round 2 of 2", "Round 2 of 2", nil])
+        #expect(state.phases.map(\.round) == [1, 2, 2, nil])
         #expect(state.phases.first?.endsAt == start + 420)
         #expect(state.phases[1].startsAt == start + 420)
         #expect(state.endsAt == start + 840)
@@ -294,5 +294,51 @@ struct IntervalRunTests {
         let still = IntervalActivity.state(of: try #require(status(paused, after: 335)), exerciseName: "Bike", at: start + 335)
         #expect(still.pausedSeconds == 85)
         #expect(still.endsAt == nil)
+        #expect(still.staleDate == nil)
+        #expect(still.display(at: start + 9_999) == .phase(still.phases[0], next: [still.phases[1]]), "it stands still, and nothing is over")
+        #expect(still.roundText(of: still.phases[0]) == "Round 1 of 2")
+    }
+
+    @MainActor private func shown(_ plan: IntervalPlan, after seconds: TimeInterval) throws -> IntervalActivityAttributes.ContentState {
+        var run = planned(plan)
+        run.start(now: start)
+        let status = try #require(IntervalStatus(phases: plan.phases, run: run, at: start + seconds))
+        return IntervalActivity.state(of: status, exerciseName: "Bike", at: start + seconds)
+    }
+
+    /// What the app leaves behind when it falls asleep stands there for
+    /// minutes. No single phase may, as it would be over long before.
+    @Test @MainActor func asleepTheLockScreenShowsNoPhaseThatWouldStandStill() throws {
+        let long = try shown(IntervalPlan(block: IntervalPlan.standard.block, rounds: 6), after: 10)
+        #expect(long.display(at: start + 10) == .overview(Array(long.phases[0...5])))
+        #expect(long.phases[0...5].map(\.round) == [1, 1, 2, 2, 3, 3])
+        #expect(long.endsAt == start + 720)
+        // Drawn anew once those are over, it shows the next ones.
+        #expect(long.staleDate == start + 360)
+        #expect(long.display(at: start + 360) == .overview(Array(long.phases[6...11])))
+        // Later than asked for, as the system does, it is no less true.
+        #expect(long.display(at: start + 400) == .overview(Array(long.phases[7...11])))
+        #expect(long.display(at: start + 720) == .done)
+    }
+
+    /// Nothing comes after these that they would stand in the way of.
+    @Test @MainActor func theLastPhaseAndOneWithoutAnEndAreLarge() throws {
+        let short = try shown(IntervalPlan(block: IntervalPlan.standard.block, rounds: 1), after: 10)
+        #expect(short.display(at: start + 10) == .overview(short.phases))
+        #expect(short.display(at: start + 30) == .phase(short.phases[1], next: []))
+        let open = try shown(IntervalPlan(block: [.init(.hard, seconds: 30), .init(.easy, seconds: 0)], rounds: 2), after: 10)
+        #expect(open.phases.count == 2)
+        #expect(open.endsAt == nil)
+        #expect(open.staleDate == start + 30)
+        #expect(open.display(at: start + 10) == .overview(open.phases))
+        #expect(open.display(at: start + 9_999) == .phase(open.phases[1], next: []))
+    }
+
+    /// The system takes 4 KB for an activity, and drops an update beyond.
+    @Test @MainActor func theLongestTrainingFitsIntoAnActivity() throws {
+        let step = IntervalPlan.Step(.allOut, seconds: 3599)
+        let plan = IntervalPlan(warmUp: IntervalPlan.standardWarmUp, block: Array(repeating: step, count: IntervalPlan.maxSteps), rounds: 50)
+        let data = try JSONEncoder().encode(try shown(plan, after: 400))
+        #expect(data.count < 3500, "\(data.count)")
     }
 }

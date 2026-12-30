@@ -3,52 +3,62 @@ import SwiftUI
 import WidgetKit
 
 /// An interval training as the lock screen and the Dynamic Island show it: the
-/// phase running counts down, and the next ones stand below it with countdowns
-/// of their own, which begin when their time comes. Nothing here waits for the
-/// app: past the first change the activity is stale, and shows the second
-/// phase as the one running.
+/// phases side by side, each with a countdown and a bar of its own that begin
+/// when its time comes, and what is left of it all. Nothing here waits for the
+/// app; see `ContentState.Display`.
 struct IntervalLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: IntervalActivityAttributes.self) { context in
-            LockScreenIntervals(state: context.state, current: context.state.current(isStale: context.isStale))
+            LockScreenIntervals(state: context.state, display: context.state.display(at: .now))
                 .padding(16)
                 .activityBackgroundTint(Color.black.opacity(0.6))
                 .activitySystemActionForegroundColor(.white)
         } dynamicIsland: { context in
-            let current = context.state.current(isStale: context.isStale)
+            let display = context.state.display(at: .now)
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(current?.name ?? "Done")
+                        Text(display.title)
                             .font(.headline)
-                            .foregroundStyle(current?.hue.color ?? .green)
-                        if let round = current?.round {
+                            .foregroundStyle(display.color)
+                        if case .phase(let phase, _) = display, let round = context.state.roundText(of: phase) {
                             Text(round)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
                     }
+                    // Clear of the island's round corners, here and below.
+                    .padding(.leading, 6)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    Countdown(phase: current, pausedSeconds: context.state.pausedSeconds)
+                    MainCount(state: context.state, display: display)
                         .font(.title2.monospacedDigit().weight(.semibold))
-                        .foregroundStyle(current?.hue.color ?? .green)
+                        .foregroundStyle(display.color)
+                        .padding(.trailing, 6)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    Upcoming(phases: context.state.after(current), endsAt: context.state.endsAt)
+                    switch display {
+                    case .phase(_, let next): if !next.isEmpty { Upcoming(phases: next, endsAt: context.state.endsAt) }
+                    // Two rows are what fits.
+                    case .overview(let phases):
+                        PhaseGrid(phases: Array(phases.prefix(4)))
+                            .padding(.horizontal, 6)
+                            .padding(.bottom, 6)
+                    case .done: EmptyView()
+                    }
                 }
             } compactLeading: {
-                Image(systemName: context.state.pausedSeconds == nil ? "repeat" : "pause.circle")
-                    .foregroundStyle(current?.hue.color ?? .green)
+                Image(systemName: display.symbol(isPaused: context.state.pausedSeconds != nil))
+                    .foregroundStyle(display.color)
             } compactTrailing: {
-                Countdown(phase: current, pausedSeconds: context.state.pausedSeconds)
+                MainCount(state: context.state, display: display)
                     .font(.caption.monospacedDigit())
-                    .foregroundStyle(current?.hue.color ?? .green)
+                    .foregroundStyle(display.color)
                     .frame(maxWidth: 44)
             } minimal: {
-                Countdown(phase: current, pausedSeconds: context.state.pausedSeconds, alignment: .center)
+                MainCount(state: context.state, display: display, alignment: .center)
                     .font(.system(size: 11, weight: .semibold).monospacedDigit())
-                    .foregroundStyle(current?.hue.color ?? .green)
+                    .foregroundStyle(display.color)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }
@@ -56,49 +66,158 @@ struct IntervalLiveActivity: Widget {
     }
 }
 
-private extension IntervalActivityAttributes.ContentState {
-    /// Stale, the first one is over. Nil once the last one is.
-    func current(isStale: Bool) -> IntervalActivityAttributes.Phase? {
-        guard isStale, pausedSeconds == nil else { return phases.first }
-        return phases.dropFirst().first
+private extension IntervalActivityAttributes.ContentState.Display {
+    var title: String {
+        switch self {
+        case .phase(let phase, _): phase.name
+        case .overview: "Intervals"
+        case .done: "Intervals Done"
+        }
     }
 
-    func after(_ current: IntervalActivityAttributes.Phase?) -> [IntervalActivityAttributes.Phase] {
-        guard let current, let index = phases.firstIndex(of: current) else { return [] }
-        return Array(phases[(index + 1)...].prefix(2))
+    var color: Color {
+        switch self {
+        case .phase(let phase, _): phase.hue.color
+        // No phase's color: it is about all of them.
+        case .overview: .white
+        case .done: .green
+        }
+    }
+
+    /// The flag stands for the end of it all, which is what counts down then.
+    func symbol(isPaused: Bool) -> String {
+        if isPaused { return "pause.circle" }
+        if case .overview = self { return "flag.checkered" }
+        return "repeat"
+    }
+}
+
+/// The one large number: what is left of the phase, or of the whole training.
+private struct MainCount: View {
+    let state: IntervalActivityAttributes.ContentState
+    let display: IntervalActivityAttributes.ContentState.Display
+    var alignment: TextAlignment = .trailing
+
+    var body: some View {
+        switch display {
+        case .phase(let phase, _): Countdown(phase: phase, pausedSeconds: state.pausedSeconds, alignment: alignment)
+        case .overview:
+            if let endsAt = state.endsAt {
+                Text(timerInterval: min(.now, endsAt)...endsAt, countsDown: true)
+                    .multilineTextAlignment(alignment)
+            }
+        case .done: Countdown(phase: nil, pausedSeconds: nil, alignment: alignment)
+        }
     }
 }
 
 private struct LockScreenIntervals: View {
     let state: IntervalActivityAttributes.ContentState
-    let current: IntervalActivityAttributes.Phase?
+    let display: IntervalActivityAttributes.ContentState.Display
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(current?.name ?? "Intervals Done")
-                        .font(.title2.weight(.semibold))
-                        .foregroundStyle(current?.hue.color ?? .green)
-                    Text([state.pausedSeconds == nil ? nil : "Paused", current?.round, state.exerciseName].compactMap(\.self).joined(separator: " · "))
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-                Spacer(minLength: 8)
-                if current != nil {
+        switch display {
+        case .phase(let phase, let next):
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .firstTextBaseline) {
+                    title([state.pausedSeconds == nil ? nil : "Paused", state.roundText(of: phase), state.exerciseName].compactMap(\.self).joined(separator: " · "))
+                    Spacer(minLength: 8)
                     // A counting text takes all the room it is offered.
-                    Countdown(phase: current, pausedSeconds: state.pausedSeconds)
+                    MainCount(state: state, display: display)
                         .font(.system(size: 40, weight: .semibold).monospacedDigit())
-                        .frame(maxWidth: 130)
+                        .frame(maxWidth: 130, alignment: .trailing)
+                }
+                if state.pausedSeconds == nil { PhaseBar(phase: phase) }
+                // With nothing to come, what is left is the number above.
+                if !next.isEmpty { Upcoming(phases: next, endsAt: state.endsAt) }
+            }
+        case .overview(let phases):
+            // The lock screen gives an activity 160 points, and cuts off the
+            // rest.
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 6) {
+                    Text(state.exerciseName)
+                        .lineLimit(1)
+                    Spacer(minLength: 8)
+                    if state.endsAt != nil {
+                        Image(systemName: "flag.checkered")
+                            .imageScale(.small)
+                            .foregroundStyle(.secondary)
+                            .accessibilityLabel("Left of the whole training")
+                        MainCount(state: state, display: display)
+                            .monospacedDigit()
+                            .frame(maxWidth: 72)
+                    }
+                }
+                .font(.headline)
+                PhaseGrid(phases: phases)
+            }
+        case .done: title(state.exerciseName)
+        }
+    }
+
+    private func title(_ subtitle: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(display.title)
+                .font(.title2.weight(.semibold))
+                .foregroundStyle(display.color)
+            Text(subtitle)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+        }
+    }
+}
+
+/// How far a phase is, by the system's clock: empty until it begins, full once
+/// it is over.
+private struct PhaseBar: View {
+    let phase: IntervalActivityAttributes.Phase
+
+    var body: some View {
+        if let end = phase.endsAt, phase.startsAt < end {
+            ProgressView(timerInterval: phase.startsAt...end, countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }
+                .tint(phase.hue.color)
+        }
+    }
+}
+
+/// The phase running and the ones to come, two to a line, so that a round of two
+/// is a line. The one whose bar moves is the one running.
+private struct PhaseGrid: View {
+    let phases: [IntervalActivityAttributes.Phase]
+
+    var body: some View {
+        Grid(horizontalSpacing: 18, verticalSpacing: 7) {
+            ForEach(Array(stride(from: 0, to: phases.count, by: 2)), id: \.self) { row in
+                GridRow {
+                    cell(phases[row])
+                    if row + 1 < phases.count { cell(phases[row + 1]) } else { Color.clear.frame(height: 1) }
                 }
             }
-            if state.pausedSeconds == nil, let start = current?.startsAt, let end = current?.endsAt, start < end {
-                ProgressView(timerInterval: start...end, countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }
-                    .tint(current?.hue.color)
-            }
-            Upcoming(phases: state.after(current), endsAt: state.endsAt)
         }
+    }
+
+    private func cell(_ phase: IntervalActivityAttributes.Phase) -> some View {
+        VStack(spacing: 3) {
+            HStack(spacing: 5) {
+                if let round = phase.round {
+                    Text("\(round)").foregroundStyle(.secondary)
+                }
+                Text(phase.name)
+                Spacer(minLength: 2)
+                // Without an end it has not begun yet, and says nothing so far.
+                if phase.endsAt != nil {
+                    Countdown(phase: phase, pausedSeconds: nil)
+                        .fontWeight(.semibold)
+                        .frame(maxWidth: 52)
+                }
+            }
+            .font(.subheadline.monospacedDigit())
+            .lineLimit(1)
+            PhaseBar(phase: phase)
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 
