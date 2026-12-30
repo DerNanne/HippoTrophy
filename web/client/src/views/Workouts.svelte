@@ -179,47 +179,53 @@
 
       <Measurements {workout} />
 
-      {#each workout.exercises as entry, i (i)}
-        <ExerciseCard
-          name={entry.exercise}
-          catalogKey={entry.catalogKey}
-          exercise={records.get(identity(entry.exercise, entry.catalogKey))}
-          photoAddress={data.photoAddress}
-        >
-          {#snippet head()}
-            <h3><a href={exerciseHref(entry)}>{entry.exercise}</a></h3>
-            <span class="muted small">
-              {#if modes[entry.mode]}{modes[entry.mode]} · {/if}{count(entrySetCount(entry), 'set')}
-            </span>
-          {/snippet}
-          {#if entry.notes.trim()}<p class="notes inside">{entry.notes}</p>{/if}
-          {#if entry.sets.length}
-            <table>
-              <tbody>
-                {#each numbered(entry.sets) as { set, number }, k (k)}
-                  <tr class:planned={!counts(set)}>
-                    <td class="num">{sideLabel(set)}{number}</td>
-                    <td>
-                      {#each filledValues(set) as v, n (n)}
-                        <span class="value" title={v.label}>{v.text}</span>
-                      {:else}
-                        <span class="muted">—</span>
-                      {/each}
-                    </td>
-                    <td class="effort"><EffortBadge scale={entry.effortScale} effort={set.effort} /></td>
-                    <td class="muted small state">{set.done === false ? 'planned' : ''}</td>
-                  </tr>
-                {/each}
-              </tbody>
-            </table>
-          {/if}
-        </ExerciseCard>
-      {/each}
+      <div class="exercises">
+        {#each workout.exercises as entry, i (i)}
+          <ExerciseCard
+            name={entry.exercise}
+            catalogKey={entry.catalogKey}
+            exercise={records.get(identity(entry.exercise, entry.catalogKey))}
+            photoAddress={data.photoAddress}
+          >
+            {#snippet head()}
+              <div class="title">
+                <h3><a href={exerciseHref(entry)}>{entry.exercise}</a></h3>
+                <span class="muted small">
+                  {modes[entry.mode] ? `${modes[entry.mode]} · ` : ''}{count(entrySetCount(entry), 'set')}
+                </span>
+              </div>
+            {/snippet}
+            {#if entry.notes.trim()}<p class="notes inside">{entry.notes}</p>{/if}
+            {#if entry.sets.length}
+              <table>
+                <tbody>
+                  {#each numbered(entry.sets) as { set, number }, k (k)}
+                    <tr class:planned={!counts(set)}>
+                      <td class="num">{sideLabel(set)}{number}</td>
+                      <td>
+                        {#each filledValues(set) as v, n (n)}
+                          <span class="value" title={v.label}>{v.text}</span>
+                        {:else}
+                          <span class="muted">—</span>
+                        {/each}
+                      </td>
+                      <td class="effort"><EffortBadge scale={entry.effortScale} effort={set.effort} /></td>
+                      <td class="muted small state">{set.done === false ? 'planned' : ''}</td>
+                    </tr>
+                  {/each}
+                </tbody>
+              </table>
+            {/if}
+          </ExerciseCard>
+        {/each}
+      </div>
     </article>
   {/if}
 </div>
 
 <style>
+  /* In their order row by row, two beside each other where the page has its full width. */
+  .exercises { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr)); gap: 1rem; }
   .split { display: grid; grid-template-columns: minmax(16rem, 22rem) 1fr; gap: 1rem; align-items: start; }
   .heading { align-items: center; margin-bottom: 0.5rem; }
   .back { text-decoration: none; color: var(--muted); }
@@ -234,7 +240,8 @@
   .item .small { flex: none; }
   .item:hover, .item[aria-current='true'] { background: var(--fill); }
   .item[aria-current='true'] { font-weight: 600; }
-  h3 { flex: 1; min-width: 0; }
+  /* The number of sets goes below a name that needs the line for itself. */
+  .title { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 0.75rem; }
   h3 a { text-decoration: none; }
   h3 a:hover { text-decoration: underline; }
   .origin { margin: 0.25rem 0 0; }

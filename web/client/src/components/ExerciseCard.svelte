@@ -8,8 +8,7 @@
 
   /**
    * An exercise in a template or a workout: a card with the exercise's
-   * picture, large beside it where there is room and small in its first line
-   * where there is not. The settings can hide the pictures.
+   * picture in its first line, unless the settings hide the pictures.
    */
   let { name, catalogKey, exercise, photoAddress, head, children }: {
     /** As the entry has them: they stay when the exercise is gone from the list. */
@@ -21,37 +20,34 @@
     head: Snippet
     children: Snippet
   } = $props()
-
-  const pictures = $derived(settings.pictures === 'show')
-  const picture = $derived({
-    name, catalogKey, framing: exercise?.photoFraming, category: category(exercise?.category),
-    photo: exercise?.photo != null ? photoAddress(exercise.photo) : undefined,
-  })
 </script>
 
 <div class="frame">
-  <div class="entry" class:pictures>
-    {#if pictures}<div class="beside"><ExerciseTile {...picture} width="fill" /></div>{/if}
-    <section class="card">
-      <div class="head">
-        {#if pictures}<span class="small-one"><ExerciseTile {...picture} width={60} /></span>{/if}
-        {@render head()}
-      </div>
-      {@render children()}
-    </section>
-  </div>
+  <section class="card">
+    <div class="head">
+      {#if settings.pictures === 'show'}
+        <span class="picture">
+          <ExerciseTile
+            {catalogKey}
+            {name}
+            category={category(exercise?.category)}
+            photo={exercise?.photo != null ? photoAddress(exercise.photo) : undefined}
+            framing={exercise?.photoFraming}
+            width="fill"
+          />
+        </span>
+      {/if}
+      {@render head()}
+    </div>
+    {@render children()}
+  </section>
 </div>
 
 <style>
-  .frame { container-type: inline-size; }
+  /* A grid, so that the card is as tall as the others in its row. */
+  .frame { container-type: inline-size; display: grid; }
   .card { display: flex; flex-direction: column; gap: 0.6rem; min-width: 0; }
   .head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
-  .small-one { display: flex; }
-  .beside { display: none; }
-  @container (min-width: 48rem) {
-    .pictures { display: grid; grid-template-columns: clamp(13rem, 25cqw, 22rem) minmax(0, 1fr); gap: 1rem; }
-    /* The card is at least as tall as the picture. */
-    .beside { display: block; align-self: start; }
-    .small-one { display: none; }
-  }
+  .picture { flex: none; width: 60px; }
+  @container (min-width: 24rem) { .picture { width: 90px; } }
 </style>
