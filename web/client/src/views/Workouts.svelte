@@ -179,7 +179,7 @@
 
       <Measurements {workout} />
 
-      <div class="exercises">
+      <div class="exercises" class:compact={settings.compact === 'on'}>
         {#each workout.exercises as entry, i (i)}
           <ExerciseCard
             name={entry.exercise}
@@ -224,8 +224,9 @@
 </div>
 
 <style>
+  .exercises { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
   /* In their order row by row, two beside each other where the page has its full width. */
-  .exercises { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr)); gap: 1rem; }
+  .compact { grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr)); }
   .split { display: grid; grid-template-columns: minmax(16rem, 22rem) 1fr; gap: 1rem; align-items: start; }
   .heading { align-items: center; margin-bottom: 0.5rem; }
   .back { text-decoration: none; color: var(--muted); }

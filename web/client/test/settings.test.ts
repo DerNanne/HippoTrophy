@@ -29,3 +29,11 @@ test('a choice this version does not know is the default again', async () => {
   kept.set('hippotrophy.pictures', 'large')
   expect((await visit()).settings.pictures).toBe('show')
 })
+
+test('a workout is a list until somebody wants it compact', async () => {
+  const first = await visit()
+  expect(first.settings.compact).toBe('off')
+  first.settings.compact = 'on'
+  first.save('compact')
+  expect((await visit()).settings.compact).toBe('on')
+})

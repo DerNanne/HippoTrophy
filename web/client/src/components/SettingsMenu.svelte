@@ -6,8 +6,8 @@
 
   /**
    * What is picked or done now and then, behind the gear: the weight unit,
-   * the exercise pictures, Import and Export, and who is signed in. It lies over the page, so what is
-   * being typed there stays. On a phone it comes from below.
+   * how exercises are shown, Import and Export, and who is signed in. It lies
+   * over the page, so what is being typed there stays. On a phone it comes from below.
    */
   let { page, onimport, onexport, onsignout }: {
     page: Page
@@ -26,6 +26,19 @@
     }
   }
 </script>
+
+{#snippet toggle(title: string, what: string, on: boolean, set: (on: boolean) => void)}
+  <div class="line">
+    <span>
+      {title}
+      <span class="why muted small">{what}</span>
+    </span>
+    <div class="units" role="group" aria-label={title}>
+      <button aria-pressed={on} onclick={() => set(true)}>On</button>
+      <button aria-pressed={!on} onclick={() => set(false)}>Off</button>
+    </div>
+  </div>
+{/snippet}
 
 <button class="icon" popovertarget="settings-menu" aria-label="Settings" title="Settings">
   <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" stroke-width="1.8">
@@ -47,17 +60,8 @@
       {/each}
     </div>
   </div>
-  <div class="line">
-    <span>
-      Exercise Pictures
-      <span class="why muted small">In templates and workouts</span>
-    </span>
-    <div class="units" role="group" aria-label="Exercise pictures in templates and workouts">
-      {#each [['show', 'On'], ['hide', 'Off']] as const as [choice, title] (choice)}
-        <button aria-pressed={settings.pictures === choice} onclick={() => { settings.pictures = choice; keep('pictures') }}>{title}</button>
-      {/each}
-    </div>
-  </div>
+  {@render toggle('Exercise Pictures', 'In templates and workouts', settings.pictures === 'show', (on) => { settings.pictures = on ? 'show' : 'hide'; keep('pictures') })}
+  {@render toggle('Compact Workouts', 'Exercises side by side', settings.compact === 'on', (on) => { settings.compact = on ? 'on' : 'off'; keep('compact') })}
   {#if page.data}
     <hr />
     <!-- What comes takes the place of what is typed, as with Reload. -->
