@@ -1,7 +1,8 @@
 name: Android
 
 # Unit tests and lint of the Android app. They read more than `android/`: the
-# cases the iOS app writes, its test backups, its catalog and its pictograms.
+# cases the iOS app writes, its test backups, its catalog, its pictograms and
+# its build number.
 # The list is the same as in `android/app/build.gradle.kts`.
 on:
   push:
@@ -13,6 +14,7 @@ on:
       - export/**
       - HippoTrophy/Catalog/Catalog.json
       - HippoTrophy/Resources/Assets.xcassets/Pictograms/**
+      - HippoTrophy.xcodeproj/project.pbxproj
       - HippoTrophyTests/Backup/CoverageBackup*.json
       - HippoTrophyTests/Backup/CoverageBackup*.zip
   pull_request:
