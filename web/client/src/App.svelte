@@ -144,7 +144,7 @@
   /* One line where it fits; the tabs take a second one where it does not. */
   header {
     display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1.25rem;
-    padding: 0.75rem 1.5rem 0; max-width: 1280px; margin: 0 auto;
+    padding: 0.75rem 1.5rem 0; max-width: var(--page); margin: 0 auto;
   }
   h1 { font-size: 1.4rem; margin-right: auto; }
   .tools { display: flex; align-items: center; min-height: 2.9rem; margin-right: -0.6rem; }
@@ -165,7 +165,7 @@
     .tools { order: 2; }
   }
   @media (max-width: 760px) { .changed { display: none; } }
-  main { padding: 1rem 1.5rem 3rem; max-width: 1280px; margin: 0 auto; }
+  main { padding: 1rem 1.5rem 3rem; max-width: var(--page); margin: 0 auto; }
   .problem, .note { max-width: 40rem; margin-bottom: 1rem; }
   .note { align-items: center; }
   .again { margin: -2rem 0 1rem; }

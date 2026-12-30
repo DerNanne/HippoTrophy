@@ -12,7 +12,9 @@
    */
   let { points, metric, unit }: { points: Point[]; metric: Metric; unit: Unit } = $props()
 
-  const width = 760
+  /** The room there is: a wider page draws a wider chart, a narrow one the same chart smaller. */
+  let room = $state(0)
+  const width = $derived(Math.max(760, room))
   const height = 300
   const pad = { left: 16, right: 64, top: 30, bottom: 32 }
   /** The app's colours: its accent (iOS blue) for both sides, purple and orange for left and right. */
@@ -108,34 +110,36 @@
       </div>
     {/each}
   </div>
-  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-  <svg viewBox="0 0 {width} {height}" role="img" aria-label="Progress over time" onclick={pick}>
-    {#each chart.yTicks as tick (tick)}
-      <line x1={pad.left} x2={width - pad.right} y1={chart.yTick(tick)} y2={chart.yTick(tick)} class="grid" />
-      <text x={width - pad.right + 8} y={chart.yTick(tick) + 4} class="label">{tick.toLocaleString()}</text>
-    {/each}
-    <text x={width - pad.right + 8} y={12} class="label">{isWeight ? unit : 'reps'}</text>
-    {#each chart.xTicks as tick, i (i)}
-      <text x={chart.x(tick)} y={height - 8} class="label" text-anchor={i === 0 ? 'start' : i === 4 ? 'end' : 'middle'}>
-        {date(new Date(tick), 'short')}
-      </text>
-    {/each}
-    {#if shownDate != null && picked != null}
-      <line x1={chart.x(shownDate)} x2={chart.x(shownDate)} y1={pad.top} y2={height - pad.bottom} class="rule" />
-    {/if}
-    {#each chart.lines as line (line.side)}
-      <path d={line.path} fill="none" stroke={colors[line.side]} stroke-width="2.5" stroke-linejoin="round" />
-      {#each line.points as p, i (i)}
-        {@const cx = chart.x(p.date.getTime())}
-        {@const cy = chart.y(p.value)}
-        {#if severalShapes && p.mode !== 'bilateral'}
-          <path d={cross(cx, cy)} stroke={colors[line.side]} stroke-width="2.5" stroke-linecap="round" />
-        {:else}
-          <circle {cx} {cy} r="4" fill={colors[line.side]} />
-        {/if}
+  <div bind:clientWidth={room}>
+    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+    <svg viewBox="0 0 {width} {height}" role="img" aria-label="Progress over time" onclick={pick}>
+      {#each chart.yTicks as tick (tick)}
+        <line x1={pad.left} x2={width - pad.right} y1={chart.yTick(tick)} y2={chart.yTick(tick)} class="grid" />
+        <text x={width - pad.right + 8} y={chart.yTick(tick) + 4} class="label">{tick.toLocaleString()}</text>
       {/each}
-    {/each}
-  </svg>
+      <text x={width - pad.right + 8} y={12} class="label">{isWeight ? unit : 'reps'}</text>
+      {#each chart.xTicks as tick, i (i)}
+        <text x={chart.x(tick)} y={height - 8} class="label" text-anchor={i === 0 ? 'start' : i === 4 ? 'end' : 'middle'}>
+          {date(new Date(tick), 'short')}
+        </text>
+      {/each}
+      {#if shownDate != null && picked != null}
+        <line x1={chart.x(shownDate)} x2={chart.x(shownDate)} y1={pad.top} y2={height - pad.bottom} class="rule" />
+      {/if}
+      {#each chart.lines as line (line.side)}
+        <path d={line.path} fill="none" stroke={colors[line.side]} stroke-width="2.5" stroke-linejoin="round" />
+        {#each line.points as p, i (i)}
+          {@const cx = chart.x(p.date.getTime())}
+          {@const cy = chart.y(p.value)}
+          {#if severalShapes && p.mode !== 'bilateral'}
+            <path d={cross(cx, cy)} stroke={colors[line.side]} stroke-width="2.5" stroke-linecap="round" />
+          {:else}
+            <circle {cx} {cy} r="4" fill={colors[line.side]} />
+          {/if}
+        {/each}
+      {/each}
+    </svg>
+  </div>
   {#if chart.lines.length > 1 || severalShapes}
     <div class="row small legend">
       {#each chart.lines as line (line.side)}
