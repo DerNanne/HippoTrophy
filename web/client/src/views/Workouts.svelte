@@ -4,7 +4,7 @@
   import type { EntryRecord, SetRecord } from '../lib/backup'
   import type { Loaded } from '../lib/load'
   import type { SyncWorkout } from '../lib/sync'
-  import { counts, entrySetCount, identity, workoutSetCount } from '../lib/training'
+  import { counts, entrySetCount, exercisesByIdentity, identity, workoutSetCount } from '../lib/training'
   import { count, date, duration, time, value, sideLabel } from '../lib/format'
   import { healthImportText, isBareStrengthTraining } from '../lib/measurements'
   import { idKey, type Contents } from '../lib/contents'
@@ -12,6 +12,7 @@
   import { leave, saving, type Save } from '../lib/saving.svelte'
   import { go, href, stay } from '../lib/route.svelte'
   import { settings } from '../lib/settings.svelte'
+  import ExerciseCard from '../components/ExerciseCard.svelte'
   import SessionEditor from '../components/SessionEditor.svelte'
   import SaveProblem from '../components/SaveProblem.svelte'
 
@@ -25,6 +26,7 @@
   } = $props()
 
   const file = $derived(data.file)
+  const records = $derived(exercisesByIdentity(file))
   const busy = $derived(saving.busy)
   const isNew = $derived(selected === 'new')
   let fresh = $state.raw<SyncWorkout | undefined>()
@@ -178,14 +180,19 @@
       <Measurements {workout} />
 
       {#each workout.exercises as entry, i (i)}
-        <section class="card">
-          <div class="spread">
+        <ExerciseCard
+          name={entry.exercise}
+          catalogKey={entry.catalogKey}
+          exercise={records.get(identity(entry.exercise, entry.catalogKey))}
+          photoAddress={data.photoAddress}
+        >
+          {#snippet head()}
             <h3><a href={exerciseHref(entry)}>{entry.exercise}</a></h3>
             <span class="muted small">
               {#if modes[entry.mode]}{modes[entry.mode]} · {/if}{count(entrySetCount(entry), 'set')}
             </span>
-          </div>
-          {#if entry.notes.trim()}<p class="notes">{entry.notes}</p>{/if}
+          {/snippet}
+          {#if entry.notes.trim()}<p class="notes inside">{entry.notes}</p>{/if}
           {#if entry.sets.length}
             <table>
               <tbody>
@@ -206,7 +213,7 @@
               </tbody>
             </table>
           {/if}
-        </section>
+        </ExerciseCard>
       {/each}
     </article>
   {/if}
@@ -227,11 +234,12 @@
   .item .small { flex: none; }
   .item:hover, .item[aria-current='true'] { background: var(--fill); }
   .item[aria-current='true'] { font-weight: 600; }
+  h3 { flex: 1; min-width: 0; }
   h3 a { text-decoration: none; }
   h3 a:hover { text-decoration: underline; }
   .origin { margin: 0.25rem 0 0; }
   .notes { white-space: pre-wrap; margin: 0.5rem 0 0; }
-  table { margin-top: 0.5rem; }
+  .inside { margin: 0; }
   .num { width: 3rem; color: var(--muted); font-variant-numeric: tabular-nums; }
   .value { margin-right: 1rem; font-variant-numeric: tabular-nums; }
   .planned { opacity: 0.5; }

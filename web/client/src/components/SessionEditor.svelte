@@ -194,12 +194,11 @@
   </div>
 
   {#each draft.exercises as entry, i (i)}
-    {@const exercise = exerciseOf(entry, file)}
     <EntryEditor
       {entry}
       {logging}
-      {exercise}
-      photo={exercise?.photo != null ? photoAddress(exercise.photo) : undefined}
+      exercise={exerciseOf(entry, file)}
+      {photoAddress}
       superset={superset[i]}
       first={blockOf[i] === 0}
       last={blockOf[i] === blockCount - 1}

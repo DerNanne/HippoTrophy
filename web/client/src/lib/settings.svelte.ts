@@ -13,7 +13,7 @@ function stored<T extends string>(key: string, fallback: T, allowed: readonly T[
 export const settings = $state({
   unit: stored<Unit>('hippotrophy.unit', 'kg', ['kg', 'lb']),
   figure: stored<'male' | 'female'>('hippotrophy.figure', 'male', ['male', 'female']),
-  /** In the cards of a template or workout being edited; the exercise list has them always. */
+  /** Beside the exercises of templates and workouts; the exercise list has them always. */
   pictures: stored<'show' | 'hide'>('hippotrophy.pictures', 'show', ['show', 'hide']),
   calories: stored<'show' | 'hide'>('hippotrophy.calories', 'show', ['show', 'hide']),
 })

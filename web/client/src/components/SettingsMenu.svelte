@@ -50,9 +50,9 @@
   <div class="line">
     <span>
       Exercise Pictures
-      <span class="why muted small">While editing templates and workouts</span>
+      <span class="why muted small">In templates and workouts</span>
     </span>
-    <div class="units" role="group" aria-label="Exercise pictures while editing templates and workouts">
+    <div class="units" role="group" aria-label="Exercise pictures in templates and workouts">
       {#each [['show', 'On'], ['hide', 'Off']] as const as [choice, title] (choice)}
         <button aria-pressed={settings.pictures === choice} onclick={() => { settings.pictures = choice; keep('pictures') }}>{title}</button>
       {/each}
@@ -88,7 +88,7 @@
 <style>
   /* Below the gear, which is always in the header's first line, at the right edge of the page. */
   [popover] {
-    position: absolute; inset: 4.25rem max(1.5rem, calc((100vw - 1280px) / 2 + 1.5rem)) auto auto; margin: 0;
+    position: absolute; inset: 4.25rem max(1.5rem, calc((100vw - var(--page)) / 2 + 1.5rem)) auto auto; margin: 0;
     width: 20rem; padding: 0.5rem; border: 1px solid var(--tertiary); border-radius: 16px;
     background: var(--raised); color: var(--text); box-shadow: 0 18px 50px rgb(0 0 0 / 0.35);
   }

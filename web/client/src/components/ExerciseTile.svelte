@@ -14,10 +14,10 @@
     framing?: Framing
     name: string
     category?: string
-    width?: number
+    /** In pixels, or as wide as there is room. */
+    width?: number | 'fill'
   } = $props()
 
-  const height = $derived(Math.round((width * 2) / 3))
   /** An address that gave no picture: the initial stands in for it. */
   let failed = $state<string | undefined>()
   const url = $derived(photo === failed ? undefined : photo)
@@ -29,7 +29,7 @@
   const drawn = $derived(catalogKey != null ? pictogram(catalogKey) : undefined)
 </script>
 
-<span class="tile" class:light={catalogKey != null} style:width="{width}px" style:height="{height}px" aria-hidden="true">
+<span class="tile" class:light={catalogKey != null} style:width={width === 'fill' ? '100%' : `${width}px`} aria-hidden="true">
   {#if drawn}
     <img src={drawn} alt="" />
   {:else if url}
@@ -47,7 +47,7 @@
       style:top="{rect ? (-rect.y / rect.height) * 100 : 0}%"
     />
   {:else}
-    <span class="initial" style:color={(category && categoryTints[category]) || 'var(--muted)'} style:font-size="{height * 0.5}px">
+    <span class="initial" style:color={(category && categoryTints[category]) || 'var(--muted)'}>
       {name.trim().charAt(0).toLocaleUpperCase()}
     </span>
   {/if}
@@ -55,12 +55,12 @@
 
 <style>
   .tile {
-    position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none;
-    overflow: hidden; border-radius: 6px; background: var(--fill);
+    position: relative; aspect-ratio: 3 / 2; container-type: inline-size; display: flex; align-items: center; justify-content: center; flex: none;
+    overflow: hidden; border-radius: clamp(6px, 4%, 14px); background: var(--fill);
   }
   /* Drawn for a light ground, so the tile stays light in dark mode, as in the app. */
   .light { background: #f5f5f5; }
   img { width: 100%; height: 100%; object-fit: contain; }
   .photo { position: absolute; max-width: none; object-fit: fill; }
-  .initial { font-weight: 600; line-height: 1; }
+  .initial { font-size: 33cqw; font-weight: 600; line-height: 1; }
 </style>

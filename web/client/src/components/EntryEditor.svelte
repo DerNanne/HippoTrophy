@@ -1,24 +1,22 @@
 <script lang="ts">
   import type { ExerciseRecord } from '../lib/backup'
+  import type { Loaded } from '../lib/load'
   import type { SyncEntry } from '../lib/sync'
   import { addSet, canChangeSets, removeSet, setDone, setValue } from '../lib/editing'
   import { scaleNames } from '../lib/effort'
-  import { settings } from '../lib/settings.svelte'
-  import { category } from '../lib/training'
   import EffortPicker from './EffortPicker.svelte'
-  import ExerciseTile from './ExerciseTile.svelte'
+  import ExerciseCard from './ExerciseCard.svelte'
   import { setEffort, setEffortScale } from '../lib/editing'
   import ValueInput from './ValueInput.svelte'
 
   let {
-    entry, exercise, photo, superset, first, last, logging = false, onchange, onmove, onremove,
+    entry, exercise, photoAddress, superset, first, last, logging = false, onchange, onmove, onremove,
   }: {
     entry: SyncEntry
     /** In a trained workout: each set is done or not, and a new one is done. */
     logging?: boolean
     exercise: ExerciseRecord | undefined
-    /** The address of the exercise's photo. */
-    photo?: string
+    photoAddress: Loaded['photoAddress']
     /** "A" or "B" in a superset. */
     superset?: string
     first: boolean
@@ -41,18 +39,8 @@
   })
 </script>
 
-<section class="card entry">
-  <div class="spread head">
-    {#if settings.pictures === 'show'}
-      <ExerciseTile
-        catalogKey={entry.catalogKey}
-        {photo}
-        framing={exercise?.photoFraming}
-        name={entry.exercise}
-        category={category(exercise?.category)}
-        width={60}
-      />
-    {/if}
+<ExerciseCard name={entry.exercise} catalogKey={entry.catalogKey} {exercise} {photoAddress}>
+  {#snippet head()}
     <h3>
       <span>
         {#if superset}<span class="badge" title="Superset">{superset}</span>{/if}
@@ -65,7 +53,7 @@
       <button onclick={() => onmove(1)} disabled={last} aria-label="Move down" title={superset ? 'Moves the superset' : 'Move down'}>↓</button>
       <button onclick={onremove} aria-label="Remove {entry.exercise}" title="Remove from the template">✕</button>
     </div>
-  </div>
+  {/snippet}
   {#if !exercise}
     <p class="warning small">⚠️ This exercise is no longer in your list. Its sets can be changed, new ones copy the last.</p>
   {/if}
@@ -129,11 +117,9 @@
   {:else}
     <p class="muted small">The sets of a superset take turns with its partner's; add or remove them on the iPhone.</p>
   {/if}
-</section>
+</ExerciseCard>
 
 <style>
-  .entry { display: flex; flex-direction: column; gap: 0.6rem; }
-  .head { align-items: center; gap: 0.75rem; }
   /* The mode goes below a name that needs the line for itself. */
   h3 { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.5rem; overflow-wrap: anywhere; }
   .buttons { flex: none; flex-wrap: nowrap; }
