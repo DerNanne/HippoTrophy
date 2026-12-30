@@ -23,6 +23,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import io.github.dernanne.hippotrophy.R
 import io.github.dernanne.hippotrophy.Services
+import io.github.dernanne.hippotrophy.gyms.PlaceKind
 import io.github.dernanne.hippotrophy.model.Entry
 import io.github.dernanne.hippotrophy.model.Exercise
 import java.time.LocalDate
@@ -31,6 +32,11 @@ import kotlinx.serialization.Serializable
 @Serializable private data object WorkoutsRoute
 @Serializable private data class WorkoutRoute(val id: String)
 @Serializable private data object ExercisesRoute
+@Serializable private data object GymsRoute
+@Serializable private data class GymRoute(val id: String)
+@Serializable private data class MachineRoute(val id: String)
+/** [gymId] is the gym it is to stand in. */
+@Serializable private data class NewMachineRoute(val gymId: String? = null)
 @Serializable private data object ImportRoute
 @Serializable private data object SettingsRoute
 @Serializable private data class EditorRoute(val id: String)
@@ -51,6 +57,7 @@ import kotlinx.serialization.Serializable
 private enum class Tab(val route: Any, val title: String, val icon: Int) {
     Workouts(WorkoutsRoute, "Workouts", R.drawable.ic_home),
     Exercises(ExercisesRoute, "Exercises", R.drawable.ic_dumbbell),
+    Gyms(GymsRoute, "Gyms", R.drawable.ic_gyms),
 }
 
 @Composable
@@ -138,6 +145,15 @@ fun HippoTrophyRoot(services: Services) {
             composable<MergeRoute> { entry -> MergeExercisesScreen(services, onClose = { close(entry) }) }
             composable<ReviewRoute> { entry -> ReviewScreen(services, onOpen = { navigation.navigate(ReviewExerciseRoute(it.id)) }, onBack = { close(entry) }) }
             composable<ReviewExerciseRoute> { entry -> ReviewExerciseScreen(services, entry.toRoute<ReviewExerciseRoute>().id, onClose = { close(entry) }) }
+            composable<GymsRoute> {
+                GymsScreen(services, onOpen = { kind, id -> navigation.navigate(if (kind == PlaceKind.Gym) GymRoute(id) else MachineRoute(id)) }, onNewMachine = { navigation.navigate(NewMachineRoute()) })
+            }
+            composable<GymRoute> { entry ->
+                val id = entry.toRoute<GymRoute>().id
+                PlaceScreen(services, PlaceKind.Gym, id, onNewMachine = { navigation.navigate(NewMachineRoute(id)) }, onClose = { close(entry) })
+            }
+            composable<MachineRoute> { entry -> PlaceScreen(services, PlaceKind.Machine, entry.toRoute<MachineRoute>().id, onNewMachine = {}, onClose = { close(entry) }) }
+            composable<NewMachineRoute> { entry -> NewMachineScreen(services, entry.toRoute<NewMachineRoute>().gymId, onClose = { close(entry) }) }
             composable<ExportRoute> { ExportScreen(library, onClose = navigation::popBackStack) }
             composable<ImportRoute> { ImportScreen(library, onClose = navigation::popBackStack) }
         }

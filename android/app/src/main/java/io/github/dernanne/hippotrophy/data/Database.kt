@@ -85,6 +85,22 @@ interface LibraryDao {
     @Query("SELECT * FROM Machine")
     fun watchMachines(): Flow<List<Machine>>
 
+    @Query("SELECT * FROM GymMachine")
+    fun watchGymMachines(): Flow<List<GymMachine>>
+
+    @Query("SELECT ownerId FROM Photo")
+    fun watchPhotoOwners(): Flow<List<String>>
+
+    /** Whether there is a photo, said anew with every change to one. */
+    @Query("SELECT count(*) FROM Photo WHERE ownerId = :ownerId")
+    fun watchPhoto(ownerId: String): Flow<Int>
+
+    @Query("SELECT count(*) FROM Workout WHERE gymId = :gymId AND NOT isTemplate")
+    suspend fun workoutsAt(gymId: String): Int
+
+    @Query("SELECT count(*) FROM Entry JOIN Workout ON Workout.id = Entry.workoutId WHERE machineId = :machineId AND NOT isTemplate")
+    suspend fun entriesAt(machineId: String): Int
+
     @Query("SELECT * FROM Exercise ORDER BY orderIndex")
     suspend fun exercises(): List<Exercise>
 

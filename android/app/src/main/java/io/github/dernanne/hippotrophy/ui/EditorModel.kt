@@ -3,6 +3,9 @@ package io.github.dernanne.hippotrophy.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.dernanne.hippotrophy.Services
+import io.github.dernanne.hippotrophy.data.gymNamed
+import io.github.dernanne.hippotrophy.data.machineNamed
+import io.github.dernanne.hippotrophy.data.setStanding
 import io.github.dernanne.hippotrophy.model.Exercise
 import io.github.dernanne.hippotrophy.model.Workout
 import io.github.dernanne.hippotrophy.model.WorkoutWithEntries
@@ -13,6 +16,7 @@ import io.github.dernanne.hippotrophy.training.marked
 import io.github.dernanne.hippotrophy.training.plannedFor
 import io.github.dernanne.hippotrophy.training.templateCopy
 import io.github.dernanne.hippotrophy.training.templateName
+import io.github.dernanne.hippotrophy.training.withEntry
 import io.github.dernanne.hippotrophy.training.withSet
 import java.time.Instant
 import java.time.LocalDate
@@ -61,6 +65,8 @@ class EditorModel(private val services: Services, private val source: EditorSour
         services.library.dao.watchExercises().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val gyms = services.library.dao.watchGyms().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val machines = services.library.dao.watchMachines().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val standing = services.library.dao.watchGymMachines().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     private val before = MutableStateFlow(History(emptyList()))
     val history: StateFlow<History> = before.asStateFlow()
@@ -114,6 +120,27 @@ class EditorModel(private val services: Services, private val source: EditorSour
 
     fun addNew(name: String) {
         viewModelScope.launch { add(services.library.addExercise(name)) }
+    }
+
+    fun pickGym(id: String?) = update { it.copy(workout = it.workout.copy(gymId = id)) }
+
+    /** The gym of this name, a new one if there is none. It stays, whatever becomes of the workout. */
+    fun pickGymNamed(name: String) {
+        viewModelScope.launch { services.library.gymNamed(name)?.let { pickGym(it.id) } }
+    }
+
+    /** One picked at a gym it was not in stands there from then on: it was just used there. */
+    fun pickMachine(entryId: String, id: String?) {
+        update { workout -> workout.withEntry(entryId) { it.copy(machineId = id) } }
+        val gymId = shown.value?.workout?.workout?.gymId ?: return
+        if (id != null) viewModelScope.launch { services.library.setStanding(id, gymId, true) }
+    }
+
+    fun pickMachineNamed(entryId: String, name: String) {
+        viewModelScope.launch {
+            val machine = services.library.machineNamed(name, shown.value?.workout?.workout?.gymId) ?: return@launch
+            update { workout -> workout.withEntry(entryId) { it.copy(machineId = machine.id) } }
+        }
     }
 
     fun setRest(exerciseId: String, seconds: Int?) {
