@@ -360,9 +360,18 @@ final class WatchStore: NSObject {
 
     // MARK: - Rest
 
-    /// Before training starts, rather than in the way of the first rest.
+    /// Before training starts, rather than in the way of the first rest. The
+    /// clock does not wait for the answer, and what it handed over before is
+    /// refused, so it is handed over again.
     func askForNotifications() {
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+        Task {
+            let center = UNUserNotificationCenter.current()
+            guard await center.notificationSettings().authorizationStatus == .notDetermined,
+                  (try? await center.requestAuthorization(options: [.alert, .sound])) == true
+            else { return }
+            signals.forget()
+            checkIdle()
+        }
     }
 
     /// A notification for a wrist down, with the watch back on its face; the
