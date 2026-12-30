@@ -17,6 +17,11 @@ extension WatchPastSet {
     /// Nil for a set that says nothing: zero reps at no weight read as not
     /// logged, as in `LastPerformance`.
     init?(set: SetEntry, unit: WeightUnit) {
+        if let phase = set.intervalPhase {
+            let details = [phase.round.map { "Round \($0)" }, set.intervalDetailText(unit: unit)].compactMap(\.self)
+            self.init(load: phase.text, details: details.isEmpty ? nil : details.joined(separator: " · "), effortValue: set.effortValue)
+            return
+        }
         let weight = set.weightKg.flatMap { $0 > 0 ? unit.formatted(kilograms: $0) : nil }
         let help = set.assistanceKg.map { "\(unit.formatted(kilograms: $0)) assist" }
         let reps = set.reps.flatMap { $0 > 0 ? CountFormat.text($0, "rep", "reps") : nil }

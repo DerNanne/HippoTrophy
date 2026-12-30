@@ -19,6 +19,17 @@ enum CoverageBackup {
         try read("CoverageBackup")
     }
 
+    /// The file as it was before the catalog had intervals: what
+    /// `SchemaV23.store` was written from. They came without a new format, as
+    /// a phase is a set like any other.
+    static func readBeforeIntervals() throws -> BackupFile {
+        let key = "exercise-bike-intervals"
+        var file = try read()
+        file.exercises?.removeAll { $0.catalogKey == key }
+        file.workouts?.removeAll { $0.exercises.contains { $0.catalogKey == key } }
+        return file
+    }
+
     /// The file as format 8 had it — what the first testers hold — brought
     /// forward to today's by the frozen types the app no longer uses.
     static func readFormatEight() throws -> BackupFile {
@@ -291,4 +302,8 @@ enum CoverageBackup {
             return entry
         }
     }
+}
+
+extension ValueRecord: @MainActor IntervalValue {
+    public var kindRawValue: String { type }
 }

@@ -1447,6 +1447,54 @@
       ]
     },
     {
+      "key": "exercise-bike-intervals",
+      "name": "Exercise Bike Intervals",
+      "muscleGroupNames": [
+        "quads"
+      ],
+      "secondaryMuscleGroupNames": [
+        "glutes",
+        "hamstrings",
+        "calves"
+      ],
+      "sides": "both",
+      "offersAssistance": false,
+      "category": "Cardio",
+      "tracksSets": true,
+      "fields": [
+        {
+          "key": "f1",
+          "label": "Round",
+          "type": "number"
+        },
+        {
+          "key": "f2",
+          "label": "Intensity",
+          "type": "text"
+        },
+        {
+          "key": "f3",
+          "label": "Duration",
+          "type": "time"
+        },
+        {
+          "key": "f4",
+          "label": "Distance (km)",
+          "type": "number"
+        },
+        {
+          "key": "f5",
+          "label": "Level",
+          "type": "number"
+        },
+        {
+          "key": "f6",
+          "label": "Heart Rate",
+          "type": "heartRate"
+        }
+      ]
+    },
+    {
       "key": "treadmill",
       "name": "Treadmill",
       "muscleGroupNames": [
@@ -1485,6 +1533,54 @@
       ]
     },
     {
+      "key": "treadmill-intervals",
+      "name": "Treadmill Intervals",
+      "muscleGroupNames": [
+        "quads",
+        "hamstrings",
+        "calves"
+      ],
+      "secondaryMuscleGroupNames": [
+        "glutes"
+      ],
+      "sides": "both",
+      "offersAssistance": false,
+      "category": "Cardio",
+      "tracksSets": true,
+      "fields": [
+        {
+          "key": "f1",
+          "label": "Round",
+          "type": "number"
+        },
+        {
+          "key": "f2",
+          "label": "Intensity",
+          "type": "text"
+        },
+        {
+          "key": "f3",
+          "label": "Duration",
+          "type": "time"
+        },
+        {
+          "key": "f4",
+          "label": "Distance (km)",
+          "type": "number"
+        },
+        {
+          "key": "f5",
+          "label": "Incline (%)",
+          "type": "number"
+        },
+        {
+          "key": "f6",
+          "label": "Heart Rate",
+          "type": "heartRate"
+        }
+      ]
+    },
+    {
       "key": "cycling",
       "name": "Cycling",
       "muscleGroupNames": [
@@ -1512,6 +1608,49 @@
         },
         {
           "key": "f3",
+          "label": "Heart Rate",
+          "type": "heartRate"
+        }
+      ]
+    },
+    {
+      "key": "cycling-intervals",
+      "name": "Cycling Intervals",
+      "muscleGroupNames": [
+        "quads"
+      ],
+      "secondaryMuscleGroupNames": [
+        "glutes",
+        "hamstrings",
+        "calves"
+      ],
+      "sides": "both",
+      "offersAssistance": false,
+      "category": "Cardio",
+      "tracksSets": true,
+      "fields": [
+        {
+          "key": "f1",
+          "label": "Round",
+          "type": "number"
+        },
+        {
+          "key": "f2",
+          "label": "Intensity",
+          "type": "text"
+        },
+        {
+          "key": "f3",
+          "label": "Duration",
+          "type": "time"
+        },
+        {
+          "key": "f4",
+          "label": "Distance (km)",
+          "type": "number"
+        },
+        {
+          "key": "f5",
           "label": "Heart Rate",
           "type": "heartRate"
         }
@@ -1578,6 +1717,49 @@
         },
         {
           "key": "f3",
+          "label": "Heart Rate",
+          "type": "heartRate"
+        }
+      ]
+    },
+    {
+      "key": "running-intervals",
+      "name": "Running Intervals",
+      "muscleGroupNames": [
+        "quads",
+        "hamstrings",
+        "calves"
+      ],
+      "secondaryMuscleGroupNames": [
+        "glutes"
+      ],
+      "sides": "both",
+      "offersAssistance": false,
+      "category": "Cardio",
+      "tracksSets": true,
+      "fields": [
+        {
+          "key": "f1",
+          "label": "Round",
+          "type": "number"
+        },
+        {
+          "key": "f2",
+          "label": "Intensity",
+          "type": "text"
+        },
+        {
+          "key": "f3",
+          "label": "Duration",
+          "type": "time"
+        },
+        {
+          "key": "f4",
+          "label": "Distance (km)",
+          "type": "number"
+        },
+        {
+          "key": "f5",
           "label": "Heart Rate",
           "type": "heartRate"
         }

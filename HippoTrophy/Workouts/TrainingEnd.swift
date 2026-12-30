@@ -23,7 +23,7 @@ enum TrainingEnd {
     /// When `session` ended by itself — see `WorkoutIdle.end`.
     /// `countsEntered` is `RunningWorkout.countsEnteredSets`.
     static func end(of session: WorkoutSession, idleSince: Date, countsEntered: Bool = false) -> Date? {
-        let done = session.exercises.flatMap(\.sets).filter { $0.isDone || countsEntered && $0.hasValues }
+        let done = session.exercises.flatMap(\.sets).filter { $0.isDone || countsEntered && $0.hasValues && $0.exercise?.trainsIntervals != true }
         return WorkoutIdle.end(lastDoneAt: done.compactMap(\.doneAt).max(), anyDone: !done.isEmpty, idleSince: idleSince)
     }
 
@@ -34,6 +34,8 @@ enum TrainingEnd {
         let definitions = (try? context.fetch(FetchDescriptor<ExerciseDefinition>())) ?? []
         for set in session.plannedSets {
             guard let entry = set.exercise else { continue }
+            // Broken off, the rest of the intervals was not done, tick or not.
+            if entry.trainsIntervals, entry.intervalRun.wasStarted { continue }
             if set.hasValues || !entry.tracksSets(among: definitions) {
                 // No time: it was done at some point, not now.
                 set.setDone(true, at: nil)

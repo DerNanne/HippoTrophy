@@ -69,6 +69,8 @@ final class IdleWorkoutCenter {
     /// The app was opened. A workout that looks forgotten may have gone on on
     /// the watch, whose word arrives in the next seconds.
     func appBecameActive() {
+        // An interval training went on while the app slept.
+        if SetClockCenter.shared.clock != nil { refresh() }
         guard let idleSince = idleSince, WorkoutIdle.verdict(idleSince: idleSince, at: .now) != .active else { return }
         Task {
             try? await Task.sleep(for: Self.settling)

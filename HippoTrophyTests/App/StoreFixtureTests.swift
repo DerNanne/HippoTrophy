@@ -98,6 +98,7 @@ struct StoreFixtureTests {
         case "SchemaV20": try CoverageBackup.readFormatTwentyEight()
         case "SchemaV21": try CoverageBackup.readFormatTwentyNine()
         case "SchemaV22": try CoverageBackup.readFormatThirty()
+        case "SchemaV23": try CoverageBackup.readBeforeIntervals()
         default: try CoverageBackup.read()
         }
         let context = ModelContext(container)

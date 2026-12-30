@@ -2,6 +2,7 @@ import ActivityKit
 import Foundation
 import Observation
 import SwiftData
+import UIKit
 import UserNotifications
 
 /// The clock running on a set, as everything that shows it needs it:
@@ -12,6 +13,8 @@ struct SetClock: Equatable {
     /// Left or right, for a set that is one of them.
     var side: SetSide = .both
     let timing: SetTiming
+    /// The interval training the set is a phase of; nil for any other set.
+    var intervals: IntervalStatus?
 }
 
 /// The one clock running in the workout being trained, and everything outside
@@ -22,6 +25,10 @@ struct SetClock: Equatable {
 /// The clock itself stands on the set, in the store. This only reads it there
 /// after every change, so it makes no difference whether the iPhone started
 /// it, the watch, or an earlier launch.
+///
+/// In an interval training the clock goes from one set to the next by itself.
+/// `IntervalRun` says when; this writes it down whenever it looks, and hands
+/// the signals over ahead of time, for a phone that sleeps through them.
 @MainActor
 @Observable
 final class SetClockCenter {
@@ -48,6 +55,8 @@ final class SetClockCenter {
     @ObservationIgnored private var activity: Activity<ClockActivityAttributes>?
     @ObservationIgnored private var shown: ClockActivityAttributes.ContentState?
     @ObservationIgnored private let running = RunningWorkoutCenter.shared
+    @ObservationIgnored private let signals = IntervalSignalSchedule(sound: IntervalSounds.notificationSound)
+    @ObservationIgnored private let intervalActivity = IntervalActivity()
 
     nonisolated static let questionID = "set-clock-question"
     nonisolated static let plannedID = "set-clock-planned"
@@ -78,6 +87,17 @@ final class SetClockCenter {
         guard clock == nil else { return }
         // One at a time: the clock takes the place of a rest still running.
         RestTimerCenter.shared.stop()
+        if let exercise = set.exercise, exercise.trainsIntervals {
+            let index = exercise.sortedSets.firstIndex { $0.id == set.id }
+            exercise.intervalRun.start(at: index, now: .now)
+            save()
+            // Signals handed over before the answer would be lost.
+            Task {
+                await RestTimerCenter.shared.askForNotifications()
+                refresh()
+            }
+            return
+        }
         RestTimerCenter.shared.askForNotificationsOnce()
         set.clocked.start(at: .now)
         save()
@@ -92,6 +112,7 @@ final class SetClockCenter {
     /// Done, or the question answered with Done Now or a time.
     func finish(after seconds: Int? = nil) {
         guard let set = clockedSet else { return }
+        if set.exercise?.trainsIntervals == true { return skipInterval() }
         // With the app just woken by an answer, the watch's measurement is not
         // here; it fills the heart rate in as soon as it hears of this.
         let mode = set.exercise?.unilateralMode ?? .bilateral
@@ -107,7 +128,50 @@ final class SetClockCenter {
 
     /// Finish on the whole workout ends the clock with it. No rest follows.
     func finishWithWorkout(_ session: WorkoutSession, at now: Date) {
+        session.stopIntervals(at: now)
         session.clockedSets.forEach { $0.clocked.finish(at: now) }
+    }
+
+    // MARK: - Intervals
+
+    /// On to the next phase now.
+    func skipInterval() { changeRun { $0.skip(at: .now, measured: $1) } }
+
+    /// The end of the training before its last phase: what was trained stays.
+    func stopIntervals() { changeRun { $0.stop(at: .now, measured: $1) } }
+
+    private func changeRun(_ change: (inout IntervalRun, HeartRate?) -> Void) {
+        guard let set = clockedSet, let exercise = set.exercise else { return }
+        change(&exercise.intervalRun, exercise.session?.heartRate)
+        save()
+        if clockedSet == nil { intervalsEnded(with: set) }
+    }
+
+    /// No rest follows: a cool-down is one, and a training broken off goes on
+    /// when it is started again.
+    private func intervalsEnded(with last: SetEntry) {
+        lastEnded = (last.id, nil)
+        endedCount += 1
+    }
+
+    /// Writes down the phases that are over by now. Nobody did anything, so it
+    /// does not count as a sign of life, or move the signals to this device.
+    private func advanceIntervals(at now: Date) {
+        guard let set = clockedSet, let exercise = set.exercise, exercise.trainsIntervals else { return }
+        var run = exercise.intervalRun
+        let touched = run.advance(to: now, measured: exercise.session?.heartRate)
+        guard !touched.isEmpty else { return }
+        let before = running.running
+        exercise.intervalRun = run
+        try? container?.mainContext.save()
+        let last = touched.compactMap { run.phases[$0].doneAt }.max()
+        running.touch(at: [before?.lastActivityAt, last].compactMap(\.self).max() ?? now, onWatch: before?.lastActivityOnWatch ?? false)
+        if UIApplication.shared.applicationState != .background, let last, now.timeIntervalSince(last) < 2 {
+            let phases = exercise.intervalPhases
+            let done = touched.last { run.phases[$0].isDone } ?? 0
+            IntervalSounds.play(IntervalSignal.sound(from: phases[done], to: run.current.map { phases[$0] }))
+        }
+        if run.current == nil { intervalsEnded(with: set) }
     }
 
     // MARK: - The question
@@ -178,9 +242,14 @@ final class SetClockCenter {
     /// Reads the clock anew and sets everything that follows from it. Called
     /// with every change of the workout being trained.
     func refresh(at now: Date = .now) {
+        advanceIntervals(at: now)
         task?.cancel()
         let found = clockedSet.flatMap { set in
-            set.timing.map { SetClock(setID: set.id, exerciseName: set.exercise?.name ?? "", side: set.side, timing: $0) }
+            set.timing.map { timing in
+                let exercise = set.exercise
+                let intervals = exercise.flatMap { $0.trainsIntervals ? IntervalStatus(phases: $0.intervalPhases, run: $0.intervalRun, at: now) : nil }
+                return SetClock(setID: set.id, exerciseName: exercise?.name ?? "", side: set.side, timing: timing, intervals: intervals)
+            }
         }
         // Started on the watch: the rest here gives way as well.
         if let found, found.setID != clock?.setID { RestTimerCenter.shared.stop() }
@@ -198,13 +267,14 @@ final class SetClockCenter {
         if isAsking != asks { isAsking = asks }
         schedule(clock, at: now)
         showActivity(for: clock, at: now)
+        intervalActivity.show(clock, at: now)
 
         let reached = clock.timing.plannedEnd.flatMap { $0 > now ? $0 : nil }
         guard let next = [reached, clock.timing.nextChange(after: now)].compactMap({ $0 }).min() else { return }
         task = Task { [weak self] in
             try? await Task.sleep(for: .seconds(next.timeIntervalSince(now)))
             guard !Task.isCancelled, let self else { return }
-            if next == reached { self.reachedCount += 1 }
+            if next == reached, clock.intervals == nil { self.reachedCount += 1 }
             self.refresh()
         }
     }
@@ -215,7 +285,9 @@ final class SetClockCenter {
         if picksTime { picksTime = false }
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [Self.questionID, Self.plannedID])
         UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [Self.questionID])
+        signals.set([], at: .now)
         endActivity()
+        intervalActivity.end()
     }
 
     /// Nobody answered for two hours: the planned time is taken, and the
@@ -234,8 +306,10 @@ final class SetClockCenter {
     private func schedule(_ clock: SetClock, at now: Date) {
         let center = UNUserNotificationCenter.current()
         center.removePendingNotificationRequests(withIdentifiers: [Self.questionID, Self.plannedID])
-        guard running.running?.lastActivityOnWatch != true else { return }
-        if let planned = clock.timing.plannedSeconds, let at = clock.timing.plannedEnd, at > now {
+        let isHere = running.running?.lastActivityOnWatch != true
+        signals.set(isHere ? clock.intervals.map { IntervalSignal.upcoming($0, exerciseName: clock.exerciseName, at: now) } ?? [] : [], at: now)
+        guard isHere else { return }
+        if clock.intervals == nil, let planned = clock.timing.plannedSeconds, let at = clock.timing.plannedEnd, at > now {
             let content = UNMutableNotificationContent()
             content.title = "\(DurationFormat.text(forSeconds: planned)) Reached"
             content.body = "\(clock.exerciseName) goes on until you tap Done."
@@ -262,6 +336,7 @@ final class SetClockCenter {
     // MARK: - Live Activity
 
     private func showActivity(for clock: SetClock, at now: Date) {
+        guard clock.intervals == nil else { return endActivity() }
         let timing = clock.timing
         // Rounded, so that asking twice says the same.
         let from = Date(timeIntervalSinceReferenceDate: timing.countsFrom(at: now).timeIntervalSinceReferenceDate.rounded())

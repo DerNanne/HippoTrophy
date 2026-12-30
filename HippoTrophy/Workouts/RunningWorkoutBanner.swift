@@ -82,10 +82,23 @@ struct RunningWorkoutBanner: View {
         .followsHeartRate()
     }
 
+    private func countdown(_ intervals: IntervalStatus) -> Text {
+        let start = intervals.countsFrom(at: .now)
+        guard let end = clock?.timing.plannedEnd, start < end else { return Text(start, style: .timer) }
+        return Text(timerInterval: start...end, countsDown: true)
+    }
+
     /// The rest counts here as it does in the editor's bar, on the
     /// system's clock.
     @ViewBuilder private var restLine: some View {
-        if let clock {
+        if let clock, let intervals = clock.intervals {
+            if intervals.isPaused {
+                Text("\(intervals.phase.name) paused · \(DurationFormat.text(forSeconds: intervals.secondsLeft(at: .now) ?? 0))")
+            } else {
+                Text("\(intervals.phase.name) · \(countdown(intervals))")
+                    .monospacedDigit()
+            }
+        } else if let clock {
             if clock.timing.isPaused {
                 Text("\(clock.exerciseName) paused · \(DurationFormat.text(forSeconds: Int(clock.timing.elapsed(at: .now))))")
             } else {

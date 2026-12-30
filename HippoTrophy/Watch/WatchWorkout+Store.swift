@@ -127,7 +127,8 @@ struct WatchContextBuilder {
                     sideOrder: set.sideOrder,
                     supersetPosition: set.supersetPosition,
                     // Entered on an iPhone without ticks, it is not left to do.
-                    isDone: set.isDone || countsEntered && set.hasValues && set.clocked.clock == nil,
+                    // Intervals are planned, not entered.
+                    isDone: set.isDone || countsEntered && set.hasValues && set.clocked.clock == nil && set.intervalPhase == nil,
                     doneAt: set.doneAt,
                     timing: set.timing,
                     effortValue: set.effortValue,

@@ -11,6 +11,7 @@
   import { dayKey, startOfDay } from '../lib/calendar'
   import { onDay } from '../lib/planning'
   import { identity } from '../lib/training'
+  import { planned, roles, standardPlan } from '../lib/intervals'
   import EntryEditor from './EntryEditor.svelte'
 
   type Session = SyncTemplate | SyncWorkout
@@ -96,7 +97,10 @@
   function add() {
     const exercise = exercises.find((e) => identity(e.name, e.catalogKey) === adding)
     if (!exercise) return
-    draft = addEntry(draft, newEntry(exercise, file, logging))
+    const entry = newEntry(exercise, file, logging)
+    // Intervals come with a plan to change, as on the iPhone.
+    const ready = exercise.tracksSets && roles(exercise.fields) ? planned(entry, exercise, standardPlan, logging) : entry
+    draft = addEntry(draft, ready)
     adding = ''
   }
 </script>
@@ -195,6 +199,7 @@
     <EntryEditor
       {entry}
       {logging}
+      plans={!logging || !session.exercises.some((e) => e.id === entry.id)}
       exercise={exerciseOf(entry, file)}
       superset={superset[i]}
       first={blockOf[i] === 0}

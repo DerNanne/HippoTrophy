@@ -605,6 +605,54 @@
       "tracksSets" : false
     },
     {
+      "catalogKey" : "exercise-bike-intervals",
+      "category" : "Cardio",
+      "fields" : [
+        {
+          "key" : "f1",
+          "label" : "Round",
+          "type" : "number"
+        },
+        {
+          "key" : "f2",
+          "label" : "Intensity",
+          "type" : "text"
+        },
+        {
+          "key" : "f3",
+          "label" : "Duration",
+          "type" : "time"
+        },
+        {
+          "key" : "f4",
+          "label" : "Distance (km)",
+          "type" : "number"
+        },
+        {
+          "key" : "f5",
+          "label" : "Level",
+          "type" : "number"
+        },
+        {
+          "key" : "f6",
+          "label" : "Heart Rate",
+          "type" : "heartRate"
+        }
+      ],
+      "muscleGroupNames" : [
+        "quads"
+      ],
+      "name" : "Exercise Bike Intervals",
+      "offersAssistance" : false,
+      "secondaryMuscleGroupNames" : [
+        "glutes",
+        "hamstrings",
+        "calves"
+      ],
+      "sides" : "both",
+      "tracksSets" : true
+    },
+    {
       "catalogKey" : "dumbbell-bench-press",
       "category" : "Strength",
       "fields" : [
@@ -3433,6 +3481,97 @@
       "tracksSets" : false
     },
     {
+      "catalogKey" : "treadmill-intervals",
+      "category" : "Cardio",
+      "fields" : [
+        {
+          "key" : "f1",
+          "label" : "Round",
+          "type" : "number"
+        },
+        {
+          "key" : "f2",
+          "label" : "Intensity",
+          "type" : "text"
+        },
+        {
+          "key" : "f3",
+          "label" : "Duration",
+          "type" : "time"
+        },
+        {
+          "key" : "f4",
+          "label" : "Distance (km)",
+          "type" : "number"
+        },
+        {
+          "key" : "f5",
+          "label" : "Incline (%)",
+          "type" : "number"
+        },
+        {
+          "key" : "f6",
+          "label" : "Heart Rate",
+          "type" : "heartRate"
+        }
+      ],
+      "muscleGroupNames" : [
+        "quads",
+        "hamstrings",
+        "calves"
+      ],
+      "name" : "Treadmill Intervals",
+      "offersAssistance" : false,
+      "secondaryMuscleGroupNames" : [
+        "glutes"
+      ],
+      "sides" : "both",
+      "tracksSets" : true
+    },
+    {
+      "catalogKey" : "cycling-intervals",
+      "category" : "Cardio",
+      "fields" : [
+        {
+          "key" : "f1",
+          "label" : "Round",
+          "type" : "number"
+        },
+        {
+          "key" : "f2",
+          "label" : "Intensity",
+          "type" : "text"
+        },
+        {
+          "key" : "f3",
+          "label" : "Duration",
+          "type" : "time"
+        },
+        {
+          "key" : "f4",
+          "label" : "Distance (km)",
+          "type" : "number"
+        },
+        {
+          "key" : "f5",
+          "label" : "Heart Rate",
+          "type" : "heartRate"
+        }
+      ],
+      "muscleGroupNames" : [
+        "quads"
+      ],
+      "name" : "Cycling Intervals",
+      "offersAssistance" : false,
+      "secondaryMuscleGroupNames" : [
+        "glutes",
+        "hamstrings",
+        "calves"
+      ],
+      "sides" : "both",
+      "tracksSets" : true
+    },
+    {
       "catalogKey" : "walking",
       "category" : "Cardio",
       "fields" : [
@@ -3497,6 +3636,49 @@
       ],
       "sides" : "both",
       "tracksSets" : false
+    },
+    {
+      "catalogKey" : "running-intervals",
+      "category" : "Cardio",
+      "fields" : [
+        {
+          "key" : "f1",
+          "label" : "Round",
+          "type" : "number"
+        },
+        {
+          "key" : "f2",
+          "label" : "Intensity",
+          "type" : "text"
+        },
+        {
+          "key" : "f3",
+          "label" : "Duration",
+          "type" : "time"
+        },
+        {
+          "key" : "f4",
+          "label" : "Distance (km)",
+          "type" : "number"
+        },
+        {
+          "key" : "f5",
+          "label" : "Heart Rate",
+          "type" : "heartRate"
+        }
+      ],
+      "muscleGroupNames" : [
+        "quads",
+        "hamstrings",
+        "calves"
+      ],
+      "name" : "Running Intervals",
+      "offersAssistance" : false,
+      "secondaryMuscleGroupNames" : [
+        "glutes"
+      ],
+      "sides" : "both",
+      "tracksSets" : true
     },
     {
       "catalogKey" : "yoga",
@@ -6249,6 +6431,523 @@
       },
       "id" : "8D3C6F52-0B7E-4B59-8F43-5A1B9E2D6C02",
       "name" : "Strength Training",
+      "notes" : ""
+    },
+    {
+      "date" : "2026-08-20T16:00:00Z",
+      "durationSeconds" : 480,
+      "exercises" : [
+        {
+          "assistance" : "unassisted",
+          "catalogKey" : "exercise-bike-intervals",
+          "effortScale" : "off",
+          "exercise" : "Exercise Bike Intervals",
+          "instructions" : "",
+          "mode" : "bilateral",
+          "notes" : "",
+          "sets" : [
+            {
+              "done" : true,
+              "doneAt" : "2026-08-20T16:03:10Z",
+              "side" : "both",
+              "timing" : {
+                "heartRate" : 112,
+                "pauses" : [
+
+                ],
+                "seconds" : 180,
+                "startedAt" : "2026-08-20T16:00:10Z"
+              },
+              "values" : [
+                {
+                  "key" : "f1",
+                  "label" : "Round",
+                  "type" : "number"
+                },
+                {
+                  "key" : "f2",
+                  "label" : "Intensity",
+                  "text" : "Warm-Up",
+                  "type" : "text"
+                },
+                {
+                  "key" : "f3",
+                  "label" : "Duration",
+                  "number" : 180,
+                  "type" : "time"
+                },
+                {
+                  "key" : "f4",
+                  "label" : "Distance (km)",
+                  "number" : 1.4,
+                  "type" : "number"
+                },
+                {
+                  "key" : "f5",
+                  "label" : "Level",
+                  "number" : 4,
+                  "type" : "number"
+                },
+                {
+                  "key" : "f6",
+                  "label" : "Heart Rate",
+                  "number" : 112,
+                  "type" : "heartRate"
+                }
+              ]
+            },
+            {
+              "done" : true,
+              "doneAt" : "2026-08-20T16:04:10Z",
+              "side" : "both",
+              "timing" : {
+                "heartRate" : 128,
+                "pauses" : [
+
+                ],
+                "seconds" : 60,
+                "startedAt" : "2026-08-20T16:03:10Z"
+              },
+              "values" : [
+                {
+                  "key" : "f1",
+                  "label" : "Round",
+                  "number" : 1,
+                  "type" : "number"
+                },
+                {
+                  "key" : "f2",
+                  "label" : "Intensity",
+                  "text" : "Medium",
+                  "type" : "text"
+                },
+                {
+                  "key" : "f3",
+                  "label" : "Duration",
+                  "number" : 60,
+                  "type" : "time"
+                },
+                {
+                  "key" : "f4",
+                  "label" : "Distance (km)",
+                  "type" : "number"
+                },
+                {
+                  "key" : "f5",
+                  "label" : "Level",
+                  "number" : 7,
+                  "type" : "number"
+                },
+                {
+                  "key" : "f6",
+                  "label" : "Heart Rate",
+                  "number" : 128,
+                  "type" : "heartRate"
+                }
+              ]
+            },
+            {
+              "done" : true,
+              "doneAt" : "2026-08-20T16:04:30Z",
+              "side" : "both",
+              "timing" : {
+                "pauses" : [
+
+                ],
+                "seconds" : 20,
+                "startedAt" : "2026-08-20T16:04:10Z"
+              },
+              "values" : [
+                {
+                  "key" : "f1",
+                  "label" : "Round",
+                  "number" : 1,
+                  "type" : "number"
+                },
+                {
+                  "key" : "f2",
+                  "label" : "Intensity",
+                  "text" : "All Out",
+                  "type" : "text"
+                },
+                {
+                  "key" : "f3",
+                  "label" : "Duration",
+                  "number" : 20,
+                  "type" : "time"
+                },
+                {
+                  "key" : "f4",
+                  "label" : "Distance (km)",
+                  "type" : "number"
+                },
+                {
+                  "key" : "f5",
+                  "label" : "Level",
+                  "number" : 12,
+                  "type" : "number"
+                },
+                {
+                  "key" : "f6",
+                  "label" : "Heart Rate",
+                  "type" : "heartRate"
+                }
+              ]
+            },
+            {
+              "done" : true,
+              "doneAt" : "2026-08-20T16:05:34Z",
+              "side" : "both",
+              "timing" : {
+                "heartRate" : 139,
+                "pauses" : [
+
+                ],
+                "seconds" : 64,
+                "startedAt" : "2026-08-20T16:04:30Z"
+              },
+              "values" : [
+                {
+                  "key" : "f1",
+                  "label" : "Round",
+                  "number" : 1,
+                  "type" : "number"
+                },
+                {
+                  "key" : "f2",
+                  "label" : "Intensity",
+                  "text" : "Easy",
+                  "type" : "text"
+                },
+                {
+                  "key" : "f3",
+                  "label" : "Duration",
+                  "number" : 64,
+                  "type" : "time"
+                },
+                {
+                  "key" : "f4",
+                  "label" : "Distance (km)",
+                  "type" : "number"
+                },
+                {
+                  "key" : "f5",
+                  "label" : "Level",
+                  "number" : 3,
+                  "type" : "number"
+                },
+                {
+                  "key" : "f6",
+                  "label" : "Heart Rate",
+                  "number" : 139,
+                  "type" : "heartRate"
+                }
+              ]
+            },
+            {
+              "done" : true,
+              "doneAt" : "2026-08-20T16:07:19Z",
+              "side" : "both",
+              "timing" : {
+                "heartRate" : 141,
+                "pauses" : [
+                  {
+                    "from" : "2026-08-20T16:05:54Z",
+                    "to" : "2026-08-20T16:06:39Z"
+                  }
+                ],
+                "seconds" : 60,
+                "startedAt" : "2026-08-20T16:05:34Z"
+              },
+              "values" : [
+                {
+                  "key" : "f1",
+                  "label" : "Round",
+                  "number" : 2,
+                  "type" : "number"
+                },
+                {
+                  "key" : "f2",
+                  "label" : "Intensity",
+                  "text" : "Medium",
+                  "type" : "text"
+                },
+                {
+                  "key" : "f3",
+                  "label" : "Duration",
+                  "number" : 60,
+                  "type" : "time"
+                },
+                {
+                  "key" : "f4",
+                  "label" : "Distance (km)",
+                  "type" : "number"
+                },
+                {
+                  "key" : "f5",
+                  "label" : "Level",
+                  "number" : 7,
+                  "type" : "number"
+                },
+                {
+                  "key" : "f6",
+                  "label" : "Heart Rate",
+                  "number" : 141,
+                  "type" : "heartRate"
+                }
+              ]
+            },
+            {
+              "done" : true,
+              "doneAt" : "2026-08-20T16:07:28Z",
+              "side" : "both",
+              "timing" : {
+                "pauses" : [
+
+                ],
+                "seconds" : 9,
+                "startedAt" : "2026-08-20T16:07:19Z"
+              },
+              "values" : [
+                {
+                  "key" : "f1",
+                  "label" : "Round",
+                  "number" : 2,
+                  "type" : "number"
+                },
+                {
+                  "key" : "f2",
+                  "label" : "Intensity",
+                  "text" : "All Out",
+                  "type" : "text"
+                },
+                {
+                  "key" : "f3",
+                  "label" : "Duration",
+                  "number" : 9,
+                  "type" : "time"
+                },
+                {
+                  "key" : "f4",
+                  "label" : "Distance (km)",
+                  "type" : "number"
+                },
+                {
+                  "key" : "f5",
+                  "label" : "Level",
+                  "number" : 12,
+                  "type" : "number"
+                },
+                {
+                  "key" : "f6",
+                  "label" : "Heart Rate",
+                  "type" : "heartRate"
+                }
+              ]
+            },
+            {
+              "done" : false,
+              "side" : "both",
+              "values" : [
+                {
+                  "key" : "f1",
+                  "label" : "Round",
+                  "number" : 2,
+                  "type" : "number"
+                },
+                {
+                  "key" : "f2",
+                  "label" : "Intensity",
+                  "text" : "Easy",
+                  "type" : "text"
+                },
+                {
+                  "key" : "f3",
+                  "label" : "Duration",
+                  "number" : 100,
+                  "type" : "time"
+                },
+                {
+                  "key" : "f4",
+                  "label" : "Distance (km)",
+                  "type" : "number"
+                },
+                {
+                  "key" : "f5",
+                  "label" : "Level",
+                  "number" : 3,
+                  "type" : "number"
+                },
+                {
+                  "key" : "f6",
+                  "label" : "Heart Rate",
+                  "type" : "heartRate"
+                }
+              ]
+            },
+            {
+              "done" : false,
+              "side" : "both",
+              "values" : [
+                {
+                  "key" : "f1",
+                  "label" : "Round",
+                  "number" : 3,
+                  "type" : "number"
+                },
+                {
+                  "key" : "f2",
+                  "label" : "Intensity",
+                  "text" : "Medium",
+                  "type" : "text"
+                },
+                {
+                  "key" : "f3",
+                  "label" : "Duration",
+                  "number" : 60,
+                  "type" : "time"
+                },
+                {
+                  "key" : "f4",
+                  "label" : "Distance (km)",
+                  "type" : "number"
+                },
+                {
+                  "key" : "f5",
+                  "label" : "Level",
+                  "number" : 7,
+                  "type" : "number"
+                },
+                {
+                  "key" : "f6",
+                  "label" : "Heart Rate",
+                  "type" : "heartRate"
+                }
+              ]
+            },
+            {
+              "done" : false,
+              "side" : "both",
+              "values" : [
+                {
+                  "key" : "f1",
+                  "label" : "Round",
+                  "number" : 3,
+                  "type" : "number"
+                },
+                {
+                  "key" : "f2",
+                  "label" : "Intensity",
+                  "text" : "All Out",
+                  "type" : "text"
+                },
+                {
+                  "key" : "f3",
+                  "label" : "Duration",
+                  "number" : 20,
+                  "type" : "time"
+                },
+                {
+                  "key" : "f4",
+                  "label" : "Distance (km)",
+                  "type" : "number"
+                },
+                {
+                  "key" : "f5",
+                  "label" : "Level",
+                  "number" : 12,
+                  "type" : "number"
+                },
+                {
+                  "key" : "f6",
+                  "label" : "Heart Rate",
+                  "type" : "heartRate"
+                }
+              ]
+            },
+            {
+              "done" : false,
+              "side" : "both",
+              "values" : [
+                {
+                  "key" : "f1",
+                  "label" : "Round",
+                  "number" : 3,
+                  "type" : "number"
+                },
+                {
+                  "key" : "f2",
+                  "label" : "Intensity",
+                  "text" : "Easy",
+                  "type" : "text"
+                },
+                {
+                  "key" : "f3",
+                  "label" : "Duration",
+                  "number" : 100,
+                  "type" : "time"
+                },
+                {
+                  "key" : "f4",
+                  "label" : "Distance (km)",
+                  "type" : "number"
+                },
+                {
+                  "key" : "f5",
+                  "label" : "Level",
+                  "number" : 3,
+                  "type" : "number"
+                },
+                {
+                  "key" : "f6",
+                  "label" : "Heart Rate",
+                  "type" : "heartRate"
+                }
+              ]
+            },
+            {
+              "done" : false,
+              "side" : "both",
+              "values" : [
+                {
+                  "key" : "f1",
+                  "label" : "Round",
+                  "type" : "number"
+                },
+                {
+                  "key" : "f2",
+                  "label" : "Intensity",
+                  "text" : "Cool-Down",
+                  "type" : "text"
+                },
+                {
+                  "key" : "f3",
+                  "label" : "Duration",
+                  "number" : 180,
+                  "type" : "time"
+                },
+                {
+                  "key" : "f4",
+                  "label" : "Distance (km)",
+                  "type" : "number"
+                },
+                {
+                  "key" : "f5",
+                  "label" : "Level",
+                  "type" : "number"
+                },
+                {
+                  "key" : "f6",
+                  "label" : "Heart Rate",
+                  "type" : "heartRate"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "id" : "0C0FFEE0-0000-4000-8000-00000000000B",
+      "name" : "Intervals",
       "notes" : ""
     },
     {

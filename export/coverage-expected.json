@@ -5,6 +5,10 @@
       "sets" : 3
     },
     {
+      "day" : "2026-08-20",
+      "sets" : 6
+    },
+    {
       "day" : "2026-08-30",
       "sets" : 0
     },
@@ -54,73 +58,73 @@
           "group" : "chest",
           "main" : 17,
           "secondary" : 0,
-          "share" : 0.6666666666666666
+          "share" : 0.6296296296296297
         },
         {
           "group" : "back",
           "main" : 23,
           "secondary" : 5,
-          "share" : 1
+          "share" : 0.9444444444444444
         },
         {
           "group" : "traps",
           "main" : 0,
           "secondary" : 7,
-          "share" : 0.13725490196078433
+          "share" : 0.12962962962962962
         },
         {
           "group" : "shoulders",
           "main" : 0,
           "secondary" : 19,
-          "share" : 0.37254901960784315
+          "share" : 0.35185185185185186
         },
         {
           "group" : "biceps",
           "main" : 0,
           "secondary" : 16,
-          "share" : 0.3137254901960784
+          "share" : 0.2962962962962963
         },
         {
           "group" : "triceps",
           "main" : 3,
           "secondary" : 12,
-          "share" : 0.35294117647058826
+          "share" : 0.3333333333333333
         },
         {
           "group" : "forearms",
           "main" : 6,
           "secondary" : 5,
-          "share" : 0.3333333333333333
+          "share" : 0.3148148148148148
         },
         {
           "group" : "core",
           "main" : 2,
           "secondary" : 0,
-          "share" : 0.0784313725490196
+          "share" : 0.07407407407407407
         },
         {
           "group" : "glutes",
           "main" : 12,
-          "secondary" : 4,
-          "share" : 0.5490196078431373
+          "secondary" : 10,
+          "share" : 0.6296296296296297
         },
         {
           "group" : "quads",
-          "main" : 21,
+          "main" : 27,
           "secondary" : 0,
-          "share" : 0.8235294117647058
+          "share" : 1
         },
         {
           "group" : "hamstrings",
           "main" : 3,
-          "secondary" : 7,
-          "share" : 0.2549019607843137
+          "secondary" : 13,
+          "share" : 0.35185185185185186
         },
         {
           "group" : "adductors",
           "main" : 0,
           "secondary" : 9,
-          "share" : 0.17647058823529413
+          "share" : 0.16666666666666666
         },
         {
           "group" : "abductors",
@@ -131,8 +135,8 @@
         {
           "group" : "calves",
           "main" : 0,
-          "secondary" : 3,
-          "share" : 0.058823529411764705
+          "secondary" : 9,
+          "share" : 0.16666666666666666
         }
       ],
       "period" : "all",
@@ -145,73 +149,73 @@
           "group" : "chest",
           "main" : 14,
           "secondary" : 0,
-          "share" : 0.5490196078431373
+          "share" : 0.5185185185185185
         },
         {
           "group" : "back",
           "main" : 23,
           "secondary" : 5,
-          "share" : 1
+          "share" : 0.9444444444444444
         },
         {
           "group" : "traps",
           "main" : 0,
           "secondary" : 7,
-          "share" : 0.13725490196078433
+          "share" : 0.12962962962962962
         },
         {
           "group" : "shoulders",
           "main" : 0,
           "secondary" : 16,
-          "share" : 0.3137254901960784
+          "share" : 0.2962962962962963
         },
         {
           "group" : "biceps",
           "main" : 0,
           "secondary" : 16,
-          "share" : 0.3137254901960784
+          "share" : 0.2962962962962963
         },
         {
           "group" : "triceps",
           "main" : 3,
           "secondary" : 9,
-          "share" : 0.29411764705882354
+          "share" : 0.2777777777777778
         },
         {
           "group" : "forearms",
           "main" : 6,
           "secondary" : 5,
-          "share" : 0.3333333333333333
+          "share" : 0.3148148148148148
         },
         {
           "group" : "core",
           "main" : 2,
           "secondary" : 0,
-          "share" : 0.0784313725490196
+          "share" : 0.07407407407407407
         },
         {
           "group" : "glutes",
           "main" : 12,
-          "secondary" : 4,
-          "share" : 0.5490196078431373
+          "secondary" : 10,
+          "share" : 0.6296296296296297
         },
         {
           "group" : "quads",
-          "main" : 21,
+          "main" : 27,
           "secondary" : 0,
-          "share" : 0.8235294117647058
+          "share" : 1
         },
         {
           "group" : "hamstrings",
           "main" : 3,
-          "secondary" : 7,
-          "share" : 0.2549019607843137
+          "secondary" : 13,
+          "share" : 0.35185185185185186
         },
         {
           "group" : "adductors",
           "main" : 0,
           "secondary" : 9,
-          "share" : 0.17647058823529413
+          "share" : 0.16666666666666666
         },
         {
           "group" : "abductors",
@@ -222,8 +226,8 @@
         {
           "group" : "calves",
           "main" : 0,
-          "secondary" : 3,
-          "share" : 0.058823529411764705
+          "secondary" : 9,
+          "share" : 0.16666666666666666
         }
       ],
       "period" : "year",
@@ -236,73 +240,73 @@
           "group" : "chest",
           "main" : 14,
           "secondary" : 0,
-          "share" : 0.5490196078431373
+          "share" : 0.5185185185185185
         },
         {
           "group" : "back",
           "main" : 23,
           "secondary" : 5,
-          "share" : 1
+          "share" : 0.9444444444444444
         },
         {
           "group" : "traps",
           "main" : 0,
           "secondary" : 7,
-          "share" : 0.13725490196078433
+          "share" : 0.12962962962962962
         },
         {
           "group" : "shoulders",
           "main" : 0,
           "secondary" : 16,
-          "share" : 0.3137254901960784
+          "share" : 0.2962962962962963
         },
         {
           "group" : "biceps",
           "main" : 0,
           "secondary" : 16,
-          "share" : 0.3137254901960784
+          "share" : 0.2962962962962963
         },
         {
           "group" : "triceps",
           "main" : 3,
           "secondary" : 9,
-          "share" : 0.29411764705882354
+          "share" : 0.2777777777777778
         },
         {
           "group" : "forearms",
           "main" : 6,
           "secondary" : 5,
-          "share" : 0.3333333333333333
+          "share" : 0.3148148148148148
         },
         {
           "group" : "core",
           "main" : 2,
           "secondary" : 0,
-          "share" : 0.0784313725490196
+          "share" : 0.07407407407407407
         },
         {
           "group" : "glutes",
           "main" : 12,
-          "secondary" : 4,
-          "share" : 0.5490196078431373
+          "secondary" : 10,
+          "share" : 0.6296296296296297
         },
         {
           "group" : "quads",
-          "main" : 21,
+          "main" : 27,
           "secondary" : 0,
-          "share" : 0.8235294117647058
+          "share" : 1
         },
         {
           "group" : "hamstrings",
           "main" : 3,
-          "secondary" : 7,
-          "share" : 0.2549019607843137
+          "secondary" : 13,
+          "share" : 0.35185185185185186
         },
         {
           "group" : "adductors",
           "main" : 0,
           "secondary" : 9,
-          "share" : 0.17647058823529413
+          "share" : 0.16666666666666666
         },
         {
           "group" : "abductors",
@@ -313,8 +317,8 @@
         {
           "group" : "calves",
           "main" : 0,
-          "secondary" : 3,
-          "share" : 0.058823529411764705
+          "secondary" : 9,
+          "share" : 0.16666666666666666
         }
       ],
       "period" : "sixMonths",
@@ -327,73 +331,73 @@
           "group" : "chest",
           "main" : 14,
           "secondary" : 0,
-          "share" : 0.5490196078431373
+          "share" : 0.5185185185185185
         },
         {
           "group" : "back",
           "main" : 23,
           "secondary" : 5,
-          "share" : 1
+          "share" : 0.9444444444444444
         },
         {
           "group" : "traps",
           "main" : 0,
           "secondary" : 7,
-          "share" : 0.13725490196078433
+          "share" : 0.12962962962962962
         },
         {
           "group" : "shoulders",
           "main" : 0,
           "secondary" : 16,
-          "share" : 0.3137254901960784
+          "share" : 0.2962962962962963
         },
         {
           "group" : "biceps",
           "main" : 0,
           "secondary" : 16,
-          "share" : 0.3137254901960784
+          "share" : 0.2962962962962963
         },
         {
           "group" : "triceps",
           "main" : 3,
           "secondary" : 9,
-          "share" : 0.29411764705882354
+          "share" : 0.2777777777777778
         },
         {
           "group" : "forearms",
           "main" : 6,
           "secondary" : 5,
-          "share" : 0.3333333333333333
+          "share" : 0.3148148148148148
         },
         {
           "group" : "core",
           "main" : 2,
           "secondary" : 0,
-          "share" : 0.0784313725490196
+          "share" : 0.07407407407407407
         },
         {
           "group" : "glutes",
           "main" : 12,
-          "secondary" : 4,
-          "share" : 0.5490196078431373
+          "secondary" : 10,
+          "share" : 0.6296296296296297
         },
         {
           "group" : "quads",
-          "main" : 21,
+          "main" : 27,
           "secondary" : 0,
-          "share" : 0.8235294117647058
+          "share" : 1
         },
         {
           "group" : "hamstrings",
           "main" : 3,
-          "secondary" : 7,
-          "share" : 0.2549019607843137
+          "secondary" : 13,
+          "share" : 0.35185185185185186
         },
         {
           "group" : "adductors",
           "main" : 0,
           "secondary" : 9,
-          "share" : 0.17647058823529413
+          "share" : 0.16666666666666666
         },
         {
           "group" : "abductors",
@@ -404,8 +408,8 @@
         {
           "group" : "calves",
           "main" : 0,
-          "secondary" : 3,
-          "share" : 0.058823529411764705
+          "secondary" : 9,
+          "share" : 0.16666666666666666
         }
       ],
       "period" : "threeMonths",
@@ -1507,6 +1511,18 @@
       ]
     },
     {
+      "identity" : "catalog:exercise-bike-intervals",
+      "metrics" : [
+
+      ],
+      "points" : [
+
+      ],
+      "records" : [
+
+      ]
+    },
+    {
       "identity" : "catalog:lat-pulldown-neutral-grip",
       "metrics" : [
         "estimatedMax",
@@ -1897,6 +1913,12 @@
       "id" : "0C0FFEE0-0000-4000-8000-00000000000A",
       "name" : "Push A",
       "setCount" : 3
+    },
+    {
+      "day" : "2026-08-20",
+      "id" : "0C0FFEE0-0000-4000-8000-00000000000B",
+      "name" : "Intervals",
+      "setCount" : 6
     },
     {
       "day" : "2026-08-30",

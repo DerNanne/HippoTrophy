@@ -55,7 +55,7 @@ struct CoverageBackupTests {
     @Test func formatThirtyOneIsFormatThirtyWithATrash() throws {
         let encoder = BackupCoding.encoder
         let thirty = try CoverageBackup.readFormatThirty()
-        let current = try CoverageBackup.read()
+        let current = try CoverageBackup.readBeforeIntervals()
         func withoutTheTrash(_ file: BackupFile) -> [TemplateRecord] {
             (file.templates ?? []).map { var template = $0; template.deletedAt = nil; return template }
                 .sorted { $0.id.uuidString < $1.id.uuidString }
@@ -1185,6 +1185,20 @@ struct CoverageBackupTests {
         #expect(entries.contains { entry in
             entry.catalogKey == nil && entry.sets.contains { $0.values.contains { $0.type == FieldType.heartRate.rawValue } }
         }, "a heart rate in an own exercise")
+
+        // Intervals
+        let intervals = entries.filter { $0.catalogKey == "exercise-bike-intervals" }
+        #expect(intervals.contains { entry in
+            let phases = entry.sets.compactMap { IntervalPhase($0.values) }
+            let plan = IntervalPlan(phases)
+            return plan?.warmUp != nil && plan?.coolDown != nil && (plan?.block.count ?? 0) > 2 && (plan?.rounds ?? 0) > 1
+        }, "warm-up, a block of three intervals in rounds, cool-down")
+        #expect(intervals.contains { entry in
+            entry.sets.contains { $0.timing != nil && $0.done } && entry.sets.contains { !$0.done && $0.timing == nil }
+        }, "intervals broken off, the rest still planned")
+        #expect(intervals.contains { entry in
+            zip(entry.sets, entry.sets.dropFirst()).contains { $0.doneAt != nil && $0.doneAt == $1.timing?.startedAt }
+        }, "an interval that begins where the one before it ended")
 
         // Workouts
         #expect(workouts.contains { $0.name.isEmpty }, "no name")

@@ -1,5 +1,6 @@
 import type { EntryRecord, SetRecord, ValueRecord } from './backup'
 import { startOfDay, type Zone } from './calendar'
+import { resultText } from './intervals'
 import { duration, number, weight, type Unit } from './format'
 import { assistanceKg, counts, isDone, logsWeightAndReps, reps, weightKg } from './training'
 
@@ -18,6 +19,9 @@ interface LoggedSet {
 
 /** `undefined` when the entry holds nothing worth a line. */
 export function performance(entry: EntryRecord, unit: Unit): string | undefined {
+  // The last set of intervals is the cool-down, which says nothing.
+  const intervals = resultText(entry)
+  if (intervals !== undefined) return intervals
   const done = entry.sets.filter(isDone)
   const logged = done
     .filter(logsWeightAndReps)

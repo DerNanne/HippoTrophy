@@ -131,6 +131,7 @@ final class WatchLink: NSObject {
                 try? context.save()
             }
         }
+        let before = RunningWorkoutCenter.shared.running
         guard let nowApplied = carriedOut.apply(operations, after: applied) else { return }
         var bringsMeasurement = false
         for op in operations {
@@ -155,8 +156,12 @@ final class WatchLink: NSObject {
         let kept = nowApplied.sorted { $0.value > $1.value }.prefix(Self.rememberedWorkouts)
         applied = Dictionary(uniqueKeysWithValues: kept.map { ($0.key, $0.value) })
         // After the save, which counts as a change made here.
-        if operations.contains(where: { RunningWorkoutCenter.shared.isRunning($0.workoutID) }) {
+        let ofRunning = operations.filter { RunningWorkoutCenter.shared.isRunning($0.workoutID) }
+        if ofRunning.contains(where: { $0.isMeasurement != true }) {
             RunningWorkoutCenter.shared.touch(onWatch: true)
+        } else if !ofRunning.isEmpty, let before, let at = before.lastActivityAt {
+            // Nobody did anything: the training goes on where it did.
+            RunningWorkoutCenter.shared.touch(at: at, onWatch: before.lastActivityOnWatch ?? false)
         }
         // Finished on the iPhone, the workout went to the server before the
         // watch had handed over what it measured.

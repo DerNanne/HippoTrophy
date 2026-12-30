@@ -173,6 +173,7 @@ struct WatchOperations {
     private func finish(_ workoutID: UUID, durationSeconds: Int?, openSets: WatchOp.OpenSets) {
         guard let session = session(withID: workoutID) else { return }
         // One started here the watch had not heard of when it finished.
+        session.stopIntervals(at: .now)
         session.clockedSets.forEach { $0.clocked.finish(at: .now) }
         // Without ticks and a plan the watch showed what was entered as done.
         if let training = running.running, training.sessionID == workoutID, training.countsEnteredSets(defaults: defaults) {

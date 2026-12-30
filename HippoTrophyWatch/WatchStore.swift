@@ -26,6 +26,7 @@ final class WatchStore: NSObject {
     @ObservationIgnored private var restTask: Task<Void, Never>?
     @ObservationIgnored private var idleTask: Task<Void, Never>?
     @ObservationIgnored private var clockTask: Task<Void, Never>?
+    @ObservationIgnored private let signals = IntervalSignalSchedule { _ in .default }
     /// Whether the watch asks if the clock of a set still goes on.
     private(set) var isAskingAboutClock = false
     /// Whether the watch asks if the workout goes on.
@@ -241,6 +242,7 @@ final class WatchStore: NSObject {
     /// notification is for a watch whose app sleeps, and only from here if
     /// the last change was made here: the iPhone's own reaches the wrist too.
     func checkIdle(at now: Date = .now) {
+        advanceIntervals(at: now)
         idleTask?.cancel()
         checkClock(at: now)
         let center = UNUserNotificationCenter.current()
@@ -296,11 +298,13 @@ final class WatchStore: NSObject {
         let asks = log.asksAboutClock(at: now)
         if asks, !isAskingAboutClock { WKInterfaceDevice.current().play(.notification) }
         if isAskingAboutClock != asks { isAskingAboutClock = asks }
-        guard let workout = log.workout, let set = workout.clockedSet, let clock = set.timing else { return }
+        guard let workout = log.workout, let set = workout.clockedSet, let clock = set.timing else { return signals.set([], at: now) }
 
         let name = workout.exercise(of: set)?.name ?? ""
+        let intervals = workout.intervals(at: now)
+        signals.set(log.lastActivityHere == true ? intervals.map { IntervalSignal.upcoming($0, exerciseName: name, at: now) } ?? [] : [], at: now)
         if log.lastActivityHere == true {
-            if let planned = clock.plannedSeconds, let at = clock.plannedEnd, at > now {
+            if intervals == nil, let planned = clock.plannedSeconds, let at = clock.plannedEnd, at > now {
                 notify(Self.plannedNotificationID, "\(DurationFormat.text(forSeconds: planned)) Reached", "\(name) goes on until you tap Done.", at: at, now: now)
             }
             if let at = clock.asksAt, at > now {
@@ -313,8 +317,33 @@ final class WatchStore: NSObject {
         clockTask = Task {
             try? await Task.sleep(for: .seconds(next.timeIntervalSince(now)))
             guard !Task.isCancelled else { return }
-            if next == reached { WKInterfaceDevice.current().play(.success) }
+            if next == reached, intervals == nil { WKInterfaceDevice.current().play(.success) }
             checkIdle()
+        }
+    }
+
+    /// Goes on to the phase an interval training is in by `now`, with a tap at
+    /// the change; one slept through was a notification.
+    private func advanceIntervals(at now: Date) {
+        guard let ended = log.advanceIntervals(to: now) else { return }
+        persist()
+        let running = log.workout?.intervals(at: now)
+        let began = running.map { $0.countsFrom(at: now) } ?? log.lastActivityAt ?? now
+        if now.timeIntervalSince(began) < 2 {
+            switch IntervalSignal.sound(from: ended, to: running?.phase) {
+            case .harder: WKInterfaceDevice.current().play(.start)
+            case .easier: WKInterfaceDevice.current().play(.stop)
+            case .finished: WKInterfaceDevice.current().play(.success)
+            }
+        }
+        if log.pending.isEmpty {
+            // The iPhone may sleep through the change, and its lock screen with
+            // it. A question wakes it.
+            if WCSession.default.activationState == .activated, WCSession.default.isReachable {
+                message([WatchWire.requestKey: true], onFailure: {})
+            }
+        } else {
+            send(after: .zero)
         }
     }
 

@@ -9,7 +9,7 @@ import Foundation
 
 /// One value of a set: `FieldValue` without the store. `kindRawValue` is a
 /// `FieldType` raw value.
-struct WatchValue: Codable, Equatable, Identifiable {
+struct WatchValue: Codable, Equatable, Identifiable, IntervalValue {
     var fieldKey: String
     var label: String
     var kindRawValue: String
@@ -80,6 +80,9 @@ struct WatchSet: Codable, Equatable, Identifiable {
             write(newValue.heartRate, to: .heartRate)
         }
     }
+
+    /// The phase it is of an interval training; nil for any other set.
+    var intervalPhase: IntervalPhase? { IntervalPhase(values) }
 
     private func number(_ kind: WatchFieldKind) -> Int? {
         values.first { $0.kind == kind }?.number.map { Int($0) }
@@ -159,8 +162,23 @@ struct WatchWorkout: Codable, Equatable, Identifiable {
     /// Whether `set` offers Start: an open set of an exercise trained for a
     /// time, in a workout being trained, while no clock runs.
     func offersStart(_ set: WatchSet) -> Bool {
-        startedAt != nil && timesSets == true && !set.isDone && clockedSet == nil
+        // Without its timer an interval training is only a list.
+        if set.intervalPhase != nil { return startedAt != nil && !set.isDone && clockedSet == nil }
+        return startedAt != nil && timesSets == true && !set.isDone && clockedSet == nil
             && SetTiming.times(category: exercise(of: set)?.categoryRawValue, fieldKinds: set.values.map(\.kindRawValue))
+    }
+
+    /// The sets of an interval exercise on their clocks. Writing changes
+    /// nothing else about them.
+    func intervalRun(of exerciseID: UUID) -> IntervalRun {
+        IntervalRun(sets(of: exerciseID).map(\.clocked))
+    }
+
+    /// Where the interval training that runs stands; nil while none does.
+    func intervals(at now: Date) -> IntervalStatus? {
+        guard let clocked = clockedSet, clocked.intervalPhase != nil else { return nil }
+        let phases = sets(of: clocked.exerciseID).compactMap(\.intervalPhase)
+        return IntervalStatus(phases: phases, run: intervalRun(of: clocked.exerciseID), at: now)
     }
 
     /// Rates an exercise's sets on `scale` from now on, without the ratings
@@ -187,7 +205,8 @@ struct WatchWorkout: Codable, Equatable, Identifiable {
     /// The rest ticking `set` off starts: nil for none. The same rules as the
     /// editor's `startRest(after:)`, on values.
     func rest(after set: WatchSet) -> (seconds: Int, kind: RestKind)? {
-        guard let exercise = exercise(of: set) else { return nil }
+        // A cool-down is a rest, and between intervals the timer has the say.
+        guard let exercise = exercise(of: set), set.intervalPhase == nil else { return nil }
         if exercise.mode == .perSide {
             let own = sets(of: exercise.id)
             if let index = own.firstIndex(where: { $0.id == set.id }), own.indices.contains(index + 1) {
@@ -282,6 +301,10 @@ struct WatchOp: Codable, Equatable {
     var seq: Int
     var workoutID: UUID
     var kind: Kind
+    /// Only a heart rate filled in, which nobody did: no sign that the watch
+    /// is where the training goes on. Optional, so an operation kept by an
+    /// earlier build reads.
+    var isMeasurement: Bool?
 
     enum Kind: Codable, Equatable {
         /// A workout started on the watch, complete: the template may have

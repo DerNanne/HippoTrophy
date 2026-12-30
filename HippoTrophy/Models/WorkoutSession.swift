@@ -125,6 +125,14 @@ final class WorkoutSession {
             .filter { $0.timingData != nil && $0.clocked.clock != nil }
     }
 
+    /// Ends an interval training with the workout it is in: with the phase
+    /// that runs, and with those over by then.
+    func stopIntervals(at now: Date) {
+        for exercise in Set(clockedSets.compactMap(\.exercise)) where exercise.trainsIntervals {
+            exercise.intervalRun.stop(at: now, measured: heartRate)
+        }
+    }
+
     /// Writes what was measured into the heart rate fields of the timed sets:
     /// after a measurement arrived, or a duration was corrected.
     func measureTimedSets() {
@@ -197,7 +205,9 @@ final class WorkoutSession {
 
             // Copied sets keep their values as a starting point, the way a
             // copied set inside the editor does — planned, not done: nothing
-            // of the copy was trained yet.
+            // of the copy was trained yet. An interval takes along only what
+            // was planned of it: the clock ticks it off by itself, and nobody
+            // would look at last time's distance.
             for set in exercise.sortedSets {
                 let copiedSet = SetEntry(
                     setNumber: set.setNumber,
@@ -215,7 +225,7 @@ final class WorkoutSession {
                         typeRawValue: value.typeRawValue,
                         orderIndex: value.orderIndex,
                         textValue: value.textValue,
-                        numberValue: value.numberValue,
+                        numberValue: set.plannedNumber(of: value),
                         set: copiedSet
                     ))
                 }

@@ -31,6 +31,13 @@ struct LastPerformance: Equatable {
     /// zeroes reads as "not logged" rather than as a session at zero kilograms.
     init?(entry: ExerciseEntry) {
         guard let date = entry.session?.date else { return nil }
+        // The last set of intervals is the cool-down, which says nothing.
+        if let result = entry.intervalResult {
+            let block = result.block.map { Field(label: "\(result.roundsText) of", text: $0) }
+            let total = Field(label: "Total", text: DurationFormat.text(forSeconds: result.seconds))
+            self.init(date: date, mode: entry.unilateralMode, sets: [], fields: [block, total].compactMap(\.self))
+            return
+        }
 
         // Weight training reads as sets, and so do reps on their own; anything
         // else as the values of the last set, which for an exercise without

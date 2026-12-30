@@ -201,7 +201,10 @@ struct WorkoutDetailView: View {
                     .foregroundStyle(.secondary)
             }
             // An exercise skipped with a note has no sets, and no row for them.
-            if groups.contains(where: { !$0.sets.isEmpty }) {
+            if exercise.trainsIntervals {
+                IntervalBlock(exercise: exercise, sets: exercise.sortedSets, unit: weightUnit)
+                    .listRowInsets(.vertical, 0)
+            } else if groups.contains(where: { !$0.sets.isEmpty }) {
                 SetValuesBlock(
                     layout: layout,
                     groups: groups,

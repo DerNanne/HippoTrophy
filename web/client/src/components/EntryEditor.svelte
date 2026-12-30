@@ -6,13 +6,17 @@
   import EffortPicker from './EffortPicker.svelte'
   import { setEffort, setEffortScale } from '../lib/editing'
   import ValueInput from './ValueInput.svelte'
+  import IntervalPlanEditor from './IntervalPlanEditor.svelte'
+  import { phasesOf, planned, planOf, settingLabel, standardPlan, trainsIntervals } from '../lib/intervals'
 
   let {
-    entry, exercise, superset, first, last, logging = false, onchange, onmove, onremove,
+    entry, exercise, superset, first, last, logging = false, plans = true, onchange, onmove, onremove,
   }: {
     entry: SyncEntry
     /** In a trained workout: each set is done or not, and a new one is done. */
     logging?: boolean
+    /** Whether it is still to be planned, or was only just added here. */
+    plans?: boolean
     exercise: ExerciseRecord | undefined
     /** "A" or "B" in a superset. */
     superset?: string
@@ -24,6 +28,9 @@
   } = $props()
 
   const modes: Record<string, string> = { bilateral: 'Bilateral', oneSided: 'Unilateral', perSide: 'L/R' }
+
+  /** An interval training is planned as a whole; one trained is what happened, set by set. */
+  const plan = $derived(plans && trainsIntervals(entry) && canChangeSets(entry) ? (planOf(phasesOf(entry)) ?? standardPlan) : undefined)
 
   /** A set's number among its side's, as the app counts them. */
   const numbers = $derived.by(() => {
@@ -71,6 +78,9 @@
     </select>
   </label>
 
+  {#if plan}
+    <IntervalPlanEditor {plan} setting={settingLabel(entry)} onchange={(next) => onchange(planned(entry, exercise, next, logging))} />
+  {/if}
   {#if entry.sets.length}
     <table>
       <tbody>
