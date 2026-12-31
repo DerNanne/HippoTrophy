@@ -11,6 +11,7 @@ import io.github.dernanne.hippotrophy.backup.ImportPlan.Outcome
 import io.github.dernanne.hippotrophy.backup.ImportQuestion
 import io.github.dernanne.hippotrophy.backup.ImportSelection
 import io.github.dernanne.hippotrophy.exercises.ExtraValues
+import io.github.dernanne.hippotrophy.model.WeightUnit
 import io.github.dernanne.hippotrophy.model.WorkoutWithEntries
 import kotlinx.serialization.Serializable
 import org.junit.Assert.assertEquals
@@ -39,7 +40,7 @@ class SharedImportsTest {
     private val cases = exported<List<Case>>("coverage-document-imports.json")
 
     private fun spelled(question: ImportQuestion) = Asked(
-        if (question.id is ImportQuestion.Id.Logged) "logged" else "exercise", question.name, question.text, question.catalogText, question.ownText,
+        if (question.id is ImportQuestion.Id.Logged) "logged" else "exercise", question.name, question.text(WeightUnit.Kilograms), question.catalogText, question.ownText,
         question.fields.map { field -> AskedField(field.label, field.id.shape.type, field.candidates.map { it.key }) },
     )
 

@@ -132,7 +132,7 @@ class Library(
         Unit
     }
 
-    suspend fun moveTemplate(id: String, by: Int) = change { dao.putWorkouts(shelf().moving(id, by)) }
+    suspend fun orderTemplates(ids: List<String>) = change { dao.putWorkouts(shelf().ordering(ids)) }
 
     /** Into Recently Deleted. */
     suspend fun deleteTemplate(id: String, at: Instant = Instant.now()) = change { dao.putWorkouts(shelf().deleting(id, at.truncatedTo(ChronoUnit.MILLIS))) }

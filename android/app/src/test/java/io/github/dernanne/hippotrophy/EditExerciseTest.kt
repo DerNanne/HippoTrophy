@@ -20,6 +20,7 @@ import io.github.dernanne.hippotrophy.model.LoggedSet
 import io.github.dernanne.hippotrophy.model.LoggedValue
 import io.github.dernanne.hippotrophy.model.MuscleGroup
 import io.github.dernanne.hippotrophy.model.UnilateralMode
+import io.github.dernanne.hippotrophy.model.WeightUnit
 import io.github.dernanne.hippotrophy.model.Workout
 import io.github.dernanne.hippotrophy.model.WorkoutWithEntries
 import java.time.Instant
@@ -168,11 +169,11 @@ class EditExerciseTest {
     @Test
     fun thePreviewShowsWhatASetLooksLike() {
         val fields = FieldDrafts.standard.adding(FieldType.Time).all
-        val rows = ExercisePreview(fields, tracksSets = true).rows
+        val rows = ExercisePreview(fields, tracksSets = true, WeightUnit.Kilograms).rows
         assertEquals(listOf(1, 2, 3), rows.map { it.number })
         assertEquals(listOf(ExercisePreview.Cell(null, "75 kg"), ExercisePreview.Cell(null, "10 reps"), ExercisePreview.Cell("Duration", "1:15")), rows.last().cells)
-        assertEquals(listOf(null), ExercisePreview(fields, tracksSets = false).rows.map { it.number })
-        assertTrue(ExercisePreview(emptyList(), tracksSets = true).rows.isEmpty())
+        assertEquals(listOf(null), ExercisePreview(fields, tracksSets = false, WeightUnit.Kilograms).rows.map { it.number })
+        assertTrue(ExercisePreview(emptyList(), tracksSets = true, WeightUnit.Kilograms).rows.isEmpty())
     }
 
     @Test

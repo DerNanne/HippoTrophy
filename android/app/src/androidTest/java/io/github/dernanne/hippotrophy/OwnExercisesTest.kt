@@ -25,7 +25,7 @@ import androidx.core.content.edit
 import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.dernanne.hippotrophy.catalog.Catalog
-import io.github.dernanne.hippotrophy.data.EditorSettings
+import io.github.dernanne.hippotrophy.training.EditorSettings
 import io.github.dernanne.hippotrophy.data.Library
 import io.github.dernanne.hippotrophy.data.LibraryDatabase
 import io.github.dernanne.hippotrophy.data.PhotoFile

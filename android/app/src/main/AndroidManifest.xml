@@ -38,6 +38,12 @@
         <receiver
             android:name=".rest.RestEndReceiver"
             android:exported="false" />
+        <receiver
+            android:name=".rest.TrainingAlarmReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".rest.TrainingAnswerReceiver"
+            android:exported="false" />
         <!-- Where the camera app puts the picture it takes. The app itself
              needs no permission for the camera then, and does not ask for one:
              declaring it would make it necessary. -->

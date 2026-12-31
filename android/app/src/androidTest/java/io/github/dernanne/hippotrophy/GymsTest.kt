@@ -43,7 +43,7 @@ import io.github.dernanne.hippotrophy.backup.BackupPackage
 import io.github.dernanne.hippotrophy.backup.ImportDecisions
 import io.github.dernanne.hippotrophy.backup.ImportSelection
 import io.github.dernanne.hippotrophy.catalog.Catalog
-import io.github.dernanne.hippotrophy.data.EditorSettings
+import io.github.dernanne.hippotrophy.training.EditorSettings
 import io.github.dernanne.hippotrophy.data.Library
 import io.github.dernanne.hippotrophy.data.LibraryDatabase
 import io.github.dernanne.hippotrophy.data.PhotoFile

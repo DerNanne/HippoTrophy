@@ -16,6 +16,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -48,6 +49,7 @@ import io.github.dernanne.hippotrophy.model.Entry
 import io.github.dernanne.hippotrophy.model.LoggedSet
 import io.github.dernanne.hippotrophy.model.SetSide
 import io.github.dernanne.hippotrophy.model.UnilateralMode
+import io.github.dernanne.hippotrophy.model.WeightUnit
 import io.github.dernanne.hippotrophy.model.Workout
 import io.github.dernanne.hippotrophy.model.WorkoutWithEntries
 import io.github.dernanne.hippotrophy.model.displayText
@@ -128,6 +130,10 @@ fun WorkoutScreen(
         LazyColumn(
             Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            // Finished too early, or by itself.
+            if (running == null && services.training.canResume(id)) item {
+                FilledTonalButton({ scope.launch { if (services.resume(id)) onTrain(id) } }, Modifier.fillMaxWidth()) { Text("Resume Workout") }
+            }
             item {
                 val gym = gyms.find { it.id == workout.workout.gymId }?.name
                 workout.workout.plannedDay()?.let { DayBadge(it) }
@@ -186,15 +192,15 @@ fun LoggedSetRow(set: LoggedSet, scale: EffortScale, isPlan: Boolean = false, is
     val color = if (set.done || isPlan) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("${set.number} ${SetSide.of(set.side).short}".trim(), Modifier.width(32.dp), color = MaterialTheme.colorScheme.outline)
-        Text(set.valuesText(), Modifier.weight(1f), color = color)
+        Text(set.valuesText(LocalWeightUnit.current), Modifier.weight(1f), color = color)
         if (isRecord) Text("PR", Modifier.semantics { contentDescription = "Personal Record" }, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
         Text(if (set.done || isPlan) effortText(set.effort, scale) else "Not done", color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 /** "80 kg × 8"; a field that is not weight or reps says its title. */
-fun LoggedSet.valuesText(): String {
+fun LoggedSet.valuesText(unit: WeightUnit): String {
     val (plain, titled) = values.partition { it.type in setOf("weight", "reps", "assistance") }
-    val parts = listOf(plain.joinToString(" × ") { if (it.type == "reps" && plain.size == 1) "${it.displayText()} reps" else it.displayText() })
-    return (parts + titled.filter { !it.isEmpty }.map { "${it.label}: ${it.displayText()}" }).filter { it.isNotEmpty() }.joinToString(" · ")
+    val parts = listOf(plain.joinToString(" × ") { if (it.type == "reps" && plain.size == 1) "${it.displayText(unit)} reps" else it.displayText(unit) })
+    return (parts + titled.filter { !it.isEmpty }.map { "${it.label}: ${it.displayText(unit)}" }).filter { it.isNotEmpty() }.joinToString(" · ")
 }

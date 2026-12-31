@@ -93,7 +93,7 @@ private fun FieldRow(field: FieldDraft, isLocked: Boolean, onChange: (FieldDraft
 /** How a set will look, which says more than an explanation. */
 @Composable
 fun PreviewPart(draft: ExerciseDraft) {
-    val rows = ExercisePreview(draft.fields.inSetOrder.filter { !it.isRemoved }, draft.tracksSets).rows
+    val rows = ExercisePreview(draft.fields.inSetOrder.filter { !it.isRemoved }, draft.tracksSets, LocalWeightUnit.current).rows
     Heading("In a workout")
     if (rows.isEmpty()) return Detail("Add a field to see it here.")
     Column(Modifier.clearAndSetSemantics { contentDescription = "Example of how it looks in a workout" }, Arrangement.spacedBy(6.dp)) {
