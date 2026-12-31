@@ -13,8 +13,7 @@ final class IntervalActivity {
         guard let status = clock.intervals else { return end() }
         let state = Self.state(of: status, exerciseName: clock.exerciseName, at: now)
         guard state != shown else { return }
-        // Stale from the change on: the next phase is then the one shown.
-        let content = ActivityContent(state: state, staleDate: state.pausedSeconds == nil ? state.phases.first?.endsAt : nil)
+        let content = ActivityContent(state: state, staleDate: state.staleDate)
         if let activity, activity.activityState == .active || activity.activityState == .stale {
             shown = state
             Task { await activity.update(content) }
@@ -45,7 +44,7 @@ final class IntervalActivity {
     static func state(of status: IntervalStatus, exerciseName: String, at now: Date) -> IntervalActivityAttributes.ContentState {
         func phase(_ phase: IntervalPhase, _ start: Date, _ end: Date?) -> IntervalActivityAttributes.Phase {
             IntervalActivityAttributes.Phase(
-                name: phase.name, hue: hue(of: phase), round: phase.round.map { "Round \($0) of \(status.rounds)" },
+                name: phase.name, hue: hue(of: phase), round: phase.round,
                 startsAt: start, endsAt: end, seconds: phase.seconds
             )
         }
@@ -53,7 +52,7 @@ final class IntervalActivity {
         guard !timeline.isEmpty else {
             // Without moments, as nobody knows when it goes on.
             let still = [status.phase, status.nextPhase].compactMap(\.self).map { phase($0, .distantPast, nil) }
-            return .init(exerciseName: exerciseName, phases: still, pausedSeconds: status.secondsLeft(at: now) ?? status.secondsPassed(at: now), endsAt: nil)
+            return .init(exerciseName: exerciseName, phases: still, rounds: status.rounds, pausedSeconds: status.secondsLeft(at: now) ?? status.secondsPassed(at: now), endsAt: nil)
         }
         return .init(
             exerciseName: exerciseName,
@@ -61,6 +60,7 @@ final class IntervalActivity {
                 // Rounded, so that asking twice says the same.
                 phase(entry.phase, Date(timeIntervalSinceReferenceDate: entry.start.timeIntervalSinceReferenceDate.rounded()), entry.end)
             },
+            rounds: status.rounds,
             pausedSeconds: nil,
             endsAt: timeline.last?.end
         )

@@ -7,8 +7,9 @@ import SwiftUI
 nonisolated struct IntervalActivityAttributes: ActivityAttributes {
     nonisolated struct ContentState: Codable, Hashable {
         var exerciseName: String
-        /// The phase running and the ones after it, as many as are shown.
+        /// The phase running and the ones after it, as many as come along.
         var phases: [Phase]
+        var rounds: Int
         /// What is left of the first one while it stands still; nil while it
         /// runs.
         var pausedSeconds: Int?
@@ -16,16 +17,47 @@ nonisolated struct IntervalActivityAttributes: ActivityAttributes {
         /// without an end.
         var endsAt: Date?
 
-        /// How many come along: this one and two to look forward to, and one
-        /// more for when the first is over.
-        static let phaseCount = 4
+        /// How many the lock screen has room for, and as many again for when
+        /// those are over.
+        static let shownCount = 6
+        static let phaseCount = 2 * shownCount
+
+        /// What there is to read. The app may sleep through every change, and
+        /// the system draws anew by itself only once, at the stale date, and
+        /// not within two minutes of the last update, whatever that date says.
+        /// So what the app leaves behind has to stay true for minutes: one
+        /// phase large would stand at 0:00 from the next change on. All of them
+        /// count side by side instead, below what is left of the whole training.
+        enum Display: Equatable {
+            /// One phase, large, and the ones after it: nothing will change by
+            /// itself, or nothing comes after it.
+            case phase(Phase, next: [Phase])
+            case overview([Phase])
+            case done
+        }
+
+        func display(at now: Date) -> Display {
+            if pausedSeconds != nil, let still = phases.first { return .phase(still, next: Array(phases.dropFirst())) }
+            let left = phases.filter { phase in phase.endsAt.map { $0 > now } ?? true }
+            guard let current = left.first else { return .done }
+            return left.count == 1 || current.endsAt == nil ? .phase(current, next: []) : .overview(Array(left.prefix(Self.shownCount)))
+        }
+
+        /// When to draw anew: once everything shown is over.
+        var staleDate: Date? {
+            pausedSeconds == nil ? phases.prefix(Self.shownCount).last { $0.endsAt != nil }?.endsAt : nil
+        }
+
+        /// `Round 2 of 6`; nil outside the rounds.
+        func roundText(of phase: Phase) -> String? {
+            phase.round.map { "Round \($0) of \(rounds)" }
+        }
     }
 
     nonisolated struct Phase: Codable, Hashable {
         var name: String
         var hue: Hue
-        /// `Round 2 of 6`.
-        var round: String?
+        var round: Int?
         var startsAt: Date
         /// Nil for a phase that goes on until it is skipped.
         var endsAt: Date?
