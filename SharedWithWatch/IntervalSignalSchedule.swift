@@ -25,6 +25,13 @@ final class IntervalSignalSchedule {
 
     nonisolated static func owns(_ id: String) -> Bool { id.hasPrefix(idPrefix) }
 
+    /// Nothing is known to wait any more, as after a launch: the next `set`
+    /// hands all of them over.
+    func forget() {
+        waiting = [:]
+        knowsWhatWaits = false
+    }
+
     /// Makes `signals` the ones that wait; none for a training that is over or
     /// stands still.
     func set(_ signals: [IntervalSignal], at now: Date) {

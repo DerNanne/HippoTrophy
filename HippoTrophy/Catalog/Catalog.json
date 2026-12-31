@@ -1488,6 +1488,11 @@
           "type": "number"
         },
         {
+          "key": "f7",
+          "label": "Target HR",
+          "type": "number"
+        },
+        {
           "key": "f6",
           "label": "Heart Rate",
           "type": "heartRate"
@@ -1574,6 +1579,11 @@
           "type": "number"
         },
         {
+          "key": "f7",
+          "label": "Target HR",
+          "type": "number"
+        },
+        {
           "key": "f6",
           "label": "Heart Rate",
           "type": "heartRate"
@@ -1647,6 +1657,11 @@
         {
           "key": "f4",
           "label": "Distance (km)",
+          "type": "number"
+        },
+        {
+          "key": "f6",
+          "label": "Target HR",
           "type": "number"
         },
         {
@@ -1756,6 +1771,11 @@
         {
           "key": "f4",
           "label": "Distance (km)",
+          "type": "number"
+        },
+        {
+          "key": "f6",
+          "label": "Target HR",
           "type": "number"
         },
         {

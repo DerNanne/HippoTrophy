@@ -9,23 +9,26 @@ nonisolated struct IntervalPlan: Equatable {
         var intensity: String
         var seconds: Int
         var setting: Double?
+        /// The heart rate to train at.
+        var target: Int?
 
-        init(_ intensity: IntervalIntensity, seconds: Int, setting: Double? = nil) {
-            self.init(intensity: intensity.rawValue, seconds: seconds, setting: setting)
+        init(_ intensity: IntervalIntensity, seconds: Int, setting: Double? = nil, target: Int? = nil) {
+            self.init(intensity: intensity.rawValue, seconds: seconds, setting: setting, target: target)
         }
 
-        init(intensity: String, seconds: Int, setting: Double? = nil) {
+        init(intensity: String, seconds: Int, setting: Double? = nil, target: Int? = nil) {
             self.intensity = intensity
             self.seconds = seconds
             self.setting = setting
+            self.target = target
         }
 
         fileprivate init(_ phase: IntervalPhase) {
-            self.init(intensity: phase.intensity, seconds: phase.seconds ?? 0, setting: phase.setting)
+            self.init(intensity: phase.intensity, seconds: phase.seconds ?? 0, setting: phase.setting, target: phase.target)
         }
 
         fileprivate func phase(round: Int?) -> IntervalPhase {
-            IntervalPhase(round: round, intensity: intensity, seconds: seconds > 0 ? seconds : nil, setting: setting)
+            IntervalPhase(round: round, intensity: intensity, seconds: seconds > 0 ? seconds : nil, setting: setting, target: target)
         }
     }
 

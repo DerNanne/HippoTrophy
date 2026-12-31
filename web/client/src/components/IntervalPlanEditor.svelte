@@ -6,10 +6,12 @@
   } from '../lib/intervals'
 
   /** An interval training planned as a whole: warm-up, a block and its rounds, cool-down. */
-  let { plan, setting, onchange }: {
+  let { plan, setting, target = false, onchange }: {
     plan: IntervalPlan
     /** The title of the level or the incline, where the exercise has one. */
     setting?: string
+    /** Whether the exercise has a field for the heart rate to train at. */
+    target?: boolean
     onchange: (plan: IntervalPlan) => void
   } = $props()
 
@@ -50,6 +52,14 @@
     return step
   }
 
+  function heartRate(input: HTMLInputElement, step: Step): Step {
+    const { target: before, ...rest } = step
+    const read = parseValue('heartRate', input.value, 'kg')
+    if (read) return read.number ? { ...rest, target: read.number } : rest
+    input.value = before === undefined ? '' : String(before)
+    return step
+  }
+
   const time = (step: Step) => (step.seconds > 0 ? inputText({ key: '', label: '', type: 'time', number: step.seconds }, 'kg') : '')
 </script>
 
@@ -57,6 +67,9 @@
   <input class="time" value={time(step)} onchange={(e) => set(seconds(e.currentTarget, step))} placeholder="no end" aria-label="{name}: duration" title="m:ss, or empty for one without an end" />
   {#if setting}
     <input class="level" value={step.setting ?? ''} onchange={(e) => set(level(e.currentTarget, step))} placeholder={setting} inputmode="decimal" aria-label="{name}: {setting}" title={setting} />
+  {/if}
+  {#if target}
+    <label class="target" title="Target heart rate">♥ <input class="level" value={step.target ?? ''} onchange={(e) => set(heartRate(e.currentTarget, step))} placeholder="bpm" inputmode="numeric" aria-label="{name}: target heart rate" /></label>
   {/if}
 {/snippet}
 
@@ -104,6 +117,7 @@
   }
   .time { width: 5rem; font-variant-numeric: tabular-nums; }
   .level { width: 5rem; }
+  .target { white-space: nowrap; }
   button:disabled { opacity: 0.45; cursor: default; }
   p { margin: 0; }
 </style>

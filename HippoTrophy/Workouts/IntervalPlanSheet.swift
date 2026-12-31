@@ -6,6 +6,8 @@ struct IntervalPlanSheet: View {
     let exerciseName: String
     /// The level or the incline, where the exercise has one to set.
     let settingLabel: String?
+    /// Whether the exercise has a field for the heart rate to train at.
+    let takesTarget: Bool
     let onSave: (IntervalPlan) -> Void
 
     @State private var plan: IntervalPlan
@@ -21,9 +23,10 @@ struct IntervalPlanSheet: View {
         var id: Self { self }
     }
 
-    init(plan: IntervalPlan, exerciseName: String, settingLabel: String?, onSave: @escaping (IntervalPlan) -> Void) {
+    init(plan: IntervalPlan, exerciseName: String, settingLabel: String?, takesTarget: Bool, onSave: @escaping (IntervalPlan) -> Void) {
         self.exerciseName = exerciseName
         self.settingLabel = settingLabel
+        self.takesTarget = takesTarget
         self.onSave = onSave
         _plan = State(initialValue: plan)
     }
@@ -80,6 +83,8 @@ struct IntervalPlanSheet: View {
                     }
                 }
             }
+            // The number pad has no key to put it away, and covers the rounds.
+            .scrollDismissesKeyboard(.immediately)
             .navigationTitle(exerciseName)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -103,38 +108,72 @@ struct IntervalPlanSheet: View {
     // MARK: - Rows
 
     private func intervalRow(_ step: IntervalPlan.Step, _ index: Int) -> some View {
-        HStack(spacing: 10) {
-            Circle()
-                .fill(IntervalPhase.color(of: step.intensity))
-                .frame(width: 10, height: 10)
-                .accessibilityHidden(true)
-            Picker("Intensity", selection: Binding(
-                get: { self.step(.block(index))?.intensity ?? "" },
-                set: { intensity in change(.block(index)) { $0.intensity = intensity } }
-            )) {
-                ForEach(IntervalIntensity.choices) { Text($0.rawValue).tag($0.rawValue) }
-                // A word of the user's own, typed in the web app.
-                if !IntervalIntensity.choices.contains(where: { $0.rawValue == step.intensity }) {
-                    Text(step.intensity.isEmpty ? "None" : step.intensity).tag(step.intensity)
+        VStack(spacing: 8) {
+            HStack(spacing: 10) {
+                Circle()
+                    .fill(IntervalPhase.color(of: step.intensity))
+                    .frame(width: 10, height: 10)
+                    .accessibilityHidden(true)
+                Picker("Intensity", selection: Binding(
+                    get: { self.step(.block(index))?.intensity ?? "" },
+                    set: { intensity in change(.block(index)) { $0.intensity = intensity } }
+                )) {
+                    ForEach(IntervalIntensity.choices) { Text($0.rawValue).tag($0.rawValue) }
+                    // A word of the user's own, typed in the web app.
+                    if !IntervalIntensity.choices.contains(where: { $0.rawValue == step.intensity }) {
+                        Text(step.intensity.isEmpty ? "None" : step.intensity).tag(step.intensity)
+                    }
                 }
+                .labelsHidden()
+                .tint(.primary)
+                .fixedSize()
+                Spacer(minLength: 0)
+                values(step, .block(index))
             }
-            .labelsHidden()
-            .tint(.primary)
-            .fixedSize()
-            Spacer(minLength: 0)
-            values(step, .block(index))
+            targetLine(.block(index))
         }
         // Or the line below would start at the duration.
         .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
     }
 
     private func valueRow(_ step: IntervalPlan.Step, _ id: StepID) -> some View {
-        HStack {
-            Text("Duration")
-            Spacer(minLength: 0)
-            values(step, id)
+        VStack(spacing: 8) {
+            HStack {
+                Text("Duration")
+                Spacer(minLength: 0)
+                values(step, id)
+            }
+            targetLine(id)
         }
         .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+    }
+
+    /// The heart rate to train at, on a line of its own: beside the level and
+    /// the duration the narrowest phone has no room for it.
+    @ViewBuilder
+    private func targetLine(_ id: StepID) -> some View {
+        if takesTarget {
+            HStack(spacing: 10) {
+                Image(systemName: "heart")
+                    .font(.footnote)
+                    .frame(width: 10)
+                    .accessibilityHidden(true)
+                Text("Target Heart Rate")
+                    .font(.subheadline)
+                Spacer(minLength: 0)
+                TextField("bpm", value: Binding(
+                    get: { self.step(id)?.target },
+                    set: { target in change(id) { $0.target = target.flatMap { $0 > 0 ? $0 : nil } } }
+                ), format: .number.grouping(.never))
+                .keyboardType(.numberPad)
+                .multilineTextAlignment(.center)
+                .foregroundStyle(.primary)
+                .frame(width: 68, height: 34)
+                .background(Color(.tertiarySystemFill), in: .rect(cornerRadius: 8))
+                .accessibilityLabel("Target heart rate")
+            }
+            .foregroundStyle(.secondary)
+        }
     }
 
     @ViewBuilder

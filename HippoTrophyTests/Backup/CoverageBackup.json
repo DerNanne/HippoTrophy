@@ -593,6 +593,11 @@
           "type": "number"
         },
         {
+          "key": "f7",
+          "label": "Target HR",
+          "type": "number"
+        },
+        {
           "key": "f6",
           "label": "Heart Rate",
           "type": "heartRate"
@@ -3360,6 +3365,11 @@
                   "type": "number"
                 },
                 {
+                  "key": "f7",
+                  "label": "Target HR",
+                  "type": "number"
+                },
+                {
                   "key": "f6",
                   "label": "Heart Rate",
                   "number": 112,
@@ -3405,6 +3415,12 @@
                   "key": "f5",
                   "label": "Level",
                   "number": 7,
+                  "type": "number"
+                },
+                {
+                  "key": "f7",
+                  "label": "Target HR",
+                  "number": 135,
                   "type": "number"
                 },
                 {
@@ -3455,6 +3471,11 @@
                   "type": "number"
                 },
                 {
+                  "key": "f7",
+                  "label": "Target HR",
+                  "type": "number"
+                },
+                {
                   "key": "f6",
                   "label": "Heart Rate",
                   "type": "heartRate"
@@ -3499,6 +3520,11 @@
                   "key": "f5",
                   "label": "Level",
                   "number": 3,
+                  "type": "number"
+                },
+                {
+                  "key": "f7",
+                  "label": "Target HR",
                   "type": "number"
                 },
                 {
@@ -3555,6 +3581,12 @@
                   "type": "number"
                 },
                 {
+                  "key": "f7",
+                  "label": "Target HR",
+                  "number": 135,
+                  "type": "number"
+                },
+                {
                   "key": "f6",
                   "label": "Heart Rate",
                   "number": 141,
@@ -3602,6 +3634,11 @@
                   "type": "number"
                 },
                 {
+                  "key": "f7",
+                  "label": "Target HR",
+                  "type": "number"
+                },
+                {
                   "key": "f6",
                   "label": "Heart Rate",
                   "type": "heartRate"
@@ -3639,6 +3676,11 @@
                   "key": "f5",
                   "label": "Level",
                   "number": 3,
+                  "type": "number"
+                },
+                {
+                  "key": "f7",
+                  "label": "Target HR",
                   "type": "number"
                 },
                 {
@@ -3682,6 +3724,12 @@
                   "type": "number"
                 },
                 {
+                  "key": "f7",
+                  "label": "Target HR",
+                  "number": 135,
+                  "type": "number"
+                },
+                {
                   "key": "f6",
                   "label": "Heart Rate",
                   "type": "heartRate"
@@ -3719,6 +3767,11 @@
                   "key": "f5",
                   "label": "Level",
                   "number": 12,
+                  "type": "number"
+                },
+                {
+                  "key": "f7",
+                  "label": "Target HR",
                   "type": "number"
                 },
                 {
@@ -3762,6 +3815,11 @@
                   "type": "number"
                 },
                 {
+                  "key": "f7",
+                  "label": "Target HR",
+                  "type": "number"
+                },
+                {
                   "key": "f6",
                   "label": "Heart Rate",
                   "type": "heartRate"
@@ -3797,6 +3855,11 @@
                 {
                   "key": "f5",
                   "label": "Level",
+                  "type": "number"
+                },
+                {
+                  "key": "f7",
+                  "label": "Target HR",
                   "type": "number"
                 },
                 {

@@ -76,18 +76,31 @@ extension SetEntry {
     /// What is set on the machine, level or incline; nil where nothing is.
     var intervalSettingLabel: String? { values(as: .setting).first?.label }
 
+    /// Whether a phase has a place for the heart rate to train at.
+    var takesIntervalTarget: Bool { !values(as: .target).isEmpty }
+
     /// The fields a phase shows besides its round, its intensity and its time:
-    /// the level or incline, then what is known only afterwards.
+    /// the level or incline, then what is known only afterwards. The target
+    /// stands with the heart rate it is for.
     var intervalDetails: [FieldValue] {
         values(as: .setting) + values(as: .result)
     }
 
-    /// `Level 8 · 151 bpm`; nil without any.
+    /// `Level 8 · 148 of 150 bpm`, or `Level 8 · Target 150 bpm` before there
+    /// is a heart rate; nil without any.
     func intervalDetailText(unit: WeightUnit) -> String? {
-        let texts = intervalDetails.filter { !$0.isEmpty }.map { value in
-            value.type == .heartRate ? "\(value.displayText(unit: unit)) bpm" : "\(value.label) \(value.displayText(unit: unit))"
+        let phase = intervalPhase
+        var texts = intervalDetails.filter { !$0.isEmpty }.map { value in
+            guard value.type == .heartRate else { return "\(value.label) \(value.displayText(unit: unit))" }
+            return value.beatsPerMinute.flatMap { phase?.heartRateText($0) } ?? "\(value.displayText(unit: unit)) bpm"
         }
+        if let target = phase?.targetText, intervalHeartRate == nil { texts.append(target) }
         return texts.isEmpty ? nil : texts.joined(separator: " · ")
+    }
+
+    /// What the phase was trained at, measured or typed in.
+    private var intervalHeartRate: Int? {
+        values(as: .result).lazy.filter { $0.type == .heartRate }.compactMap(\.beatsPerMinute).first
     }
 
     fileprivate func write(_ phase: IntervalPhase) {
@@ -95,6 +108,7 @@ extension SetEntry {
         values(as: .intensity).first?.textValue = phase.intensity.isEmpty ? nil : phase.intensity
         values(as: .duration).first?.durationSeconds = phase.seconds
         values(as: .setting).first?.numberValue = phase.setting
+        values(as: .target).first?.numberValue = phase.target.map(Double.init)
     }
 
     /// What a copy to train again takes along of a value. The result of an

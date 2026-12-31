@@ -11,7 +11,7 @@ import { exerciseKey, isDone } from './training'
  * it is the iPhone's and the watch's; here it is planned and read.
  */
 
-type Role = 'round' | 'intensity' | 'duration' | 'setting' | 'result'
+type Role = 'round' | 'intensity' | 'duration' | 'setting' | 'target' | 'result'
 
 /** What an interval can be; warming up and cooling down stand outside the rounds. */
 export const intensities = ['Easy', 'Medium', 'Hard', 'All Out']
@@ -23,8 +23,9 @@ export function roles(fields: { label: string; type: string }[]): Role[] | undef
   const intensity = find('text', 'intensity')
   const time = find('time')
   if (round < 0 || intensity < 0 || time < 0) return undefined
-  const setting = fields.findIndex((f, i) => i !== round && f.type === 'number' && !exerciseKey(f.label).startsWith('distance'))
-  return fields.map((_, i) => (i === round ? 'round' : i === intensity ? 'intensity' : i === time ? 'duration' : i === setting ? 'setting' : 'result'))
+  const target = find('number', 'target hr')
+  const setting = fields.findIndex((f, i) => i !== round && i !== target && f.type === 'number' && !exerciseKey(f.label).startsWith('distance'))
+  return fields.map((_, i) => (i === round ? 'round' : i === intensity ? 'intensity' : i === time ? 'duration' : i === setting ? 'setting' : i === target ? 'target' : 'result'))
 }
 
 export function trainsIntervals(entry: EntryRecord): boolean {
@@ -38,11 +39,18 @@ export function settingLabel(entry: EntryRecord): string | undefined {
   return at < 0 ? undefined : values[at]!.label
 }
 
+/** Whether an entry has a place for the heart rate to train at. */
+export function takesTarget(entry: EntryRecord): boolean {
+  return roles(entry.sets[0]?.values ?? [])?.includes('target') ?? false
+}
+
 export interface Step {
   intensity: string
   /** 0 for one that goes on until it is skipped. */
   seconds: number
   setting?: number
+  /** The heart rate to train at, in beats per minute. */
+  target?: number
 }
 
 export interface Phase extends Step {
@@ -68,11 +76,13 @@ export function phaseOf(set: SetRecord): Phase | undefined {
   const value = (role: Role) => set.values[found.indexOf(role)]
   const round = value('round')?.number
   const setting = value('setting')?.number
+  const target = Math.trunc(value('target')?.number ?? 0)
   return {
     intensity: value('intensity')?.text?.trim() ?? '',
     seconds: Math.max(0, Math.trunc(value('duration')?.number ?? 0)),
     ...(round != null ? { round: Math.trunc(round) } : {}),
     ...(setting != null ? { setting } : {}),
+    ...(target > 0 ? { target } : {}),
   }
 }
 
@@ -134,6 +144,7 @@ export function planned(entry: SyncEntry, exercise: ExerciseRecord | undefined, 
         case 'intensity': return phase.intensity ? { ...rest, text: phase.intensity } : rest
         case 'duration': return phase.seconds > 0 ? { ...rest, number: phase.seconds } : rest
         case 'setting': return phase.setting !== undefined ? { ...rest, number: phase.setting } : rest
+        case 'target': return phase.target !== undefined ? { ...rest, number: phase.target } : rest
         default: return value
       }
     })
