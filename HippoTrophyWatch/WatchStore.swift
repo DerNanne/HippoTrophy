@@ -104,7 +104,7 @@ final class WatchStore: NSObject {
         try? data.write(to: Self.fileURL, options: .atomic)
     }
 
-    private func receive(_ context: [String: Any]) {
+    private func receive(_ context: [String: Any], isAnswer: Bool = false) {
         #if DEBUG
         // What an iPhone said earlier would write over the demo.
         guard UserDefaults.standard.string(forKey: "watchDemo") == nil else { return }
@@ -114,7 +114,7 @@ final class WatchStore: NSObject {
         else { return }
         let rest = log.rest
         let owed = log.pending.last?.seq
-        log.receive(decoded)
+        log.receive(decoded, isAnswer: isAnswer)
         persist()
         checkIdle()
         checkMeasuring()
@@ -155,7 +155,7 @@ final class WatchStore: NSObject {
     private func message(_ payload: [String: Any], onFailure: @escaping () -> Void) {
         WCSession.default.sendMessage(payload, replyHandler: { reply in
             guard let data = reply[WatchWire.contextKey] as? Data else { return }
-            Task { @MainActor in WatchStore.shared.receive([WatchWire.contextKey: data]) }
+            Task { @MainActor in WatchStore.shared.receive([WatchWire.contextKey: data], isAnswer: true) }
         }, errorHandler: { _ in
             Task { @MainActor in onFailure() }
         })

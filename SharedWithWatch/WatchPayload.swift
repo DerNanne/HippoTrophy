@@ -286,6 +286,21 @@ struct WatchContext: Codable, Equatable {
     /// definition. Nil where it did not fit, and then the watch goes on with
     /// what it has.
     var history: [UUID: [WatchPastTime]]?
+    /// When the iPhone first had this to say. An answer to a message overtakes
+    /// the application context, and that one is read again at every look.
+    /// Optional, so the word of an iPhone on an earlier build reads.
+    var madeAt: Date?
+
+    /// With its moment, given the word before it. The same again keeps the
+    /// moment it had: it is no news, and the system need not hand it over.
+    func dated(_ now: Date, after last: WatchContext?) -> WatchContext {
+        var context = self
+        context.madeAt = last?.madeAt
+        guard context != last else { return context }
+        // A clock set back does not make it older.
+        context.madeAt = max(now, last?.madeAt?.addingTimeInterval(0.001) ?? now)
+        return context
+    }
 
     var withoutHistory: WatchContext {
         var context = self

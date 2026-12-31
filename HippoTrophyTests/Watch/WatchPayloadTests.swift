@@ -733,4 +733,22 @@ struct WatchPayloadTests {
         #expect(log.workout?.sets.map(\.id) == before.sets.map(\.id))
         #expect(log.iPhoneKnowsWorkout)
     }
+
+    /// The same content twice is one word, or the system would hand it over
+    /// again with every setting written.
+    @Test func aWordKeepsItsMomentUntilItSaysSomethingElse() throws {
+        let now = Date(timeIntervalSinceReferenceDate: 1_000_000)
+        let kilograms = WatchContext(weightUnitRawValue: "kg", templates: [], running: nil, watchWorkout: nil, applied: [:])
+        let first = kilograms.dated(now, after: nil)
+        #expect(first.madeAt == now)
+        #expect(kilograms.dated(now + 5, after: first) == first)
+        #expect(first.withoutHistory.madeAt == now)
+        var pounds = kilograms
+        pounds.weightUnitRawValue = "lb"
+        let second = pounds.dated(now + 6, after: first)
+        #expect(second.madeAt == now + 6)
+        // Back again it is a new word, and a clock set back makes it no older.
+        let third = kilograms.dated(now - 3600, after: second)
+        #expect(try #require(third.madeAt) > now + 6)
+    }
 }

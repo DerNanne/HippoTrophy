@@ -20,6 +20,8 @@ final class WatchLink: NSObject {
 
     @ObservationIgnored private var container: ModelContainer?
     @ObservationIgnored private var publishTask: Task<Void, Never>?
+    /// The last word to the watch, whichever way it went.
+    @ObservationIgnored private var lastContext: WatchContext?
     @ObservationIgnored private let defaults = UserDefaults.standard
 
     private static let appliedKey = "watchAppliedOperations"
@@ -104,12 +106,15 @@ final class WatchLink: NSObject {
     private func watchContext() -> WatchContext? {
         guard let container else { return nil }
         let builder = WatchContextBuilder(context: container.mainContext, defaults: defaults)
-        return try? builder.make(
+        let made = try? builder.make(
             running: RunningWorkoutCenter.shared.running,
             watchWorkoutID: watchWorkoutID,
             applied: applied,
             endings: RunningWorkoutCenter.shared.endings
         )
+        guard let context = made?.dated(.now, after: lastContext) else { return nil }
+        lastContext = context
+        return context
     }
 
     /// What fits into a message: without the history if need be, which then
