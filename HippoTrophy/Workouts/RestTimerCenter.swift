@@ -198,26 +198,41 @@ final class RestTimerCenter: NSObject {
     }
 }
 
+/// Both hand their answer back on the main thread, which is why they take the
+/// system's completion handler instead of being `async`: an `async` one that
+/// is `nonisolated` answers from a thread of its own. After a tap the system
+/// brings its picture of the app up to date right in that answer, and iOS 27
+/// ends an app that lets it happen off the main thread, as it did build 38.
 extension RestTimerCenter: UNUserNotificationCenterDelegate {
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
-        willPresent notification: UNNotification
-    ) async -> UNNotificationPresentationOptions {
+        willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
         // The app asks on screen itself, and gives the signals of intervals.
         let id = notification.request.identifier
-        return [IdleWorkoutCenter.notificationID, SetClockCenter.questionID].contains(id) || IntervalSignalSchedule.owns(id) ? [] : [.sound]
+        let asksItself = [IdleWorkoutCenter.notificationID, SetClockCenter.questionID].contains(id) || IntervalSignalSchedule.owns(id)
+        Task { @MainActor in completionHandler(asksItself ? [] : [.sound]) }
     }
 
     /// The answers to "Still Training?" and "Still Going?". A tap on the notification itself
     /// opens the app, which asks again.
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
-        switch response.actionIdentifier {
-        case IdleWorkoutCenter.goOnAction: await IdleWorkoutCenter.shared.goOn()
-        case IdleWorkoutCenter.finishAction: await IdleWorkoutCenter.shared.finish()
-        case SetClockCenter.keepGoingAction: await SetClockCenter.shared.keepGoing()
-        case SetClockCenter.doneAction: await SetClockCenter.shared.finish()
-        case SetClockCenter.setTimeAction: await SetClockCenter.shared.pickTime()
-        default: break
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
+        let action = response.actionIdentifier
+        Task { @MainActor in
+            switch action {
+            case IdleWorkoutCenter.goOnAction: IdleWorkoutCenter.shared.goOn()
+            case IdleWorkoutCenter.finishAction: IdleWorkoutCenter.shared.finish()
+            case SetClockCenter.keepGoingAction: SetClockCenter.shared.keepGoing()
+            case SetClockCenter.doneAction: SetClockCenter.shared.finish()
+            case SetClockCenter.setTimeAction: SetClockCenter.shared.pickTime()
+            default: break
+            }
+            completionHandler()
         }
     }
 }
