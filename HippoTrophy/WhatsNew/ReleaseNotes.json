@@ -24,7 +24,8 @@
         "Editing or merging an exercise no longer deletes or converts values that belong to none of its fields.",
         "Editing an exercise says exactly what saving deletes or converts, also for values logged before a field had its title. Templates are counted as templates, not as workouts.",
         "On Apple Watch, opening the app again no longer jumps back to an earlier state for a moment, and Measure Heart Rate? asks only once.",
-        "Tapping a notification, like Rest Over, opens the app. Before, the app could close instead and be reported as crashed."
+        "Tapping a notification, like Rest Over, opens the app. Before, the app could close instead and be reported as crashed.",
+        "The Lock Screen and the Dynamic Island show one rest at a time. Before, Next Up could stay there beside the rest after your next set."
       ]
     },
     {

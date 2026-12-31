@@ -176,11 +176,15 @@ final class RestTimerCenter: NSObject {
         // Stale from its end on: the lock screen then says the rest is over
         // without the app having to wake up for it. A paused rest has no end.
         let content = ActivityContent(state: state, staleDate: timer.isPaused ? nil : timer.endsAt)
-        if let activity, activity.activityState == .active {
+        // "Next Up" past its goal is stale and still there: the rest after
+        // the next set goes on it, not beside it.
+        if let activity, activity.activityState.takesUpdates {
             Task { await activity.update(content) }
             return
         }
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        // There is one rest, so one activity: whatever else is there goes.
+        endActivity()
         activity = try? Activity.request(attributes: RestActivityAttributes(), content: content)
     }
 
