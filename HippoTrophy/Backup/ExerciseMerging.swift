@@ -37,6 +37,52 @@ enum ExerciseMerging {
         }
     }
 
+    /// Saves an exercise's fields as they were edited and pulls everything
+    /// logged from it into line. What that costs is `FieldChangeImpact`'s to
+    /// say first. The caller saves.
+    static func edit(_ definition: ExerciseDefinition, to drafts: ExerciseFieldDrafts, loggedIn entries: [ExerciseEntry], in context: ModelContext) {
+        let before = BackupExporter.record(definition).fields
+        write(drafts.labelledInSetOrder, to: definition, in: context)
+        for entry in entries {
+            follow(definition, with: entry, from: before, in: context)
+        }
+    }
+
+    /// Writes the drafts onto the stored fields: existing ones updated in place
+    /// so their key survives, new ones inserted, dropped ones deleted by hand —
+    /// the cascade only fires when the whole definition goes, and a field left
+    /// behind would linger with no definition at all.
+    private static func write(_ drafts: [FieldDraft], to definition: ExerciseDefinition, in context: ModelContext) {
+        var keptKeys = Set<String>()
+
+        for (index, draft) in drafts.enumerated() {
+            let record = draft.record
+            keptKeys.insert(record.key)
+
+            if let storedID = draft.storedID,
+               let field = definition.fields.first(where: { $0.id == storedID }) {
+                field.label = record.label
+                field.type = draft.type
+                field.orderIndex = index
+            } else {
+                let field = FieldDefinition(
+                    key: record.key,
+                    label: record.label,
+                    typeRawValue: record.type,
+                    orderIndex: index,
+                    definition: definition
+                )
+                definition.fields.append(field)
+                context.insert(field)
+            }
+        }
+
+        for field in definition.fields.filter({ !keptKeys.contains($0.key) }) {
+            definition.fields.removeAll { $0.id == field.id }
+            context.delete(field)
+        }
+    }
+
     /// Pulls one logged entry into line with its definition after that was
     /// edited: the name, and in every set the field titles and their order, a
     /// converted value where the type changed, an empty value where a field
@@ -49,12 +95,10 @@ enum ExerciseMerging {
     /// as it is.
     /// - Parameter fieldsBefore: the definition's fields before the edit.
     static func follow(_ definition: ExerciseDefinition, with entry: ExerciseEntry, from fieldsBefore: [FieldRecord], in context: ModelContext) {
-        let fields = BackupExporter.record(definition).fields
-        let keys = Set(fields.map(\.key))
-        let kept = Dictionary(fieldsBefore.map(\.key).filter(keys.contains).map { ($0, $0) }, uniquingKeysWith: { first, _ in first })
-        let fit = EntryFit(BackupExporter.record(entry), from: fieldsBefore, keyRewrite: kept, isOwn: !definition.isCatalog, into: fields)
+        let edit = FieldEdit(before: fieldsBefore, after: BackupExporter.record(definition).fields, isOwn: !definition.isCatalog)
+        let fit = edit.fit(BackupExporter.record(entry))
         for set in entry.sets {
-            remove(set.values.filter { fit.dropped.contains(LoggedFields.ID($0)) }, from: set, in: context)
+            remove(set.values.filter { fit.dropped[LoggedFields.ID($0)] != nil }, from: set, in: context)
         }
         attach(entry, to: definition, moves: fit.sureMoves, in: context)
     }

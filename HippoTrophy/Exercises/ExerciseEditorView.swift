@@ -14,7 +14,7 @@ import SwiftData
 ///
 /// Editing treats the definition as the truth for what follows it: a saved
 /// rename or field change is pulled through every entry ever logged from it.
-/// That is what `ExerciseMerging.follow` does, and why a structural change asks
+/// That is what `ExerciseMerging.edit` does, and why a structural change asks
 /// first. Whether sets are tracked is the one thing that does *not* follow: an
 /// entry was logged the way the exercise was at the time, and stays so.
 struct ExerciseEditorView: View {
@@ -50,9 +50,12 @@ struct ExerciseEditorView: View {
     /// What the editor held once it opened, photo included; nil until then.
     @State private var opened: ExerciseEditorContent?
     /// The entries logged from this definition, read once when the editor opens.
-    /// Their values are what `FieldChangeImpact` counts; they are what Save
-    /// pulls into line.
+    /// They are what Save pulls into line.
     @State private var loggedEntries: [ExerciseEntry] = []
+    /// The same, and the exercise, as they were then: what
+    /// `FieldChangeImpact` goes by, also while Save is changing them.
+    @State private var logged: [LoggedEntry] = []
+    @State private var before: ExerciseRecord?
 
     init(definition: ExerciseDefinition? = nil, onCreated: ((ExerciseDefinition) -> Void)? = nil) {
         self.definition = definition
@@ -164,12 +167,6 @@ struct ExerciseEditorView: View {
         )
     }
 
-    /// The workouts turning sets off would split, 0 while nothing would.
-    private var splitWorkoutCount: Int {
-        guard let definition, definition.tracksSets, !tracksSets else { return 0 }
-        return ExerciseSplitting.entriesWithSeveralSets(loggedEntries).trainedWorkoutCount
-    }
-
     /// Help stands in for the weight, so there is none to offer without it —
     /// and none in an exercise logged once, which has no sets to help with.
     private var canOfferAssistance: Bool {
@@ -196,6 +193,8 @@ struct ExerciseEditorView: View {
     }
 
     var body: some View {
+        // Once for all who ask: it goes through everything that is logged.
+        let impact = impact
         NavigationStack {
             Form {
                 Section {
@@ -241,8 +240,8 @@ struct ExerciseEditorView: View {
                     } footer: {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(tracksSets ? "Add as many sets as you do." : "One entry, like a run or a stretch.")
-                            if let splitNote = FieldChangeImpact.splitText(workouts: splitWorkoutCount) {
-                                Text(splitNote)
+                            if let split = impact.splitLine {
+                                Text(split.text)
                                     .foregroundStyle(.orange)
                             }
                         }
@@ -338,33 +337,15 @@ struct ExerciseEditorView: View {
     /// What saving would do to what is already logged. Nothing while creating:
     /// a new exercise has no history to reach into.
     private var impact: FieldChangeImpact {
-        guard isEditing else {
-            return FieldChangeImpact(fields: [], loggedValues: [], loggedWorkoutCount: 0)
-        }
-        let stored = Set((definition.map(BackupExporter.record)?.fields ?? []).map(LoggedFields.ID.init))
-        let values = loggedEntries.flatMap { entry in
-            entry.sets.flatMap(\.values).map { value in
-                FieldChangeImpact.LoggedValue(
-                    fieldKey: stored.contains(LoggedFields.ID(value)) ? value.fieldKey : nil,
-                    label: value.label,
-                    type: value.type,
-                    textValue: value.textValue,
-                    numberValue: value.numberValue,
-                    workoutID: entry.session?.id
-                )
-            }
-        }
-        return FieldChangeImpact(
-            fields: drafts.all,
-            loggedValues: values,
-            loggedWorkoutCount: loggedEntries.trainedWorkoutCount,
-            splitWorkoutCount: splitWorkoutCount
-        )
+        guard let before else { return .none }
+        return FieldChangeImpact(before: before, drafts: drafts, tracksSets: tracksSets, logged: logged)
     }
 
     private func loadLoggedEntries() {
         guard let definition else { return }
         loggedEntries = ExerciseHistory.fetch(in: modelContext).entries(loggedFrom: definition.id)
+        logged = loggedEntries.map { LoggedEntry($0) }
+        before = BackupExporter.record(definition)
     }
 
     // MARK: - Saving
@@ -421,11 +402,7 @@ struct ExerciseEditorView: View {
             saved.setPhoto(photo, in: modelContext)
         }
 
-        let fieldsBefore = BackupExporter.record(saved).fields
-        applyFields(drafts.labelledInSetOrder, to: saved)
-        for entry in loggedEntries {
-            ExerciseMerging.follow(saved, with: entry, from: fieldsBefore, in: modelContext)
-        }
+        ExerciseMerging.edit(saved, to: drafts, loggedIn: loggedEntries, in: modelContext)
         if wasTrackingSets, !tracksSets {
             ExerciseSplitting.splitIntoSingleSets(loggedEntries, in: modelContext)
         }
@@ -438,41 +415,6 @@ struct ExerciseEditorView: View {
                 onCreated?(saved)
             }
             dismiss()
-        }
-    }
-
-    /// Writes the drafts onto the stored fields: existing ones updated in place
-    /// so their key survives, new ones inserted, dropped ones deleted by hand —
-    /// the cascade only fires when the whole definition goes, and a field left
-    /// behind would linger with no definition at all.
-    private func applyFields(_ drafts: [FieldDraft], to definition: ExerciseDefinition) {
-        var keptKeys = Set<String>()
-
-        for (index, draft) in drafts.enumerated() {
-            let label = draft.label.trimmingCharacters(in: .whitespacesAndNewlines)
-            keptKeys.insert(draft.key)
-
-            if let storedID = draft.storedID,
-               let field = definition.fields.first(where: { $0.id == storedID }) {
-                field.label = label
-                field.type = draft.type
-                field.orderIndex = index
-            } else {
-                let field = FieldDefinition(
-                    key: draft.key,
-                    label: label,
-                    typeRawValue: draft.type.rawValue,
-                    orderIndex: index,
-                    definition: definition
-                )
-                definition.fields.append(field)
-                modelContext.insert(field)
-            }
-        }
-
-        for field in definition.fields.filter({ !keptKeys.contains($0.key) }) {
-            definition.fields.removeAll { $0.id == field.id }
-            modelContext.delete(field)
         }
     }
 }

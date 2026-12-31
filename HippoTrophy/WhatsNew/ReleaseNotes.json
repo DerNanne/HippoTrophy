@@ -22,6 +22,7 @@
         "An exercise of yours that the file has with other fields gains them, instead of leaving the file's out.",
         "Workouts imported before are put in order after the update: values their exercise has no field for get one, in an exercise of your own if need be. A value that was already turned into something else, like the 0:05, cannot be told apart and stays.",
         "Editing or merging an exercise no longer deletes or converts values that belong to none of its fields.",
+        "Editing an exercise says exactly what saving deletes or converts, also for values logged before a field had its title. Templates are counted as templates, not as workouts.",
         "On Apple Watch, opening the app again no longer jumps back to an earlier state for a moment, and Measure Heart Rate? asks only once."
       ]
     },
