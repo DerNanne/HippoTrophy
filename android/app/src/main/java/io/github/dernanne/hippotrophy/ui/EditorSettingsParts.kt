@@ -84,7 +84,7 @@ fun SettingNote(text: String) =
     Text(text, Modifier.fillMaxWidth().padding(16.dp, 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 @Composable
-private fun Toggle(title: String, text: String?, isOn: Boolean, onChange: (Boolean) -> Unit) = ListItem(
+fun Toggle(title: String, text: String?, isOn: Boolean, onChange: (Boolean) -> Unit) = ListItem(
     supportingContent = text?.let { { Text(it) } },
     trailingContent = { Switch(isOn, onCheckedChange = null) },
     modifier = Modifier.toggleable(isOn, role = Role.Switch, onValueChange = onChange),

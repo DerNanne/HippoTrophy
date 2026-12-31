@@ -32,6 +32,9 @@ class Settings(private val store: SharedPreferences) {
         )
     }
 
+    /** What the graphs show. */
+    val statistics = StatisticsSettings(store)
+
     private val kept = MutableStateFlow(KeptOwnExercises.read(store.getString(KEPT, null)))
 
     /** The exercises of the user's own that the review does not ask about any more. */

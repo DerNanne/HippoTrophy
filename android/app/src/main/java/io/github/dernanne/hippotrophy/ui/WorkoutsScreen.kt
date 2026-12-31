@@ -33,7 +33,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.dernanne.hippotrophy.R
 import io.github.dernanne.hippotrophy.Services
 import io.github.dernanne.hippotrophy.backup.countText
+import io.github.dernanne.hippotrophy.exercises.CategoryFilter
 import io.github.dernanne.hippotrophy.model.WorkoutWithEntries
+import io.github.dernanne.hippotrophy.statistics.isBareStrengthTraining
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
@@ -45,6 +47,7 @@ import kotlinx.coroutines.launch
 fun Instant.dayText(): String = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).format(atZone(ZoneId.systemDefault()))
 
 fun WorkoutWithEntries.summary(): String {
+    if (isBareStrengthTraining) return "No exercises logged"
     val trained = entries.filter { it.loggedSetCount > 0 }
     return "${countText(trained.size, "exercise")} • ${countText(trained.sumOf { it.loggedSetCount }, "set")}"
 }
@@ -53,12 +56,12 @@ fun WorkoutWithEntries.summary(): String {
 @Composable
 fun WorkoutsScreen(
     services: Services, onOpen: (String) -> Unit, onTrain: (String) -> Unit, onEditTemplate: (String) -> Unit, onNewTemplate: () -> Unit,
-    onPlan: (String, LocalDate) -> Unit, onShowDeleted: () -> Unit, onImport: () -> Unit, onExport: () -> Unit, onSettings: () -> Unit,
+    onPlan: (String, LocalDate) -> Unit, onShowDeleted: () -> Unit, onImport: () -> Unit, onExport: () -> Unit, onSettings: () -> Unit, onShowYears: (CategoryFilter) -> Unit,
 ) {
     val library = services.library
     val running by services.training.running.collectAsStateWithLifecycle()
     val isRestored by services.training.isRestored.collectAsStateWithLifecycle()
-    val workouts by remember { library.dao.watchWorkouts() }.collectAsStateWithLifecycle(null)
+    val trained by services.trained.collectAsStateWithLifecycle()
     val templates by remember { library.dao.watchTemplates() }.collectAsStateWithLifecycle(null)
     val scope = rememberCoroutineScope()
     // Past midnight, tomorrow is today, and a planned workout's week may be over.
@@ -89,12 +92,13 @@ fun WorkoutsScreen(
         },
     ) { padding ->
         // Null while loading: not the time to say there is nothing.
-        val all = workouts ?: return@Scaffold
+        val (all, exercises) = trained?.let { it.workouts to it.exercises } ?: return@Scaffold
         val shelf = templates ?: return@Scaffold
         // The one being trained counts once it is finished.
         val list = remember(all, running?.workout?.workout?.id) { all.filter { it.workout.id != running?.workout?.workout?.id } }
         val months = remember(list) { list.groupBy { YearMonth.from(it.workout.date.atZone(ZoneId.systemDefault())) } }
         PullsToSync(services.sync, Modifier.padding(top = padding.calculateTopPadding())) { LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
+            item(key = "activity") { ActivityCards(list, exercises, services.settings.statistics, onShowYears) }
             item(key = "templates") { TemplateRow(library, shelf, today, onOpen, onEditTemplate, onNewTemplate, onPlan, onShowDeleted) }
             if (list.isEmpty()) {
                 item(key = "none") {

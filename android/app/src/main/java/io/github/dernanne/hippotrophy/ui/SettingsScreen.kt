@@ -20,12 +20,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.dernanne.hippotrophy.data.Settings
 import io.github.dernanne.hippotrophy.model.WeightUnit
 import io.github.dernanne.hippotrophy.server.ServerState
+import io.github.dernanne.hippotrophy.statistics.BodyFigure
 import kotlinx.coroutines.flow.StateFlow
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(settings: Settings, server: StateFlow<ServerState>, onServer: () -> Unit, onBack: () -> Unit) {
     val connected by server.collectAsStateWithLifecycle()
+    val statistics by settings.statistics.choices.collectAsStateWithLifecycle()
     val current by settings.editor.collectAsStateWithLifecycle()
     val unit by settings.weightUnit.collectAsStateWithLifecycle()
     Scaffold(topBar = { TopAppBar(title = { Text("Settings") }, navigationIcon = { BackButton(onBack) }) }) { padding ->
@@ -34,6 +36,13 @@ fun SettingsScreen(settings: Settings, server: StateFlow<ServerState>, onServer:
             SettingChoice { Pick("Weight Unit", WeightUnit.entries, unit, WeightUnit::title, settings::setWeightUnit) }
             EditorSettingsParts(current, showsTraining = true, showsTickOff = true, explains = true) { new -> settings.change { new } }
             SettingNote("Every workout starts with these. Editor Settings inside a workout changes them for that one alone.")
+            SettingsHeader("Statistics")
+            SettingChoice { Pick("Heat Map Figure", BodyFigure.entries, statistics.figure, BodyFigure::title) { figure -> settings.statistics.change { it.copy(figure = figure) } } }
+            Toggle("Show Activity Graph", "Your last twelve months, above your workouts.", statistics.showsActivity) { isOn -> settings.statistics.change { it.copy(showsActivity = isOn) } }
+            if (statistics.showsActivity) {
+                Toggle("Show Weekdays", "Beside the graph.", statistics.showsWeekdays) { isOn -> settings.statistics.change { it.copy(showsWeekdays = isOn) } }
+                Toggle("Show Legend", "What the shades stand for.", statistics.showsLegend) { isOn -> settings.statistics.change { it.copy(showsLegend = isOn) } }
+            }
             SettingsHeader("Sync")
             ListItem(
                 supportingContent = {

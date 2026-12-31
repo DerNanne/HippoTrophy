@@ -7,6 +7,7 @@ import io.github.dernanne.hippotrophy.data.Library
 import io.github.dernanne.hippotrophy.data.LibraryStore
 import io.github.dernanne.hippotrophy.data.PhotoFile
 import io.github.dernanne.hippotrophy.data.Settings
+import io.github.dernanne.hippotrophy.data.Trained
 import io.github.dernanne.hippotrophy.rest.RestNotifications
 import io.github.dernanne.hippotrophy.rest.TrainingNotifications
 import io.github.dernanne.hippotrophy.server.LibraryDueValues
@@ -17,6 +18,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
@@ -25,6 +27,9 @@ import kotlinx.coroutines.launch
 
 /** What the screens work with. */
 class Services(val library: Library, val settings: Settings, val training: Training, val sync: Syncing) {
+    /** What the list, the graphs and the heat map are made of. */
+    val trained: StateFlow<Trained?> = Trained.watch(library.dao)
+
     /** What the app begins with, in this order. */
     suspend fun open() {
         // Before anything is changed: it has to see how far a run got.
