@@ -7,6 +7,7 @@ struct RestTimerWidgets: WidgetBundle {
     var body: some Widget {
         RestTimerLiveActivity()
         ClockLiveActivity()
+        IntervalLiveActivity()
     }
 }
 

@@ -16,6 +16,7 @@ nonisolated enum WorkoutKind: String, Codable, CaseIterable {
     }
 
     static let bikeKey = "exercise-bike"
+    private static let bikeKeys: Set<String> = [bikeKey, "exercise-bike-intervals"]
     /// `ExerciseCategory.cardio` and `.isometrics`, whose exercises can be
     /// timed — see `SetTiming.times`.
     static let cardioCategory = "cardio"
@@ -27,7 +28,7 @@ nonisolated enum WorkoutKind: String, Codable, CaseIterable {
     init(of exercises: [Exercise]) {
         if exercises.isEmpty {
             self = .strength
-        } else if exercises.allSatisfy({ $0.catalogKey == Self.bikeKey }) {
+        } else if exercises.allSatisfy({ $0.catalogKey.map(Self.bikeKeys.contains) == true }) {
             self = .indoorCycling
         } else if exercises.allSatisfy({ $0.category == Self.cardioCategory }) {
             self = .mixedCardio

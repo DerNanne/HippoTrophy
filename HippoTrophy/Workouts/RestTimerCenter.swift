@@ -139,11 +139,14 @@ final class RestTimerCenter: NSObject {
     // MARK: - Notification
 
     func askForNotificationsOnce() {
-        Task {
-            let center = UNUserNotificationCenter.current()
-            guard await center.notificationSettings().authorizationStatus == .notDetermined else { return }
-            _ = try? await center.requestAuthorization(options: [.alert, .sound])
-        }
+        Task { await askForNotifications() }
+    }
+
+    /// Returns once there is an answer, now or from before.
+    func askForNotifications() async {
+        let center = UNUserNotificationCenter.current()
+        guard await center.notificationSettings().authorizationStatus == .notDetermined else { return }
+        _ = try? await center.requestAuthorization(options: [.alert, .sound])
     }
 
     private func scheduleNotification(for timer: RestTimer) {
@@ -200,8 +203,9 @@ extension RestTimerCenter: UNUserNotificationCenterDelegate {
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
-        // The app asks on screen itself.
-        [IdleWorkoutCenter.notificationID, SetClockCenter.questionID].contains(notification.request.identifier) ? [] : [.sound]
+        // The app asks on screen itself, and gives the signals of intervals.
+        let id = notification.request.identifier
+        return [IdleWorkoutCenter.notificationID, SetClockCenter.questionID].contains(id) || IntervalSignalSchedule.owns(id) ? [] : [.sound]
     }
 
     /// The answers to "Still Training?" and "Still Going?". A tap on the notification itself

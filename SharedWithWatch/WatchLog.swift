@@ -60,6 +60,13 @@ struct WatchLog: Codable, Equatable {
     /// one still goes on. Its rest waits for the answer. Optional, so a log
     /// kept by an earlier build reads.
     private(set) var askedByTickOn: UUID?
+    /// The phases of an interval training that ended or began by themselves
+    /// since the iPhone was last heard or told. It works the same out from the
+    /// same clocks, so it is not told of each: what the watch concluded from an
+    /// old word must not stand against what was done over there since. With
+    /// anything done here they go along. Optional, so a log kept by an earlier
+    /// build reads.
+    private var concluded: Set<UUID>?
     /// The setting on the iPhone; nil as long as nobody was asked.
     private(set) var measuresHeartRate: Bool?
     private(set) var savesToHealth: Bool?
@@ -187,6 +194,8 @@ struct WatchLog: Codable, Equatable {
     /// Ends a forgotten workout with its last set. With nothing done there is
     /// nothing to end, and it stays.
     mutating func finishIdle(at now: Date = .now) {
+        advanceIntervals(to: now)
+        recordConcluded()
         if let clocked = workout?.clockedSet { change(clocked.id) { $0.clocked.giveUp(at: now) } }
         guard let workout, let lastActivityAt else { return }
         let done = workout.sets.filter(\.isDone)
@@ -302,7 +311,9 @@ struct WatchLog: Codable, Equatable {
                 set.clocked.tick(true, at: workout.startedAt == nil ? nil : now, measured: measured)
                 set.logHints()
             }
-            if self.workout?.clockedSet != nil {
+            if let clocked = self.workout?.clockedSet {
+                // Intervals end by themselves, and stay on screen.
+                if clocked.intervalPhase != nil { return currentSetID = clocked.id }
                 // Something else was trained: is the bike still going?
                 askedByTickOn = setID
             } else {
@@ -337,6 +348,7 @@ struct WatchLog: Codable, Equatable {
     }
 
     mutating func pauseClock(at now: Date) {
+        advanceIntervals(to: now)
         changeClock { $0.timing?.pause(at: now) }
     }
 
@@ -363,6 +375,7 @@ struct WatchLog: Codable, Equatable {
     /// Weight set the other follows, unless the workout ends with it.
     mutating func finishClock(at now: Date, after seconds: Int? = nil, endingWorkout: Bool = false) {
         guard let workout, let clocked = workout.clockedSet, let exercise = workout.exercise(of: clocked) else { return }
+        if clocked.intervalPhase != nil { return endingWorkout ? stopIntervals(at: now) : skipInterval(at: now) }
         let setID = clocked.id
         let measured = recorder?.heartRate()
         let mode = endingWorkout ? .bilateral : exercise.mode
@@ -393,6 +406,69 @@ struct WatchLog: Codable, Equatable {
         }
     }
 
+    // MARK: - Intervals
+
+    /// On to the next phase now.
+    mutating func skipInterval(at now: Date) {
+        changeIntervals { $0.skip(at: now, measured: $1) }
+    }
+
+    /// The end of the training before its last phase: what was trained stays.
+    mutating func stopIntervals(at now: Date) {
+        changeIntervals { $0.stop(at: now, measured: $1) }
+    }
+
+    /// Brings an interval training to where it is by `now`; see `IntervalRun`.
+    /// Returns the phase that ended last, nil where nothing did.
+    @discardableResult
+    mutating func advanceIntervals(to now: Date) -> IntervalPhase? {
+        guard var workout, let clocked = workout.clockedSet, clocked.intervalPhase != nil else { return nil }
+        let sets = workout.sets(of: clocked.exerciseID)
+        var run = workout.intervalRun(of: clocked.exerciseID)
+        let touched = run.advance(to: now, measured: recorder?.heartRate())
+        guard let last = touched.last(where: { run.phases[$0].isDone }) else { return nil }
+        for index in touched {
+            guard let place = workout.sets.firstIndex(where: { $0.id == sets[index].id }) else { continue }
+            workout.sets[place].clocked = run.phases[index]
+            concluded = (concluded ?? []).union([sets[index].id])
+        }
+        self.workout = workout
+        lastActivityAt = [lastActivityAt, run.phases[last].doneAt].compactMap(\.self).max()
+        followIntervals(from: clocked.id)
+        // Trained here, it is told as soon as it is over: the iPhone may lie in
+        // the locker, and nothing more may happen here.
+        if run.current == nil, lastActivityHere == true { recordConcluded() }
+        return sets[last].intervalPhase
+    }
+
+    private mutating func changeIntervals(_ change: (inout IntervalRun, HeartRate?) -> Void) {
+        guard let workout, let clocked = workout.clockedSet, clocked.intervalPhase != nil else { return }
+        let sets = workout.sets(of: clocked.exerciseID)
+        var run = workout.intervalRun(of: clocked.exerciseID)
+        change(&run, recorder?.heartRate())
+        for (set, phase) in zip(sets, run.phases) where set.clocked != phase {
+            self.change(set.id) { $0.clocked = phase }
+        }
+        followIntervals(from: clocked.id)
+    }
+
+    /// The screen goes along with the phases, unless it was somewhere else.
+    private mutating func followIntervals(from setID: UUID) {
+        guard currentSetID == setID else { return }
+        if let clocked = workout?.clockedSet {
+            currentSetID = clocked.id
+        } else if currentSet?.isDone == true {
+            moveOn(after: setID)
+        }
+    }
+
+    /// Hands over what was concluded, as the sets now stand.
+    private mutating func recordConcluded() {
+        guard let concluded, !concluded.isEmpty, let workout else { return self.concluded = nil }
+        self.concluded = nil
+        for set in workout.sets where concluded.contains(set.id) { recordUpdate(of: set) }
+    }
+
     private mutating func changeClock(_ edit: (inout WatchSet) -> Void) {
         guard let setID = workout?.clockedSet?.id else { return }
         change(setID, edit)
@@ -403,11 +479,14 @@ struct WatchLog: Codable, Equatable {
     /// known here: a set from before the watch was restarted is left alone.
     private mutating func measureTimedSets() {
         guard let workout, let measured = recorder?.heartRate() else { return }
-        for set in workout.sets where set.timing?.isRunning == false {
+        // One concluded here was measured here, and the iPhone has yet to
+        // conclude it.
+        for set in workout.sets where set.timing?.isRunning == false && concluded?.contains(set.id) != true {
             var clocked = set.clocked
             clocked.measure(measured)
-            guard clocked != set.clocked, clocked.heartRate != nil else { continue }
-            change(set.id) { $0.clocked = clocked }
+            guard clocked != set.clocked, clocked.heartRate != nil, let index = workout.sets.firstIndex(where: { $0.id == set.id }) else { continue }
+            self.workout?.sets[index].clocked = clocked
+            if let set = self.workout?.sets[index] { recordUpdate(of: set, isMeasurement: true) }
         }
     }
 
@@ -512,16 +591,25 @@ struct WatchLog: Codable, Equatable {
         edit(&workout.sets[index])
         guard workout.sets[index] != self.workout?.sets[index] else { return }
         self.workout = workout
-        pending.removeAll { op in
-            if case .update(let set) = op.kind { return set.id == setID }
-            return false
-        }
-        record(.update(workout.sets[index]), workoutID: workout.id)
+        concluded?.remove(setID)
+        recordConcluded()
+        recordUpdate(of: workout.sets[index])
     }
 
-    private mutating func record(_ kind: WatchOp.Kind, workoutID: UUID) {
+    private mutating func recordUpdate(of set: WatchSet, isMeasurement: Bool = false) {
+        guard let workout else { return }
+        let earlier = pending.filter { op in
+            if case .update(let old) = op.kind { return old.id == set.id }
+            return false
+        }
+        pending.removeAll { op in earlier.contains { $0.seq == op.seq } }
+        // Something done and not told yet goes along.
+        record(.update(set), workoutID: workout.id, isMeasurement: isMeasurement && earlier.allSatisfy { $0.isMeasurement == true })
+    }
+
+    private mutating func record(_ kind: WatchOp.Kind, workoutID: UUID, isMeasurement: Bool = false) {
         lastSeq += 1
-        pending.append(WatchOp(seq: lastSeq, workoutID: workoutID, kind: kind))
+        pending.append(WatchOp(seq: lastSeq, workoutID: workoutID, kind: kind, isMeasurement: isMeasurement ? true : nil))
     }
 
     // MARK: - Ending
@@ -534,6 +622,7 @@ struct WatchLog: Codable, Equatable {
 
     mutating func finish(openSets: WatchOp.OpenSets, at now: Date) {
         finishClock(at: now, endingWorkout: true)
+        recordConcluded()
         guard let workout else { return }
         let duration = workout.startedAt.map { Int(now.timeIntervalSince($0).rounded()) }
         handOverMeasurement(of: workout.id, until: now)
@@ -561,6 +650,7 @@ struct WatchLog: Codable, Equatable {
         chosenSetID = nil
         rest = nil
         askedByTickOn = nil
+        concluded = nil
         oneSideDone = []
         dropMeasurement()
         iPhoneKnowsWorkout = false
@@ -600,7 +690,9 @@ struct WatchLog: Codable, Equatable {
                 let wasOpen = currentSet?.isDone == false
                 self.workout = replaying(pending, on: snapshot)
                 iPhoneKnowsWorkout = true
+                concluded = nil
                 followClock(from: workout)
+                advanceIntervals(to: now)
                 measureTimedSets()
                 if currentSet == nil {
                     guideToCurrent()
@@ -624,7 +716,9 @@ struct WatchLog: Codable, Equatable {
             self.workout = replaying(pending, on: running)
             iPhoneKnowsWorkout = true
             guideToCurrent()
+            concluded = nil
             followClock(from: nil)
+            advanceIntervals(to: now)
         }
     }
 

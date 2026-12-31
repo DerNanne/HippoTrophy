@@ -179,8 +179,11 @@ struct WorkoutEditorView: View {
     /// The exercises whose sets offer Start. Only in a workout timed itself;
     /// one logged afterwards has nothing running.
     private var clockStart: ClockStart {
-        guard startedAt != nil, settings.timesSets else { return ClockStart() }
+        guard startedAt != nil else { return ClockStart() }
         let timed = session.exercises.filter { exercise in
+            // Without its timer an interval training is only a list.
+            if exercise.trainsIntervals { return true }
+            guard settings.timesSets else { return false }
             guard let definition = definition(of: exercise) else { return false }
             return SetTiming.times(category: definition.category?.rawValue, fieldKinds: definition.fields.map(\.type.rawValue))
         }
@@ -355,7 +358,7 @@ struct WorkoutEditorView: View {
     /// holding sets on both sides — left/right does not interleave, and
     /// merging the two sides on the way in would decide that silently.
     private func canJoinSuperset(_ exercise: ExerciseEntry) -> Bool {
-        exercise.supersetID == nil && !exercise.holdsBothSides
+        exercise.supersetID == nil && !exercise.holdsBothSides && !exercise.trainsIntervals
     }
 
     /// The machine an exercise is done at, picked from those in the workout's
@@ -435,7 +438,11 @@ struct WorkoutEditorView: View {
                 copySet: { copySet($0, in: exercise) },
                 effortChanged: { _ = saveContext("Could not update set effort.") },
                 moveSets: { moveSets(in: exercise, from: $0, to: $1) },
-                setRest: { setRest($0, on: exercise) }
+                setRest: { setRest($0, on: exercise) },
+                planIntervals: { plan in
+                    exercise.plan(plan, definition: definition(of: exercise), in: modelContext)
+                    _ = saveContext("Could not save the intervals.")
+                }
             )
         )
     }
@@ -606,7 +613,13 @@ struct WorkoutEditorView: View {
             .followsHeartRate(while: isBeingTrained)
             // A template is never trained, so nothing in it rests.
             .safeAreaInset(edge: .bottom) {
-                if isBeingTrained, let clock = setClock.clock {
+                if isBeingTrained, let clock = setClock.clock, let intervals = clock.intervals {
+                    IntervalBar(
+                        status: intervals, exerciseName: clock.exerciseName, onPause: setClock.pause, onResume: setClock.resume,
+                        onSkip: setClock.skipInterval, onStop: setClock.stopIntervals
+                    )
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                } else if isBeingTrained, let clock = setClock.clock {
                     SetClockBar(
                         clock: clock, onPause: setClock.pause, onResume: setClock.resume,
                         onCancel: setClock.cancel, onDone: { setClock.finish() }
@@ -1003,10 +1016,12 @@ struct WorkoutEditorView: View {
     /// A tick on a set starts the rest after it: the exercise's own, or the
     /// setting's. In a superset only a round rests, on B's rest.
     private func startRest(after set: SetEntry) {
-        guard isBeingTrained, let exercise = set.exercise else { return }
+        guard isBeingTrained, let exercise = set.exercise, !exercise.trainsIntervals else { return }
         // Something else was trained: is the bike still going? The rest comes
         // with the answer.
         if let clock = setClock.clock, clock.setID != set.id {
+            // Intervals end by themselves.
+            if clock.intervals != nil { return }
             setClock.ask(becauseOfTickOn: set.id)
             return
         }
@@ -1278,7 +1293,11 @@ struct WorkoutEditorView: View {
             at: session.gym,
             in: ExerciseHistory.fetch(in: modelContext, excludingSession: session.id)
         )
-        if !definition.tracksSets || settings.startWithOneSet {
+        if definition.trainsIntervals, supersetID == nil {
+            // Ready to start, as the last time or simply; the plan is a tap away.
+            let last = ExerciseHistory.fetch(in: modelContext, excludingSession: session.id).lastLogged(of: definition.identity)
+            exercise.plan(last?.plannedIntervals ?? .standard, definition: definition, in: modelContext)
+        } else if !definition.tracksSets || settings.startWithOneSet {
             addSet(to: exercise)
         }
         return exercise

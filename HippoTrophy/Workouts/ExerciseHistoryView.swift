@@ -54,6 +54,9 @@ struct ExerciseHistoryView: View {
                                 if !entry.hasLoggedData {
                                     Text("Nothing logged")
                                         .foregroundStyle(.tertiary)
+                                } else if entry.trainsIntervals {
+                                    IntervalBlock(exercise: entry, sets: entry.doneSets, unit: weightUnit)
+                                        .listRowInsets(.vertical, 0)
                                 } else if groups.contains(where: { !$0.sets.isEmpty }) {
                                     SetValuesBlock(
                                         layout: layout,

@@ -30,6 +30,7 @@ struct ExerciseCardView: View {
         var effortChanged: () -> Void
         var moveSets: (IndexSet, Int) -> Void
         var setRest: (Int?) -> Void
+        var planIntervals: (IntervalPlan) -> Void
     }
 
     let exercise: ExerciseEntry
@@ -151,7 +152,8 @@ struct ExerciseCardView: View {
             EffortScaleMenu(scale: exercise.effortScale, onChange: actions.setEffortScale)
             // An exercise that logs once has one row and nothing to reorder
             // it against.
-            if tracksSets, displayedSets.count > 1 {
+            // The order of intervals is their plan's.
+            if tracksSets, displayedSets.count > 1, !exercise.trainsIntervals {
                 Button { reorderingSets = true } label: {
                     Label("Reorder Sets…", systemImage: "arrow.up.arrow.down")
                 }
@@ -162,7 +164,15 @@ struct ExerciseCardView: View {
         }
 
         if !isCollapsed {
-            sets
+            if exercise.trainsIntervals {
+                IntervalSets(
+                    exercise: exercise, weightUnit: weightUnit, currentSetID: currentSetID, plan: actions.planIntervals,
+                    deleteSet: actions.deleteSet, copySet: actions.copySet, effortChanged: actions.effortChanged
+                )
+                machineMenu
+            } else {
+                sets
+            }
         }
     }
 

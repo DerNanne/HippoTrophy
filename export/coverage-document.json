@@ -543,6 +543,48 @@
         "sides" : "both",
         "tracksSets" : false
       },
+      "cycling-intervals" : {
+        "category" : "Cardio",
+        "fields" : [
+          {
+            "key" : "f1",
+            "label" : "Round",
+            "type" : "number"
+          },
+          {
+            "key" : "f2",
+            "label" : "Intensity",
+            "type" : "text"
+          },
+          {
+            "key" : "f3",
+            "label" : "Duration",
+            "type" : "time"
+          },
+          {
+            "key" : "f4",
+            "label" : "Distance (km)",
+            "type" : "number"
+          },
+          {
+            "key" : "f5",
+            "label" : "Heart Rate",
+            "type" : "heartRate"
+          }
+        ],
+        "muscleGroupNames" : [
+          "quads"
+        ],
+        "name" : "Cycling Intervals",
+        "offersAssistance" : false,
+        "secondaryMuscleGroupNames" : [
+          "glutes",
+          "hamstrings",
+          "calves"
+        ],
+        "sides" : "both",
+        "tracksSets" : true
+      },
       "deadlift" : {
         "category" : "Strength",
         "fields" : [
@@ -989,6 +1031,53 @@
         ],
         "sides" : "both",
         "tracksSets" : false
+      },
+      "exercise-bike-intervals" : {
+        "category" : "Cardio",
+        "fields" : [
+          {
+            "key" : "f1",
+            "label" : "Round",
+            "type" : "number"
+          },
+          {
+            "key" : "f2",
+            "label" : "Intensity",
+            "type" : "text"
+          },
+          {
+            "key" : "f3",
+            "label" : "Duration",
+            "type" : "time"
+          },
+          {
+            "key" : "f4",
+            "label" : "Distance (km)",
+            "type" : "number"
+          },
+          {
+            "key" : "f5",
+            "label" : "Level",
+            "type" : "number"
+          },
+          {
+            "key" : "f6",
+            "label" : "Heart Rate",
+            "type" : "heartRate"
+          }
+        ],
+        "muscleGroupNames" : [
+          "quads"
+        ],
+        "name" : "Exercise Bike Intervals",
+        "offersAssistance" : false,
+        "secondaryMuscleGroupNames" : [
+          "glutes",
+          "hamstrings",
+          "calves"
+        ],
+        "sides" : "both",
+        "tracksSets" : true
       },
       "ez-bar-curl" : {
         "category" : "Strength",
@@ -2361,6 +2450,48 @@
         "sides" : "both",
         "tracksSets" : false
       },
+      "running-intervals" : {
+        "category" : "Cardio",
+        "fields" : [
+          {
+            "key" : "f1",
+            "label" : "Round",
+            "type" : "number"
+          },
+          {
+            "key" : "f2",
+            "label" : "Intensity",
+            "type" : "text"
+          },
+          {
+            "key" : "f3",
+            "label" : "Duration",
+            "type" : "time"
+          },
+          {
+            "key" : "f4",
+            "label" : "Distance (km)",
+            "type" : "number"
+          },
+          {
+            "key" : "f5",
+            "label" : "Heart Rate",
+            "type" : "heartRate"
+          }
+        ],
+        "muscleGroupNames" : [
+          "quads",
+          "hamstrings",
+          "calves"
+        ],
+        "name" : "Running Intervals",
+        "offersAssistance" : false,
+        "secondaryMuscleGroupNames" : [
+          "glutes"
+        ],
+        "sides" : "both",
+        "tracksSets" : true
+      },
       "seated-cable-row" : {
         "category" : "Strength",
         "fields" : [
@@ -2961,6 +3092,53 @@
         ],
         "sides" : "both",
         "tracksSets" : false
+      },
+      "treadmill-intervals" : {
+        "category" : "Cardio",
+        "fields" : [
+          {
+            "key" : "f1",
+            "label" : "Round",
+            "type" : "number"
+          },
+          {
+            "key" : "f2",
+            "label" : "Intensity",
+            "type" : "text"
+          },
+          {
+            "key" : "f3",
+            "label" : "Duration",
+            "type" : "time"
+          },
+          {
+            "key" : "f4",
+            "label" : "Distance (km)",
+            "type" : "number"
+          },
+          {
+            "key" : "f5",
+            "label" : "Incline (%)",
+            "type" : "number"
+          },
+          {
+            "key" : "f6",
+            "label" : "Heart Rate",
+            "type" : "heartRate"
+          }
+        ],
+        "muscleGroupNames" : [
+          "quads",
+          "hamstrings",
+          "calves"
+        ],
+        "name" : "Treadmill Intervals",
+        "offersAssistance" : false,
+        "secondaryMuscleGroupNames" : [
+          "glutes"
+        ],
+        "sides" : "both",
+        "tracksSets" : true
       },
       "triceps-pushdown" : {
         "category" : "Strength",
@@ -3607,7 +3785,7 @@
           "exercise" : {
             "catalog" : "barbell-bench-press"
           },
-          "id" : "00000004-0000-4000-8000-00000000001c",
+          "id" : "00000004-0000-4000-8000-00000000001d",
           "instructions" : "Pause auf der Brust, jede Wiederholung.",
           "mode" : "bilateral",
           "name" : "Barbell Bench Press",
@@ -3616,7 +3794,7 @@
             {
               "done" : false,
               "effort" : 0,
-              "id" : "00000005-0000-4000-8000-000000000042",
+              "id" : "00000005-0000-4000-8000-00000000004d",
               "side" : "both",
               "values" : [
                 {
@@ -3636,7 +3814,7 @@
             {
               "done" : false,
               "effort" : 1,
-              "id" : "00000005-0000-4000-8000-000000000043",
+              "id" : "00000005-0000-4000-8000-00000000004e",
               "side" : "both",
               "values" : [
                 {
@@ -3656,7 +3834,7 @@
             {
               "done" : false,
               "effort" : 2,
-              "id" : "00000005-0000-4000-8000-000000000044",
+              "id" : "00000005-0000-4000-8000-00000000004f",
               "side" : "both",
               "values" : [
                 {
@@ -3675,7 +3853,7 @@
             },
             {
               "done" : false,
-              "id" : "00000005-0000-4000-8000-000000000045",
+              "id" : "00000005-0000-4000-8000-000000000050",
               "side" : "both",
               "values" : [
                 {
@@ -3700,7 +3878,7 @@
           "exercise" : {
             "catalog" : "pull-up"
           },
-          "id" : "00000004-0000-4000-8000-00000000001d",
+          "id" : "00000004-0000-4000-8000-00000000001e",
           "instructions" : "",
           "mode" : "bilateral",
           "name" : "Pull-Up",
@@ -3709,7 +3887,7 @@
             {
               "done" : false,
               "effort" : 2,
-              "id" : "00000005-0000-4000-8000-000000000046",
+              "id" : "00000005-0000-4000-8000-000000000051",
               "side" : "both",
               "supersetPosition" : 1,
               "values" : [
@@ -3730,7 +3908,7 @@
             {
               "done" : false,
               "effort" : 1,
-              "id" : "00000005-0000-4000-8000-000000000047",
+              "id" : "00000005-0000-4000-8000-000000000052",
               "side" : "both",
               "supersetPosition" : 3,
               "values" : [
@@ -3751,7 +3929,7 @@
             {
               "done" : false,
               "effort" : 0,
-              "id" : "00000005-0000-4000-8000-000000000048",
+              "id" : "00000005-0000-4000-8000-000000000053",
               "side" : "both",
               "supersetPosition" : 4,
               "values" : [
@@ -3778,7 +3956,7 @@
           "exercise" : {
             "catalog" : "cable-fly"
           },
-          "id" : "00000004-0000-4000-8000-00000000001e",
+          "id" : "00000004-0000-4000-8000-00000000001f",
           "instructions" : "",
           "mode" : "bilateral",
           "name" : "Cable Fly",
@@ -3787,7 +3965,7 @@
             {
               "done" : false,
               "effort" : 0,
-              "id" : "00000005-0000-4000-8000-000000000049",
+              "id" : "00000005-0000-4000-8000-000000000054",
               "side" : "both",
               "supersetPosition" : 2,
               "values" : [
@@ -3808,7 +3986,7 @@
             {
               "done" : false,
               "effort" : 1,
-              "id" : "00000005-0000-4000-8000-00000000004a",
+              "id" : "00000005-0000-4000-8000-000000000055",
               "side" : "both",
               "supersetPosition" : 5,
               "values" : [
@@ -3835,7 +4013,7 @@
           "exercise" : {
             "catalog" : "dumbbell-row-unilateral"
           },
-          "id" : "00000004-0000-4000-8000-00000000001f",
+          "id" : "00000004-0000-4000-8000-000000000020",
           "instructions" : "",
           "mode" : "oneSided",
           "name" : "Dumbbell Row (Unilateral)",
@@ -3844,7 +4022,7 @@
             {
               "done" : false,
               "effort" : 1,
-              "id" : "00000005-0000-4000-8000-00000000004b",
+              "id" : "00000005-0000-4000-8000-000000000056",
               "side" : "both",
               "supersetPosition" : 1,
               "values" : [
@@ -3865,7 +4043,7 @@
             {
               "done" : false,
               "effort" : 1,
-              "id" : "00000005-0000-4000-8000-00000000004c",
+              "id" : "00000005-0000-4000-8000-000000000057",
               "side" : "both",
               "supersetPosition" : 3,
               "values" : [
@@ -3886,7 +4064,7 @@
             {
               "done" : false,
               "effort" : 2,
-              "id" : "00000005-0000-4000-8000-00000000004d",
+              "id" : "00000005-0000-4000-8000-000000000058",
               "side" : "both",
               "supersetPosition" : 5,
               "values" : [
@@ -3913,14 +4091,14 @@
           "exercise" : {
             "own" : "00000001-0000-4000-8000-000000000001"
           },
-          "id" : "00000004-0000-4000-8000-000000000020",
+          "id" : "00000004-0000-4000-8000-000000000021",
           "instructions" : "",
           "mode" : "bilateral",
           "notes" : "",
           "sets" : [
             {
               "done" : false,
-              "id" : "00000005-0000-4000-8000-00000000004e",
+              "id" : "00000005-0000-4000-8000-000000000059",
               "side" : "both",
               "supersetPosition" : 2,
               "values" : [
@@ -3934,7 +4112,7 @@
             },
             {
               "done" : false,
-              "id" : "00000005-0000-4000-8000-00000000004f",
+              "id" : "00000005-0000-4000-8000-00000000005a",
               "side" : "both",
               "supersetPosition" : 4,
               "values" : [
@@ -3948,7 +4126,7 @@
             },
             {
               "done" : false,
-              "id" : "00000005-0000-4000-8000-000000000050",
+              "id" : "00000005-0000-4000-8000-00000000005b",
               "side" : "both",
               "supersetPosition" : 6,
               "values" : [
@@ -3969,14 +4147,14 @@
           "exercise" : {
             "own" : "00000001-0000-4000-8000-000000000004"
           },
-          "id" : "00000004-0000-4000-8000-000000000021",
+          "id" : "00000004-0000-4000-8000-000000000022",
           "instructions" : "",
           "mode" : "bilateral",
           "notes" : "",
           "sets" : [
             {
               "done" : false,
-              "id" : "00000005-0000-4000-8000-000000000051",
+              "id" : "00000005-0000-4000-8000-00000000005c",
               "side" : "both",
               "values" : [
                 {
@@ -4001,7 +4179,7 @@
             },
             {
               "done" : false,
-              "id" : "00000005-0000-4000-8000-000000000052",
+              "id" : "00000005-0000-4000-8000-00000000005d",
               "side" : "both",
               "values" : [
                 {
@@ -4031,7 +4209,7 @@
           "exercise" : {
             "own" : "00000001-0000-4000-8000-000000000005"
           },
-          "id" : "00000004-0000-4000-8000-000000000022",
+          "id" : "00000004-0000-4000-8000-000000000023",
           "instructions" : "",
           "mode" : "bilateral",
           "notes" : "",
@@ -4039,7 +4217,7 @@
             {
               "done" : false,
               "effort" : 2,
-              "id" : "00000005-0000-4000-8000-000000000053",
+              "id" : "00000005-0000-4000-8000-00000000005e",
               "side" : "both",
               "values" : [
                 {
@@ -4094,7 +4272,7 @@
           "exercise" : {
             "catalog" : "back-squat"
           },
-          "id" : "00000004-0000-4000-8000-000000000023",
+          "id" : "00000004-0000-4000-8000-000000000024",
           "instructions" : "",
           "mode" : "bilateral",
           "name" : "Back Squat",
@@ -4103,7 +4281,7 @@
             {
               "done" : false,
               "effort" : 4,
-              "id" : "00000005-0000-4000-8000-000000000054",
+              "id" : "00000005-0000-4000-8000-00000000005f",
               "side" : "both",
               "values" : [
                 {
@@ -4123,7 +4301,7 @@
             {
               "done" : false,
               "effort" : 2.5,
-              "id" : "00000005-0000-4000-8000-000000000055",
+              "id" : "00000005-0000-4000-8000-000000000060",
               "side" : "both",
               "values" : [
                 {
@@ -4143,7 +4321,7 @@
             {
               "done" : false,
               "effort" : 0.5,
-              "id" : "00000005-0000-4000-8000-000000000056",
+              "id" : "00000005-0000-4000-8000-000000000061",
               "side" : "both",
               "values" : [
                 {
@@ -4163,7 +4341,7 @@
             {
               "done" : false,
               "effort" : 0,
-              "id" : "00000005-0000-4000-8000-000000000057",
+              "id" : "00000005-0000-4000-8000-000000000062",
               "side" : "both",
               "values" : [
                 {
@@ -4182,7 +4360,7 @@
             },
             {
               "done" : false,
-              "id" : "00000005-0000-4000-8000-000000000058",
+              "id" : "00000005-0000-4000-8000-000000000063",
               "side" : "both",
               "values" : [
                 {
@@ -4207,7 +4385,7 @@
           "exercise" : {
             "catalog" : "bulgarian-split-squat"
           },
-          "id" : "00000004-0000-4000-8000-000000000024",
+          "id" : "00000004-0000-4000-8000-000000000025",
           "instructions" : "",
           "mode" : "perSide",
           "name" : "Bulgarian Split Squat",
@@ -4216,7 +4394,7 @@
             {
               "done" : false,
               "effort" : 1,
-              "id" : "00000005-0000-4000-8000-000000000059",
+              "id" : "00000005-0000-4000-8000-000000000064",
               "side" : "left",
               "values" : [
                 {
@@ -4236,7 +4414,7 @@
             {
               "done" : false,
               "effort" : 1,
-              "id" : "00000005-0000-4000-8000-00000000005a",
+              "id" : "00000005-0000-4000-8000-000000000065",
               "side" : "right",
               "values" : [
                 {
@@ -4256,7 +4434,7 @@
             {
               "done" : false,
               "effort" : 2,
-              "id" : "00000005-0000-4000-8000-00000000005b",
+              "id" : "00000005-0000-4000-8000-000000000066",
               "side" : "left",
               "values" : [
                 {
@@ -4276,7 +4454,7 @@
             {
               "done" : false,
               "effort" : 2,
-              "id" : "00000005-0000-4000-8000-00000000005c",
+              "id" : "00000005-0000-4000-8000-000000000067",
               "side" : "right",
               "values" : [
                 {
@@ -4301,7 +4479,7 @@
           "exercise" : {
             "own" : "00000001-0000-4000-8000-000000000002"
           },
-          "id" : "00000004-0000-4000-8000-000000000025",
+          "id" : "00000004-0000-4000-8000-000000000026",
           "instructions" : "",
           "machine" : "00000002-0000-4000-8000-000000000002",
           "mode" : "oneSided",
@@ -4310,7 +4488,7 @@
             {
               "done" : false,
               "effort" : 0,
-              "id" : "00000005-0000-4000-8000-00000000005d",
+              "id" : "00000005-0000-4000-8000-000000000068",
               "side" : "both",
               "values" : [
                 {
@@ -4330,7 +4508,7 @@
             {
               "done" : false,
               "effort" : 1,
-              "id" : "00000005-0000-4000-8000-00000000005e",
+              "id" : "00000005-0000-4000-8000-000000000069",
               "side" : "both",
               "values" : [
                 {
@@ -4350,7 +4528,7 @@
             {
               "done" : false,
               "effort" : 2,
-              "id" : "00000005-0000-4000-8000-00000000005f",
+              "id" : "00000005-0000-4000-8000-00000000006a",
               "side" : "both",
               "values" : [
                 {
@@ -4375,14 +4553,14 @@
           "exercise" : {
             "own" : "00000001-0000-4000-8000-000000000003"
           },
-          "id" : "00000004-0000-4000-8000-000000000026",
+          "id" : "00000004-0000-4000-8000-000000000027",
           "instructions" : "",
           "mode" : "bilateral",
           "notes" : "",
           "sets" : [
             {
               "done" : false,
-              "id" : "00000005-0000-4000-8000-000000000060",
+              "id" : "00000005-0000-4000-8000-00000000006b",
               "side" : "both",
               "values" : [
                 {
@@ -4407,7 +4585,7 @@
             },
             {
               "done" : false,
-              "id" : "00000005-0000-4000-8000-000000000061",
+              "id" : "00000005-0000-4000-8000-00000000006c",
               "side" : "both",
               "values" : [
                 {
@@ -4430,7 +4608,7 @@
             },
             {
               "done" : false,
-              "id" : "00000005-0000-4000-8000-000000000062",
+              "id" : "00000005-0000-4000-8000-00000000006d",
               "side" : "both",
               "values" : [
                 {
@@ -4476,7 +4654,7 @@
           "exercise" : {
             "own" : "00000001-0000-4000-8000-000000000009"
           },
-          "id" : "00000004-0000-4000-8000-000000000027",
+          "id" : "00000004-0000-4000-8000-000000000028",
           "instructions" : "",
           "mode" : "bilateral",
           "notes" : "",
@@ -4484,7 +4662,7 @@
             {
               "done" : false,
               "effort" : 2,
-              "id" : "00000005-0000-4000-8000-000000000063",
+              "id" : "00000005-0000-4000-8000-00000000006e",
               "side" : "both",
               "values" : [
                 {
@@ -4515,7 +4693,7 @@
           "exercise" : {
             "own" : "00000001-0000-4000-8000-000000000008"
           },
-          "id" : "00000004-0000-4000-8000-000000000028",
+          "id" : "00000004-0000-4000-8000-000000000029",
           "instructions" : "Finger zu müde, ausgelassen.",
           "mode" : "bilateral",
           "notes" : "",
@@ -4535,7 +4713,7 @@
           "exercise" : {
             "own" : "00000001-0000-4000-8000-000000000008"
           },
-          "id" : "00000004-0000-4000-8000-000000000029",
+          "id" : "00000004-0000-4000-8000-00000000002a",
           "instructions" : "Heute nur kurz.",
           "mode" : "bilateral",
           "notes" : "",
@@ -6395,6 +6573,536 @@
       "name" : "Push A",
       "notes" : ""
     },
+    "0c0ffee0-0000-4000-8000-00000000000b" : {
+      "date" : "2026-08-20T16:00:00Z",
+      "durationSeconds" : 480,
+      "exercises" : [
+        {
+          "assistance" : "unassisted",
+          "effortScale" : "off",
+          "exercise" : {
+            "catalog" : "exercise-bike-intervals"
+          },
+          "id" : "00000004-0000-4000-8000-00000000001c",
+          "instructions" : "",
+          "mode" : "bilateral",
+          "name" : "Exercise Bike Intervals",
+          "notes" : "",
+          "sets" : [
+            {
+              "done" : true,
+              "doneAt" : "2026-08-20T16:03:10Z",
+              "id" : "00000005-0000-4000-8000-000000000042",
+              "side" : "both",
+              "timing" : {
+                "heartRate" : 112,
+                "pauses" : [
+
+                ],
+                "seconds" : 180,
+                "startedAt" : "2026-08-20T16:00:10Z"
+              },
+              "values" : [
+                {
+                  "key" : "f1",
+                  "label" : "Round",
+                  "type" : "number"
+                },
+                {
+                  "key" : "f2",
+                  "label" : "Intensity",
+                  "text" : "Warm-Up",
+                  "type" : "text"
+                },
+                {
+                  "key" : "f3",
+                  "label" : "Duration",
+                  "number" : 180,
+                  "type" : "time"
+                },
+                {
+                  "key" : "f4",
+                  "label" : "Distance (km)",
+                  "number" : 1.4,
+                  "type" : "number"
+                },
+                {
+                  "key" : "f5",
+                  "label" : "Level",
+                  "number" : 4,
+                  "type" : "number"
+                },
+                {
+                  "key" : "f6",
+                  "label" : "Heart Rate",
+                  "number" : 112,
+                  "type" : "heartRate"
+                }
+              ]
+            },
+            {
+              "done" : true,
+              "doneAt" : "2026-08-20T16:04:10Z",
+              "id" : "00000005-0000-4000-8000-000000000043",
+              "side" : "both",
+              "timing" : {
+                "heartRate" : 128,
+                "pauses" : [
+
+                ],
+                "seconds" : 60,
+                "startedAt" : "2026-08-20T16:03:10Z"
+              },
+              "values" : [
+                {
+                  "key" : "f1",
+                  "label" : "Round",
+                  "number" : 1,
+                  "type" : "number"
+                },
+                {
+                  "key" : "f2",
+                  "label" : "Intensity",
+                  "text" : "Medium",
+                  "type" : "text"
+                },
+                {
+                  "key" : "f3",
+                  "label" : "Duration",
+                  "number" : 60,
+                  "type" : "time"
+                },
+                {
+                  "key" : "f4",
+                  "label" : "Distance (km)",
+                  "type" : "number"
+                },
+                {
+                  "key" : "f5",
+                  "label" : "Level",
+                  "number" : 7,
+                  "type" : "number"
+                },
+                {
+                  "key" : "f6",
+                  "label" : "Heart Rate",
+                  "number" : 128,
+                  "type" : "heartRate"
+                }
+              ]
+            },
+            {
+              "done" : true,
+              "doneAt" : "2026-08-20T16:04:30Z",
+              "id" : "00000005-0000-4000-8000-000000000044",
+              "side" : "both",
+              "timing" : {
+                "pauses" : [
+
+                ],
+                "seconds" : 20,
+                "startedAt" : "2026-08-20T16:04:10Z"
+              },
+              "values" : [
+                {
+                  "key" : "f1",
+                  "label" : "Round",
+                  "number" : 1,
+                  "type" : "number"
+                },
+                {
+                  "key" : "f2",
+                  "label" : "Intensity",
+                  "text" : "All Out",
+                  "type" : "text"
+                },
+                {
+                  "key" : "f3",
+                  "label" : "Duration",
+                  "number" : 20,
+                  "type" : "time"
+                },
+                {
+                  "key" : "f4",
+                  "label" : "Distance (km)",
+                  "type" : "number"
+                },
+                {
+                  "key" : "f5",
+                  "label" : "Level",
+                  "number" : 12,
+                  "type" : "number"
+                },
+                {
+                  "key" : "f6",
+                  "label" : "Heart Rate",
+                  "type" : "heartRate"
+                }
+              ]
+            },
+            {
+              "done" : true,
+              "doneAt" : "2026-08-20T16:05:34Z",
+              "id" : "00000005-0000-4000-8000-000000000045",
+              "side" : "both",
+              "timing" : {
+                "heartRate" : 139,
+                "pauses" : [
+
+                ],
+                "seconds" : 64,
+                "startedAt" : "2026-08-20T16:04:30Z"
+              },
+              "values" : [
+                {
+                  "key" : "f1",
+                  "label" : "Round",
+                  "number" : 1,
+                  "type" : "number"
+                },
+                {
+                  "key" : "f2",
+                  "label" : "Intensity",
+                  "text" : "Easy",
+                  "type" : "text"
+                },
+                {
+                  "key" : "f3",
+                  "label" : "Duration",
+                  "number" : 64,
+                  "type" : "time"
+                },
+                {
+                  "key" : "f4",
+                  "label" : "Distance (km)",
+                  "type" : "number"
+                },
+                {
+                  "key" : "f5",
+                  "label" : "Level",
+                  "number" : 3,
+                  "type" : "number"
+                },
+                {
+                  "key" : "f6",
+                  "label" : "Heart Rate",
+                  "number" : 139,
+                  "type" : "heartRate"
+                }
+              ]
+            },
+            {
+              "done" : true,
+              "doneAt" : "2026-08-20T16:07:19Z",
+              "id" : "00000005-0000-4000-8000-000000000046",
+              "side" : "both",
+              "timing" : {
+                "heartRate" : 141,
+                "pauses" : [
+                  {
+                    "from" : "2026-08-20T16:05:54Z",
+                    "to" : "2026-08-20T16:06:39Z"
+                  }
+                ],
+                "seconds" : 60,
+                "startedAt" : "2026-08-20T16:05:34Z"
+              },
+              "values" : [
+                {
+                  "key" : "f1",
+                  "label" : "Round",
+                  "number" : 2,
+                  "type" : "number"
+                },
+                {
+                  "key" : "f2",
+                  "label" : "Intensity",
+                  "text" : "Medium",
+                  "type" : "text"
+                },
+                {
+                  "key" : "f3",
+                  "label" : "Duration",
+                  "number" : 60,
+                  "type" : "time"
+                },
+                {
+                  "key" : "f4",
+                  "label" : "Distance (km)",
+                  "type" : "number"
+                },
+                {
+                  "key" : "f5",
+                  "label" : "Level",
+                  "number" : 7,
+                  "type" : "number"
+                },
+                {
+                  "key" : "f6",
+                  "label" : "Heart Rate",
+                  "number" : 141,
+                  "type" : "heartRate"
+                }
+              ]
+            },
+            {
+              "done" : true,
+              "doneAt" : "2026-08-20T16:07:28Z",
+              "id" : "00000005-0000-4000-8000-000000000047",
+              "side" : "both",
+              "timing" : {
+                "pauses" : [
+
+                ],
+                "seconds" : 9,
+                "startedAt" : "2026-08-20T16:07:19Z"
+              },
+              "values" : [
+                {
+                  "key" : "f1",
+                  "label" : "Round",
+                  "number" : 2,
+                  "type" : "number"
+                },
+                {
+                  "key" : "f2",
+                  "label" : "Intensity",
+                  "text" : "All Out",
+                  "type" : "text"
+                },
+                {
+                  "key" : "f3",
+                  "label" : "Duration",
+                  "number" : 9,
+                  "type" : "time"
+                },
+                {
+                  "key" : "f4",
+                  "label" : "Distance (km)",
+                  "type" : "number"
+                },
+                {
+                  "key" : "f5",
+                  "label" : "Level",
+                  "number" : 12,
+                  "type" : "number"
+                },
+                {
+                  "key" : "f6",
+                  "label" : "Heart Rate",
+                  "type" : "heartRate"
+                }
+              ]
+            },
+            {
+              "done" : false,
+              "id" : "00000005-0000-4000-8000-000000000048",
+              "side" : "both",
+              "values" : [
+                {
+                  "key" : "f1",
+                  "label" : "Round",
+                  "number" : 2,
+                  "type" : "number"
+                },
+                {
+                  "key" : "f2",
+                  "label" : "Intensity",
+                  "text" : "Easy",
+                  "type" : "text"
+                },
+                {
+                  "key" : "f3",
+                  "label" : "Duration",
+                  "number" : 100,
+                  "type" : "time"
+                },
+                {
+                  "key" : "f4",
+                  "label" : "Distance (km)",
+                  "type" : "number"
+                },
+                {
+                  "key" : "f5",
+                  "label" : "Level",
+                  "number" : 3,
+                  "type" : "number"
+                },
+                {
+                  "key" : "f6",
+                  "label" : "Heart Rate",
+                  "type" : "heartRate"
+                }
+              ]
+            },
+            {
+              "done" : false,
+              "id" : "00000005-0000-4000-8000-000000000049",
+              "side" : "both",
+              "values" : [
+                {
+                  "key" : "f1",
+                  "label" : "Round",
+                  "number" : 3,
+                  "type" : "number"
+                },
+                {
+                  "key" : "f2",
+                  "label" : "Intensity",
+                  "text" : "Medium",
+                  "type" : "text"
+                },
+                {
+                  "key" : "f3",
+                  "label" : "Duration",
+                  "number" : 60,
+                  "type" : "time"
+                },
+                {
+                  "key" : "f4",
+                  "label" : "Distance (km)",
+                  "type" : "number"
+                },
+                {
+                  "key" : "f5",
+                  "label" : "Level",
+                  "number" : 7,
+                  "type" : "number"
+                },
+                {
+                  "key" : "f6",
+                  "label" : "Heart Rate",
+                  "type" : "heartRate"
+                }
+              ]
+            },
+            {
+              "done" : false,
+              "id" : "00000005-0000-4000-8000-00000000004a",
+              "side" : "both",
+              "values" : [
+                {
+                  "key" : "f1",
+                  "label" : "Round",
+                  "number" : 3,
+                  "type" : "number"
+                },
+                {
+                  "key" : "f2",
+                  "label" : "Intensity",
+                  "text" : "All Out",
+                  "type" : "text"
+                },
+                {
+                  "key" : "f3",
+                  "label" : "Duration",
+                  "number" : 20,
+                  "type" : "time"
+                },
+                {
+                  "key" : "f4",
+                  "label" : "Distance (km)",
+                  "type" : "number"
+                },
+                {
+                  "key" : "f5",
+                  "label" : "Level",
+                  "number" : 12,
+                  "type" : "number"
+                },
+                {
+                  "key" : "f6",
+                  "label" : "Heart Rate",
+                  "type" : "heartRate"
+                }
+              ]
+            },
+            {
+              "done" : false,
+              "id" : "00000005-0000-4000-8000-00000000004b",
+              "side" : "both",
+              "values" : [
+                {
+                  "key" : "f1",
+                  "label" : "Round",
+                  "number" : 3,
+                  "type" : "number"
+                },
+                {
+                  "key" : "f2",
+                  "label" : "Intensity",
+                  "text" : "Easy",
+                  "type" : "text"
+                },
+                {
+                  "key" : "f3",
+                  "label" : "Duration",
+                  "number" : 100,
+                  "type" : "time"
+                },
+                {
+                  "key" : "f4",
+                  "label" : "Distance (km)",
+                  "type" : "number"
+                },
+                {
+                  "key" : "f5",
+                  "label" : "Level",
+                  "number" : 3,
+                  "type" : "number"
+                },
+                {
+                  "key" : "f6",
+                  "label" : "Heart Rate",
+                  "type" : "heartRate"
+                }
+              ]
+            },
+            {
+              "done" : false,
+              "id" : "00000005-0000-4000-8000-00000000004c",
+              "side" : "both",
+              "values" : [
+                {
+                  "key" : "f1",
+                  "label" : "Round",
+                  "type" : "number"
+                },
+                {
+                  "key" : "f2",
+                  "label" : "Intensity",
+                  "text" : "Cool-Down",
+                  "type" : "text"
+                },
+                {
+                  "key" : "f3",
+                  "label" : "Duration",
+                  "number" : 180,
+                  "type" : "time"
+                },
+                {
+                  "key" : "f4",
+                  "label" : "Distance (km)",
+                  "type" : "number"
+                },
+                {
+                  "key" : "f5",
+                  "label" : "Level",
+                  "type" : "number"
+                },
+                {
+                  "key" : "f6",
+                  "label" : "Heart Rate",
+                  "type" : "heartRate"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "name" : "Intervals",
+      "notes" : ""
+    },
     "8d3c6f52-0b7e-4b59-8f43-5a1b9e2d6c01" : {
       "date" : "2026-09-22T15:30:00Z",
       "durationSeconds" : 3120,
@@ -6405,7 +7113,7 @@
           "exercise" : {
             "catalog" : "cycling"
           },
-          "id" : "00000004-0000-4000-8000-00000000002a",
+          "id" : "00000004-0000-4000-8000-00000000002b",
           "instructions" : "",
           "mode" : "bilateral",
           "name" : "Cycling",
@@ -6413,7 +7121,7 @@
           "sets" : [
             {
               "done" : true,
-              "id" : "00000005-0000-4000-8000-000000000064",
+              "id" : "00000005-0000-4000-8000-00000000006f",
               "side" : "both",
               "values" : [
                 {

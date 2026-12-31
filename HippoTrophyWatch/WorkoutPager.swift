@@ -12,6 +12,9 @@ struct WorkoutPager: View {
     @State private var page = Page.set
     /// The time is being picked, as the answer to the question.
     @State private var picksTime = false
+    /// A phase of intervals to be done was chosen from the list, to change it
+    /// or tick it off without the timer.
+    @State private var showsPhase = false
 
     private var clockedExerciseName: String {
         guard let workout = store.log.workout, let set = workout.clockedSet else { return "Exercise" }
@@ -32,6 +35,10 @@ struct WorkoutPager: View {
                 Group {
                     if store.log.rest != nil {
                         RestPage()
+                    } else if let set = store.log.currentSet, set.clocked.clock != nil, let status = store.log.workout?.intervals(at: .now) {
+                        IntervalPage(status: status)
+                    } else if let set = store.log.currentSet, store.log.workout?.offersStart(set) == true, set.intervalPhase != nil, !showsPhase {
+                        IntervalStartPage(set: set)
                     } else if let set = store.log.currentSet, let timing = set.clocked.clock {
                         ClockPage(set: set, timing: timing)
                     } else if store.log.offersFinish {
@@ -45,13 +52,17 @@ struct WorkoutPager: View {
             // In a stack, so that what scrolls up fades out below the clock.
             NavigationStack { HistoryPage() }
                 .tag(Page.history)
-            SetListPage { page = .set }
+            SetListPage {
+                showsPhase = true
+                page = .set
+            }
                 .tag(Page.list)
         }
         .tabViewStyle(.page)
         // A set gone back to is left by leaving for the controls or the list.
         // The last times beside it are still about it.
         .onChange(of: page) { _, page in
+            if page == .controls || page == .list { showsPhase = false }
             guard page == .controls || page == .list, store.log.isLookingBack else { return }
             store.update { $0.stopLookingBack() }
         }
@@ -76,6 +87,7 @@ struct WorkoutPager: View {
                 }
             }
         }
+        .onChange(of: store.log.workout?.clockedSet == nil) { _, _ in showsPhase = false }
         // Answered on the iPhone meanwhile.
         .onChange(of: store.log.workout?.clockedSet == nil) { _, isOver in
             if isOver { picksTime = false }
@@ -171,7 +183,9 @@ private struct SetListPage: View {
                                 SetListRow(set: set, oneSideDone: store.log.oneSideDone.contains(set.id), isCurrent: set.id == store.log.currentSetID, unit: store.log.weightUnit)
                             }
                         }
-                        if exercise.tracksSets {
+                        // More intervals are more rounds, and those are planned
+                        // on the iPhone.
+                        if exercise.tracksSets, workout.sets(of: exercise.id).first?.intervalPhase == nil {
                             Button {
                                 store.update {
                                     $0.addSet(to: exercise.id)
@@ -197,6 +211,7 @@ private struct SetListRow: View {
     let unit: WeightUnit
 
     private var valuesText: String {
+        if let phase = set.intervalPhase { return phase.text }
         let texts = set.values.compactMap { $0.isEmpty ? nil : $0.displayText(unit: unit) }
         return texts.isEmpty ? "—" : texts.joined(separator: " × ")
     }

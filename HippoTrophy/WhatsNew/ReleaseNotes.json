@@ -2,7 +2,19 @@
   "builds": [
     {
       "build": 39,
-      "highlights": [],
+      "highlights": [
+        {
+          "symbol": "repeat",
+          "title": "Intervals",
+          "text": "Plan them once, tap Start and train. The timer leads you from interval to interval, on your iPhone and Apple Watch.",
+          "points": [
+            "Four new exercises: Exercise Bike, Cycling, Treadmill and Running Intervals.",
+            "A round is as many intervals as you like, each with its own time and intensity, with a warm-up and a cool-down if you want them.",
+            "Every change comes with a sound and a vibration, over your music and with the screen locked, too.",
+            "Pause, skip or stop at any time. What you trained is logged by itself, with your heart rate for each interval."
+          ]
+        }
+      ],
       "changes": [
         "Import Backup puts every value under the field it was logged for. Before, a run of your own could end up under the catalog's Running with 5.2 km as a duration of 0:05, once it was exported and imported again.",
         "A workout goes under a catalog exercise only when every value has a field there. Where only you can know, like whether Avg. Pulse is Heart Rate, Import Backup asks first; otherwise you get an exercise of your own with the same name.",
