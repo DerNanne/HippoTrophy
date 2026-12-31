@@ -14,7 +14,7 @@ final class IntervalActivity {
         let state = Self.state(of: status, exerciseName: clock.exerciseName, at: now)
         guard state != shown else { return }
         let content = ActivityContent(state: state, staleDate: state.staleDate)
-        if let activity, activity.activityState == .active || activity.activityState == .stale {
+        if let activity, activity.activityState.takesUpdates {
             shown = state
             Task { await activity.update(content) }
             return

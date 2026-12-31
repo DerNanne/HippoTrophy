@@ -350,7 +350,7 @@ final class SetClockCenter {
         )
         guard state != shown else { return }
         let content = ActivityContent(state: state, staleDate: nil)
-        if let activity, activity.activityState == .active {
+        if let activity, activity.activityState.takesUpdates {
             shown = state
             Task { await activity.update(content) }
             return
